@@ -5,7 +5,8 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockCall, mockApi } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { DatasetSource } from 'app/enums/dataset.enum';
@@ -20,6 +21,7 @@ import { DialogService } from 'app/modules/dialog/dialog.service';
 import {
   SshCredentialsSelectComponent,
 } from 'app/modules/forms/custom-selects/ssh-credentials-select/ssh-credentials-select.component';
+import { ixManualValidateErrorKey } from 'app/modules/forms/ix-forms/manual-validate-error.constants';
 import { IxFormHarness } from 'app/modules/forms/ix-forms/testing/ix-form.harness';
 import { LocaleService } from 'app/modules/language/locale.service';
 import { SlideIn } from 'app/modules/slide-ins/slide-in';
@@ -328,6 +330,63 @@ describe('ReplicationWhatAndWhereComponent', () => {
       expect(spectator.component.form.controls.schema_or_regex.disabled).toBe(true);
       expect(spectator.component.form.controls.naming_schema.disabled).toBe(true);
       expect(spectator.component.form.controls.name_regex.enabled).toBe(true);
+    });
+  });
+
+  describe('counting snapshots by naming schema', () => {
+    const spacedSchema = 'media weekly-%Y-%m-%d_%H-%M';
+
+    beforeEach(async () => {
+      await form.fillForm({
+        'Source Location': 'On a Different System',
+        'SSH Connection': 'non-root-ssh-connection',
+      });
+      await form.fillForm({ Source: ['pool1', 'pool2'] });
+      await waitOutCountDebounce();
+    });
+
+    // Choosing a remote source sets the naming schema, which starts the 300 ms count debounce on real timers.
+    // A longer real wait lets every pending count run, so a test's mocks only meet the counts it starts.
+    async function waitOutCountDebounce(): Promise<void> {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 400);
+      });
+      await spectator.fixture.whenStable();
+    }
+
+    const enterNamingSchema = async (schema: string): Promise<void> => {
+      await form.fillForm({ 'Naming Schema': schema });
+      await waitOutCountDebounce();
+    };
+
+    it('counts a naming schema with a space as one schema', async () => {
+      const api = spectator.inject(MockApiService);
+      api.call.mockClear();
+
+      await enterNamingSchema(spacedSchema);
+
+      expect(api.call).toHaveBeenCalledWith('replication.count_eligible_manual_snapshots', [
+        expect.objectContaining({ naming_schema: [spacedSchema] }),
+      ]);
+    });
+
+    it('clears the error of a failed count once a later count runs', async () => {
+      const api = spectator.inject(MockApiService);
+      const sourceDatasets = spectator.component.form.controls.source_datasets;
+
+      const answerCall = api.call.getMockImplementation()!;
+      api.call.mockImplementation((method: string, params: unknown) => {
+        if (method === 'replication.count_eligible_manual_snapshots') {
+          return throwError(() => new Error('Invalid naming schema'));
+        }
+        return answerCall(method, params);
+      });
+      await enterNamingSchema('media');
+      expect(sourceDatasets.hasError(ixManualValidateErrorKey)).toBe(true);
+
+      api.call.mockImplementation(answerCall);
+      await enterNamingSchema(spacedSchema);
+      expect(sourceDatasets.errors).toBeNull();
     });
   });
 });
