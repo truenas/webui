@@ -80,7 +80,7 @@ export class AppBulkUpdateComponent {
   readonly expandedItems = signal<string[]>([]);
   readonly loadingMap = signal<Map<string, boolean>>(new Map());
   protected readonly isSubmitted = signal(false);
-  protected stoppedAppNames: string[] = [];
+  protected readonly stoppedAppNames = signal<string[]>([]);
   private wasCloseDisabled: boolean | undefined;
 
   form = this.formBuilder.group<Record<string, string>>({});
@@ -245,7 +245,7 @@ export class AppBulkUpdateComponent {
 
   /** Starts the stopped apps and resolves to the error of each app that did not start, by name. */
   private startStoppedApps(): Observable<Map<string, string>> {
-    const names = this.stoppedAppNames;
+    const names = this.stoppedAppNames();
     if (!names.length) {
       return of(new Map<string, string>());
     }
@@ -259,6 +259,8 @@ export class AppBulkUpdateComponent {
             errors.set(names[index], response.error);
           }
         });
+        // An app that started is running now, so a retry after a failed update does not start it again.
+        this.stoppedAppNames.set(names.filter((name) => errors.has(name)));
         return errors;
       }),
     );
@@ -299,7 +301,7 @@ export class AppBulkUpdateComponent {
       this.bulkItems.set(app.name, { state: BulkListItemState.Initial, item: app });
       this.form.addControl(app.name, this.formBuilder.control<string>(app.latest_version));
     });
-    this.stoppedAppNames = this.apps.filter((app) => app.state === AppState.Stopped).map((app) => app.name);
+    this.stoppedAppNames.set(this.apps.filter((app) => app.state === AppState.Stopped).map((app) => app.name));
   }
 
   private detectFormChanges(): void {
