@@ -6,14 +6,19 @@ import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectat
 import { TnButtonHarness, TnExpansionPanelHarness } from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
 import { ImgFallbackModule } from 'ngx-img-fallback';
+import {
+  NEVER, of, Subject, throwError,
+} from 'rxjs';
 import { FakeFormatDateTimePipe } from 'app/core/testing/classes/fake-format-datetime.pipe';
+import { fakeSuccessfulJob } from 'app/core/testing/utils/fake-job.utils';
 import { mockApi, mockCall, mockJob } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { AppState } from 'app/enums/app-state.enum';
 import { JobState } from 'app/enums/job-state.enum';
 import { App } from 'app/interfaces/app.interface';
 import { AppUpgradeSummary } from 'app/interfaces/application.interface';
-import { CoreBulkQuery } from 'app/interfaces/core-bulk.interface';
+import { CoreBulkQuery, CoreBulkResponse } from 'app/interfaces/core-bulk.interface';
+import { Job } from 'app/interfaces/job.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { BulkListItemComponent } from 'app/modules/lists/bulk-list-item/bulk-list-item.component';
 import { FakeProgressBarComponent } from 'app/modules/loader/components/fake-progress-bar/fake-progress-bar.component';
@@ -87,11 +92,8 @@ const fakeUpgradeSummary: AppUpgradeSummary = {
   upgrade_human_version: '24.0.6_15.3.36',
 };
 
-describe('AppBulkUpdateComponent', () => {
-  let spectator: Spectator<AppBulkUpdateComponent>;
-  let loader: HarnessLoader;
-
-  const createComponent = createComponentFactory({
+function createFactory(apps: App[]): () => Spectator<AppBulkUpdateComponent> {
+  return createComponentFactory({
     component: AppBulkUpdateComponent,
     imports: [
       ReactiveFormsModule,
@@ -107,7 +109,7 @@ describe('AppBulkUpdateComponent', () => {
     providers: [
       {
         provide: DIALOG_DATA,
-        useValue: [fakeAppOne, fakeAppTwo, fakeAppThree],
+        useValue: apps,
       },
       mockProvider(DialogRef),
       mockProvider(DialogService),
@@ -123,6 +125,13 @@ describe('AppBulkUpdateComponent', () => {
       mockAuth(),
     ],
   });
+}
+
+describe('AppBulkUpdateComponent', () => {
+  let spectator: Spectator<AppBulkUpdateComponent>;
+  let loader: HarnessLoader;
+
+  const createComponent = createFactory([fakeAppOne, fakeAppTwo, fakeAppThree]);
 
   beforeEach(() => {
     spectator = createComponent();
@@ -133,6 +142,14 @@ describe('AppBulkUpdateComponent', () => {
     expect(spectator.fixture.nativeElement).toHaveText(
       'The following 3 applications will be updated. Are you sure you want to proceed?',
     );
+  });
+
+  it('does not start any app when none is stopped', async () => {
+    const updateButton = await loader.getHarness(TnButtonHarness.with({ label: 'Update' }));
+    await updateButton.click();
+
+    expect(spectator.inject(ApiService).job).not.toHaveBeenCalledWith('core.bulk', ['app.start', expect.anything()]);
+    expect(spectator.fixture.nativeElement).not.toHaveText('These stopped apps will be started');
   });
 
   it('checks for the correct payload and success toast', async () => {
@@ -211,5 +228,115 @@ describe('AppBulkUpdateComponent', () => {
         hasAppVersionChange: true,
       });
     });
+  });
+});
+
+describe('AppBulkUpdateComponent with stopped apps', () => {
+  let spectator: Spectator<AppBulkUpdateComponent>;
+  let loader: HarnessLoader;
+
+  const createComponent = createFactory([
+    fakeAppOne,
+    { ...fakeAppTwo, state: AppState.Stopped },
+    { ...fakeAppThree, state: AppState.Stopped },
+  ]);
+
+  beforeEach(() => {
+    spectator = createComponent();
+    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+  });
+
+  // The double scripts one job per method, and this flow runs `core.bulk` twice: to start, then to update.
+  function mockBulkResults(results: CoreBulkResponse[]): void {
+    jest.spyOn(spectator.inject(ApiService), 'job').mockReturnValue(of(fakeSuccessfulJob(results)));
+  }
+
+  it('tells the user which stopped apps will be started', () => {
+    expect(spectator.fixture.nativeElement).toHaveText(
+      'Apps must be running to be updated. These stopped apps will be started first and stay running afterwards: test-app-two, test-app-three',
+    );
+  });
+
+  it('starts the stopped apps and then updates every app', async () => {
+    mockBulkResults([{ error: null, result: null }, { error: null, result: null }]);
+
+    const updateButton = await loader.getHarness(TnButtonHarness.with({ label: 'Update' }));
+    await updateButton.click();
+    await spectator.fixture.whenStable();
+
+    const job = spectator.inject(ApiService).job;
+    expect(job).toHaveBeenNthCalledWith(1, 'core.bulk', ['app.start', [['test-app-two'], ['test-app-three']]]);
+    expect(job).toHaveBeenNthCalledWith(2, 'core.bulk', ['app.upgrade', [
+      ['test-app-one'],
+      ['test-app-two'],
+      ['test-app-three'],
+    ]]);
+    expect(spectator.inject(DialogRef).close).toHaveBeenCalledWith(true);
+  });
+
+  it('cannot be closed while stopped apps are starting', async () => {
+    jest.spyOn(spectator.inject(ApiService), 'job').mockReturnValue(NEVER);
+
+    const updateButton = await loader.getHarness(TnButtonHarness.with({ label: 'Update' }));
+    await updateButton.click();
+
+    const cancelButton = await loader.getHarness(TnButtonHarness.with({ label: 'Cancel' }));
+    expect(await cancelButton.isDisabled()).toBe(true);
+    expect(spectator.inject(DialogRef).disableClose).toBe(true);
+  });
+
+  it('still updates the started apps when the dialog goes away while they start', async () => {
+    const startJob$ = new Subject<Job<CoreBulkResponse[]>>();
+    jest.spyOn(spectator.inject(ApiService), 'job')
+      .mockReturnValueOnce(startJob$)
+      .mockReturnValue(of(fakeSuccessfulJob([])));
+
+    const updateButton = await loader.getHarness(TnButtonHarness.with({ label: 'Update' }));
+    await updateButton.click();
+    spectator.fixture.destroy();
+    startJob$.next(fakeSuccessfulJob([{ error: null, result: null }, { error: null, result: null }]));
+    startJob$.complete();
+
+    expect(spectator.inject(ApiService).job).toHaveBeenLastCalledWith('core.bulk', ['app.upgrade', [
+      ['test-app-one'],
+      ['test-app-two'],
+      ['test-app-three'],
+    ]]);
+  });
+
+  it('does not start apps again when the update is retried', async () => {
+    jest.spyOn(spectator.inject(ApiService), 'job')
+      .mockReturnValueOnce(of(fakeSuccessfulJob([{ error: null, result: null }, { error: null, result: null }])))
+      .mockReturnValueOnce(throwError(() => new Error('Update failed')))
+      .mockReturnValue(of(fakeSuccessfulJob([])));
+
+    const updateButton = await loader.getHarness(TnButtonHarness.with({ label: 'Update' }));
+    await updateButton.click();
+    expect(spectator.fixture.nativeElement).not.toHaveText('These stopped apps will be started');
+
+    await updateButton.click();
+
+    const job = spectator.inject(ApiService).job;
+    expect(job).toHaveBeenCalledTimes(3);
+    expect(job).toHaveBeenLastCalledWith('core.bulk', ['app.upgrade', expect.anything()]);
+  });
+
+  it('reports an app that fails to start and still updates the rest', async () => {
+    mockBulkResults([{ error: 'Container failed to start', result: null }, { error: null, result: null }]);
+
+    const updateButton = await loader.getHarness(TnButtonHarness.with({ label: 'Update' }));
+    await updateButton.click();
+    await spectator.fixture.whenStable();
+
+    expect(spectator.inject(ApiService).job).toHaveBeenLastCalledWith('core.bulk', ['app.upgrade', [
+      ['test-app-one'],
+      ['test-app-three'],
+    ]]);
+    expect(spectator.inject(SnackbarService).success).toHaveBeenCalled();
+    expect(spectator.inject(DialogRef).close).toHaveBeenCalledWith(true);
+    expect(spectator.inject(DialogService).error).toHaveBeenCalledWith([{
+      title: 'Could not start test-app-two, so it was not updated',
+      message: 'Container failed to start',
+    }]);
   });
 });
