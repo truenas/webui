@@ -6,7 +6,9 @@ import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectat
 import { TnButtonHarness, TnExpansionPanelHarness } from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
 import { ImgFallbackModule } from 'ngx-img-fallback';
-import { NEVER, of, throwError } from 'rxjs';
+import {
+  NEVER, of, Subject, throwError,
+} from 'rxjs';
 import { FakeFormatDateTimePipe } from 'app/core/testing/classes/fake-format-datetime.pipe';
 import { fakeSuccessfulJob } from 'app/core/testing/utils/fake-job.utils';
 import { mockApi, mockCall, mockJob } from 'app/core/testing/utils/mock-api.utils';
@@ -16,6 +18,7 @@ import { JobState } from 'app/enums/job-state.enum';
 import { App } from 'app/interfaces/app.interface';
 import { AppUpgradeSummary } from 'app/interfaces/application.interface';
 import { CoreBulkQuery, CoreBulkResponse } from 'app/interfaces/core-bulk.interface';
+import { Job } from 'app/interfaces/job.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { BulkListItemComponent } from 'app/modules/lists/bulk-list-item/bulk-list-item.component';
 import { FakeProgressBarComponent } from 'app/modules/loader/components/fake-progress-bar/fake-progress-bar.component';
@@ -250,7 +253,7 @@ describe('AppBulkUpdateComponent with stopped apps', () => {
 
   it('tells the user which stopped apps will be started', () => {
     expect(spectator.fixture.nativeElement).toHaveText(
-      'Apps must be running to be updated. These stopped apps will be started first: test-app-two, test-app-three',
+      'Apps must be running to be updated. These stopped apps will be started first and stay running afterwards: test-app-two, test-app-three',
     );
   });
 
@@ -280,6 +283,25 @@ describe('AppBulkUpdateComponent with stopped apps', () => {
     const cancelButton = await loader.getHarness(TnButtonHarness.with({ label: 'Cancel' }));
     expect(await cancelButton.isDisabled()).toBe(true);
     expect(spectator.inject(DialogRef).disableClose).toBe(true);
+  });
+
+  it('still updates the started apps when the dialog goes away while they start', async () => {
+    const startJob$ = new Subject<Job<CoreBulkResponse[]>>();
+    jest.spyOn(spectator.inject(ApiService), 'job')
+      .mockReturnValueOnce(startJob$)
+      .mockReturnValue(of(fakeSuccessfulJob([])));
+
+    const updateButton = await loader.getHarness(TnButtonHarness.with({ label: 'Update' }));
+    await updateButton.click();
+    spectator.fixture.destroy();
+    startJob$.next(fakeSuccessfulJob([{ error: null, result: null }, { error: null, result: null }]));
+    startJob$.complete();
+
+    expect(spectator.inject(ApiService).job).toHaveBeenLastCalledWith('core.bulk', ['app.upgrade', [
+      ['test-app-one'],
+      ['test-app-two'],
+      ['test-app-three'],
+    ]]);
   });
 
   it('does not start apps again when the update is retried', async () => {

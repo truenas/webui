@@ -8,7 +8,7 @@
 
   @if (stoppedAppNames().length) {
     <p class="stopped-apps-notice">
-      {{ 'Apps must be running to be updated. These stopped apps will be started first: {apps}' | translate: { apps: stoppedAppNames().join(', ') } }}
+      {{ 'Apps must be running to be updated. These stopped apps will be started first and stay running afterwards: {apps}' | translate: { apps: stoppedAppNames().join(', ') } }}
     </p>
   }
 

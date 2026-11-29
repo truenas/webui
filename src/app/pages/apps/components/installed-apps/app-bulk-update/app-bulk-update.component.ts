@@ -206,7 +206,7 @@ export class AppBulkUpdateComponent {
   }
 
   onSubmit(): void {
-    // Closing the dialog would drop the update of apps still being started.
+    // The dialog shows the start's progress, so it stays open until the update is submitted.
     this.wasCloseDisabled = this.dialogRef.disableClose;
     this.dialogRef.disableClose = true;
     this.isSubmitted.set(true);
@@ -233,7 +233,8 @@ export class AppBulkUpdateComponent {
         }),
         tap({ error: () => this.resetSubmission() }),
         this.errorHandler.withErrorHandler(),
-        takeUntilDestroyed(this.destroyRef),
+        // Not bound to the dialog's lifetime: once apps have been started, their update is sent
+        // even if the dialog goes away, say on navigation. The chain ends after the update is submitted.
       )
       .subscribe((startErrors) => {
         this.dialogRef.close(true);
