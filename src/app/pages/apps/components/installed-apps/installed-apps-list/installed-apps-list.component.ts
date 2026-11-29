@@ -47,7 +47,7 @@ import { FileSizePipe } from 'app/modules/pipes/file-size/file-size.pipe';
 import { NetworkSpeedPipe } from 'app/modules/pipes/network-speed/network-speed.pipe';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { toUniqueRowTag } from 'app/modules/tn-table/utils';
-import { ignoreTranslation } from 'app/modules/translate/translate.helper';
+import { ignoreTranslation, TranslatedString } from 'app/modules/translate/translate.helper';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { AppDeleteDialog } from 'app/pages/apps/components/app-delete-dialog/app-delete-dialog.component';
 import { AppDeleteDialogInputData, AppDeleteDialogOutputData } from 'app/pages/apps/components/app-delete-dialog/app-delete-dialog.interface';
@@ -533,13 +533,37 @@ export class InstalledAppsListComponent implements OnInit {
   }
 
   onBulkStart(): void {
-    this.stoppedCheckedApps.forEach((app) => this.start(app.name));
-    this.snackbar.success(this.translate.instant(helptextApps.bulkActions.finished));
-    this.clearSelection();
+    this.runBulkStartStop('app.start', this.stoppedCheckedApps, this.translate.instant('Starting Apps'));
   }
 
   onBulkStop(): void {
-    this.activeCheckedApps.forEach((app) => this.stop(app.name));
+    this.runBulkStartStop('app.stop', this.activeCheckedApps, this.translate.instant('Stopping Apps'));
+  }
+
+  /**
+   * One `core.bulk` job behind one job dialog, however many apps are selected: a dialog per app
+   * stacks a backdrop per app. Each app's own job still reaches its row through `listenForStatusUpdates()`.
+   */
+  private runBulkStartStop(method: 'app.start' | 'app.stop', apps: App[], title: TranslatedString): void {
+    if (apps.length) {
+      const names = apps.map((app) => app.name);
+      this.dialogService.jobDialog(
+        this.api.job('core.bulk', [method, names.map((name) => [name])]),
+        { title, description: ignoreTranslation(names.join(', ')), canMinimize: true },
+      )
+        .afterClosed()
+        .pipe(
+          this.errorHandler.withErrorHandler(),
+          takeUntilDestroyed(this.destroyRef),
+        )
+        .subscribe((job: Job<CoreBulkResponse[]> | undefined) => {
+          // Undefined when the dialog was minimized before the job finished.
+          const errorMessages = job ? this.getErrorMessages(job.result) : '';
+          if (errorMessages) {
+            this.dialogService.error({ title: helptextApps.bulkActions.title, message: errorMessages });
+          }
+        });
+    }
     this.snackbar.success(this.translate.instant(helptextApps.bulkActions.finished));
     this.clearSelection();
   }
