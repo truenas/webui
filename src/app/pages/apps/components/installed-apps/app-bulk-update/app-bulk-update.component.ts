@@ -1,7 +1,7 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { AsyncPipe, KeyValue, KeyValuePipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, inject, signal, TrackByFunction,
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject, signal, TrackByFunction,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
@@ -19,13 +19,15 @@ import {
 import { ImgFallbackModule } from 'ngx-img-fallback';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
 import {
-  filter, map, Observable, of, pairwise, startWith,
+  filter, last, map, Observable, of, pairwise, startWith, switchMap, take, tap,
 } from 'rxjs';
 import { appImagePlaceholder } from 'app/constants/catalog.constants';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
+import { AppState } from 'app/enums/app-state.enum';
 import { Role } from 'app/enums/role.enum';
 import { App, AppUpgradeParams } from 'app/interfaces/app.interface';
 import { AppUpgradeSummary } from 'app/interfaces/application.interface';
+import { CoreBulkResponse } from 'app/interfaces/core-bulk.interface';
 import { Option } from 'app/interfaces/option.interface';
 import { FormActionsComponent } from 'app/modules/forms/ix-forms/components/form-actions/form-actions.component';
 import { BulkListItemComponent } from 'app/modules/lists/bulk-list-item/bulk-list-item.component';
@@ -72,9 +74,12 @@ export class AppBulkUpdateComponent {
   private errorHandler = inject(ErrorHandlerService);
   private apps = inject<App[]>(DIALOG_DATA);
   private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
 
   readonly expandedItems = signal<string[]>([]);
   readonly loadingMap = signal<Map<string, boolean>>(new Map());
+  protected readonly isSubmitted = signal(false);
+  protected stoppedAppNames: string[] = [];
 
   form = this.formBuilder.group<Record<string, string>>({});
   bulkItems = new Map<string, BulkListItem<App>>();
@@ -199,27 +204,83 @@ export class AppBulkUpdateComponent {
   }
 
   onSubmit(): void {
-    const payload: AppUpgradeParams[] = Object.entries(this.form.value).map(([name, version]) => {
-      this.bulkItems.set(name, { ...this.bulkItems.get(name), state: BulkListItemState.Running });
-      const params: AppUpgradeParams = [name];
-      if (this.expandedItems().includes(name)) {
-        params.push({ app_version: version || undefined });
-      }
-      return params;
-    });
+    this.isSubmitted.set(true);
+    Object.keys(this.form.value).forEach((name) => this.setItemState(name, BulkListItemState.Running));
 
-    this.api
-      .job('core.bulk', ['app.upgrade', payload])
+    // Middleware only updates a running app, so stopped apps are started first.
+    // An app that fails to start is reported on its row and left out of the update.
+    this.startStoppedApps()
       .pipe(
+        switchMap((failedToStart) => {
+          const names = Object.keys(this.form.value).filter((name) => !failedToStart.has(name));
+          if (!names.length) {
+            return of(failedToStart);
+          }
+          return this.api.job('core.bulk', ['app.upgrade', this.getUpgradePayload(names)]).pipe(
+            take(1),
+            map(() => {
+              names.forEach((name) => this.setItemState(name, BulkListItemState.Success));
+              this.snackbar.success(
+                this.translate.instant('Updating Apps. Please check on the progress in Task Manager.'),
+              );
+              return failedToStart;
+            }),
+          );
+        }),
+        tap({ error: () => this.resetSubmission() }),
         this.errorHandler.withErrorHandler(),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(() => {
+      .subscribe((failedToStart) => {
+        if (failedToStart.size) {
+          this.cdr.markForCheck();
+          return;
+        }
         this.dialogRef.close(true);
-        this.snackbar.success(
-          this.translate.instant('Updating Apps. Please check on the progress in Task Manager.'),
-        );
       });
+  }
+
+  private startStoppedApps(): Observable<Set<string>> {
+    const names = this.stoppedAppNames;
+    if (!names.length) {
+      return of(new Set<string>());
+    }
+
+    return this.api.job('core.bulk', ['app.start', names.map((name) => [name])]).pipe(
+      last(),
+      map((job) => {
+        const failed = new Set<string>();
+        (job.result as CoreBulkResponse[]).forEach((response, index) => {
+          if (response.error) {
+            failed.add(names[index]);
+            this.setItemState(names[index], BulkListItemState.Error, response.error);
+          }
+        });
+        return failed;
+      }),
+    );
+  }
+
+  private getUpgradePayload(names: string[]): AppUpgradeParams[] {
+    return names.map((name) => {
+      const params: AppUpgradeParams = [name];
+      if (this.expandedItems().includes(name)) {
+        params.push({ app_version: this.form.value[name] || undefined });
+      }
+      return params;
+    });
+  }
+
+  private resetSubmission(): void {
+    Object.keys(this.form.value).forEach((name) => this.setItemState(name, BulkListItemState.Initial));
+    this.isSubmitted.set(false);
+  }
+
+  private setItemState(name: string, state: BulkListItemState, message?: string): void {
+    const item = this.bulkItems.get(name);
+    if (item) {
+      this.bulkItems.set(name, { ...item, state, message });
+    }
   }
 
   private setInitialValues(): void {
@@ -227,6 +288,7 @@ export class AppBulkUpdateComponent {
       this.bulkItems.set(app.name, { state: BulkListItemState.Initial, item: app });
       this.form.addControl(app.name, this.formBuilder.control<string>(app.latest_version));
     });
+    this.stoppedAppNames = this.apps.filter((app) => app.state === AppState.Stopped).map((app) => app.name);
   }
 
   private detectFormChanges(): void {

@@ -6,6 +6,12 @@
     </strong>
   </p>
 
+  @if (stoppedAppNames.length) {
+    <p class="stopped-apps-notice">
+      {{ 'Apps must be running to be updated. These stopped apps will be started first: {apps}' | translate: { apps: stoppedAppNames.join(', ') } }}
+    </p>
+  }
+
   <div class="bulk-list">
     @for (bulkItem of bulkItems | keyvalue: originalOrder; track trackByKey($index, bulkItem)) {
       <tn-expansion-panel
@@ -105,7 +111,7 @@
   <tn-button
     variant="outline"
     testId="cancel"
-    [label]="'Cancel' | translate"
+    [label]="(isSubmitted() ? 'Close' : 'Cancel') | translate"
     (onClick)="dialogRef.close()"
   ></tn-button>
   <tn-button
@@ -113,7 +119,7 @@
     color="primary"
     testId="update"
     [label]="'Update' | translate"
-    [disabled]="form.invalid || bulkItems.size === 0"
+    [disabled]="form.invalid || bulkItems.size === 0 || isSubmitted()"
     (onClick)="onSubmit()"
   ></tn-button>
 </ix-form-actions>
