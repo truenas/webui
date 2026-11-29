@@ -283,12 +283,10 @@ describe('AppBulkUpdateComponent with stopped apps', () => {
       ['test-app-three'],
     ]]);
     expect(spectator.inject(SnackbarService).success).toHaveBeenCalled();
-    expect(spectator.inject(DialogRef).close).not.toHaveBeenCalled();
-
-    const panels = await loader.getAllHarnesses(TnExpansionPanelHarness);
-    await panels[1].expand();
-    expect(spectator.fixture.nativeElement).toHaveText('Container failed to start');
-    expect(await updateButton.isDisabled()).toBe(true);
-    expect(await loader.getHarness(TnButtonHarness.with({ label: 'Close' }))).toBeTruthy();
+    expect(spectator.inject(DialogRef).close).toHaveBeenCalledWith(true);
+    expect(spectator.inject(DialogService).error).toHaveBeenCalledWith([{
+      title: 'Could not start test-app-two, so it was not updated',
+      message: 'Container failed to start',
+    }]);
   });
 });

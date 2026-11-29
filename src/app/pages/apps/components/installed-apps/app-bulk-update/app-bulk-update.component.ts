@@ -1,7 +1,7 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { AsyncPipe, KeyValue, KeyValuePipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject, signal, TrackByFunction,
+  ChangeDetectionStrategy, Component, DestroyRef, inject, signal, TrackByFunction,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
@@ -29,6 +29,7 @@ import { App, AppUpgradeParams } from 'app/interfaces/app.interface';
 import { AppUpgradeSummary } from 'app/interfaces/application.interface';
 import { CoreBulkResponse } from 'app/interfaces/core-bulk.interface';
 import { Option } from 'app/interfaces/option.interface';
+import { DialogService } from 'app/modules/dialog/dialog.service';
 import { FormActionsComponent } from 'app/modules/forms/ix-forms/components/form-actions/form-actions.component';
 import { BulkListItemComponent } from 'app/modules/lists/bulk-list-item/bulk-list-item.component';
 import { BulkListItem, BulkListItemState } from 'app/modules/lists/bulk-list-item/bulk-list-item.interface';
@@ -74,7 +75,7 @@ export class AppBulkUpdateComponent {
   private errorHandler = inject(ErrorHandlerService);
   private apps = inject<App[]>(DIALOG_DATA);
   private destroyRef = inject(DestroyRef);
-  private cdr = inject(ChangeDetectorRef);
+  private dialogService = inject(DialogService);
 
   readonly expandedItems = signal<string[]>([]);
   readonly loadingMap = signal<Map<string, boolean>>(new Map());
@@ -208,57 +209,62 @@ export class AppBulkUpdateComponent {
     Object.keys(this.form.value).forEach((name) => this.setItemState(name, BulkListItemState.Running));
 
     // Middleware only updates a running app, so stopped apps are started first.
-    // An app that fails to start is reported on its row and left out of the update.
+    // An app that fails to start is left out of the update and reported once the rest are submitted.
     this.startStoppedApps()
       .pipe(
-        switchMap((failedToStart) => {
-          const names = Object.keys(this.form.value).filter((name) => !failedToStart.has(name));
+        switchMap((startErrors) => {
+          const names = Object.keys(this.form.value).filter((name) => !startErrors.has(name));
           if (!names.length) {
-            return of(failedToStart);
+            return of(startErrors);
           }
           return this.api.job('core.bulk', ['app.upgrade', this.getUpgradePayload(names)]).pipe(
             take(1),
-            map(() => {
-              names.forEach((name) => this.setItemState(name, BulkListItemState.Success));
+            tap(() => {
               this.snackbar.success(
                 this.translate.instant('Updating Apps. Please check on the progress in Task Manager.'),
               );
-              return failedToStart;
             }),
+            map(() => startErrors),
           );
         }),
         tap({ error: () => this.resetSubmission() }),
         this.errorHandler.withErrorHandler(),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((failedToStart) => {
-        if (failedToStart.size) {
-          this.cdr.markForCheck();
-          return;
-        }
+      .subscribe((startErrors) => {
         this.dialogRef.close(true);
+        if (startErrors.size) {
+          this.reportStartErrors(startErrors);
+        }
       });
   }
 
-  private startStoppedApps(): Observable<Set<string>> {
+  /** Starts the stopped apps and resolves to the error of each app that did not start, by name. */
+  private startStoppedApps(): Observable<Map<string, string>> {
     const names = this.stoppedAppNames;
     if (!names.length) {
-      return of(new Set<string>());
+      return of(new Map<string, string>());
     }
 
     return this.api.job('core.bulk', ['app.start', names.map((name) => [name])]).pipe(
       last(),
       map((job) => {
-        const failed = new Set<string>();
+        const errors = new Map<string, string>();
         (job.result as CoreBulkResponse[]).forEach((response, index) => {
           if (response.error) {
-            failed.add(names[index]);
-            this.setItemState(names[index], BulkListItemState.Error, response.error);
+            errors.set(names[index], response.error);
           }
         });
-        return failed;
+        return errors;
       }),
     );
+  }
+
+  private reportStartErrors(startErrors: Map<string, string>): void {
+    this.dialogService.error([...startErrors].map(([name, error]) => ({
+      title: this.translate.instant('Could not start {app}, so it was not updated', { app: name }),
+      message: error,
+    })));
   }
 
   private getUpgradePayload(names: string[]): AppUpgradeParams[] {
@@ -276,10 +282,10 @@ export class AppBulkUpdateComponent {
     this.isSubmitted.set(false);
   }
 
-  private setItemState(name: string, state: BulkListItemState, message?: string): void {
+  private setItemState(name: string, state: BulkListItemState): void {
     const item = this.bulkItems.get(name);
     if (item) {
-      this.bulkItems.set(name, { ...item, state, message });
+      this.bulkItems.set(name, { ...item, state });
     }
   }
 
