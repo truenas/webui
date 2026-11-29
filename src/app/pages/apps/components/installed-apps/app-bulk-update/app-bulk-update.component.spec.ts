@@ -6,7 +6,7 @@ import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectat
 import { TnButtonHarness, TnExpansionPanelHarness } from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
 import { ImgFallbackModule } from 'ngx-img-fallback';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { FakeFormatDateTimePipe } from 'app/core/testing/classes/fake-format-datetime.pipe';
 import { fakeSuccessfulJob } from 'app/core/testing/utils/fake-job.utils';
 import { mockApi, mockCall, mockJob } from 'app/core/testing/utils/mock-api.utils';
@@ -269,6 +269,17 @@ describe('AppBulkUpdateComponent with stopped apps', () => {
       ['test-app-three'],
     ]]);
     expect(spectator.inject(DialogRef).close).toHaveBeenCalledWith(true);
+  });
+
+  it('cannot be closed while stopped apps are starting', async () => {
+    jest.spyOn(spectator.inject(ApiService), 'job').mockReturnValue(NEVER);
+
+    const updateButton = await loader.getHarness(TnButtonHarness.with({ label: 'Update' }));
+    await updateButton.click();
+
+    const cancelButton = await loader.getHarness(TnButtonHarness.with({ label: 'Cancel' }));
+    expect(await cancelButton.isDisabled()).toBe(true);
+    expect(spectator.inject(DialogRef).disableClose).toBe(true);
   });
 
   it('reports an app that fails to start and still updates the rest', async () => {

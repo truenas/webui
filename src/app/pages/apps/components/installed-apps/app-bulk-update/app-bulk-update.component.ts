@@ -81,6 +81,7 @@ export class AppBulkUpdateComponent {
   readonly loadingMap = signal<Map<string, boolean>>(new Map());
   protected readonly isSubmitted = signal(false);
   protected stoppedAppNames: string[] = [];
+  private wasCloseDisabled: boolean | undefined;
 
   form = this.formBuilder.group<Record<string, string>>({});
   bulkItems = new Map<string, BulkListItem<App>>();
@@ -205,6 +206,9 @@ export class AppBulkUpdateComponent {
   }
 
   onSubmit(): void {
+    // Closing the dialog would drop the update of apps still being started.
+    this.wasCloseDisabled = this.dialogRef.disableClose;
+    this.dialogRef.disableClose = true;
     this.isSubmitted.set(true);
     Object.keys(this.form.value).forEach((name) => this.setItemState(name, BulkListItemState.Running));
 
@@ -280,6 +284,7 @@ export class AppBulkUpdateComponent {
   private resetSubmission(): void {
     Object.keys(this.form.value).forEach((name) => this.setItemState(name, BulkListItemState.Initial));
     this.isSubmitted.set(false);
+    this.dialogRef.disableClose = this.wasCloseDisabled;
   }
 
   private setItemState(name: string, state: BulkListItemState): void {

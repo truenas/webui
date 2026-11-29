@@ -1,4 +1,4 @@
-<tn-dialog-shell testId="app-bulk-update" [title]="'Update' | translate">
+<tn-dialog-shell testId="app-bulk-update" [title]="'Update' | translate" [showCloseButton]="!isSubmitted()">
 <form class="ix-form-container" [formGroup]="form" (submit)="onSubmit()">
   <p>
     <strong>
@@ -112,6 +112,7 @@
     variant="outline"
     testId="cancel"
     [label]="'Cancel' | translate"
+    [disabled]="isSubmitted()"
     (onClick)="dialogRef.close()"
   ></tn-button>
   <tn-button
