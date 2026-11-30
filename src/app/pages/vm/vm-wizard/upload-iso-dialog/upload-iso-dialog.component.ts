@@ -7,7 +7,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnDialogShellComponent, TnFileInputComponent, TnFormFieldComponent,
-  TnFormSectionComponent, TnFilePickerComponent,
+  TnFormSectionComponent, TnFilePickerComponent, TnTestIdDirective,
 } from '@truenas/ui-components';
 import {
   defer, EMPTY, filter, finalize, map, Observable, of, take, takeUntil, tap,
@@ -55,6 +55,7 @@ import { UploadService } from 'app/services/upload.service';
     TnButtonComponent,
     RequiresRolesDirective,
     TranslateModule,
+    TnTestIdDirective,
   ],
 })
 export class UploadIsoDialogComponent {

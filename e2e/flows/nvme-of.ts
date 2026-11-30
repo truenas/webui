@@ -135,6 +135,47 @@ export async function addNamespaceOnDetails(page: Page, zvol: string): Promise<v
   await expect(save).toBeHidden({ timeout: saveTimeoutMs });
 }
 
+/**
+ * On the details page: adds a namespace backed by a new file, `<directory>/<filename>` of `size` (as typed into the
+ * size input, e.g. `16 MiB`), which middleware creates.
+ */
+export async function addNewFileNamespaceOnDetails(
+  page: Page,
+  file: { directory: string; filename: string; size: string },
+): Promise<void> {
+  const form = nvmeOfLocators.namespaceForm;
+  await page.locator(nvmeOfLocators.details.addNamespace).click();
+
+  const newFile = page.locator(form.deviceType('New File'));
+  await expect(newFile).toBeVisible({ timeout: formSettleTimeoutMs });
+  await newFile.click();
+  await expect(page.locator(form.filename)).toBeVisible();
+
+  const directory = page.locator(form.devicePath);
+  await directory.fill(file.directory);
+  await directory.blur();
+  await page.locator(form.filename).fill(file.filename);
+  await page.locator(form.filesize).fill(file.size);
+  await page.locator(form.filesize).blur();
+
+  const save = page.locator(form.save);
+  await expect(save).toBeEnabled({ timeout: formSettleTimeoutMs });
+  await save.click();
+  await expect(save).toBeHidden({ timeout: saveTimeoutMs });
+}
+
+/** On the details page: deletes a file namespace, ticking "Also delete the underlying file". */
+export async function deleteFileNamespaceWithFileOnDetails(page: Page, devicePath: string): Promise<void> {
+  const { details } = nvmeOfLocators;
+  await page.locator(details.deleteNamespace(devicePath)).click();
+  const removeFile = page.locator(details.removeNamespaceFile);
+  await removeFile.click();
+  await expect(removeFile).toBeChecked();
+  await page.locator(details.confirmDeleteNamespace).click();
+
+  await expect(page.locator(details.deleteNamespace(devicePath))).toBeHidden({ timeout: saveTimeoutMs });
+}
+
 /** On the details page: deletes a namespace, by the path middleware stores for it. */
 export async function deleteNamespaceOnDetails(page: Page, devicePath: string): Promise<void> {
   const { details } = nvmeOfLocators;

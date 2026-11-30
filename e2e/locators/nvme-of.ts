@@ -96,6 +96,16 @@ export const nvmeOfLocators = {
      * `/dev/zvol/…` path, which the form rewrites to middleware's `zvol/…`.
      */
     devicePath: '[data-test="input-device-path"]',
+    /**
+     * The Type toggles, `[testId]="['device-type', option.label]"` on each `tn-button-toggle`. New File swaps
+     * {@link devicePath} for a Parent Directory picker (same control, same id) and adds Filename and File Size.
+     */
+    deviceType: (label: 'Zvol' | 'Existing File' | 'New File'): string => (
+      `[data-test="button-toggle-device-type-${kebabTestSegment(label)}"]`
+    ),
+    filename: '[data-test="input-filename"]',
+    /** A size input, defaulting to MiB. Leaving it is part of the entry. */
+    filesize: '[data-test="input-filesize"]',
 
     /**
      * The side panel's footer Save. The same id as the Add Subsystem form's own Save,
@@ -211,6 +221,8 @@ export const nvmeOfLocators = {
     ),
     /** The delete-namespace dialog's Delete. A zvol namespace offers no "delete the file" box. */
     confirmDeleteNamespace: '[data-test="button-delete"]',
+    /** "Also delete the underlying file", offered only for a file namespace. Unticked by default. */
+    removeNamespaceFile: '[data-test="checkbox-remove-file"]',
 
     /** Unlinks a port from this subsystem. No confirmation; the port itself stays. */
     removePort: (port: { address: string; port: number }): string => (
