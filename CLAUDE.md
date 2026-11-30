@@ -56,6 +56,7 @@ Page/feature state lives in `@Injectable()` stores built on `@ngrx/signals`, not
 ## Code Style Guidelines
 - **Angular Component Naming**: Use kebab-case with prefix `ix-` (e.g., `ix-my-component`)
 - **Own components**: Use `tn-icon` for icons. Build forms from `<tn-form-field>` wrapping a `tn-*` control (`tn-input`, `tn-select`, `tn-checkbox`, …); the legacy `ix-*` form controls have been deleted.
+- **New forms**: Write them with signal forms (`form()` from `@angular/forms/signals`), see `docs/devs/signal-forms.md`. `webui/no-new-reactive-forms` rejects new `FormBuilder`/`FormGroup`/`FormArray`; existing reactive forms are listed in `eslint-suppressions.json`.
 - **Templates**: Use Angular embedded control syntax (e.g. @if, @for) instead of ngIf, ngFor.
 - **File Naming**: Kebab-case with specific suffixes (.component.ts, .service.ts, etc.)
 - **Scope**: Use `private` on methods and fields only used in the component. Use `protected` for methods and fields used in component and template.
