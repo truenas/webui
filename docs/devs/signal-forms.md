@@ -4,8 +4,25 @@ Angular's signal forms (`form()` from `@angular/forms/signals`) can be used for 
 Forms. This page is the pattern. The background, the measurements and the decision to adopt them in stages are in
 [signal-forms-spike.md](signal-forms-spike.md) (NAS-145110, epic NAS-145108).
 
-> **Pilot only, for now.** Until the pilot (NAS-145171, extended by NAS-145401) ends in a decision to continue, write new forms and change
-> existing ones with Reactive Forms as before. Use this page for the pilot forms.
+## When to use them
+
+The pilot (NAS-145171 on `rsync-task-form`, NAS-145401 on `interface-form`) ended in a decision to continue:
+
+- **New forms** use signal forms. `webui/no-new-reactive-forms` (`eslint-rules/`) fails on an import of `FormBuilder`,
+  `FormGroup`, `FormArray`, `FormRecord` or their `NonNullable`/`Untyped` variants from `@angular/forms` in
+  `src/app` (specs excluded). A standalone `FormControl` and the `ControlValueAccessor` plumbing stay allowed.
+- **Existing forms** keep Reactive Forms until they are migrated: conditional forms by feature area (NAS-145114),
+  list forms (NAS-145115) and wizards (NAS-145116); a simple form or dialog only when it is being changed anyway
+  (NAS-145113). Their imports are recorded in `eslint-suppressions.json`, ESLint's bulk suppressions, so they pass.
+
+The suppressions are counted per file, so keep them in step with the code:
+
+- **A form you converted** leaves a stale entry, and lint fails with "There are suppressions left that do not occur
+  anymore". Run `npx eslint <file> --prune-suppressions`.
+- **A reactive form you moved or renamed** loses its entry. Run
+  `npx eslint <new path> --suppress-rule webui/no-new-reactive-forms`.
+- **Do not grow the list for new code.** If a new file really needs Reactive Forms (a shared helper that existing forms
+  call), use an `eslint-disable-next-line` with the reason.
 
 ## A side-panel form
 
@@ -126,8 +143,8 @@ tracked by index and stays behind when a row above is removed.
 ## Not covered yet
 
 - **`ix-form-renderer` and `ix-dynamic-form`** stay on Reactive Forms. Renderer forms already get conditional fields
-  from `visibleWhen`/`enabledWhen`, so moving their internals gains nothing until the pilot decides; `ix-dynamic-form`
-  is NAS-145172.
+  from `visibleWhen`/`enabledWhen`, so moving their internals gains nothing yet; `ix-dynamic-form` is
+  NAS-145172.
 - **`ix-editable`** and `ValidationErrorCommunicationService` are Reactive only.
 - **Composite controls** (the webui `ControlValueAccessor`s): see the table below before binding one with
   `[formField]`.
