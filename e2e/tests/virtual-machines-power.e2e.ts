@@ -1,8 +1,9 @@
 /**
- * Stories: an admin starts, stops, restarts, resets and powers off a VM from its row; the VM has no devices or OS
- * and sits at firmware, the most a nested guest on CI can do. States come from `vm.query`; a restart is told from a
- * no-op by a changed `pid`, and a reset, invisible to `vm.query`, by the page's `vm.reset` call and its answer. The
- * list closes an open row on any state change, so every click goes through `clickVmRowAction`, which reopens it.
+ * Stories: an admin starts, stops, restarts, resets, suspends, resumes and powers off a VM from its row; the VM has
+ * no devices or OS and sits at firmware, the most a nested guest on CI can do. States come from `vm.query`; a restart
+ * is told from a no-op by a changed `pid`, a resume from a restart by an unchanged one, and a reset, invisible to
+ * `vm.query`, by the page's `vm.reset` call and its answer. The list closes an open row on any state change, so every
+ * click goes through `clickVmRowAction`, which reopens it.
  */
 import {
   ensureVmAbsent, ensureVmPresent, findVm, requireVirtualization, startVm,
@@ -107,4 +108,41 @@ test('an admin resets a running VM, then powers it off', async ({ page, api }) =
   await powerOffVmFromRow(page, vm, id);
 
   await expect.poll(() => stateOf(api), { timeout: stateTimeoutMs }).toBe('STOPPED');
+});
+
+test('an admin suspends a running VM, then resumes it', async ({ page, api }) => {
+  const id = await ensureVmPresent(api, vm, shutdownTimeout);
+  await startOverApi(api, id);
+  const before = await findVm(api, vm);
+  // Resume continues the same process; a changed pid would mean the VM was restarted instead.
+  expect(before?.pid).toEqual(expect.any(Number));
+  const { row, rowAction } = virtualMachinesLocators;
+
+  await expandVmRow(page, vm, id);
+  await clickVmRowAction(page, vm, rowAction.suspend(id));
+
+  await expect.poll(() => stateOf(api), { timeout: stateTimeoutMs }).toBe('SUSPENDED');
+  // The switch reads off for a suspended VM, so the label beside it is what tells it from a stopped one.
+  await expect(page.locator(row.suspended(vm))).toBeVisible();
+  await expect(page.locator(row.running(vm))).not.toBeChecked();
+
+  // A suspended VM's panel explains itself in a banner and offers Resume in place of Start. The state change closed
+  // the row, so it is reopened first.
+  await expect(async () => {
+    if (!(await page.locator(rowAction.edit(id)).isVisible())) {
+      await page.locator(row.name(vm)).click();
+    }
+    await expect(page.locator(rowAction.suspendedBanner(id))).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(page.locator(rowAction.start(id))).toBeHidden();
+  await clickVmRowAction(page, vm, rowAction.resume(id));
+
+  await expect
+    .poll(async () => {
+      const after = await findVm(api, vm);
+      return { state: after?.state, pid: after?.pid };
+    }, { timeout: stateTimeoutMs })
+    .toEqual({ state: 'RUNNING', pid: before?.pid });
+  await expect(page.locator(row.suspended(vm))).toBeHidden();
+  await expect(page.locator(row.running(vm))).toBeChecked();
 });

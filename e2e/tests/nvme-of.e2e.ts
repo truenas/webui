@@ -1,9 +1,9 @@
 /**
  * Stories: an admin creates an NVMe-oF subsystem from the Shares dashboard, changes its attachments on the details
- * page, adds an authenticating host, creates a port via Create New, deletes a subsystem, and sets the base NQN.
- * Associations are read back through the API, with details-page tests beside an untouched second subsystem. Create
- * New skips unless `nvmet.port.transport_address_choices` returns a static address (CI is DHCP). The service is
- * never started. RDMA and ANA are only checked as unreachable; SPDK follows the `NVMEOF_SPDK` entitlement.
+ * page, adds and deletes a new-file namespace, adds an authenticating host, creates a port via Create New, deletes a
+ * subsystem, and sets the base NQN. Associations are read back through the API, with details-page tests beside an
+ * untouched second subsystem. Create New skips unless `nvmet.port.transport_address_choices` returns a static address
+ * (CI is DHCP). The service is never started. RDMA and ANA are only checked unreachable; SPDK follows `NVMEOF_SPDK`.
  */
 import { entitlementFeature, isNotDenied } from '../fixtures/entitlements';
 import {
@@ -13,10 +13,14 @@ import {
   readNvmeOfTcpAddressChoices, requireNvmeOfSubsystem, requireRoomOnNvmeOfCard, restoreNvmeOfBaseNqn,
   setNvmeOfAllowAnyHost, type TcpPort, zvolDevicePath,
 } from '../fixtures/nvme-of';
-import { ensureDatasetAbsent, ensureZvolPresent, findDataset } from '../fixtures/storage';
 import {
-  addHostOnDetails, addNamespaceOnDetails, addPortOnDetails, createAuthenticatedHostOnDetails,
-  createNvmeOfSubsystem, deleteNamespaceOnDetails, deleteNvmeOfSubsystemFromCard, openNewPortFormOnDetails,
+  datasetMountPath, ensureDatasetAbsent, ensureDatasetPresent, ensureZvolPresent, findDataset,
+} from '../fixtures/storage';
+import { findFile } from '../fixtures/virtual-machines';
+import {
+  addHostOnDetails, addNamespaceOnDetails, addNewFileNamespaceOnDetails, addPortOnDetails,
+  createAuthenticatedHostOnDetails, createNvmeOfSubsystem, deleteFileNamespaceWithFileOnDetails,
+  deleteNamespaceOnDetails, deleteNvmeOfSubsystemFromCard, openNewPortFormOnDetails,
   openNvmeOfGlobalConfiguration, openNvmeOfSubsystemDetails, removeHostOnDetails, removePortOnDetails,
   saveNewTcpPortOnDetails, saveNvmeOfBaseNqn,
 } from '../flows/nvme-of';
@@ -38,6 +42,9 @@ const subsystemNames = [createdName, targetName, bystanderName];
 
 /** One zvol per namespace, since a zvol backs at most one. Named after what uses it. */
 const zvolNames = ['e2e-nvme-ns-created', 'e2e-nvme-ns-target', 'e2e-nvme-ns-added', 'e2e-nvme-ns-bystander'];
+
+/** The dataset a file namespace's file goes in, below the shared pool. */
+const filesLeaf = 'e2e-nvme-files';
 
 /**
  * Ports on a service id nothing else uses, so a port another feature or a person
@@ -102,6 +109,7 @@ async function removeEverything(api: E2eApiClient, pool: string): Promise<void> 
     ...zvolNames.map((name): [string, () => Promise<void>] => [
       `remove the zvol ${pool}/${name}`, () => ensureDatasetAbsent(api, `${pool}/${name}`),
     ]),
+    [`remove the dataset ${pool}/${filesLeaf}`, () => ensureDatasetAbsent(api, `${pool}/${filesLeaf}`)],
     ['restore the NVMe-oF base NQN', () => restoreNvmeOfBaseNqn(api, originalBaseNqn)],
     ['stop the NVMe-oF service', () => ensureNvmeOfServiceStopped(api)],
   ]);
@@ -125,7 +133,7 @@ test.beforeEach(async ({ api, pool }) => {
 
 test.afterEach(async ({ api, pool }) => {
   if (leavingTestData(
-    `the NVMe-oF subsystems ${subsystemNames.join(', ')}, their hosts, ports and zvols on ${pool}, and the base NQN`,
+    `the NVMe-oF subsystems ${subsystemNames.join(', ')}, their hosts, ports, zvols and files on ${pool}, and the base NQN`,
   )) {
     return;
   }
@@ -238,6 +246,34 @@ test('removing a namespace, port and host on the details page changes that one o
     hosts: bystanderBefore.hosts,
     namespaces: bystanderBefore.namespaces,
   });
+});
+
+test('an admin adds a namespace on a new file, then deletes it along with the file', async ({ page, api, pool }) => {
+  const files = `${pool}/${filesLeaf}`;
+  await ensureDatasetPresent(api, files);
+  const target = await ensureNvmeOfSubsystemPresent(api, targetName);
+  const devicePath = `${datasetMountPath(files)}/e2e-nvme-ns.img`;
+  const fileBytes = 16 * 1024 * 1024;
+
+  await openNvmeOfSubsystemDetails(page, targetName);
+  await addNewFileNamespaceOnDetails(page, {
+    directory: datasetMountPath(files),
+    filename: 'e2e-nvme-ns.img',
+    size: '16 MiB',
+  });
+
+  // The form sends the directory and filename joined, and middleware makes the file at the size typed.
+  await expect.poll(() => findNvmeOfNamespaces(api, devicePath)).toEqual([
+    expect.objectContaining({
+      device_type: 'FILE', filesize: fileBytes, subsys: expect.objectContaining({ id: target.id }),
+    }),
+  ]);
+  expect(await findFile(api, devicePath)).toEqual({ type: 'FILE', size: fileBytes });
+
+  await deleteFileNamespaceWithFileOnDetails(page, devicePath);
+
+  await expect.poll(() => findNvmeOfNamespaces(api, devicePath)).toEqual([]);
+  await expect.poll(() => findFile(api, devicePath)).toBeUndefined();
 });
 
 test('a host created with Require Host Authentication is saved with its key', async ({ page, api }) => {
