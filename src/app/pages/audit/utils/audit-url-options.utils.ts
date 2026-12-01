@@ -7,6 +7,8 @@ import { TableSort } from 'app/modules/tn-table/interfaces/table-sort.interface'
 import { AuditUrlOptions } from 'app/services/url-options.service';
 
 const sortableAuditColumns: (keyof AuditEntry)[] = ['service', 'username', 'message_timestamp', 'event'];
+// The search properties `AuditSearchComponent` declares with `dateProperty()`.
+const dateAuditColumns: (keyof AuditEntry)[] = ['message_timestamp'];
 
 export interface CheckedAuditUrlOptions {
   pageSize: number | null;
@@ -19,8 +21,9 @@ export interface CheckedAuditUrlOptions {
 /**
  * The audit options a link carries, each kept only when it has the shape the page expects and
  * `null` otherwise. A link may be cut off or edited by hand, so a field that fails is dropped and
- * the page uses its default for it. Advanced search filters are checked for shape only, since the
- * search input cannot display a malformed one; middleware rejects bad values and the table shows that error.
+ * the page uses its default for it. Advanced search filters are checked for what the search input
+ * needs to display them: their shape, literal values, and Unix seconds on a date column. Middleware
+ * rejects any other bad value and the table shows that error.
  */
 export function checkAuditUrlOptions(options: AuditUrlOptions<AuditEntry>): CheckedAuditUrlOptions {
   return {
@@ -67,7 +70,8 @@ function readSearchQuery(value: unknown): SearchQuery<AuditEntry> | null {
 /**
  * Follows the shapes `QueryParserService.formatFiltersToQuery()` walks, which throws on anything else:
  * a list whose every element is a condition `[property, comparator, value]`, an `['OR' | 'AND', list]`
- * group, or a nested list.
+ * group, or a nested list. A condition's value is a literal or a list of them, and on a date column
+ * Unix seconds, since the search input formats those as dates.
  */
 function isFilterList(value: unknown): boolean {
   return Array.isArray(value) && value.every(isFilterElement);
@@ -81,7 +85,20 @@ function isFilterElement(element: unknown): boolean {
     return isFilterList(element[1]);
   }
   if (element.length === 3 && typeof element[1] === 'string') {
-    return typeof element[0] === 'string';
+    return typeof element[0] === 'string' && isConditionValue(element[0], element[2]);
   }
   return isFilterList(element);
+}
+
+function isConditionValue(property: string, value: unknown): boolean {
+  const isValue = dateAuditColumns.includes(property as keyof AuditEntry) ? isUnixSeconds : isLiteral;
+  return Array.isArray(value) ? value.every(isValue) : isValue(value);
+}
+
+function isLiteral(value: unknown): boolean {
+  return value === null || ['string', 'number', 'boolean'].includes(typeof value);
+}
+
+function isUnixSeconds(value: unknown): boolean {
+  return typeof value === 'number' && !Number.isNaN(new Date(value * 1000).getTime());
 }

@@ -16,6 +16,9 @@ describe('checkAuditUrlOptions', () => {
         ['OR', [[['event', '=', 'AUTHENTICATION']], [['service', 'in', ['SMB', 'SUDO']]]]],
         ['AND', [['username', '~', 'a'], ['event', '!=', 'LOGOUT']]],
         [['username', '^', 'r']],
+        ['message_timestamp', '>', 1733011200],
+        ['message_timestamp', 'in', [1733011200, 1733097600]],
+        ['username', '=', null],
       ];
 
       expect(checkFilters(filters)).toEqual({ isBasicQuery: false, filters });
@@ -34,6 +37,11 @@ describe('checkAuditUrlOptions', () => {
       ['an OR group without a list', [['OR', 'x']]],
       ['an OR group with a malformed member', [['OR', [[['username', '=', 'a']], [2]]]]],
       ['a malformed element after a good one', [['username', '=', 'bob'], null]],
+      ['a non-numeric date value', [['message_timestamp', '>', 'x']]],
+      ['a date value out of range', [['message_timestamp', '>', 1e20]]],
+      ['a non-numeric date in a list', [['message_timestamp', 'in', [1733011200, 'x']]]],
+      ['an object value', [['username', '=', { toString: 1 }]]],
+      ['an object in a value list', [['username', 'in', ['bob', {}]]]],
     ])('drops the search query with %s', (_, filters) => {
       expect(checkFilters(filters)).toBeNull();
     });
