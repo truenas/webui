@@ -1,6 +1,21 @@
 $singlecolumn-max-width: ($card-width-slim + $gap * 2);
 $dualcolumn-slim-max-width: ($card-width-slim * 2 + $gap * 2);
 $scrollbar-offset: 20px;
+$card-grid-gap: 8px;
+
+// Cards one per row, two per row once the `card-grid` container (the page's :host, given
+// `container: card-grid / inline-size`) fits two cards of $min-card-width. Keyed to the
+// space the cards get rather than the viewport, so the sidebar is counted.
+// `minmax(0, 1fr)` subtracts the gap and keeps a wide table from widening its track.
+@mixin two-column-card-grid($min-card-width) {
+  display: grid;
+  gap: $card-grid-gap;
+  grid-template-columns: minmax(0, 1fr);
+
+  @container card-grid (min-width: #{2 * $min-card-width + $card-grid-gap}) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 
 @mixin tree-node-with-details-container() {
   .container {
