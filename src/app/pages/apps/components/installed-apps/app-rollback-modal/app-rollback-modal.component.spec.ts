@@ -9,6 +9,7 @@ import { mockApi, mockCall, mockJob } from 'app/core/testing/utils/mock-api.util
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ApiErrorName } from 'app/enums/api.enum';
 import { JobState } from 'app/enums/job-state.enum';
+import { JobExceptionType } from 'app/enums/response-error-type.enum';
 import { ApiErrorDetails } from 'app/interfaces/api-error.interface';
 import { App } from 'app/interfaces/app.interface';
 import { Job } from 'app/interfaces/job.interface';
@@ -80,7 +81,10 @@ describe('AppRollbackModalComponent', () => {
 
   it('shows the reason and stays open when the app library rejects the values', async () => {
     const dialog = spectator.inject(DialogService);
-    const error = new FailedJobError({ method: 'app.rollback' } as Job);
+    const error = new FailedJobError({
+      method: 'app.rollback',
+      exc_info: { type: JobExceptionType.CallError },
+    } as Job);
     error.apiErrorDetails = {
       errname: ApiErrorName.Validation,
       reason: '[EINVAL] Invalid port [0]. Valid ports are between 1 and 65535',
@@ -96,5 +100,21 @@ describe('AppRollbackModalComponent', () => {
     );
     expect(spectator.inject(ErrorHandlerService).showErrorModal).not.toHaveBeenCalled();
     expect(spectator.inject(DialogRef).close).not.toHaveBeenCalled();
+  });
+
+  it('shows the error modal for an unexpected exception, which is reported as EINVAL as well', async () => {
+    const dialog = spectator.inject(DialogService);
+    const error = new FailedJobError({
+      method: 'app.rollback',
+      exc_info: { type: 'KeyError' as JobExceptionType },
+    } as Job);
+    error.apiErrorDetails = { errname: ApiErrorName.Validation, reason: '\'release_name\'' } as ApiErrorDetails;
+    (dialog.jobDialog as jest.Mock).mockReturnValueOnce({ afterClosed: () => throwError(() => error) });
+
+    const rollbackButton = await loader.getHarness(TnButtonHarness.with({ label: 'Roll Back' }));
+    await rollbackButton.click();
+
+    expect(dialog.warn).not.toHaveBeenCalled();
+    expect(spectator.inject(ErrorHandlerService).showErrorModal).toHaveBeenCalledWith(error);
   });
 });

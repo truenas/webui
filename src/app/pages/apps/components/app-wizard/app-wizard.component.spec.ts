@@ -400,7 +400,10 @@ describe('AppWizardComponent', () => {
 
     it('shows the reason and stays on the form when the app library rejects the values', async () => {
       const dialog: DialogService = spectator.inject(DialogService);
-      const error = new FailedJobError({ method: 'app.update' } as Job);
+      const error = new FailedJobError({
+        method: 'app.update',
+        exc_info: { type: JobExceptionType.CallError },
+      } as Job);
       error.apiErrorDetails = {
         errname: ApiErrorName.Validation,
         reason: '[EINVAL] Invalid port [0]. Valid ports are between 1 and 65535',
@@ -426,6 +429,22 @@ describe('AppWizardComponent', () => {
         exc_info: { type: JobExceptionType.Validation },
       } as Job);
       error.apiErrorDetails = { errname: ApiErrorName.Validation, reason: '[EINVAL] values.port: Invalid' } as ApiErrorDetails;
+      (dialog.jobDialog as jest.Mock).mockReturnValueOnce({ afterClosed: () => throwError(() => error) });
+
+      const saveButton = await loader.getHarness(TnButtonHarness.with({ label: 'Update' }));
+      await saveButton.click();
+
+      expect(dialog.warn).not.toHaveBeenCalled();
+      expect(spectator.inject(ErrorHandlerService).showErrorModal).toHaveBeenCalledWith(error);
+    });
+
+    it('shows the error modal for an unexpected exception, which is reported as EINVAL as well', async () => {
+      const dialog: DialogService = spectator.inject(DialogService);
+      const error = new FailedJobError({
+        method: 'app.update',
+        exc_info: { type: 'KeyError' as JobExceptionType },
+      } as Job);
+      error.apiErrorDetails = { errname: ApiErrorName.Validation, reason: '\'values\'' } as ApiErrorDetails;
       (dialog.jobDialog as jest.Mock).mockReturnValueOnce({ afterClosed: () => throwError(() => error) });
 
       const saveButton = await loader.getHarness(TnButtonHarness.with({ label: 'Update' }));
