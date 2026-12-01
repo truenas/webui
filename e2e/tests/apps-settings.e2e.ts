@@ -4,7 +4,7 @@
  * a plain-HTTP mirror not marked insecure, no train, and (Enterprise) a list without `enterprise`. Saves are
  * checked through `docker.config` and `catalog.config`. Skips when Apps has a pool: each change would restart
  * Docker and redeploy someone's apps. `catalog.trains` reads a sync's cache, so train tests sync first (needs
- * github.com). Docker refusals show in the error dialog, since the error handler can't resolve form-array paths.
+ * github.com). A pool refusal shows under its pool; the mirror one names only the list, so it shows in a dialog.
  */
 import {
   defaultDockerSettings,
@@ -127,12 +127,10 @@ test('a base network smaller than its subnet size is refused, and nothing is sav
   await fillAddressPool(page, 0, { address: '172.30.0.0', prefixBits: 16, size: 8 });
   await page.locator(appsSettingsLocators.save).click();
 
-  await expect(page.locator(errorDialogLocators.message)).toContainText(
+  await expect(page.locator(appsSettingsLocators.addressPool(0).row)).toContainText(
     'cannot be smaller than the specified subnet size',
     { timeout: refusalTimeoutMs },
   );
-  await page.locator(errorDialogClose).click();
-  await expect(page.locator(errorDialogLocators.title)).toBeHidden();
   // A refusal leaves the panel open; a save would have closed it.
   await expect(page.locator(appsSettingsLocators.save)).toBeVisible();
 

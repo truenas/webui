@@ -169,11 +169,6 @@
       "count": 1
     }
   },
-  "src/app/pages/apps/components/catalog-settings/apps-settings.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 3
-    }
-  },
   "src/app/pages/apps/components/custom-app-form/custom-app-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
@@ -1057,11 +1052,6 @@
   "src/app/pages/system/advanced/storage/storage-settings-form/storage-settings-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
-    }
-  },
-  "src/app/pages/system/advanced/syslog/syslog-form/syslog-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 3
     }
   },
   "src/app/pages/system/advanced/system-security/system-security-form/system-security-form.component.ts": {

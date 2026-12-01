@@ -1,16 +1,17 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
 import { TnCheckboxGroupHarness, TnCheckboxHarness, TnFormListHarness } from '@truenas/ui-components';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { mockApi, mockCall, mockJob } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { JobState } from 'app/enums/job-state.enum';
+import { JobExceptionType } from 'app/enums/response-error-type.enum';
 import { AdvancedConfig } from 'app/interfaces/advanced-config.interface';
 import { CatalogConfig } from 'app/interfaces/catalog.interface';
 import { DockerConfig } from 'app/interfaces/docker-config.interface';
+import { Job } from 'app/interfaces/job.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import {
   IxIpInputWithNetmaskComponent,
@@ -25,6 +26,7 @@ import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { AppsSettingsComponent } from 'app/pages/apps/components/catalog-settings/apps-settings.component';
 import { DockerStore } from 'app/pages/apps/store/docker.store';
+import { FailedJobError } from 'app/services/errors/error.classes';
 
 function getNvidiaProviders(
   advancedConfig: Partial<AdvancedConfig>,
@@ -76,10 +78,7 @@ describe('AppsSettingsComponent', () => {
 
   const createComponent = createComponentFactory({
     component: AppsSettingsComponent,
-    imports: [
-      ReactiveFormsModule,
-      IxIpInputWithNetmaskComponent,
-    ],
+    imports: [IxIpInputWithNetmaskComponent],
     providers: [
       ...ixFormTestingProviders(),
       mockApi([
@@ -205,7 +204,10 @@ describe('AppsSettingsComponent', () => {
     spectator.component.submit();
     await spectator.fixture.whenStable();
 
-    expect(spectator.inject(ApiService).job).toHaveBeenCalledWith('docker.update', [{
+    // As JSON: signal forms mark each row with a symbol that `toEqual` sees and the wire payload does not.
+    const [, dockerUpdate] = jest.mocked(spectator.inject(ApiService).job).mock.calls
+      .find(([method]) => method === 'docker.update');
+    expect(JSON.parse(JSON.stringify(dockerUpdate))).toEqual([{
       enable_image_updates: true,
       address_pools: [
         { base: '172.17.0.0/12', size: 12 },
@@ -219,6 +221,62 @@ describe('AppsSettingsComponent', () => {
     }]);
 
     expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('system.advanced.update', [{ nvidia: false }]);
+  });
+
+  it('keeps Save disabled until a new address pool and registry mirror are filled in', async () => {
+    const addressPoolList = await loader.getHarness(TnFormListHarness.with({ label: 'Address Pools' }));
+    await addressPoolList.add();
+    expect(spectator.component.canSubmit()).toBe(false);
+
+    const bases = await loader.getAllHarnesses(IxIpInputWithNetmaskHarness);
+    const sizes = await loader.getAllHarnesses(TnFormControlHarness.with({ label: 'Size' }));
+    await bases[1].setValue('173.17.0.0/12');
+    await sizes[1].setValue(24);
+    expect(spectator.component.canSubmit()).toBe(true);
+
+    const mirrorList = await loader.getHarness(TnFormListHarness.with({ label: 'Registry Mirrors' }));
+    await mirrorList.add();
+    const mirrorUrls = await loader.getAllHarnesses(TnFormControlHarness.with({ label: 'Mirror URL' }));
+    await mirrorUrls[3].setValue('not a url');
+    expect(spectator.component.canSubmit()).toBe(false);
+
+    await mirrorUrls[3].setValue('https://registry4.example.com');
+    expect(spectator.component.canSubmit()).toBe(true);
+  });
+
+  it('removes a registry mirror from the list', async () => {
+    const mirrorList = await loader.getHarness(TnFormListHarness.with({ label: 'Registry Mirrors' }));
+    await (await mirrorList.getItems())[0].remove();
+
+    spectator.component.submit();
+    await spectator.fixture.whenStable();
+
+    const [, dockerUpdate] = jest.mocked(spectator.inject(ApiService).job).mock.calls
+      .find(([method]) => method === 'docker.update');
+    expect(JSON.parse(JSON.stringify(dockerUpdate))).toEqual([expect.objectContaining({
+      registry_mirrors: [
+        { url: 'https://registry2.example.com', insecure: false },
+        { url: 'http://insecure.example.com', insecure: true },
+      ],
+    })]);
+  });
+
+  it('shows a docker.update refusal for one address pool under that pool', async () => {
+    const job = {
+      exc_info: {
+        type: JobExceptionType.Validation,
+        extra: [['docker_update.address_pools.0.base', 'Base network is too small.']],
+      },
+    } as unknown as Job;
+    jest.spyOn(spectator.inject(ApiService), 'job').mockReturnValue(throwError(() => new FailedJobError(job)));
+    const sizes = await loader.getAllHarnesses(TnFormControlHarness.with({ label: 'Size' }));
+    await sizes[0].setValue(8);
+
+    spectator.component.submit();
+    await spectator.fixture.whenStable();
+    spectator.detectChanges();
+
+    expect(spectator.query('.address-pool')).toHaveText('Base network is too small.');
   });
 
   it('submits nvidia as true when user enables the nvidia checkbox', async () => {
@@ -240,7 +298,7 @@ describe('AppsSettingsComponent - nvidia drivers installed without GPU', () => {
 
   const createComponent = createComponentFactory({
     component: AppsSettingsComponent,
-    imports: [ReactiveFormsModule, IxIpInputWithNetmaskComponent],
+    imports: [IxIpInputWithNetmaskComponent],
     providers: [
       ...getNvidiaProviders({ nvidia: true }, false),
     ],
@@ -264,7 +322,7 @@ describe('AppsSettingsComponent - no nvidia GPU and no drivers', () => {
 
   const createComponent = createComponentFactory({
     component: AppsSettingsComponent,
-    imports: [ReactiveFormsModule, IxIpInputWithNetmaskComponent],
+    imports: [IxIpInputWithNetmaskComponent],
     providers: [
       ...getNvidiaProviders({ nvidia: false }, false),
     ],
