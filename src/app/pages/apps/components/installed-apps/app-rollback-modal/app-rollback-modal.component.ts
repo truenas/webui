@@ -77,11 +77,12 @@ export class AppRollbackModalComponent {
       .afterClosed()
       .pipe(
         catchError((error: unknown) => {
-          // The app library rejecting the values fails with just the reason.
+          // The app library rejecting the values fails with just the reason. Any other exception that
+          // escapes the job is reported as EINVAL too, so only a CallError counts.
           if (
             isFailedJobError(error)
             && error.apiErrorDetails?.errname === ApiErrorName.Validation
-            && error.job.exc_info?.type !== JobExceptionType.Validation
+            && error.job.exc_info?.type === JobExceptionType.CallError
           ) {
             this.dialogService.warn(
               this.translate.instant('Cannot Roll Back App'),

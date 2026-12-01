@@ -168,8 +168,9 @@ export class AppInfoCardComponent {
       ),
       catchError((error: unknown) => {
         // A migration refusing the upgrade (ENOTSUP) or the app library rejecting the values (EINVAL)
-        // fails with just the reason.
-        const apiError = isFailedJobError(error) && error.job.exc_info?.type !== JobExceptionType.Validation
+        // fails with just the reason. Any other exception that escapes the job is reported as EINVAL too,
+        // so only a CallError counts.
+        const apiError = isFailedJobError(error) && error.job.exc_info?.type === JobExceptionType.CallError
           ? error.apiErrorDetails
           : undefined;
         if (apiError?.errname === ApiErrorName.NotSupported || apiError?.errname === ApiErrorName.Validation) {
