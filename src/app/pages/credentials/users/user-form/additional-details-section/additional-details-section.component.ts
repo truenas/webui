@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, DestroyRef, effect, input, OnInit, inject, Signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, DestroyRef, effect, input, OnInit, inject, Signal, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { FormBuilder, FormControl } from '@ngneat/reactive-forms';
@@ -126,6 +126,24 @@ export class AdditionalDetailsSectionComponent implements OnInit {
     }),
     shareReplay({ bufferSize: 1, refCount: true }),
   );
+
+  /**
+   * The edited user's own auxiliary groups, named.
+   *
+   * `groupOptions$` offers mutable groups only, so a membership in an immutable one (root's `root`
+   * group, a legacy builtin) would otherwise not be shown at all. It is still part of the list
+   * `user.update` is sent, and may be what the backend refuses, so it has to be recognisable to be removed.
+   */
+  private readonly membershipOptions = signal<Option[]>([]);
+
+  private readonly mutableGroupOptions = toSignal(this.groupOptions$);
+
+  /** An observable per list, because `ix-chips` only re-renders for late options when its input changes. */
+  protected readonly auxGroupOptions = computed(() => {
+    const options: Option[] = this.mutableGroupOptions() ?? [];
+    const offered = new Set(options.map((option) => option.value));
+    return of([...options, ...this.membershipOptions().filter((option) => !offered.has(option.value))]);
+  });
 
   protected groupComboboxProvider: GroupComboboxProvider = new GroupComboboxProvider(
     this.userService,
@@ -378,7 +396,11 @@ export class AdditionalDetailsSectionComponent implements OnInit {
         ['immutable', '=', false],
       ]]).pipe(
         map((groups) => {
-          return groups.map((group) => group.group);
+          const names = groups.map((group) => group.group);
+          const memberships = this.membershipOptions()
+            .map((option) => option.label)
+            .filter((name) => name.startsWith(query) && !names.includes(name));
+          return [...names, ...memberships];
         }),
       );
     };
@@ -495,11 +517,29 @@ export class AdditionalDetailsSectionComponent implements OnInit {
       this.userFormStore.updateSetupDetails({ homeModeOldValue: '700' });
     }
 
-    const ids = [...auxGroups];
+    this.loadMembershipOptions(auxGroups);
     if (user.group?.id) {
-      ids.push(user.group.id);
+      this.resolveGroupNames([user.group.id]);
     }
-    this.resolveGroupNames(ids);
+  }
+
+  private loadMembershipOptions(ids: number[]): void {
+    if (!ids.length) {
+      return;
+    }
+
+    // `ix-chips` drops a value it has no option for, so each membership goes by its id until it is named.
+    this.membershipOptions.set(ids.map((id) => ({ label: String(id), value: id })));
+    ids.filter((id) => !this.groupNameCache.has(id)).forEach((id) => this.groupNameCache.set(id, ''));
+    (this.api.call('group.query', [[['id', 'in', ids]]]) as Observable<Group[]>).pipe(
+      take(1),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((groups) => {
+      const options = groups.map((group) => ({ label: group.group || group.name, value: group.id }));
+      options.forEach((option) => this.groupNameCache.set(option.value, option.label));
+      this.membershipOptions.set(options);
+      this.cdr.markForCheck();
+    });
   }
 
   private listenValueChanges(): void {
