@@ -111,10 +111,10 @@ const controlRole = /\brole="(button|link|option|menuitem|tab|switch|checkbox|ra
 const presentedAsControl = new RegExp(`${controlRole.source}|\\btabindex=`);
 
 /**
- * Library form controls, which are the exception to "an unset `testId` means no id": each derives
- * one from the `formControlName` (or, for {@link derivesFromFieldName}, the `[formField]`) it is bound
- * to. Only the anonymous bindings below leave a control with nothing to derive from, and those are what
- * this list is checked against.
+ * Library form controls, checked for an id when bound. Those in {@link derivesFromFieldName} are the exception
+ * to "an unset `testId` means no id": they derive one from the `formControlName` or `[formField]` they are bound
+ * to, so only an anonymous binding leaves them with nothing to derive from. The rest derive nothing, so a
+ * bound one needs its `testId` as much as an anonymous one does.
  */
 const libraryFormControls = new Set([
   'tn-input', 'tn-select', 'tn-checkbox', 'tn-checkbox-group', 'tn-radio-group', 'tn-slide-toggle',
@@ -124,8 +124,10 @@ const libraryFormControls = new Set([
 const anonymousValueBinding = /\[?\(?(ngModel|formControl|checked)\)?\]?\s*=/;
 const derivesFromControlName = /\bformControlName\b/;
 /**
- * The controls whose library code (`controlTestId()`) also derives the id from a signal forms `[formField]`,
- * from the last segment of the field's path. The rest of {@link libraryFormControls} do not.
+ * The controls whose library code (`controlTestId()`) derives the id from the `formControlName` or, for a
+ * signal forms `[formField]`, from the last segment of the field's path. The rest of
+ * {@link libraryFormControls} (`tn-button-toggle-group`, `tn-slider`, `tn-file-input` and the date/time
+ * inputs) derive nothing from either.
  */
 const derivesFromFieldName = new Set([
   'tn-input', 'tn-select', 'tn-checkbox', 'tn-checkbox-group', 'tn-radio-group', 'tn-slide-toggle',
@@ -407,14 +409,13 @@ function untaggedComponents(
     const hasId = anyTestId.test(attributes) || componentTestIdInput.test(attributes);
     const isControl = libraryFormControls.has(tag);
 
-    const derivesId = derivesFromControlName.test(attributes)
-      || (derivesFromFieldName.has(tag) && boundToFormField.test(attributes));
-    if (isControl && derivesId) {
+    const isBound = derivesFromControlName.test(attributes) || boundToFormField.test(attributes);
+    if (isBound && derivesFromFieldName.has(tag)) {
       continue;
     }
     const interactive = componentClickHandler.test(attributes)
       || presentedAsControl.test(attributes)
-      || (isControl && anonymousValueBinding.test(attributes));
+      || (isControl && (isBound || anonymousValueBinding.test(attributes)));
     if (!interactive || hasId) {
       continue;
     }
@@ -451,7 +452,7 @@ function untaggedComponents(
     offenders.push({
       file,
       line: src.slice(0, match.index).split('\n').length,
-      what: `<${tag}${isControl ? ' (bound with no formControlName)' : ''}>`,
+      what: `<${tag}${isControl && !isBound ? ' (bound with no formControlName)' : ''}>`,
     });
   }
   return offenders;
@@ -929,7 +930,7 @@ Each of these is a component a test has to act on, with no id at the call site a
 inside it either. A library component writes an id only where one is passed: an unset
 \`[testId]\` is an absent attribute, not a derived one. Pass \`[testId]\` —
 the bare semantic base, the element-type prefix is the library's — or, for a form control, bind it
-with \`formControlName\` instead of \`[ngModel]\`/\`[formControl]\` and the id follows the control's
+with \`formControlName\` or \`[formField]\` instead of \`[ngModel]\`/\`[formControl]\` and the id follows the control's
 name. See "Finding a \`data-test\` value" in e2e/CLAUDE.md, and the coverage table in the library's
 \`docs/test_ids.md\` for which input each component takes.`);
 
