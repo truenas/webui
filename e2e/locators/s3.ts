@@ -71,7 +71,7 @@ export const s3BucketLocators = {
   form: {
     /**
      * The Storage radios at the top of a new bucket's form, "New Dataset" or "Existing Dataset (Read-only)"
-     * (`s3BucketLayoutLabels`). `<tn-radio-group testId="layout">` scopes each option's id by its label, and
+     * (`s3BucketLayoutLabels`). `<tn-radio-group formControlName="layout">` scopes each option's id by its label, and
      * the id lands on the option's `<label>`, so clicking it picks the option.
      */
     layoutOption: (label: string) => `[data-test="radio-button-layout-${kebabTestSegment(label)}"]`,

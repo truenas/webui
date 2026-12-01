@@ -411,12 +411,12 @@ export const poolDisconnectLocators = {
   exportOption: '[data-test="option-export-pool"]',
 
   /**
-   * `<tn-checkbox testId="cascade">` — "Delete saved configurations from
+   * `<tn-checkbox formControlName="cascade">` — "Delete saved configurations from
    * TrueNAS?" under Export. The form starts it **ticked**, so keeping the
    * configuration means unticking it.
    */
   cascade: '[data-test="checkbox-cascade"]',
-  /** `<tn-checkbox testId="confirm">` — "Confirm Export Pool" / "Confirm Delete Pool". */
+  /** `<tn-checkbox formControlName="confirm">` — "Confirm Export Pool" / "Confirm Delete Pool". */
   confirm: '[data-test="checkbox-confirm"]',
 
   /**
@@ -428,7 +428,7 @@ export const poolDisconnectLocators = {
     `[data-test="text-attachment-${kebabTestSegment(type)}-${kebabTestSegment(item)}"]`
   ),
   /**
-   * `<tn-input testId="name-input">` — the name gate, rendered only while
+   * `<tn-input formControlName="nameInput">` — the name gate, rendered only while
    * "Delete Pool" is the chosen option. Note the doubled word: the control name
    * is `nameInput` and the declared `testId` is `name-input`, so the emitted id
    * is `input-name-input` rather than the `input-name` the form field suggests.
@@ -592,7 +592,7 @@ export const pruneDedupLocators = {
   pruneBy: (label: 'Percentage' | 'Age') => `[data-test="radio-button-prune-by-${kebabTestSegment(label)}"]`,
   /** "Percentage", a `tn-slider` whose thumb is a native range input, `'slider-thumb'`. */
   percentage: '[data-test="input-slider-thumb"]',
-  /** "Age (in days)", `<tn-input testId="days">`. Rendered once Age is chosen. */
+  /** "Age (in days)", `<tn-input formControlName="days">`. Rendered once Age is chosen. */
   days: '[data-test="input-days"]',
   /** The dialog's own "Prune", `testId="prune"`. */
   submit: '[data-test="button-prune"]',
@@ -644,10 +644,10 @@ export const dedupQuotaLocators = {
 
   /** `<tn-dialog-shell testId="set-dedup-quota">`. What to wait on. */
   title: '[data-test="dialog-title-set-dedup-quota"]',
-  /** "Quota", `<tn-select testId="quota-type">`: Auto, Custom or None. */
+  /** "Quota", `<tn-select formControlName="quotaType">`: Auto, Custom or None. */
   quotaType: '[data-test="select-quota-type"]',
   quotaTypeOption: (label: 'Auto' | 'Custom' | 'None') => `[data-test="option-quota-type-${kebabTestSegment(label)}"]`,
-  /** "Custom Quota", `<tn-input testId="quota-value">`, a size. Rendered only for Custom. */
+  /** "Custom Quota", `<tn-input formControlName="quotaValue">`, a size. Rendered only for Custom. */
   quotaValue: '[data-test="input-quota-value"]',
   /** Save, scoped by the `actions-set-dedup-quota` id on the template's `ix-form-actions`. */
   save: '[data-test="actions-set-dedup-quota"] [data-test="button-save"]',
@@ -669,9 +669,9 @@ export const deleteDatasetDialogLocators = {
   /** `<tn-dialog-shell testId="delete-dataset">`. What to wait on. */
   title: '[data-test="dialog-title-delete-dataset"]',
 
-  /** `<tn-input testId="confirm-dataset-name">` — the name gate. */
+  /** `<tn-input formControlName="confirmDatasetName">` — the name gate. */
   name: '[data-test="input-confirm-dataset-name"]',
-  /** `<tn-checkbox testId="confirm">` — the tick gate. */
+  /** `<tn-checkbox formControlName="confirm">` — the tick gate. */
   confirm: '[data-test="checkbox-confirm"]',
 
   /**

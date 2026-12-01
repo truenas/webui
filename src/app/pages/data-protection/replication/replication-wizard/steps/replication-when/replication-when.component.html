@@ -28,7 +28,6 @@
     @if (form.controls.readonly.enabled) {
       <tn-form-field [tooltip]="helptext.readonlyTooltip | translate">
         <tn-checkbox
-          testId="readonly"
           formControlName="readonly"
           [label]="helptext.readonlyLabel | translate"
         ></tn-checkbox>
@@ -44,7 +43,6 @@
         >
           <tn-input
             name="source_lifetime_value"
-            testId="source-lifetime-value"
             formControlName="source_lifetime_value"
             [inputType]="InputType.Number"
             [required]="true"
@@ -52,7 +50,6 @@
         </tn-form-field>
         <tn-form-field class="unit" [label]="'Unit' | translate" [required]="true">
           <tn-select
-            testId="source-lifetime-unit"
             formControlName="source_lifetime_unit"
             [options]="(lifetimeUnitOptions$ | async) ?? []"
           ></tn-select>
@@ -79,7 +76,6 @@
         <tn-form-field class="value" [required]="true">
           <tn-input
             name="lifetime_value"
-            testId="lifetime-value"
             formControlName="lifetime_value"
             [inputType]="InputType.Number"
             [required]="true"
@@ -89,7 +85,6 @@
       @if (form.controls.lifetime_unit.enabled) {
         <tn-form-field class="unit" [required]="true">
           <tn-select
-            testId="lifetime-unit"
             formControlName="lifetime_unit"
             [options]="(lifetimeUnitOptions$ | async) ?? []"
           ></tn-select>

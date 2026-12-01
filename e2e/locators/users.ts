@@ -200,7 +200,7 @@ export const usersLocators = {
      * password. It is a form-group error, so it holds Save disabled as well.
      */
     smbAccessError: '[data-test="text-smb-access-error"]',
-    /** `<tn-checkbox formControlName="truenas_access" testId="truenas-access">` */
+    /** `<tn-checkbox formControlName="truenas_access">` */
     truenasAccess: '[data-test="checkbox-truenas-access"]',
     /**
      * `<tn-select [testId]="'role'">`. Revealed only once TrueNAS access is

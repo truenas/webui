@@ -14,7 +14,6 @@
       [required]="true"
     >
       <tn-select
-        testId="service_type"
         formControlName="service_type"
         [options]="(configurationTypeOptions$ | async) ?? []"
       ></tn-select>
@@ -23,7 +22,6 @@
     <tn-form-field [tooltip]="helptext.enableTooltip | translate">
       <tn-checkbox
         formControlName="enable"
-        testId="enable"
         [label]="'Enable Service' | translate"
       ></tn-checkbox>
     </tn-form-field>
@@ -31,7 +29,6 @@
     <tn-form-field [tooltip]="helptext.enableAccountCacheTooltip | translate">
       <tn-checkbox
         formControlName="enable_account_cache"
-        testId="enable_account_cache"
         [label]="'Enable Account Cache' | translate"
       ></tn-checkbox>
     </tn-form-field>
@@ -39,7 +36,6 @@
     <tn-form-field [tooltip]="helptext.enableDnsUpdatesTooltip | translate">
       <tn-checkbox
         formControlName="enable_dns_updates"
-        testId="enable_dns_updates"
         [label]="'Enable DNS Updates' | translate"
       ></tn-checkbox>
     </tn-form-field>
@@ -52,7 +48,6 @@
     >
       <tn-input
         name="timeout"
-        testId="timeout"
         formControlName="timeout"
         [inputType]="InputType.Number"
         [required]="true"
@@ -65,7 +60,6 @@
     >
       <tn-input
         name="kerberos_realm"
-        testId="kerberos_realm"
         formControlName="kerberos_realm"
       ></tn-input>
     </tn-form-field>

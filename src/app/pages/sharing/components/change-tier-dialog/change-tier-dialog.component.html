@@ -88,7 +88,6 @@
   <form [formGroup]="form">
     <tn-form-field [tooltip]="'When checked, existing data will be migrated to the new storage tier. This may take some time depending on the amount of data.' | translate">
       <tn-checkbox
-        testId="move-existing-data"
         formControlName="moveExistingData"
         [label]="'Move existing data' | translate"
       ></tn-checkbox>

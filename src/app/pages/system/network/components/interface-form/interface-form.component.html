@@ -15,7 +15,6 @@
         [tooltip]="helptext.typeTooltip | translate"
       >
         <tn-select
-          testId="type"
           [formField]="form.type"
           [options]="interfaceTypes"
           (selectionChange)="onTypeSelected($event)"
@@ -27,18 +26,18 @@
       [label]="'Name' | translate"
       [tooltip]="helptext.nameTooltip | translate"
     >
-      <tn-input testId="name" [formField]="form.name"></tn-input>
+      <tn-input [formField]="form.name"></tn-input>
     </tn-form-field>
 
     <tn-form-field [label]="'Description' | translate">
-      <tn-input testId="description" [formField]="form.description"></tn-input>
+      <tn-input [formField]="form.description"></tn-input>
     </tn-form-field>
 
     <tn-form-field
       [label]="'DHCP' | translate"
       [tooltip]="helptext.dhcpTooltip | translate"
     >
-      <tn-radio-group testId="ipv4-dhcp" [formField]="form.ipv4_dhcp">
+      <tn-radio-group [formField]="form.ipv4_dhcp">
         @for (option of dhcpOptions; track option.value) {
           <!-- `radio-button` in the base is absorbed by composeTestId's idempotent guard, keeping the
                legacy `radio-button-*` option ids that the legacy radio group produced. The base is
@@ -86,13 +85,13 @@
                   [label]="withSuffix('IP Address' | translate, failoverLabelSuffix())"
                   [tooltip]="helptext.failover.aliasAddressTooltip | translate"
                 >
-                  <tn-input testId="failover-address" [formField]="alias.failover_address"></tn-input>
+                  <tn-input [formField]="alias.failover_address"></tn-input>
                 </tn-form-field>
                 <tn-form-field
                   [label]="'Virtual IP Address (Failover Address)' | translate"
                   [tooltip]="helptext.failover.virtualAliasAddressTooltip | translate"
                 >
-                  <tn-input testId="failover-virtual-address" [formField]="alias.failover_virtual_address"></tn-input>
+                  <tn-input [formField]="alias.failover_virtual_address"></tn-input>
                 </tn-form-field>
               }
 
@@ -107,7 +106,6 @@
       [tooltip]="isHaLicensed() ? ('Autoconfigure IPv6 is not supported for HA systems.' | translate) : (helptext.ipv6autoTooltip | translate)"
     >
       <tn-checkbox
-        testId="ipv6-auto"
         [formField]="form.ipv6_auto"
         [label]="'Autoconfigure IPv6' | translate"
       ></tn-checkbox>
@@ -121,7 +119,6 @@
         [tooltip]="helptext.bridgeMembersTooltip | translate"
       >
         <tn-select
-          testId="bridge-members"
           [formField]="form.bridge_members"
           [multiple]="true"
           [options]="(bridgeMembers$ | async) ?? []"
@@ -130,7 +127,6 @@
 
       <tn-form-field [tooltip]="helptext.enableLearningTooltip | translate">
         <tn-checkbox
-          testId="enable-learning"
           [formField]="form.enable_learning"
           [label]="'Enable Learning' | translate"
         ></tn-checkbox>
@@ -142,7 +138,6 @@
     <tn-form-section [heading]="'Link Aggregation' | translate">
       <tn-form-field [label]="'Link Aggregation Protocol' | translate">
         <tn-select
-          testId="lag-protocol"
           [formField]="form.lag_protocol"
           [options]="lagProtocols()"
         ></tn-select>
@@ -151,7 +146,6 @@
       @if (hasXmitHashPolicy()) {
         <tn-form-field [label]="'Transmit Hash Policy' | translate">
           <tn-select
-            testId="xmit-hash-policy"
             [formField]="form.xmit_hash_policy"
             [options]="xmitHashPolicies()"
           ></tn-select>
@@ -161,7 +155,6 @@
       @if (isLacpLag()) {
         <tn-form-field [label]="'LACPDU Rate' | translate">
           <tn-select
-            testId="lacpdu-rate"
             [formField]="form.lacpdu_rate"
             [options]="lacpduRates()"
           ></tn-select>
@@ -184,7 +177,6 @@
           [tooltip]="helptext.lagg.interfacesTooltip | translate"
         >
           <tn-select
-            testId="lag-ports"
             [formField]="form.lag_ports"
             [multiple]="true"
             [options]="(lagPorts$ | async) ?? []"
@@ -201,7 +193,6 @@
         [tooltip]="helptext.vlan.parentInterfaceTooltip | translate"
       >
         <tn-select
-          testId="vlan-parent-interface"
           [formField]="form.vlan_parent_interface"
           [options]="vlanParentInterfaces()"
         ></tn-select>
@@ -212,7 +203,6 @@
         [tooltip]="helptext.vlan.tagTooltip | translate"
       >
         <tn-input
-          testId="vlan-tag"
           [formField]="form.vlan_tag"
           [inputType]="InputType.Number"
           [allowDecimals]="false"
@@ -224,7 +214,6 @@
         [tooltip]="helptext.vlan.priorityCodePointTooltip | translate"
       >
         <tn-select
-          testId="vlan-pcp"
           [formField]="form.vlan_pcp"
           [options]="vlanPcpOptions"
         ></tn-select>
@@ -236,7 +225,6 @@
     <tn-form-section [heading]="'Failover' | translate">
       <tn-form-field [tooltip]="helptext.failover.criticalTooltip | translate">
         <tn-checkbox
-          testId="failover-critical"
           [formField]="form.failover_critical"
           [label]="'Critical' | translate"
         ></tn-checkbox>
@@ -247,7 +235,6 @@
         [tooltip]="helptext.failover.groupTooltip | translate"
       >
         <tn-select
-          testId="failover-group"
           [formField]="form.failover_group"
           [options]="failoverGroups"
         ></tn-select>
@@ -261,7 +248,6 @@
       [tooltip]="helptext.mtuTooltip | translate"
     >
       <tn-input
-        testId="mtu"
         [formField]="form.mtu"
         [inputType]="InputType.Number"
         [allowDecimals]="false"
@@ -274,7 +260,6 @@
         [tooltip]="helptext.fecModeTooltip | translate"
       >
         <tn-select
-          testId="fec-mode"
           [formField]="form.fec_mode"
           [options]="fecModeOptions()"
         ></tn-select>

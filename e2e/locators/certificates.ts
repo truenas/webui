@@ -57,13 +57,13 @@ export const csrLocators = {
     /** Identifier and Type. Type defaults to Certificate Signing Request. */
     name: '[data-test="input-name"]',
 
-    /** Certificate Options: `<tn-select testId="key_type">`. RSA, 2048 and SHA256 by default. */
+    /** Certificate Options: `<tn-select formControlName="key_type">`. RSA, 2048 and SHA256 by default. */
     keyType: '[data-test="select-key-type"]',
     /** By label: "RSA" or "EC" (`certificateKeyTypeLabels`). */
     keyTypeOption: (label: string): string => `[data-test="option-key-type-${kebabTestSegment(label)}"]`,
-    /** `<tn-select testId="key_length">`. Rendered only while Key Type is RSA. */
+    /** `<tn-select formControlName="key_length">`. Rendered only while Key Type is RSA. */
     keyLength: '[data-test="select-key-length"]',
-    /** `<tn-select testId="ec_curve">`. Rendered in Key Length's place while Key Type is EC. */
+    /** `<tn-select formControlName="ec_curve">`. Rendered in Key Length's place while Key Type is EC. */
     ecCurve: '[data-test="select-ec-curve"]',
     /** By label, which is the curve itself, as `certificate.ec_curve_choices` returns it. */
     ecCurveOption: (curve: string): string => `[data-test="option-ec-curve-${kebabTestSegment(curve)}"]`,

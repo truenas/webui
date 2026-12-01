@@ -66,7 +66,7 @@ export const changeTierDialogLocators = {
   currentTierSpace: '[data-test="text-current-tier-space"]',
   newTierSpace: '[data-test="text-new-tier-space"]',
 
-  /** `<tn-checkbox testId="move-existing-data">` — ticked when the dialog opens. */
+  /** `<tn-checkbox formControlName="moveExistingData">` — ticked when the dialog opens. */
   moveExistingData: '[data-test="checkbox-move-existing-data"]',
 
   apply: '[data-test="button-apply"]',

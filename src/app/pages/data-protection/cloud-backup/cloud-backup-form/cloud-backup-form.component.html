@@ -83,7 +83,6 @@
         <tn-form-field [label]="helptext.bucket | translate" [required]="true">
           <tn-select
             name="bucket"
-            testId="bucket"
             formControlName="bucket"
             [options]="(bucketOptions$ | async) ?? []"
           ></tn-select>
@@ -97,7 +96,6 @@
         >
           <tn-input
             name="bucket_input"
-            testId="bucket-input"
             formControlName="bucket_input"
             [required]="true"
           ></tn-input>
@@ -112,7 +110,6 @@
           >
             <tn-input
               name="folder"
-              testId="folder"
               formControlName="folder"
               [required]="true"
             ></tn-input>
@@ -138,7 +135,6 @@
       <tn-form-field testId="description" [label]="helptext.name | translate" [required]="true">
         <tn-input
           name="description"
-          testId="description"
           formControlName="description"
           [required]="true"
         ></tn-input>
@@ -151,7 +147,6 @@
       >
         <tn-input
           name="keep_last"
-          testId="keep-last"
           formControlName="keep_last"
           [inputType]="InputType.Number"
           [required]="true"
@@ -163,7 +158,6 @@
       >
         <tn-input
           name="rate_limit"
-          testId="rate-limit"
           formControlName="rate_limit"
           [inputType]="InputType.Number"
         ></tn-input>
@@ -188,7 +182,6 @@
       ></ix-scheduler>
       <tn-form-field>
         <tn-checkbox
-          testId="enabled"
           formControlName="enabled"
           [label]="helptext.enabled | translate"
         ></tn-checkbox>
@@ -198,14 +191,12 @@
     <tn-form-section class="fieldset" [heading]="helptext.advancedOptions | translate">
       <tn-form-field [tooltip]="helptext.useSnapshotTooltip | translate">
         <tn-checkbox
-          testId="snapshot"
           formControlName="snapshot"
           [label]="helptext.useSnapshot | translate"
         ></tn-checkbox>
       </tn-form-field>
       <tn-form-field [tooltip]="helptext.absolutePathsTooltip | translate">
         <tn-checkbox
-          testId="absolute-paths"
           formControlName="absolute_paths"
           [label]="helptext.absolutePaths | translate"
         ></tn-checkbox>
@@ -216,7 +207,6 @@
       >
         <tn-input
           name="pre_script"
-          testId="pre-script"
           formControlName="pre_script"
           [multiline]="true"
         ></tn-input>
@@ -227,7 +217,6 @@
       >
         <tn-input
           name="post_script"
-          testId="post-script"
           formControlName="post_script"
           [multiline]="true"
         ></tn-input>
@@ -237,7 +226,6 @@
         [tooltip]="helptext.excludeTooltip | translate"
       >
         <tn-chip-input
-          testId="exclude"
           formControlName="exclude"
           [allowCustomValue]="true"
         ></tn-chip-input>
@@ -248,7 +236,6 @@
       <tn-form-field [label]="helptext.transferSetting | translate" [required]="true">
         <tn-select
           name="transfer_setting"
-          testId="transfer-setting"
           formControlName="transfer_setting"
           [options]="(transferSettings$ | async) ?? []"
         ></tn-select>

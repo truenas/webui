@@ -42,7 +42,6 @@
         [required]="true"
       >
         <tn-select
-          testId="protocols"
           formControlName="protocols"
           [options]="(protocolOptions$ | async) ?? []"
           [optionTestIdKey]="protocolOptionTestId"

@@ -35,7 +35,6 @@
           <div class="entry-row">
             <tn-form-field [label]="'Who' | translate" [required]="true">
               <tn-select
-                testId="ae-who"
                 formControlName="ae_who"
                 [options]="(tags$ | async) ?? []"
               ></tn-select>
@@ -77,7 +76,6 @@
               [tooltip]="helptext.aePermTooltip | translate"
             >
               <tn-select
-                testId="ae-perm"
                 formControlName="ae_perm"
                 [options]="(permissions$ | async) ?? []"
               ></tn-select>
@@ -89,7 +87,6 @@
               [tooltip]="helptext.aeTypeTooltip | translate"
             >
               <tn-select
-                testId="ae-type"
                 formControlName="ae_type"
                 [options]="(types$ | async) ?? []"
               ></tn-select>

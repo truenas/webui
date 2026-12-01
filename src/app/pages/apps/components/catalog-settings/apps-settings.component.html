@@ -94,7 +94,6 @@
     @if (showNvidiaCheckbox()) {
       <tn-form-field [tooltip]="tooltips.install_nvidia_driver | translate">
         <tn-checkbox
-          testId="nvidia"
           formControlName="nvidia"
           [label]="'Enable NVIDIA GPU Support' | translate"
         ></tn-checkbox>
@@ -103,7 +102,6 @@
 
     <tn-form-field>
       <tn-checkbox
-        testId="enable-image-updates"
         formControlName="enable_image_updates"
         [label]="'Check for docker image updates' | translate"
       ></tn-checkbox>

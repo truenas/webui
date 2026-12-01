@@ -112,8 +112,9 @@ const presentedAsControl = new RegExp(`${controlRole.source}|\\btabindex=`);
 
 /**
  * Library form controls, which are the exception to "an unset `testId` means no id": each derives
- * one from the `formControlName` it is bound to. Only the anonymous bindings below leave a control
- * with nothing to derive from, and those are what this list is checked against.
+ * one from the `formControlName` (or, for {@link derivesFromFieldName}, the `[formField]`) it is bound
+ * to. Only the anonymous bindings below leave a control with nothing to derive from, and those are what
+ * this list is checked against.
  */
 const libraryFormControls = new Set([
   'tn-input', 'tn-select', 'tn-checkbox', 'tn-checkbox-group', 'tn-radio-group', 'tn-slide-toggle',
@@ -122,6 +123,15 @@ const libraryFormControls = new Set([
 ]);
 const anonymousValueBinding = /\[?\(?(ngModel|formControl|checked)\)?\]?\s*=/;
 const derivesFromControlName = /\bformControlName\b/;
+/**
+ * The controls whose library code (`controlTestId()`) also derives the id from a signal forms `[formField]`,
+ * from the last segment of the field's path. The rest of {@link libraryFormControls} do not.
+ */
+const derivesFromFieldName = new Set([
+  'tn-input', 'tn-select', 'tn-checkbox', 'tn-checkbox-group', 'tn-radio-group', 'tn-slide-toggle',
+  'tn-autocomplete', 'tn-chip-input', 'tn-file-picker',
+]);
+const boundToFormField = /\[formField\]\s*=/;
 
 /** Every tag with a hyphen is a component: `tn-*` from the library, `ix-*` (and a few others) ours. */
 const componentTags = /<([a-z][a-z0-9]*-[a-z0-9-]*)((?:\s(?:"[^"]*"|'[^']*'|[^>"'])*)?)>/gs;
@@ -382,8 +392,8 @@ function untaggedClickables(file: string, src: string): Offender[] {
 
 /**
  * Rule 4: {@link untaggedClickables} over `tn-*` tags, with a component's own id inputs counting as evidence.
- * A control bound by `[formControlName]` is skipped, since the library derives its id from the name. Reads
- * comment-stripped source (see {@link withoutComments}).
+ * A control bound by `[formControlName]` or `[formField]` is skipped, since the library derives its id
+ * from the name. Reads comment-stripped source (see {@link withoutComments}).
  */
 function untaggedComponents(
   file: string,
@@ -397,7 +407,9 @@ function untaggedComponents(
     const hasId = anyTestId.test(attributes) || componentTestIdInput.test(attributes);
     const isControl = libraryFormControls.has(tag);
 
-    if (isControl && derivesFromControlName.test(attributes)) {
+    const derivesId = derivesFromControlName.test(attributes)
+      || (derivesFromFieldName.has(tag) && boundToFormField.test(attributes));
+    if (isControl && derivesId) {
       continue;
     }
     const interactive = componentClickHandler.test(attributes)

@@ -9,7 +9,6 @@
     @if (!loggedInToDockerHub && !existingDockerRegistry) {
       <tn-form-field [label]="'URI' | translate">
         <tn-select
-          testId="registry"
           formControlName="registry"
           [options]="(registriesOptions$ | async) ?? []"
         ></tn-select>
@@ -20,7 +19,6 @@
       <tn-form-field testId="uri" [label]="'URI' | translate" [required]="true">
         <tn-input
           name="uri"
-          testId="uri"
           formControlName="uri"
           [required]="true"
           [placeholder]="dockerHubRegistry"
@@ -30,7 +28,6 @@
       <tn-form-field [label]="'Name' | translate" [required]="true">
         <tn-input
           name="name"
-          testId="name"
           formControlName="name"
           [required]="true"
         ></tn-input>
@@ -40,7 +37,6 @@
     <tn-form-field [label]="'Username' | translate" [required]="true">
       <tn-input
         name="username"
-        testId="username"
         formControlName="username"
         [required]="true"
       ></tn-input>

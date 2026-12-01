@@ -26,18 +26,16 @@
   <tn-form-section [heading]="'General Options' | translate">
     <tn-form-field [label]="'Description' | translate">
       <tn-input
-        testId="comment"
         name="comment"
         formControlName="comment"
       ></tn-input>
     </tn-form-field>
 
-    <tn-checkbox testId="enabled" formControlName="enabled" [label]="'Enabled' | translate"></tn-checkbox>
+    <tn-checkbox formControlName="enabled" [label]="'Enabled' | translate"></tn-checkbox>
 
     @if (hasNfsSnapshots()) {
       <tn-form-field [tooltip]="helptext.exposeTooltip | translate">
         <tn-checkbox
-          testId="expose-snapshots"
           formControlName="expose_snapshots"
           [label]="'Expose Snapshots' | translate"
         ></tn-checkbox>
@@ -47,7 +45,7 @@
 
   @if (isAdvancedMode()) {
     <tn-form-section [heading]="'Access' | translate">
-      <tn-checkbox testId="ro" formControlName="ro" [label]="'Read Only' | translate"></tn-checkbox>
+      <tn-checkbox formControlName="ro" [label]="'Read Only' | translate"></tn-checkbox>
 
       <tn-form-field
         [label]="'Maproot User' | translate"
@@ -99,7 +97,6 @@
           [tooltip]="helptext.securityTooltip | translate"
         >
           <tn-select
-            testId="security"
             formControlName="security"
             [multiple]="true"
             [options]="securityOptions"

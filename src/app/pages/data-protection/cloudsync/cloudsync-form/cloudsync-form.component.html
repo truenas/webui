@@ -18,7 +18,6 @@
         <tn-form-field [label]="helptext.descriptionLabel | translate" [required]="true">
           <tn-input
             name="description"
-            testId="description"
             formControlName="description"
             [required]="true"
           ></tn-input>
@@ -32,7 +31,6 @@
         >
           <tn-select
             name="direction"
-            testId="direction"
             formControlName="direction"
             [options]="(directionOptions$ | async) ?? []"
           ></tn-select>
@@ -46,7 +44,6 @@
         >
           <tn-select
             name="transfer_mode"
-            testId="transfer-mode"
             formControlName="transfer_mode"
             [options]="(transferModeOptions$ | async) ?? []"
           ></tn-select>
@@ -120,7 +117,6 @@
         >
           <tn-select
             name="bucket"
-            testId="bucket"
             formControlName="bucket"
             [options]="(bucketOptions$ | async) ?? []"
           ></tn-select>
@@ -134,7 +130,6 @@
         >
           <tn-input
             name="bucket_input"
-            testId="bucket-input"
             formControlName="bucket_input"
             [required]="true"
           ></tn-input>
@@ -173,7 +168,6 @@
         <tn-form-field [tooltip]="helptext.bucketPolicyOnlyTooltip | translate">
           <tn-checkbox
             name="bucket_policy_only"
-            testId="bucket-policy-only"
             formControlName="bucket_policy_only"
             [label]="helptext.bucketPolicyOnlyLabel | translate"
           ></tn-checkbox>
@@ -196,7 +190,6 @@
         <tn-form-field>
           <tn-checkbox
             name="enabled"
-            testId="enabled"
             formControlName="enabled"
             [label]="helptext.enabledLabel | translate"
           ></tn-checkbox>
@@ -212,7 +205,6 @@
         <tn-form-field [tooltip]="helptext.acknowledgeAbuseTooltip | translate">
           <tn-checkbox
             name="acknowledge_abuse"
-            testId="acknowledge-abuse"
             formControlName="acknowledge_abuse"
             [label]="helptext.acknowledgeAbuseLabel | translate"
           ></tn-checkbox>
@@ -222,7 +214,6 @@
         <tn-form-field [tooltip]="helptext.snapshotTooltip | translate">
           <tn-checkbox
             name="snapshot"
-            testId="snapshot"
             formControlName="snapshot"
             [label]="helptext.snapshotLabel | translate"
           ></tn-checkbox>
@@ -232,7 +223,6 @@
         <tn-form-field>
           <tn-checkbox
             name="create_empty_src_dirs"
-            testId="create-empty-src-dirs"
             formControlName="create_empty_src_dirs"
             [label]="helptext.emptySrcDirsLabel | translate"
           ></tn-checkbox>
@@ -242,7 +232,6 @@
         <tn-form-field [tooltip]="helptext.followSymlinksTooltip | translate">
           <tn-checkbox
             name="follow_symlinks"
-            testId="follow-symlinks"
             formControlName="follow_symlinks"
             [label]="helptext.followSymlinksLabel | translate"
           ></tn-checkbox>
@@ -255,7 +244,6 @@
         >
           <tn-input
             name="pre_script"
-            testId="pre-script"
             formControlName="pre_script"
             [multiline]="true"
           ></tn-input>
@@ -268,7 +256,6 @@
         >
           <tn-input
             name="post_script"
-            testId="post-script"
             formControlName="post_script"
             [multiline]="true"
           ></tn-input>
@@ -281,7 +268,6 @@
         >
           <tn-chip-input
             name="exclude"
-            testId="exclude"
             formControlName="exclude"
             [allowCustomValue]="true"
           ></tn-chip-input>
@@ -294,7 +280,6 @@
         >
           <tn-select
             name="task_encryption"
-            testId="task-encryption"
             formControlName="task_encryption"
             [options]="(encryptionOptions$ | async) ?? []"
           ></tn-select>
@@ -307,7 +292,6 @@
         >
           <tn-input
             name="chunk_size"
-            testId="chunk-size"
             formControlName="chunk_size"
             [inputType]="InputType.Number"
           ></tn-input>
@@ -323,7 +307,6 @@
         >
           <tn-select
             name="storage_class"
-            testId="storage-class"
             formControlName="storage_class"
             [options]="(storageClassOptions$ | async) ?? []"
           ></tn-select>
@@ -333,7 +316,6 @@
         <tn-form-field [tooltip]="helptext.fastListTooltip | translate">
           <tn-checkbox
             name="fast_list"
-            testId="fast-list"
             formControlName="fast_list"
             [label]="helptext.fastListLabel | translate"
           ></tn-checkbox>
@@ -343,7 +325,6 @@
         <tn-form-field [tooltip]="helptext.remoteEncryptionTooltip | translate">
           <tn-checkbox
             name="encryption"
-            testId="encryption"
             formControlName="encryption"
             [label]="helptext.remoteEncryptionLabel | translate"
           ></tn-checkbox>
@@ -353,7 +334,6 @@
         <tn-form-field [tooltip]="helptext.filenameEncryptionTooltip | translate">
           <tn-checkbox
             name="filename_encryption"
-            testId="filename-encryption"
             formControlName="filename_encryption"
             [label]="helptext.filenameEncryptionLabel | translate"
           ></tn-checkbox>
@@ -394,7 +374,6 @@
         >
           <tn-select
             name="transfers"
-            testId="transfers"
             formControlName="transfers"
             [options]="(transfersOptions$ | async) ?? []"
           ></tn-select>
@@ -407,7 +386,6 @@
         >
           <tn-chip-input
             name="bwlimit"
-            testId="bwlimit"
             formControlName="bwlimit"
             [allowCustomValue]="true"
           ></tn-chip-input>
