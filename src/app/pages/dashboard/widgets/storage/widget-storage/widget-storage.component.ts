@@ -19,6 +19,7 @@ import { buildNormalizedFileSize } from 'app/helpers/file-size.utils';
 import { Pool, PoolScanUpdate } from 'app/interfaces/pool.interface';
 import { isTopologyDisk } from 'app/interfaces/storage.interface';
 import { FormatDateTimePipe } from 'app/modules/dates/pipes/format-date-time/format-datetime.pipe';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { WidgetStaleDataNoticeComponent } from 'app/pages/dashboard/components/widget-stale-data-notice/widget-stale-data-notice.component';
 import { WidgetResourcesService } from 'app/pages/dashboard/services/widget-resources.service';
 import { SlotSize } from 'app/pages/dashboard/types/widget.interface';
@@ -51,6 +52,7 @@ export class WidgetStorageComponent {
   private translate = inject(TranslateService);
   private formatDateTimePipe = inject(FormatDateTimePipe);
   private percentPipe = inject(PercentPipe);
+  private localeService = inject(LocaleService);
 
   size = input.required<SlotSize>();
 
@@ -185,7 +187,7 @@ export class WidgetStorageComponent {
     }
 
     if (this.getColumnsInTile(pool.name) < 3) {
-      value = this.translate.instant('{used} of {total} ({used_pct})', {
+      value = this.translate.instant('{used_pct} ({used} of {total})', {
         used: buildNormalizedFileSize(usedSpace),
         total: buildNormalizedFileSize(totalSpace),
         used_pct: value,
@@ -297,7 +299,7 @@ export class WidgetStorageComponent {
       // case: scan is finished.
       icon = isScanFinished ? statusIcons.checkCircle : statusIcons.mdiAlert;
       level = isScanFinished ? StatusLevel.Safe : StatusLevel.Warn;
-      value = this.formatDateTimePipe.transform(endTime);
+      value = this.formatDateTimePipe.transform(this.localeService.toMachineTime(endTime));
     } else {
       // case: if it's not done nor in progress, **we assume it has not run**.
       icon = statusIcons.neutral;

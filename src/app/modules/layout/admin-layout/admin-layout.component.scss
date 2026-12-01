@@ -179,6 +179,13 @@ ix-jw-modal {
   &.has-console-footer {
     height: calc(100% - #{$console-footer-height + $topbar-mobile-height});
   }
+
+  // Set by LayoutService while mobile details cover the page: scrolling here would move them.
+  @media (max-width: $breakpoint-hidden) {
+    &.mobile-details-open {
+      overflow-y: hidden !important;
+    }
+  }
 }
 
 .isdark {
