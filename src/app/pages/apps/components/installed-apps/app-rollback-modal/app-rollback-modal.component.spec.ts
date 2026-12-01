@@ -4,15 +4,20 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { mockJob, mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
+import { ApiErrorName } from 'app/enums/api.enum';
+import { ApiErrorDetails } from 'app/interfaces/api-error.interface';
 import { App } from 'app/interfaces/app.interface';
+import { Job } from 'app/interfaces/job.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { IxSelectHarness } from 'app/modules/forms/ix-forms/components/ix-select/ix-select.harness';
 import { IxFormHarness } from 'app/modules/forms/ix-forms/testing/ix-form.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { AppRollbackModalComponent } from 'app/pages/apps/components/installed-apps/app-rollback-modal/app-rollback-modal.component';
+import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+import { FailedJobError } from 'app/services/errors/error.classes';
 
 describe('AppRollbackModalComponent', () => {
   let spectator: Spectator<AppRollbackModalComponent>;
@@ -39,6 +44,7 @@ describe('AppRollbackModalComponent', () => {
         jobDialog: jest.fn(() => ({
           afterClosed: () => of(null),
         })),
+        warn: jest.fn(() => of(true)),
       }),
     ],
   });
@@ -71,5 +77,25 @@ describe('AppRollbackModalComponent', () => {
       ['my-app', { app_version: '0.9.8', rollback_snapshot: true }],
     );
     expect(spectator.inject(MatDialogRef).close).toHaveBeenCalledWith(true);
+  });
+
+  it('shows the reason and stays open when the app library rejects the values', async () => {
+    const dialog = spectator.inject(DialogService);
+    const error = new FailedJobError({ method: 'app.rollback' } as Job);
+    error.apiErrorDetails = {
+      errname: ApiErrorName.Validation,
+      reason: '[EINVAL] Invalid port [0]. Valid ports are between 1 and 65535',
+    } as ApiErrorDetails;
+    (dialog.jobDialog as jest.Mock).mockReturnValueOnce({ afterClosed: () => throwError(() => error) });
+
+    const rollbackButton = await loader.getHarness(MatButtonHarness.with({ text: 'Roll Back' }));
+    await rollbackButton.click();
+
+    expect(dialog.warn).toHaveBeenCalledWith(
+      'Cannot Roll Back App',
+      'Invalid port [0]. Valid ports are between 1 and 65535',
+    );
+    expect(spectator.inject(ErrorHandlerService).showErrorModal).not.toHaveBeenCalled();
+    expect(spectator.inject(MatDialogRef).close).not.toHaveBeenCalled();
   });
 });
