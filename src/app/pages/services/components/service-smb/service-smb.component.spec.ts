@@ -1,14 +1,12 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { CallResponse } from '@truenas/api-client';
 import {
-  TnAutocompleteHarness, TnCheckboxHarness, TnChipInputHarness, TnFormListHarness, TnInputHarness,
-  TnSelectHarness,
+  TnAutocompleteHarness, TnCheckboxHarness, TnChipInputHarness, TnFormListHarness, TnSelectHarness,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
@@ -23,6 +21,7 @@ import { SmbSharePurpose } from 'app/interfaces/smb-share.interface';
 import { User } from 'app/interfaces/user.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory, WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { ServiceSmbComponent } from 'app/pages/services/components/service-smb/service-smb.component';
@@ -61,14 +60,11 @@ describe('ServiceSmbComponent', () => {
   let api: ApiService;
   let store$: MockStore;
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getField = (label: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
   );
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getCheckbox = (label: string): Promise<TnCheckboxHarness> => loader.getHarness(
+    TnCheckboxHarness.with({ label }),
   );
   // The Advanced/Basic toggle is rendered by the side-panel host from `footerActions`.
   const toggleAdvancedSettings = (): void => {
@@ -80,7 +76,6 @@ describe('ServiceSmbComponent', () => {
   const createComponent = createComponentFactory({
     component: ServiceSmbComponent,
     imports: [
-      ReactiveFormsModule,
       TranslateModule.forRoot(),
     ],
     providers: [
@@ -144,8 +139,8 @@ describe('ServiceSmbComponent', () => {
     spectator.inject(MockApiService).mockCallError('smb.config');
 
     // A fresh instance rather than a second `ngOnInit()` on the one from `beforeEach`:
-    // re-initialising would re-register the valueChanges subscriptions and async validators and
-    // re-push this form's `bindip` rows, so the assertion would hinge on that being harmless.
+    // re-initialising would re-run the share query and the config load, so the assertion would
+    // hinge on that being harmless.
     const failed = TestBed.createComponent(ServiceSmbComponent);
     failed.detectChanges();
     await failed.whenStable();
@@ -172,9 +167,8 @@ describe('ServiceSmbComponent', () => {
   });
 
   it('does not duplicate bind IP rows when the config load is replayed', async () => {
-    // `loadFormConfig` replays the same patch on every `retryLoad`, and this form's `bindip` rows
-    // are PUSHED rather than patched — without the clear at the top of the patch the replay comes
-    // back with each address twice.
+    // `loadFormConfig` replays the same patch on every `retryLoad`; the `bindip` rows must come back
+    // once each, not appended to the rows of the first load.
     spectator.inject(MockApiService).mockCall('smb.config', { ...smbConfig, bindip: ['1.1.1.1', '2.2.2.2'] });
 
     const reloaded = TestBed.createComponent(ServiceSmbComponent);
@@ -194,11 +188,11 @@ describe('ServiceSmbComponent', () => {
   it('loads and shows current settings for Smb service when form is opened', async () => {
     expect(api.call).toHaveBeenCalledWith('smb.config');
 
-    expect(await (await getInput('netbiosname')).getValue()).toBe('truenas');
-    expect(await (await getInput('workgroup')).getValue()).toBe('WORKGROUP');
-    expect(await (await getInput('description')).getValue()).toBe('TrueNAS Server');
-    expect(await (await getSelect('minimum_protocol')).getDisplayText()).toBe('SMB2 – default');
-    expect(await (await getCheckbox('ntlmv1_auth')).isChecked()).toBe(false);
+    expect(await (await getField('NetBIOS Name')).getValue()).toBe('truenas');
+    expect(await (await getField('Workgroup')).getValue()).toBe('WORKGROUP');
+    expect(await (await getField('Description')).getValue()).toBe('TrueNAS Server');
+    expect(await (await getField('Minimum Protocol')).getValue()).toBe('SMB2 – default');
+    expect(await (await getCheckbox('NTLMv1 Auth')).isChecked()).toBe(false);
   });
 
   it('exposes a single footer action that flips between Advanced and Basic Settings', () => {
@@ -216,22 +210,22 @@ describe('ServiceSmbComponent', () => {
   it('shows advanced settings when advanced mode is toggled', async () => {
     toggleAdvancedSettings();
 
-    expect(await (await getInput('netbiosname')).getValue()).toBe('truenas');
-    expect(await (await getInput('workgroup')).getValue()).toBe('WORKGROUP');
-    expect(await (await getInput('description')).getValue()).toBe('TrueNAS Server');
-    expect(await (await getSelect('minimum_protocol')).getDisplayText()).toBe('SMB2 – default');
-    expect(await (await getCheckbox('ntlmv1_auth')).isChecked()).toBe(false);
+    expect(await (await getField('NetBIOS Name')).getValue()).toBe('truenas');
+    expect(await (await getField('Workgroup')).getValue()).toBe('WORKGROUP');
+    expect(await (await getField('Description')).getValue()).toBe('TrueNAS Server');
+    expect(await (await getField('Minimum Protocol')).getValue()).toBe('SMB2 – default');
+    expect(await (await getCheckbox('NTLMv1 Auth')).isChecked()).toBe(false);
 
-    expect(await (await getSelect('unixcharset')).getDisplayText()).toBe('UTF-8');
-    expect(await (await getSelect('encryption')).getDisplayText())
+    expect(await (await getField('UNIX Charset')).getValue()).toBe('UTF-8');
+    expect(await (await getField('Transport Encryption Behavior')).getValue())
       .toBe('Negotiate – only encrypt transport if explicitly requested by the SMB client');
-    expect(await (await getCheckbox('debug')).isChecked()).toBe(true);
-    expect(await (await getCheckbox('syslog')).isChecked()).toBe(false);
-    expect(await (await getCheckbox('localmaster')).isChecked()).toBe(true);
-    expect(await (await getInput('filemask')).getValue()).toBe('');
-    expect(await (await getInput('dirmask')).getValue()).toBe('');
+    expect(await (await getCheckbox('Use Debug')).isChecked()).toBe(true);
+    expect(await (await getCheckbox('Use Syslog Only')).isChecked()).toBe(false);
+    expect(await (await getCheckbox('Local Master')).isChecked()).toBe(true);
+    expect(await (await getField('File Mask')).getValue()).toBe('');
+    expect(await (await getField('Directory Mask')).getValue()).toBe('');
 
-    const searchCheckbox = await getCheckbox('spotlight_search');
+    const searchCheckbox = await getCheckbox('Enable Search (Spotlight)');
     expect(await searchCheckbox.isChecked()).toBe(true);
   });
 
@@ -267,25 +261,23 @@ describe('ServiceSmbComponent', () => {
 
     toggleAdvancedSettings();
 
-    const searchCheckbox = await getCheckbox('spotlight_search');
+    const searchCheckbox = await getCheckbox('Enable Search (Spotlight)');
     expect(await searchCheckbox.isChecked()).toBe(false);
   });
 
   it('sends an update payload to websocket when basic form is filled and saved', async () => {
-    await (await getInput('netbiosname')).setValue('truenas-scale');
-    await (await getInput('description')).setValue('TrueNAS SCALE Server');
-    await (await getSelect('minimum_protocol')).selectOption('SMB1 – legacy clients (not recommended)');
-    await (await getCheckbox('ntlmv1_auth')).check();
-    await (await getInput('workgroup')).setValue('WORKGROUP2');
+    await (await getField('NetBIOS Name')).setValue('truenas-scale');
+    await (await getField('Description')).setValue('TrueNAS SCALE Server');
+    await (await getField('Minimum Protocol')).setValue('SMB1 – legacy clients (not recommended)');
+    await (await getCheckbox('NTLMv1 Auth')).check();
+    await (await getField('Workgroup')).setValue('WORKGROUP2');
 
-    const aliasChips = await loader.getHarness(
-      TnChipInputHarness.with({ selector: '[formControlName="netbiosalias"]' }),
-    );
+    const aliasChips = await loader.getHarness(TnChipInputHarness);
     await aliasChips.addChip('truenas-alias');
     await aliasChips.addChip('truenas-alias2');
 
     toggleAdvancedSettings();
-    const searchCheckbox = await getCheckbox('spotlight_search');
+    const searchCheckbox = await getCheckbox('Enable Search (Spotlight)');
     expect(await searchCheckbox.isChecked()).toBe(true);
 
     spectator.component.submit();
@@ -323,27 +315,25 @@ describe('ServiceSmbComponent', () => {
     await bindIpList.add();
     await bindIpList.add();
 
-    const bindIpSelects = await loader.getAllHarnesses(
-      TnSelectHarness.with({ selector: '[formControlName="bindIp"]' }),
-    );
+    const bindIpSelects = await loader.getAllHarnesses(TnSelectHarness.with({ ancestor: 'tn-form-list' }));
     await bindIpSelects[0].selectOption('1.1.1.1');
     await bindIpSelects[1].selectOption('2.2.2.2');
 
-    await (await getSelect('unixcharset')).selectOption('UTF_16');
-    await (await getCheckbox('syslog')).check();
-    await (await getCheckbox('debug')).check();
-    await (await getCheckbox('localmaster')).uncheck();
-    await (await getSelect('encryption')).selectOption('Default – follow upstream / TrueNAS default');
+    await (await getField('UNIX Charset')).setValue('UTF_16');
+    await (await getCheckbox('Use Syslog Only')).check();
+    await (await getCheckbox('Use Debug')).check();
+    await (await getCheckbox('Local Master')).uncheck();
+    await (await getField('Transport Encryption Behavior')).setValue('Default – follow upstream / TrueNAS default');
 
     const adminGroup = await loader.getHarness(TnAutocompleteHarness.with({ placeholder: 'Administrators Group' }));
     // Zone-based harness stabilization waits out the debounced option fetch on
     // blur, so the label match commits the option without an explicit wait.
     await adminGroup.setInputValue('test-group');
     await adminGroup.blur();
-    await (await getInput('filemask')).setValue('0666');
-    await (await getInput('dirmask')).setValue('0777');
+    await (await getField('File Mask')).setValue('0666');
+    await (await getField('Directory Mask')).setValue('0777');
 
-    const searchCheckbox = await getCheckbox('spotlight_search');
+    const searchCheckbox = await getCheckbox('Enable Search (Spotlight)');
     await searchCheckbox.toggle();
     expect(await searchCheckbox.isChecked()).toBe(false);
 
@@ -390,7 +380,7 @@ describe('ServiceSmbComponent', () => {
     it('enables the Spotlight checkbox and shows no notice when entitled to TRUESEARCH', async () => {
       toggleAdvancedSettings();
 
-      const searchCheckbox = await getCheckbox('spotlight_search');
+      const searchCheckbox = await getCheckbox('Enable Search (Spotlight)');
       expect(await searchCheckbox.isDisabled()).toBe(false);
       expect(spectator.query('#spotlight-notice')).toBeFalsy();
     });
@@ -404,7 +394,7 @@ describe('ServiceSmbComponent', () => {
 
       toggleAdvancedSettings();
 
-      const searchCheckbox = await getCheckbox('spotlight_search');
+      const searchCheckbox = await getCheckbox('Enable Search (Spotlight)');
       expect(await searchCheckbox.isDisabled()).toBe(true);
 
       const notice = spectator.query('#spotlight-notice');
@@ -424,7 +414,7 @@ describe('ServiceSmbComponent', () => {
       toggleAdvancedSettings();
 
       const statefulFailoverCheckbox = await loader.getHarnessOrNull(
-        TnCheckboxHarness.with({ selector: '[formControlName="stateful_failover"]' }),
+        TnCheckboxHarness.with({ label: 'Stateful Failover' }),
       );
       expect(statefulFailoverCheckbox).toBeNull();
     });
@@ -438,7 +428,7 @@ describe('ServiceSmbComponent', () => {
 
       toggleAdvancedSettings();
 
-      const statefulFailoverCheckbox = await getCheckbox('stateful_failover');
+      const statefulFailoverCheckbox = await getCheckbox('Stateful Failover');
       expect(await statefulFailoverCheckbox.isDisabled()).toBe(false);
     });
 
@@ -468,7 +458,7 @@ describe('ServiceSmbComponent', () => {
 
       toggleAdvancedSettings();
 
-      const statefulFailoverCheckbox = await getCheckbox('stateful_failover');
+      const statefulFailoverCheckbox = await getCheckbox('Stateful Failover');
       expect(await statefulFailoverCheckbox.isDisabled()).toBe(true);
     });
 
@@ -495,7 +485,7 @@ describe('ServiceSmbComponent', () => {
 
       toggleAdvancedSettings();
 
-      const statefulFailoverCheckbox = await getCheckbox('stateful_failover');
+      const statefulFailoverCheckbox = await getCheckbox('Stateful Failover');
       expect(await statefulFailoverCheckbox.isDisabled()).toBe(true);
     });
 
@@ -509,12 +499,12 @@ describe('ServiceSmbComponent', () => {
       toggleAdvancedSettings();
 
       // Initially enabled (no incompatible shares, minimum protocol is SMB2)
-      const statefulFailoverCheckbox = await getCheckbox('stateful_failover');
+      const statefulFailoverCheckbox = await getCheckbox('Stateful Failover');
       expect(await statefulFailoverCheckbox.isDisabled()).toBe(false);
 
       // Set minimum protocol to SMB1
-      const minimumProtocolSelect = await getSelect('minimum_protocol');
-      await minimumProtocolSelect.selectOption('SMB1 – legacy clients (not recommended)');
+      const minimumProtocolSelect = await getField('Minimum Protocol');
+      await minimumProtocolSelect.setValue('SMB1 – legacy clients (not recommended)');
 
       spectator.detectChanges();
       await spectator.fixture.whenStable();
@@ -523,7 +513,7 @@ describe('ServiceSmbComponent', () => {
       expect(await statefulFailoverCheckbox.isDisabled()).toBe(true);
 
       // Set minimum protocol back to SMB2
-      await minimumProtocolSelect.selectOption('SMB2 – default');
+      await minimumProtocolSelect.setValue('SMB2 – default');
 
       spectator.detectChanges();
       await spectator.fixture.whenStable();

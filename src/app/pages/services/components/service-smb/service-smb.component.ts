@@ -1,9 +1,11 @@
 import { AsyncPipe } from '@angular/common';
-import { Component, OnInit, ChangeDetectionStrategy, signal, inject, computed, effect, DestroyRef } from '@angular/core';
+import {
+  Component, OnInit, ChangeDetectionStrategy, signal, inject, computed, effect, DestroyRef, untracked,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
-  AbstractControl, Validators, ReactiveFormsModule, FormBuilder, FormGroup,
-} from '@angular/forms';
+  applyEach, disabled, form, maxLength, required, validate,
+} from '@angular/forms/signals';
 import { Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { CallParams } from '@truenas/api-client';
@@ -22,7 +24,6 @@ import { SmbMinProtocol, smbMinProtocolLabels } from 'app/enums/smb-min-protocol
 import { choicesToOptions } from 'app/helpers/operators/options.operators';
 import { mapToOptions } from 'app/helpers/options.helper';
 import { helptextServiceSmb } from 'app/helptext/services/components/service-smb';
-import { ControlsOf } from 'app/interfaces/controls-of.interface';
 import { smbSearchSpotlight } from 'app/interfaces/smb-config.interface';
 import { SmbSharePurpose } from 'app/interfaces/smb-share.interface';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
@@ -31,7 +32,9 @@ import {
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
 import { IxGroupComboboxComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-group-combobox.component';
 import { IxUserComboboxComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-user-combobox.component';
-import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { patchModelValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import {
   advancedModeFooterAction, advancedModeSettingLabels, SidePanelFooterAction,
 } from 'app/modules/slide-ins/form-side-panel/side-panel-footer-actions';
@@ -47,45 +50,52 @@ interface BindIp {
   bindIp: string;
 }
 
-// Built here rather than inline in the component, and left with an inferred return type — see
-// the `V` type parameter on IxFormHostForm for why.
-// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-function createSmbForm(fb: FormBuilder, validatorsService: IxValidatorsService, translate: TranslateService) {
-  return fb.group({
-    netbiosname: ['', [Validators.required, Validators.maxLength(15)]],
-    netbiosalias: [[] as string[], [
-      validatorsService.customValidator(
-        (control: AbstractControl<string[]>) => {
-          return control.value?.every((alias: string) => alias.length <= 15);
-        },
-        translate.instant('Aliases must be 15 characters or less.'),
-      ),
-    ]],
-    workgroup: ['', [Validators.required]],
-    description: ['', []],
-    minimum_protocol: [SmbMinProtocol.Smb2, [Validators.required]],
-    ntlmv1_auth: [false, []],
-    unixcharset: ['', []],
-    debug: [false, []],
-    syslog: [false, []],
-    localmaster: [false, []],
-    guest: ['nobody', []],
-    filemask: ['', []],
-    dirmask: ['', []],
-    admin_group: ['', [Validators.maxLength(120)]],
-    bindip: fb.array<FormGroup<ControlsOf<BindIp>>>([]),
-    encryption: [SmbEncryption.Default],
-    spotlight_search: [false, []],
-    stateful_failover: [false, []],
-  });
-}
-
 /**
  * The form's own value shape, which is deliberately NOT the `smb.update` payload: `bindip` is a
- * FormArray of `{ bindIp }` rows and `spotlight_search` stands in for `search_protocols`
+ * list of `{ bindIp }` rows and `spotlight_search` stands in for `search_protocols`
  * (both reshaped in {@link ServiceSmbComponent.handleSubmit}).
  */
-type SmbFormValue = ReturnType<ReturnType<typeof createSmbForm>['getRawValue']>;
+interface SmbFormModel {
+  netbiosname: string;
+  netbiosalias: string[];
+  workgroup: string;
+  description: string;
+  minimum_protocol: SmbMinProtocol;
+  ntlmv1_auth: boolean;
+  unixcharset: string;
+  debug: boolean;
+  syslog: boolean;
+  localmaster: boolean;
+  guest: string;
+  filemask: string;
+  dirmask: string;
+  admin_group: string;
+  bindip: BindIp[];
+  encryption: SmbEncryption;
+  spotlight_search: boolean;
+  stateful_failover: boolean;
+}
+
+const defaultModel: SmbFormModel = {
+  netbiosname: '',
+  netbiosalias: [],
+  workgroup: '',
+  description: '',
+  minimum_protocol: SmbMinProtocol.Smb2,
+  ntlmv1_auth: false,
+  unixcharset: '',
+  debug: false,
+  syslog: false,
+  localmaster: false,
+  guest: 'nobody',
+  filemask: '',
+  dirmask: '',
+  admin_group: '',
+  bindip: [],
+  encryption: SmbEncryption.Default,
+  spotlight_search: false,
+  stateful_failover: false,
+};
 
 type SmbConfigUpdate = NonNullable<CallParams<WebUiApiDirectory, 'smb.update'>[0]>;
 
@@ -96,7 +106,7 @@ type SmbConfigUpdate = NonNullable<CallParams<WebUiApiDirectory, 'smb.update'>[0
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnInputComponent,
@@ -110,18 +120,21 @@ type SmbConfigUpdate = NonNullable<CallParams<WebUiApiDirectory, 'smb.update'>[0
     IxFormComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class ServiceSmbComponent extends IxFormHostForm<boolean, SmbFormValue> implements OnInit {
+export class ServiceSmbComponent extends IxFormHostForm<boolean, SmbFormModel> implements OnInit {
   private api = inject(ApiService);
   private entitlements = inject(EntitlementsService);
-  private fb = inject(FormBuilder);
   private translate = inject(TranslateService);
-  private validatorsService = inject(IxValidatorsService);
+  private serverErrors = inject(SignalFormErrors);
   private store$ = inject(Store);
   private destroyRef = inject(DestroyRef);
 
   protected hasIncompatibleShares = signal(false);
-  protected isSmb1Enabled = signal(false);
+
+  private readonly model = signal<SmbFormModel>({ ...defaultModel });
+
+  protected isSmb1Enabled = computed(() => this.model().minimum_protocol === SmbMinProtocol.Smb1);
   protected readonly minimumProtocolOptions = mapToOptions(smbMinProtocolLabels, this.translate);
 
   protected isHaLicensed = toSignal(this.store$.select(selectIsHaLicensed), { initialValue: false });
@@ -141,38 +154,40 @@ export class ServiceSmbComponent extends IxFormHostForm<boolean, SmbFormValue> i
     return this.isHaLicensed() && !this.hasIncompatibleShares() && !this.isSmb1Enabled();
   });
 
-  /**
-   * Reactively enable/disable the Spotlight checkbox on the TRUESEARCH entitlement.
-   *
-   * Reactively enable/disable the Stateful Failover checkbox based on HA license,
-   * incompatible shares, and SMB1 status.
-   */
+  /** Without the TRUESEARCH entitlement the Spotlight checkbox is unchecked as well as disabled. */
   constructor() {
     super();
 
     effect(() => {
-      const isEnabled = this.isSpotlightEnabled();
-      if (isEnabled) {
-        this.form.controls.spotlight_search.enable();
-      } else {
-        this.form.controls.spotlight_search.setValue(false, { emitEvent: false });
-        this.form.controls.spotlight_search.disable();
-      }
-    });
-
-    effect(() => {
-      const isEnabled = this.isStatefulFailoverEnabled();
-      if (isEnabled) {
-        this.form.controls.stateful_failover.enable();
-      } else {
-        this.form.controls.stateful_failover.disable();
+      if (!this.isSpotlightEnabled() && untracked(() => this.model().spotlight_search)) {
+        this.model.update((model) => ({ ...model, spotlight_search: false }));
       }
     });
   }
 
   protected readonly isAdvancedMode = signal(false);
 
-  protected readonly form = createSmbForm(this.fb, this.validatorsService, this.translate);
+  /**
+   * Spotlight follows the TRUESEARCH entitlement; Stateful Failover needs an HA license, no
+   * incompatible shares and SMB1 off. Both are disabled rather than hidden, and both are still sent:
+   * the payload is built from the whole model, as it was from `getRawValue()`.
+   */
+  protected readonly form = form(this.model, (path) => {
+    required(path.netbiosname);
+    maxLength(path.netbiosname, 15);
+    validate(path.netbiosalias, ({ value }) => {
+      return (value() ?? []).every((alias) => alias.length <= 15)
+        ? undefined
+        : { kind: 'aliasLength', message: this.translate.instant('Aliases must be 15 characters or less.') };
+    });
+    required(path.workgroup);
+    required(path.minimum_protocol);
+    maxLength(path.admin_group, 120);
+    applyEach(path.bindip, (row) => required(row.bindIp));
+    disabled(path.spotlight_search, { when: () => !this.isSpotlightEnabled() });
+    disabled(path.stateful_failover, { when: () => !this.isStatefulFailoverEnabled() });
+    this.serverErrors.apply(path);
+  });
 
   readonly requiredRoles = [Role.SharingSmbWrite];
 
@@ -240,10 +255,6 @@ export class ServiceSmbComponent extends IxFormHostForm<boolean, SmbFormValue> i
   readonly encryptionOptions = mapToOptions(smbEncryptionLabels, this.translate);
 
   ngOnInit(): void {
-    this.form.controls.minimum_protocol.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((value) => this.isSmb1Enabled.set(value === SmbMinProtocol.Smb1));
-
     this.api.query('sharing.smb.query').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (shares) => {
         // Typed by the wire's literals, so a regenerated directory that renames either one fails to compile
@@ -266,38 +277,31 @@ export class ServiceSmbComponent extends IxFormHostForm<boolean, SmbFormValue> i
       const searchProtocolEnabled = Boolean(config.search_protocols?.includes(smbSearchSpotlight));
       // `smb.config` spells these as the wire literals; the controls hold the UI's enums of the same values.
       const minimumProtocol = config.minimum_protocol as SmbMinProtocol;
-      // The rows are pushed, not patched, so the patch has to start from an empty array to stay
-      // idempotent — `loadFormConfig` replays it on retry, and without this every bind IP would
-      // come back duplicated.
-      this.form.controls.bindip.clear();
-      config.bindip.forEach(() => this.addBindIp());
+      // Set whole from the config, so `loadFormConfig` can replay it on retry without duplicating rows.
       this.configuredBindIps.set(config.bindip);
-      this.form.patchValue({
+      this.model.set(patchModelValue({ ...defaultModel }, {
         ...config,
         minimum_protocol: minimumProtocol,
         encryption: config.encryption as SmbEncryption,
         // A stale `true` must not be restored (and later submitted) without the entitlement.
         spotlight_search: searchProtocolEnabled && hasTrueSearch,
         bindip: config.bindip.map((ip) => ({ bindIp: ip })),
-      });
-      this.isSmb1Enabled.set(minimumProtocol === SmbMinProtocol.Smb1);
+      }));
     });
   }
 
   addBindIp(): void {
-    this.form.controls.bindip.push(this.fb.group({
-      bindIp: ['', [Validators.required]],
-    }));
+    this.model.update((model) => ({ ...model, bindip: [...model.bindip, { bindIp: '' }] }));
   }
 
   removeBindIp(index: number): void {
-    this.form.controls.bindip.removeAt(index);
+    this.model.update((model) => ({ ...model, bindip: model.bindip.filter((_, i) => i !== index) }));
   }
 
 
-  // Built from `allValues`, not `changedValues`, so the disabled controls — `spotlight_search` /
-  // `stateful_failover` — still reach the API.
-  protected handleSubmit = ({ allValues }: FormSubmitEvent<SmbFormValue>): SubmitResult => {
+  // Built from `allValues` (the whole model), not `changedValues`, so the disabled fields —
+  // `spotlight_search` / `stateful_failover` — still reach the API.
+  protected handleSubmit = ({ allValues }: FormSubmitEvent<SmbFormModel>): SubmitResult => {
     const { spotlight_search: spotlightSearch, bindip, ...formValues } = allValues;
     const values: SmbConfigUpdate = {
       ...formValues,

@@ -1,0 +1,69 @@
+<tn-form-list
+  [control]="grants()"
+  [empty]="grants()().value().length === 0"
+  [label]="label()"
+  [tooltip]="tooltip()"
+  [addLabel]="'Add' | translate"
+  [emptyMessage]="'No items have been added yet.' | translate"
+  (add)="addGrant()"
+>
+  @for (row of grants(); track row; let i = $index) {
+    <tn-form-list-item
+      testId="remove-from-list"
+      [label]="label()"
+      [removeAriaLabel]="'Remove {label} item' | translate: { label: label() }"
+      (delete)="removeGrant(i)"
+    >
+      @let providers = providersFor(row);
+      <tn-form-field [label]="'Principal' | translate" [required]="true">
+        <tn-select
+          testId="principal-type"
+          [formField]="row.principal_type"
+          [options]="principalTypeOptions"
+          (selectionChange)="onPrincipalTypeChanged(row)"
+        ></tn-select>
+      </tn-form-field>
+
+      @switch (row.principal_type().value()) {
+        @case (S3PrincipalType.User) {
+          <tn-form-field [label]="'User' | translate" [required]="true">
+            <tn-autocomplete
+              testId="xid"
+              [formField]="row.xid"
+              [dataSource]="providers.user"
+              [options]="providers.seed"
+              [pageSize]="principalPageSize"
+              [requireSelection]="true"
+            ></tn-autocomplete>
+          </tn-form-field>
+        }
+        @case (S3PrincipalType.Group) {
+          <tn-form-field [label]="'Group' | translate" [required]="true">
+            <tn-autocomplete
+              testId="xid"
+              [formField]="row.xid"
+              [dataSource]="providers.group"
+              [options]="providers.seed"
+              [pageSize]="principalPageSize"
+              [requireSelection]="true"
+            ></tn-autocomplete>
+          </tn-form-field>
+        }
+      }
+
+      <tn-form-field [label]="'Access' | translate" [required]="true">
+        <tn-select [formField]="row.access" [options]="accessOptions"></tn-select>
+      </tn-form-field>
+
+      @if (row.access().value() === s3GrantCustomAccess) {
+        <tn-form-field
+          [label]="'Actions' | translate"
+          [tooltip]="helptext.grantActionsTooltip | translate"
+          [required]="true"
+        >
+          <tn-select [formField]="row.actions" [options]="actionOptions" [multiple]="true"></tn-select>
+        </tn-form-field>
+      }
+    </tn-form-list-item>
+  }
+</tn-form-list>

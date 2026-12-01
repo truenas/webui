@@ -1,39 +1,37 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
   (closed)="closed.emit($event)"
 >
   <tn-form-section [heading]="'Listeners' | translate">
     <tn-form-list
-      formArrayName="listeners"
-      [control]="form.controls.listeners"
-      [empty]="listenerRows().length === 0"
+      [control]="form.listeners"
+      [empty]="form.listeners().value().length === 0"
       [label]="'Listen Addresses' | translate"
       [tooltip]="helptext.listenersTooltip | translate"
       [addLabel]="'Add' | translate"
       [emptyMessage]="'No items have been added yet.' | translate"
       (add)="addListener()"
     >
-      @for (listener of listenerRows(); track listener; let i = $index) {
+      @for (listener of form.listeners; track listener; let i = $index) {
         <tn-form-list-item
           testId="remove-from-list"
-          [formGroupName]="i"
           [label]="'Listen Address' | translate"
           [removeAriaLabel]="'Remove {label} item' | translate: { label: 'Listen Address' | translate }"
           (delete)="removeListener(i)"
         >
           <!-- No wrapper: tn-form-list-item spaces its direct children, so the fields sit on it. -->
           <tn-form-field [label]="'Address' | translate" [required]="true">
-            <tn-select formControlName="address" [options]="addressOptions()"></tn-select>
+            <tn-select [formField]="listener.address" [options]="addressOptions()"></tn-select>
           </tn-form-field>
 
           <tn-form-field [label]="'Port' | translate" [required]="true">
-            <tn-input formControlName="port" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
+            <tn-input [formField]="listener.port" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
           </tn-form-field>
 
           <tn-form-field [tooltip]="helptext.listenerTlsTooltip | translate">
-            <tn-checkbox formControlName="tls" [label]="'TLS' | translate"></tn-checkbox>
+            <tn-checkbox [formField]="listener.tls" [label]="'TLS' | translate"></tn-checkbox>
           </tn-form-field>
         </tn-form-list-item>
       }
@@ -44,7 +42,7 @@
         [label]="'Certificate' | translate"
         [tooltip]="helptext.certificateTooltip | translate"
       >
-        <tn-select formControlName="certificate" [options]="certificateOptions()"></tn-select>
+        <tn-select [formField]="form.certificate" [options]="certificateOptions()"></tn-select>
       </tn-form-field>
     </ix-with-manage-certificates-link>
   </tn-form-section>
@@ -55,11 +53,11 @@
       [tooltip]="helptext.serversTooltip | translate"
       [required]="true"
     >
-      <tn-input formControlName="servers" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
+      <tn-input [formField]="form.servers" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
     </tn-form-field>
 
     <tn-form-field [label]="'Region' | translate" [tooltip]="helptext.regionTooltip | translate">
-      <tn-input formControlName="region"></tn-input>
+      <tn-input [formField]="form.region"></tn-input>
     </tn-form-field>
 
     <tn-form-field
@@ -67,7 +65,7 @@
       [tooltip]="helptext.logLevelTooltip | translate"
       [required]="true"
     >
-      <tn-select formControlName="log_level" [options]="logLevelOptions"></tn-select>
+      <tn-select [formField]="form.log_level" [options]="logLevelOptions"></tn-select>
     </tn-form-field>
   </tn-form-section>
 
@@ -83,7 +81,7 @@
       <!-- The root must already exist: middleware never creates it. Offer to create it here instead. -->
       @let managedRootDatasetSource = treeNodeProvider | filePickerSource : emptyRootNode;
       <tn-file-picker
-        formControlName="managed_root_dataset"
+        [formField]="form.managed_root_dataset"
         [source]="managedRootDatasetSource"
         [createActions]="[managedRootDatasetSource | createDatasetAction]"
         [openOnClick]="true"
@@ -93,11 +91,11 @@
   </tn-form-section>
 
   <tn-form-section [heading]="'Global Grants' | translate">
-    <ix-s3-grants-list
-      [formArray]="form.controls.global_grants"
+    <ix-s3-grants-field-list
+      [grants]="form.global_grants"
       [label]="'Global Grants' | translate"
       [tooltip]="helptext.globalGrantsTooltip | translate"
-    ></ix-s3-grants-list>
+    ></ix-s3-grants-field-list>
   </tn-form-section>
 
   <tn-form-section
@@ -109,13 +107,13 @@
       [tooltip]="helptext.defaultAuditTooltip | translate"
       [required]="true"
     >
-      <tn-select formControlName="default_audit_mode" [options]="auditModeOptions"></tn-select>
+      <tn-select [formField]="form.default_audit_mode" [options]="auditModeOptions"></tn-select>
     </tn-form-field>
 
-    @if (form.controls.default_audit_mode.value === S3AuditMode.Selected) {
+    @if (form.default_audit_mode().value() === S3AuditMode.Selected) {
       <tn-form-field [label]="'Audited Actions' | translate">
         <tn-select
-          formControlName="default_audit_actions"
+          [formField]="form.default_audit_actions"
           [options]="auditActionOptions()"
           [multiple]="true"
         ></tn-select>
@@ -127,7 +125,7 @@
       [tooltip]="helptext.auditOverflowTooltip | translate"
       [required]="true"
     >
-      <tn-select formControlName="default_audit_overflow" [options]="auditOverflowOptions"></tn-select>
+      <tn-select [formField]="form.default_audit_overflow" [options]="auditOverflowOptions"></tn-select>
     </tn-form-field>
   </tn-form-section>
 </ix-form>

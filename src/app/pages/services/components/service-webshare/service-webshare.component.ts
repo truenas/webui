@@ -1,8 +1,7 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, computed, effect, signal,
+  ChangeDetectionStrategy, Component, OnInit, inject, computed, effect, signal, untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ReactiveFormsModule, NonNullableFormBuilder, Validators } from '@angular/forms';
+import { disabled, form } from '@angular/forms/signals';
 import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
@@ -19,6 +18,10 @@ import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix
 import {
   FormSubmitEvent, IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { patchModelValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
+import { requiredList } from 'app/modules/forms/signal-forms/signal-validators';
 import { TruenasConnectService } from 'app/modules/truenas-connect/services/truenas-connect.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import {
@@ -26,24 +29,25 @@ import {
 } from 'app/pages/services/components/service-config-forms.constants';
 import { EntitlementsService } from 'app/services/entitlements.service';
 
-// Built here rather than inline in the component, and left with an inferred return type — see
-// the `V` type parameter on IxFormHostForm for why.
-// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-function createWebshareForm(fb: NonNullableFormBuilder) {
-  return fb.group({
-    search: [false],
-    passkey: [WebSharePasskey.Disabled, Validators.required],
-    mcp_enabled: [false],
-    mcp_allowed_groups: [{ value: [] as string[], disabled: true }, Validators.required],
-    mcp_allow_write: [{ value: false, disabled: true }],
-  });
+/** The form's own value shape rather than the `webshare.update` payload, which `search` can drift from. */
+interface WebShareFormModel {
+  search: boolean;
+  passkey: WebSharePasskey;
+  mcp_enabled: boolean;
+  mcp_allowed_groups: string[];
+  mcp_allow_write: boolean;
 }
+
+const defaultModel: WebShareFormModel = {
+  search: false,
+  passkey: WebSharePasskey.Disabled,
+  mcp_enabled: false,
+  mcp_allowed_groups: [],
+  mcp_allow_write: false,
+};
 
 /** Grants Webshare access on its own, so it is always a valid MCP group. */
 const webshareGroup = 'truenas_webshare';
-
-/** The form's own value shape rather than the `webshare.update` payload, which `search` can drift from. */
-type WebShareFormValue = ReturnType<ReturnType<typeof createWebshareForm>['getRawValue']>;
 
 @Component({
   selector: 'ix-service-webshare',
@@ -53,25 +57,25 @@ type WebShareFormValue = ReturnType<ReturnType<typeof createWebshareForm>['getRa
   standalone: true,
   imports: [
     IxFormComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnCheckboxComponent,
     TnSelectComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class ServiceWebshareComponent extends IxFormHostForm<boolean, WebShareFormValue> implements OnInit {
+export class ServiceWebshareComponent extends IxFormHostForm<boolean, WebShareFormModel> implements OnInit {
   readonly requiredRoles = [Role.SharingWebshareWrite, Role.SharingWrite];
 
   private api = inject(ApiService);
-  private fb = inject(NonNullableFormBuilder);
   private translate = inject(TranslateService);
   private truenasConnectService = inject(TruenasConnectService);
   private entitlements = inject(EntitlementsService);
-  private destroyRef = inject(DestroyRef);
+  private serverErrors = inject(SignalFormErrors);
 
-  protected readonly form = createWebshareForm(this.fb);
+  private readonly model = signal<WebShareFormModel>({ ...defaultModel });
 
   readonly helptext = helptextServiceWebshare;
   readonly passkeyOptions = mapToOptions(webSharePasskeyLabels, this.translate);
@@ -83,7 +87,7 @@ export class ServiceWebshareComponent extends IxFormHostForm<boolean, WebShareFo
    */
   protected readonly mcpGroupOptions = signal<TnSelectOption<string>[]>(this.toGroupOptions([webshareGroup]));
 
-  protected readonly isMcpEnabled = signal(false);
+  protected readonly isMcpEnabled = computed(() => this.model().mcp_enabled);
 
   /**
    * With no Directory Service login groups, `truenas_webshare` is the only valid MCP group, so the
@@ -114,6 +118,18 @@ export class ServiceWebshareComponent extends IxFormHostForm<boolean, WebShareFo
   );
 
   /**
+   * The MCP settings stay in the payload (`allValues`) while MCP is off, so saving does not wipe them;
+   * disabling them only keeps the required group list from blocking a save that does not enable MCP.
+   */
+  protected readonly form = form(this.model, (path) => {
+    disabled(path.search, { when: () => !this.canUseTrueSearch() });
+    disabled(path.mcp_allowed_groups, { when: () => !this.isMcpEnabled() });
+    requiredList(path.mcp_allowed_groups);
+    disabled(path.mcp_allow_write, { when: () => !this.isMcpEnabled() });
+    this.serverErrors.apply(path);
+  });
+
+  /**
    * Names the condition that is actually missing. Checked against `false` rather than
    * falsiness so the licensing hint is not shown while entitlements are still loading.
    */
@@ -129,24 +145,21 @@ export class ServiceWebshareComponent extends IxFormHostForm<boolean, WebShareFo
 
   constructor() {
     super();
-    // Keep the TrueSearch control enabled only while it is both entitled and Connect is
-    // configured. Otherwise we force the toggle off and lock it so it can neither be enabled
-    // in the UI nor submitted as `true`.
+    // The schema locks the TrueSearch toggle while it is not both entitled and Connect-configured;
+    // this also forces it off then, so it cannot be submitted as `true`.
     effect(() => {
-      const searchControl = this.form.controls.search;
-      if (this.canUseTrueSearch()) {
-        searchControl.enable({ emitEvent: false });
-      } else {
-        searchControl.setValue(false, { emitEvent: false });
-        searchControl.disable({ emitEvent: false });
+      if (!this.canUseTrueSearch()) {
+        untracked(() => this.model.update((model) => ({ ...model, search: false })));
       }
     });
 
-    // The MCP settings stay in the payload while MCP is off, so saving does not wipe them; disabling
-    // them only keeps the required group list from blocking a save that does not enable MCP.
-    this.form.controls.mcp_enabled.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((isEnabled) => this.onMcpEnabledChanged(isEnabled));
+    // Enabling MCP with no group picked prefills `truenas_webshare`. Keyed on the flag alone, so it
+    // fires when MCP is switched on, not whenever the group list empties while it is on.
+    effect(() => {
+      if (this.isMcpEnabled()) {
+        untracked(() => this.prefillMcpGroup());
+      }
+    });
   }
 
   ngOnInit(): void {
@@ -157,44 +170,34 @@ export class ServiceWebshareComponent extends IxFormHostForm<boolean, WebShareFo
       this.api.call('webshare.config'),
       this.entitlements.entitled$(EntitlementFeature.TrueSearch).pipe(take(1)),
     ]), ([config, isEntitled]) => {
-      this.form.patchValue({
-        // The guard effect may already have locked the control off. Gate the loaded value too,
+      this.mcpGroupOptions.set(this.toGroupOptions([webshareGroup, ...config.groups, ...config.mcp_allowed_groups]));
+      this.model.set(patchModelValue({ ...defaultModel }, {
+        // The guard effect may already have locked the toggle off. Gate the loaded value too,
         // otherwise a stale `search: true` would be restored while unavailable and then submitted.
         search: config.search && isEntitled && this.isTruenasConnectConfigured(),
-        // `webshare.config` spells it as the wire literal; the control holds the UI's enum of the same values.
+        // `webshare.config` spells it as the wire literal; the model holds the UI's enum of the same values.
         passkey: config.passkey as WebSharePasskey,
-      });
-
-      this.mcpGroupOptions.set(this.toGroupOptions([webshareGroup, ...config.groups, ...config.mcp_allowed_groups]));
-      // Groups and write access first, so enabling MCP below does not prefill over saved groups.
-      this.form.patchValue({
+        mcp_enabled: config.mcp_enabled,
         mcp_allowed_groups: config.mcp_allowed_groups,
         mcp_allow_write: config.mcp_allow_write,
-      });
-      this.form.controls.mcp_enabled.setValue(config.mcp_enabled);
+      }));
+      // Now rather than from the effect, so a prefill lands before the form takes its baseline.
+      if (config.mcp_enabled) {
+        this.prefillMcpGroup();
+      }
     });
   }
 
-  // `allValues` is the wrapper's own getRawValue() snapshot, so the `search` control still reaches
-  // the API (as false) while it is disabled by the TrueNAS Connect guard.
-  protected handleSubmit = ({ allValues }: FormSubmitEvent<WebShareFormValue>): SubmitResult => ({
+  // `allValues` is the whole model, disabled fields included, so `search` still reaches the API (as
+  // false) while the TrueNAS Connect guard locks it.
+  protected handleSubmit = ({ allValues }: FormSubmitEvent<WebShareFormModel>): SubmitResult => ({
     request$: this.api.call('webshare.update', [allValues]),
     successMessage: this.translate.instant(serviceConfigSavedMessage),
   });
 
-  private onMcpEnabledChanged(isEnabled: boolean): void {
-    this.isMcpEnabled.set(isEnabled);
-    const { mcp_allowed_groups: groupsControl, mcp_allow_write: allowWriteControl } = this.form.controls;
-    if (!isEnabled) {
-      groupsControl.disable();
-      allowWriteControl.disable();
-      return;
-    }
-
-    groupsControl.enable();
-    allowWriteControl.enable();
-    if (!groupsControl.value.length) {
-      groupsControl.setValue([webshareGroup]);
+  private prefillMcpGroup(): void {
+    if (!this.model().mcp_allowed_groups.length) {
+      this.model.update((model) => ({ ...model, mcp_allowed_groups: [webshareGroup] }));
     }
   }
 
