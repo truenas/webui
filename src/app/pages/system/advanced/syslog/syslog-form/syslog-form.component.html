@@ -8,7 +8,6 @@
   <tn-form-section>
     <tn-form-field [tooltip]="tooltips.fqdn_syslog | translate">
       <tn-checkbox
-        testId="fqdn-syslog"
         [formField]="form.fqdn_syslog"
         [label]="'Use FQDN for Logging' | translate"
       ></tn-checkbox>
@@ -19,7 +18,6 @@
       [tooltip]="tooltips.sysloglevel | translate"
     >
       <tn-select
-        testId="sysloglevel"
         [formField]="form.sysloglevel"
         [options]="levelOptions"
       ></tn-select>
@@ -30,12 +28,11 @@
         <div class="server-group" [attr.aria-label]="('Syslog Server' | translate) + ' ' + (i + 1)">
           <h4 tnTestIdType="text" [tnTestId]="['syslog-server-heading', i + 1]" [id]="'server-heading-' + i">{{ 'Syslog Server' | translate }} {{ i + 1 }}</h4>
           <tn-form-field [label]="'Host' | translate" [tooltip]="tooltips.syslogserver | translate">
-            <tn-input testId="host" [formField]="server.host"></tn-input>
+            <tn-input [formField]="server.host"></tn-input>
           </tn-form-field>
 
           <tn-form-field [label]="'Transport' | translate" [tooltip]="tooltips.syslog_transport | translate">
             <tn-select
-              testId="transport"
               [formField]="server.transport"
               [options]="transportOptions"
             ></tn-select>
@@ -44,7 +41,6 @@
           @if (server.transport().value() === SyslogTransport.Tls) {
             <tn-form-field [label]="'TLS Certificate' | translate" [tooltip]="tooltips.syslog_tls_certificate | translate">
               <tn-select
-                testId="tls-certificate"
                 [formField]="server.tls_certificate"
                 [options]="(certificateOptions$ | async) ?? []"
               ></tn-select>
@@ -78,7 +74,6 @@
 
     <tn-form-field [tooltip]="tooltips.syslog_audit | translate">
       <tn-checkbox
-        testId="syslog-audit"
         [formField]="form.syslog_audit"
         [label]="'Include Audit Logs' | translate"
       ></tn-checkbox>

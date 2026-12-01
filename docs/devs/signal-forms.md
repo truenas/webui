@@ -112,6 +112,11 @@ field drops them all, and dismissing one drops that one. A path the form does no
 (`docker_update.address_pools.0.base`), so in a converted list form an error that names a row moves from the error
 modal to under that row's field: E2E that waited for the modal must look in the row instead.
 
+**Don't add a `testId` to keep a control's `data-test`.** A tn-* control with no `testId` takes its id from
+`formControlName`, and under `[formField]` from the last segment of the field's path, so
+`[formField]="mirror.insecure"` still renders `checkbox-insecure`. Add a `testId` only when the model key differs
+from the old `formControlName`.
+
 **Use `{ when }`.** `hidden(path, fn)` and `disabled(path, fn)` are deprecated in 22.2; write
 `hidden(path, { when: fn })`.
 

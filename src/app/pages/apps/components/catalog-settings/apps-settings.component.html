@@ -11,7 +11,6 @@
       [tooltip]="tooltips.preferred_trains | translate"
     >
       <tn-checkbox-group
-        testId="preferred-trains"
         [formField]="form.preferred_trains"
         [inline]="true"
         [options]="(allTrains$ | async) ?? []"
@@ -48,7 +47,7 @@
               [label]="'Size' | translate"
               [tooltip]="helptext.dockerSettings.addressPoolsSize | translate"
             >
-              <tn-input testId="size" [formField]="pool.size" [inputType]="InputType.Number"></tn-input>
+              <tn-input [formField]="pool.size" [inputType]="InputType.Number"></tn-input>
             </tn-form-field>
           </div>
         </tn-form-list-item>
@@ -74,11 +73,11 @@
         >
           <div class="registry-mirror" tnTestIdType="row" [tnTestId]="['registry-mirror', i]">
             <tn-form-field class="url" [label]="'Mirror URL' | translate">
-              <tn-input testId="url" [formField]="mirror.url"></tn-input>
+              <tn-input [formField]="mirror.url"></tn-input>
             </tn-form-field>
 
             <tn-form-field class="insecure">
-              <tn-checkbox testId="insecure" [formField]="mirror.insecure" [label]="'Insecure' | translate"></tn-checkbox>
+              <tn-checkbox [formField]="mirror.insecure" [label]="'Insecure' | translate"></tn-checkbox>
             </tn-form-field>
           </div>
         </tn-form-list-item>
@@ -88,7 +87,6 @@
     @if (showNvidiaCheckbox()) {
       <tn-form-field [tooltip]="tooltips.install_nvidia_driver | translate">
         <tn-checkbox
-          testId="nvidia"
           [formField]="form.nvidia"
           [label]="'Enable NVIDIA GPU Support' | translate"
         ></tn-checkbox>
@@ -97,7 +95,6 @@
 
     <tn-form-field>
       <tn-checkbox
-        testId="enable-image-updates"
         [formField]="form.enable_image_updates"
         [label]="'Check for docker image updates' | translate"
       ></tn-checkbox>
