@@ -14,6 +14,7 @@ import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ApiErrorName } from 'app/enums/api.enum';
 import { AppState } from 'app/enums/app-state.enum';
 import { JobState } from 'app/enums/job-state.enum';
+import { JobExceptionType } from 'app/enums/response-error-type.enum';
 import { WINDOW } from 'app/helpers/window.helper';
 import { ApiErrorDetails } from 'app/interfaces/api-error.interface';
 import { App } from 'app/interfaces/app.interface';
@@ -244,7 +245,10 @@ describe('AppInfoCardComponent', () => {
   it('shows the reason when an app migration refuses the upgrade', async () => {
     setupTest(fakeApp);
     const dialog: DialogService = spectator.inject(DialogService);
-    const error = new FailedJobError({ method: 'app.upgrade' } as Job);
+    const error = new FailedJobError({
+      method: 'app.upgrade',
+      exc_info: { type: JobExceptionType.CallError },
+    } as Job);
     error.apiErrorDetails = {
       errname: ApiErrorName.NotSupported,
       reason: '[ENOTSUP] Upgrading to v2 is not supported.',
@@ -256,6 +260,23 @@ describe('AppInfoCardComponent', () => {
 
     expect(dialog.warn).toHaveBeenCalledWith('Cannot Upgrade App', 'Upgrading to v2 is not supported.');
     expect(spectator.inject(ErrorHandlerService).showErrorModal).not.toHaveBeenCalled();
+  });
+
+  it('shows the error modal for an unexpected exception in the upgrade, which is reported as EINVAL', async () => {
+    setupTest(fakeApp);
+    const dialog: DialogService = spectator.inject(DialogService);
+    const error = new FailedJobError({
+      method: 'app.upgrade',
+      exc_info: { type: 'KeyError' as JobExceptionType },
+    } as Job);
+    error.apiErrorDetails = { errname: ApiErrorName.Validation, reason: '\'values\'' } as ApiErrorDetails;
+    (dialog.jobDialog as jest.Mock).mockReturnValueOnce({ afterClosed: () => throwError(() => error) });
+
+    const menu = await openMenu();
+    await menu.clickItem({ label: 'Update' });
+
+    expect(dialog.warn).not.toHaveBeenCalled();
+    expect(spectator.inject(ErrorHandlerService).showErrorModal).toHaveBeenCalledWith(error);
   });
 
   it('disables Update and Convert for a user without the Apps Write role', async () => {
