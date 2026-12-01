@@ -575,6 +575,27 @@ describe('UserFormComponent', () => {
         expect(payload).toHaveProperty('home_mode');
       });
 
+      it('leaves the groups out of the payload when they were not touched', async () => {
+        // The loaded record's auxiliary groups, as the section reports them. Resending them can fail
+        // a save that changed nothing else: root may only be in builtin_administrators, and a legacy
+        // builtin membership may not be altered.
+        store().updateUserConfig({ groups: [] });
+
+        spectator.component.submit();
+        await spectator.fixture.whenStable();
+
+        expect(lastUpdatePayload(spectator.inject(ApiService))).not.toHaveProperty('groups');
+      });
+
+      it('sends the groups when they were changed', async () => {
+        store().updateUserConfig({ groups: [102] });
+
+        spectator.component.submit();
+        await spectator.fixture.whenStable();
+
+        expect(lastUpdatePayload(spectator.inject(ApiService)).groups).toEqual([102]);
+      });
+
       it('emits the updated user through the closed output after successful update', async () => {
         const emitSpy = jest.spyOn(spectator.component.closed, 'emit');
 

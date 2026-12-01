@@ -130,6 +130,23 @@ export class AdditionalDetailsSectionComponent implements OnInit {
   );
 
   /**
+   * The edited user's own auxiliary groups, named.
+   *
+   * `groupOptions$` offers mutable groups only, so a membership in an immutable one (root's `root`
+   * group, a legacy builtin) would otherwise be a bare id. It is still part of the list `user.update`
+   * is sent, and may be what the backend refuses, so it has to be recognisable to be removed.
+   */
+  private readonly membershipOptions = signal<Option[]>([]);
+
+  private readonly mutableGroupOptions = toSignal(this.groupOptions$);
+
+  protected readonly auxGroupOptions = computed(() => {
+    const options = this.mutableGroupOptions() ?? [];
+    const offered = new Set<Option['value']>(options.map((option) => option.value));
+    return [...options, ...this.membershipOptions().filter((option) => !offered.has(option.value))];
+  });
+
+  /**
    * The group the user already has, so the field names it on load.
    *
    * The value is a group id and the directory is not queried until the field is
@@ -290,10 +307,9 @@ export class AdditionalDetailsSectionComponent implements OnInit {
       });
 
     // Reruns on role changes only; the group list is read, not tracked, and a role picked before it loads is skipped.
-    const groupOptions = toSignal(this.groupOptions$);
     effect(() => {
       const selectedRole = this.userFormStore.role();
-      untracked(() => this.applyRoleGroups(selectedRole, groupOptions()));
+      untracked(() => this.applyRoleGroups(selectedRole, this.mutableGroupOptions()));
     });
 
     effect(() => {
@@ -484,11 +500,27 @@ export class AdditionalDetailsSectionComponent implements OnInit {
       this.userFormStore.updateSetupDetails({ homeModeOldValue: '700' });
     }
 
-    const ids = [...auxGroups];
+    this.loadMembershipOptions(auxGroups);
     if (user.group?.id) {
-      ids.push(user.group.id);
+      this.resolveGroupNames([user.group.id]);
     }
-    this.resolveGroupNames(ids);
+  }
+
+  private loadMembershipOptions(ids: number[]): void {
+    if (!ids.length) {
+      return;
+    }
+
+    ids.filter((id) => !this.groupNameCache.has(id)).forEach((id) => this.groupNameCache.set(id, ''));
+    this.api.query('group.query', [['id', 'in', ids]]).pipe(
+      take(1),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((groups) => {
+      const options = groups.map((group) => ({ label: group.group || group.name, value: group.id }));
+      options.forEach((option) => this.groupNameCache.set(option.value, option.label));
+      this.membershipOptions.set(options);
+      this.cdr.markForCheck();
+    });
   }
 
   private disableWhileChecked(control: AbstractControl, checkbox: FormControl<boolean | null>): void {
