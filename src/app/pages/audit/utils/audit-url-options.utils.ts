@@ -19,8 +19,8 @@ export interface CheckedAuditUrlOptions {
 /**
  * The audit options a link carries, each kept only when it has the shape the page expects and
  * `null` otherwise. A link may be cut off or edited by hand, so a field that fails is dropped and
- * the page uses its default for it. Advanced search filters are not checked further: middleware
- * rejects bad ones and the table shows that error.
+ * the page uses its default for it. Advanced search filters are checked for shape only, since the
+ * search input cannot display a malformed one; middleware rejects bad values and the table shows that error.
  */
 export function checkAuditUrlOptions(options: AuditUrlOptions<AuditEntry>): CheckedAuditUrlOptions {
   return {
@@ -58,8 +58,30 @@ function readSearchQuery(value: unknown): SearchQuery<AuditEntry> | null {
   if (query?.isBasicQuery === true && typeof query.query === 'string') {
     return { isBasicQuery: true, query: query.query };
   }
-  if (query?.isBasicQuery === false && Array.isArray(query.filters)) {
+  if (query?.isBasicQuery === false && isFilterList(query.filters)) {
     return { isBasicQuery: false, filters: query.filters as QueryFilters<AuditEntry> };
   }
   return null;
+}
+
+/**
+ * Follows the shapes `QueryParserService.formatFiltersToQuery()` walks, which throws on anything else:
+ * a list whose every element is a condition `[property, comparator, value]`, an `['OR' | 'AND', list]`
+ * group, or a nested list.
+ */
+function isFilterList(value: unknown): boolean {
+  return Array.isArray(value) && value.every(isFilterElement);
+}
+
+function isFilterElement(element: unknown): boolean {
+  if (!Array.isArray(element)) {
+    return false;
+  }
+  if (typeof element[0] === 'string' && ['OR', 'AND'].includes(element[0].toUpperCase())) {
+    return isFilterList(element[1]);
+  }
+  if (element.length === 3 && typeof element[1] === 'string') {
+    return typeof element[0] === 'string';
+  }
+  return isFilterList(element);
 }

@@ -351,6 +351,17 @@ describe('AuditComponent', () => {
       });
     });
 
+    describe('with malformed advanced search filters', () => {
+      useUrlSegment(JSON.stringify({ service: 'SMB', searchQuery: { isBasicQuery: false, filters: [1] } }));
+
+      it('drops the search and keeps the service', () => {
+        expect(getLastDataCall()).toEqual(expect.objectContaining({
+          'query-filters': [],
+          services: ['SMB'],
+        }));
+      });
+    });
+
     describe('with a valid service and invalid pagination', () => {
       useUrlSegment(JSON.stringify({ service: 'SMB', pagination: 'x' }));
 
