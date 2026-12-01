@@ -43,13 +43,13 @@ export class FocusService {
     this.document.getElementById(id)?.focus();
   }
 
-  focusFirstFocusableElement(element: HTMLElement | null): void {
+  focusFirstFocusableElement(element: HTMLElement | null, options?: FocusOptions): void {
     if (!element) return;
 
     const focusableElements = this.getFocusableElements(element);
     if (this.getFocusableElements(element).length > 0) {
       const firstFocusable = focusableElements[0];
-      firstFocusable.focus();
+      firstFocusable.focus(options);
     }
   }
 

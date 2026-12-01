@@ -88,6 +88,7 @@ $scrollbar-offset: 20px;
       height: 100% !important;
       left: 0;
       max-width: 100%;
+      overscroll-behavior: contain;
       padding-top: 24px;
       position: absolute;
       top: 0;
