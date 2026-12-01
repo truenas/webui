@@ -109,5 +109,14 @@ describe('UrlOptionsService', () => {
       const options = spectator.service.parseUrlOptions();
       expect(options).toEqual({});
     });
+
+    it('returns empty options for a truncated segment', () => {
+      const options = spectator.service.parseUrlOptions('{"pagination":{"pageNumber":3,"pageSi');
+      expect(options).toEqual({});
+    });
+
+    it.each(['null', '[]', '"x"', '1'])('returns empty options for a segment that is not an object: %s', (segment) => {
+      expect(spectator.service.parseUrlOptions(segment)).toEqual({});
+    });
   });
 });

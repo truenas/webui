@@ -1,5 +1,6 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { Location } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
@@ -14,7 +15,7 @@ import {
   TnTableHarness,
 } from '@truenas/ui-components';
 import { MockComponents } from 'ng-mocks';
-import { of } from 'rxjs';
+import { defer, of } from 'rxjs';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { AuditService } from 'app/enums/audit.enum';
@@ -44,6 +45,9 @@ describe('AuditComponent', () => {
   let spectator: Spectator<AuditComponent>;
   let loader: HarnessLoader;
   let api: MockApiService;
+  // The route's `options` segment. A describe that needs another one sets it in `beforeAll`,
+  // which runs before the `beforeEach` below creates the component.
+  let urlSegment = '';
 
   function getAuditQueryParams(): AuditQueryParams[] {
     return api.call.mock.calls
@@ -77,12 +81,10 @@ describe('AuditComponent', () => {
         timezone: 'America/Los_Angeles',
       }),
       mockProvider(ActivatedRoute, {
-        params: of({ options: '' }),
+        params: defer(() => of({ options: urlSegment })),
       }),
-      mockProvider(UrlOptionsService, {
-        parseUrlOptions: () => ({}),
-        setUrlOptions: jest.fn(),
-      }),
+      UrlOptionsService,
+      mockProvider(Location),
       mockApi([
         mockQuery('user.query', []),
         mockCall('audit.query', ([params]) => (params?.['query-options']?.count ? 2 : auditEntryRows)),
@@ -284,6 +286,80 @@ describe('AuditComponent', () => {
           service: AuditService.Smb,
         }),
       );
+    });
+  });
+
+  describe('URL segment that cannot be read', () => {
+    function useUrlSegment(segment: string): void {
+      beforeAll(() => {
+        urlSegment = segment;
+      });
+      afterAll(() => {
+        urlSegment = '';
+      });
+    }
+
+    function getLastDataCall(): AuditQueryParams | undefined {
+      return getAuditQueryParams().findLast((params) => !params['query-options']?.count);
+    }
+
+    describe('truncated', () => {
+      useUrlSegment('{"sorting":{"propertyName":"username","direction":"asc"},"pagination":{"pageSi');
+
+      it('loads the table with the defaults', () => {
+        expect(getLastDataCall()).toEqual(expect.objectContaining({
+          'query-options': { limit: 50, offset: 0, order_by: ['-message_timestamp'] },
+          services: ['MIDDLEWARE'],
+        }));
+      });
+    });
+
+    describe('with every field invalid', () => {
+      useUrlSegment(JSON.stringify({
+        service: 'BOGUS',
+        pagination: { pageSize: -5 },
+        sorting: { propertyName: 'nope', direction: 'up' },
+      }));
+
+      it('loads the table with the defaults', () => {
+        expect(getLastDataCall()).toEqual(expect.objectContaining({
+          'query-options': { limit: 50, offset: 0, order_by: ['-message_timestamp'] },
+          services: ['MIDDLEWARE'],
+        }));
+      });
+
+      it('rewrites the URL to what is shown', () => {
+        const lastUrl = (spectator.inject(Location).replaceState as jest.Mock).mock.lastCall![0] as string;
+        expect(JSON.parse(lastUrl.replace('/system/audit/', ''))).toEqual({
+          sorting: { propertyName: 'message_timestamp', direction: 'desc', active: 2 },
+          pagination: { pageSize: 50, pageNumber: 1 },
+          service: 'MIDDLEWARE',
+        });
+      });
+    });
+
+    describe('with valid sorting and pagination', () => {
+      useUrlSegment(JSON.stringify({
+        sorting: { propertyName: 'username', direction: 'asc', active: 1 },
+        pagination: { pageNumber: 1, pageSize: 20 },
+      }));
+
+      it('keeps them', () => {
+        expect(getLastDataCall()).toEqual(expect.objectContaining({
+          'query-options': { limit: 20, offset: 0, order_by: ['username'] },
+        }));
+      });
+    });
+
+    describe('with a valid service and invalid pagination', () => {
+      useUrlSegment(JSON.stringify({ service: 'SMB', pagination: 'x' }));
+
+      it('keeps the service and uses the default page size', () => {
+        expect(getLastDataCall()).toEqual(expect.objectContaining({
+          'query-options': { limit: 50, offset: 0, order_by: ['-message_timestamp'] },
+          services: ['SMB'],
+        }));
+      });
     });
   });
 
