@@ -13,6 +13,7 @@ import { TopologyItemType } from 'app/enums/v-dev-type.enum';
 import { Pool, PoolScanUpdate } from 'app/interfaces/pool.interface';
 import { PoolScan } from 'app/interfaces/resilver-job.interface';
 import { FormatDateTimePipe } from 'app/modules/dates/pipes/format-date-time/format-datetime.pipe';
+import { getMachineTime, LocaleService } from 'app/modules/language/locale.service';
 import { WidgetResourcesService } from 'app/pages/dashboard/services/widget-resources.service';
 import { SlotSize } from 'app/pages/dashboard/types/widget.interface';
 import { WidgetStorageComponent } from 'app/pages/dashboard/widgets/storage/widget-storage/widget-storage.component';
@@ -111,6 +112,8 @@ describe('WidgetStorageComponent', () => {
   const scans$ = new BehaviorSubject<PoolScan>(null);
   // Mutable so individual tests can dial the usage up before creating the component.
   let poolStats: Record<string, { available: number; used: number; total: number }>;
+  // The NAS time zone LocaleService reports; undefined falls back to the browser's (Europe/Kiev in specs).
+  let machineTimezone: string | undefined;
   const createComponent = createComponentFactory({
     component: WidgetStorageComponent,
     imports: [
@@ -141,6 +144,9 @@ describe('WidgetStorageComponent', () => {
         }),
       }),
       mockProvider(PercentPipe),
+      mockProvider(LocaleService, {
+        toMachineTime: (date: number | Date) => getMachineTime(date, machineTimezone),
+      }),
       mockAuth(),
     ],
   });
@@ -156,6 +162,20 @@ describe('WidgetStorageComponent', () => {
       },
     };
   });
+
+  function readTiles(): { labels: (string | null)[]; values: (string | null)[] }[] {
+    return spectator.queryAll('.tile').map((tile) => {
+      const labels: (string | null)[] = [];
+      const values: (string | null)[] = [];
+      tile.querySelectorAll('li').forEach((row) => {
+        const label = row.querySelector('.label')!;
+        const value = row.querySelector('.value')!;
+        labels.push(label ? label.textContent!.trim() : null);
+        values.push(value ? value.getAttribute('ng-reflect-content')! || value.textContent!.trim() : null);
+      });
+      return { labels, values };
+    });
+  }
 
   describe('Single Pool Configuration', () => {
     // within each describe block, we change the `pools$` subject to contain whichever pools
@@ -210,19 +230,7 @@ describe('WidgetStorageComponent', () => {
       const headers = tiles.map((tile) => tile.querySelector('.tile-header-title')!.textContent!.trim());
       expect(headers).toEqual(['poolWithFinishedScrub']);
 
-      const contents = tiles.map((tile) => {
-        const labels: (string | null)[] = [];
-        const values: (string | null)[] = [];
-        tile.querySelectorAll('li').forEach((row) => {
-          const label = row.querySelector('.label')!;
-          const value = row.querySelector('.value')!;
-          labels.push(label ? label.textContent!.trim() : null);
-          values.push(value ? value.getAttribute('ng-reflect-content')! || value.textContent!.trim() : null);
-        });
-        return { labels, values };
-      });
-
-      expect(contents[0]).toEqual(
+      expect(readTiles()[0]).toEqual(
         {
           labels: [
             'Pool Status:',
@@ -239,7 +247,7 @@ describe('WidgetStorageComponent', () => {
             'ONLINE',
             '58.25%',
             '1 of 2',
-            null,
+            '2024-05-05 10:00:13',
             '1.51 GiB',
             '2',
             '2 vdev',
@@ -335,6 +343,37 @@ describe('WidgetStorageComponent', () => {
         level: 'neutral',
         value: 'Never',
       });
+    });
+
+    it('shows each Last Scrub value and leads Used Space with the percentage in two-per-row tiles', () => {
+      const tiles = readTiles();
+
+      expect(tiles.map((tile) => tile.labels)).toEqual(
+        Array(3).fill(['Pool Status:', 'Used Space:', 'Disks with Errors:', 'Last Scrub:']),
+      );
+      expect(tiles.map((tile) => tile.values[3])).toEqual(['2024-05-05 10:00:13', '65.19%', 'Never']);
+      expect(tiles[0].values[1]).toBe('58.25% (2.11 GiB of 3.63 GiB)');
+    });
+  });
+
+  describe('NAS time zone', () => {
+    beforeEach(() => {
+      machineTimezone = 'America/Los_Angeles';
+      pools$.next([poolWithFinishedScrub]);
+      spectator = createComponent({
+        props: {
+          size: SlotSize.Full,
+        },
+      });
+    });
+
+    afterEach(() => {
+      machineTimezone = undefined;
+    });
+
+    it('shows the scrub date on the NAS clock, not the browser clock', () => {
+      // end_time is 2024-05-05T07:00:13Z.
+      expect(spectator.component.poolsInfo()[0].scan.value).toBe('2024-05-05 00:00:13');
     });
   });
 

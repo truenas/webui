@@ -169,12 +169,14 @@ export async function readNicWithIpv4(client: E2eApiClient): Promise<DashboardNi
   return nic;
 }
 
-/** The fields of a `pool.query` row the Storage card's tile shows its name and status from. */
+/** The fields of a `pool.query` row the Storage card's tile shows its name, status and Last Scrub from. */
 export interface DashboardPool {
   name: string;
   /** `ONLINE` for a healthy imported pool. */
   status: string;
   healthy: boolean;
+  /** The last or running scrub or resilver; `end_time` is unset until one finishes. */
+  scan: { state: string; end_time?: { $date: number } | null } | null;
 }
 
 /** How many pools the Storage card gives a tile: `poolsInfo().slice(0, 6)`. */
@@ -194,7 +196,11 @@ export async function readShownPool(client: E2eApiClient, preferred: string): Pr
     throw new Error('pool.query reports no pool for the Storage card to show.');
   }
 
-  const { name, status, healthy } = entry;
+  const {
+    name, status, healthy, scan,
+  } = entry;
 
-  return { name, status, healthy };
+  return {
+    name, status, healthy, scan,
+  };
 }
