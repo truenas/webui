@@ -145,7 +145,7 @@ export const nfsLocators = {
     cardMenuTrigger: (serviceId: number): string => `[data-test="button-${serviceId}-actions-menu"]`,
     /** "Config Service" in that menu: `['button', 'nfs', 'actions-menu', 'Config Service']`, joined. */
     open: '[data-test="button-nfs-actions-menu-config-service"]',
-    /** "Enabled Protocols", a multiple `tn-select` with `testId="protocols"`. */
+    /** "Enabled Protocols", a multiple `<tn-select [formField]="form.protocols">`. */
     protocols: '[data-test="select-protocols"]',
     /**
      * Keyed on the middleware name (`NFSV3` → `option-protocols-nfsv3`) via `[optionTestIdKey]`,

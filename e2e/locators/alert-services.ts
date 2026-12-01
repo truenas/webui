@@ -54,7 +54,7 @@ export const alertServiceLocators = {
     levelOption: (label: string): string => `[data-test="option-level-${kebabTestSegment(label)}"]`,
 
     /**
-     * Slack's Webhook URL, `<tn-input [testId]="'url'">` in the child form the type
+     * Slack's Webhook URL, `<tn-input formControlName="url">` in the child form the type
      * renders into the Settings section. Required.
      */
     slackUrl: '[data-test="input-url"]',

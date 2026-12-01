@@ -74,7 +74,7 @@ export const csrLocators = {
     organization: '[data-test="input-organization"]',
     email: '[data-test="input-email"]',
     common: '[data-test="input-common"]',
-    /** `tn-chip-input testId="san"`: the typable field; Enter commits the text as a chip. */
+    /** `<tn-chip-input formControlName="san">`: the typable field; Enter commits the text as a chip. */
     san: '[data-test="chip-input-san"]',
 
     /** Extra Constraints. Every extension is off by default. */
