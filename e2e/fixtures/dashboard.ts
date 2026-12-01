@@ -169,16 +169,29 @@ export async function readNicWithIpv4(client: E2eApiClient): Promise<DashboardNi
   return nic;
 }
 
-/** The fields of a `pool.query` row the Storage card's tile shows its name and status from. */
+/** The fields of a `pool.query` row the Storage card's tile shows its name, status and Last Scrub from. */
 export interface DashboardPool {
   name: string;
   /** `ONLINE` for a healthy imported pool. */
   status: string;
   healthy: boolean;
+  /** The last or running scrub or resilver; `end_time` is unset until one finishes. */
+  scan: { state: string; end_time?: { $date: number } | null } | null;
+}
+
+/** A {@link DashboardPool}, and how many pools `pool.query` lists, which sets the Storage card's tile layout. */
+export interface ShownDashboardPool extends DashboardPool {
+  poolCount: number;
 }
 
 /** How many pools the Storage card gives a tile: `poolsInfo().slice(0, 6)`. */
 const storageCardPoolLimit = 6;
+
+/**
+ * The most pools for which the Storage card's tiles have a Last Scrub row. With more, the tiles are
+ * 100 px high (`isThreeTilesInColumn`) and hold only status, used space and disks with errors.
+ */
+export const storageCardScanRowPoolLimit = 4;
 
 /**
  * A pool the Storage card shows: `preferred` when it has a tile, otherwise the first pool listed.
@@ -186,15 +199,20 @@ const storageCardPoolLimit = 6;
  * The card shows the first six pools in unfiltered `pool.query` order, so on an appliance with
  * more, the pool a spec's `pool` fixture provided may have no tile at all.
  */
-export async function readShownPool(client: E2eApiClient, preferred: string): Promise<DashboardPool> {
+export async function readShownPool(client: E2eApiClient, preferred: string): Promise<ShownDashboardPool> {
   const response = await firstValueFrom(client.api.query('pool.query', []).pipe(timeout(readTimeoutMs)));
-  const shown = (response as unknown as DashboardPool[]).slice(0, storageCardPoolLimit);
+  const pools = response as unknown as DashboardPool[];
+  const shown = pools.slice(0, storageCardPoolLimit);
   const entry = shown.find((pool) => pool.name === preferred) ?? shown[0];
   if (!entry) {
     throw new Error('pool.query reports no pool for the Storage card to show.');
   }
 
-  const { name, status, healthy } = entry;
+  const {
+    name, status, healthy, scan,
+  } = entry;
 
-  return { name, status, healthy };
+  return {
+    name, status, healthy, scan, poolCount: pools.length,
+  };
 }

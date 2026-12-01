@@ -109,6 +109,8 @@ export const dashboardLocators = {
     poolName: (pool: string): string => `[data-test="text-storage-${kebabTestSegment(pool)}-name"]`,
     /** The raw `pool.query` status, or "Unhealthy" for a pool that is ONLINE and not healthy. */
     poolStatus: (pool: string): string => `[data-test="text-storage-${kebabTestSegment(pool)}-status"]`,
+    /** The Last Scrub (or Last Resilver) value: a date, a running scan's percentage, or "Never". */
+    poolScan: (pool: string): string => `[data-test="text-storage-${kebabTestSegment(pool)}-scan"]`,
   },
 
   backupTasks: {

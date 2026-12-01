@@ -6,7 +6,8 @@
  * memory total. Only the second test uses the `pool` fixture, for a pool tile on the Storage card.
  */
 import {
-  captureDashState, readDashState, readFirstNicName, readNicWithIpv4, readShownPool, restoreDashState, writeDashState,
+  captureDashState, readDashState, readFirstNicName, readNicWithIpv4, readShownPool, restoreDashState,
+  storageCardScanRowPoolLimit, writeDashState,
 } from '../fixtures/dashboard';
 import type { CapturedDashState, DashboardGroup } from '../fixtures/dashboard';
 import { readCpuModel } from '../fixtures/system-info';
@@ -102,6 +103,18 @@ test('an admin opens the Dashboard, and the CPU, storage and network cards show 
     timeout: widgetLoadTimeoutMs,
   });
   await expect(page.locator(dashboardLocators.storage.poolStatus(shownPool.name))).toHaveText(expectedPoolStatus);
+
+  // Whatever scan the pool last ran, its tile says so in text, unless the appliance has so many
+  // pools that the tiles have no Last Scrub row. Not started or waited on here.
+  const poolScan = page.locator(dashboardLocators.storage.poolScan(shownPool.name));
+  if (shownPool.poolCount > storageCardScanRowPoolLimit) {
+    await expect(poolScan).toHaveCount(0);
+  } else if (!shownPool.scan?.end_time && shownPool.scan?.state !== 'SCANNING') {
+    await expect(poolScan).toHaveText('Never');
+  } else {
+    await expect(poolScan).not.toBeEmpty();
+    await expect(poolScan).not.toHaveText('Never');
+  }
 
   await expect(page.locator(dashboardLocators.interface.name(nic.name))).toHaveText(nic.name, {
     timeout: widgetLoadTimeoutMs,

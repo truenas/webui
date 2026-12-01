@@ -102,15 +102,13 @@
                           class="label"
                           tnTestIdType="text"
                           [tnTestId]="['storage', poolInfo.name, 'scan-label']"
-                        > {{ poolInfo.scan.label }} </span>
-                        @if (!isTwoTilesInRow && getColumnsInTile(poolInfo.name) === 1) {
-                          <span
-                            class="value"
-                            tnTestIdType="text"
-                            [tnTestId]="['storage', poolInfo.name, 'scan']"
-                            [tnTooltip]="poolInfo.scan.value"
-                          >{{ poolInfo.scan.value }}</span>
-                        }
+                        > {{ poolInfo.scan.label }}: </span>
+                        <span
+                          class="value"
+                          tnTestIdType="text"
+                          [tnTestId]="['storage', poolInfo.name, 'scan']"
+                          [tnTooltip]="poolInfo.scan.value"
+                        >{{ poolInfo.scan.value }}</span>
                       </li>
                     }
                   </ul>
@@ -130,6 +128,12 @@
                             [tnTooltip]="poolInfo.scan.value"
                           ></tn-icon>
                         </span>
+                        <span
+                          class="value"
+                          tnTestIdType="text"
+                          [tnTestId]="['storage', poolInfo.name, 'scan']"
+                          [tnTooltip]="poolInfo.scan.value"
+                        >{{ poolInfo.scan.value }}</span>
                       </li>
                       <li>
                         <span class="label"> {{ 'Free Space' | translate }}: </span>
