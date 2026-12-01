@@ -1,16 +1,14 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  ReactiveFormsModule, Validators, FormBuilder, FormControl, FormArray, FormGroup,
-} from '@angular/forms';
+  ChangeDetectionStrategy, Component, computed, inject, OnInit, signal,
+} from '@angular/core';
+import { applyEach, form, required } from '@angular/forms/signals';
 import { Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent,
   TnInputComponent, TnSelectComponent, TnTestIdDirective,
 } from '@truenas/ui-components';
-import { Subscription } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { Role } from 'app/enums/role.enum';
 import { SyslogLevel, SyslogTransport } from 'app/enums/syslog.enum';
@@ -19,14 +17,31 @@ import { helptextSystemAdvanced, helptextSystemAdvanced as helptext } from 'app/
 import {
   AdvancedConfigUpdate, SyslogServer, toAdvancedConfigUpdateArgs,
 } from 'app/interfaces/advanced-config.interface';
-import { ControlsOf } from 'app/interfaces/controls-of.interface';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { translateOptions } from 'app/modules/translate/translate.helper';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { AppState } from 'app/store';
 import { advancedConfigUpdated } from 'app/store/system-config/system-config.actions';
 import { waitForAdvancedConfig } from 'app/store/system-config/system-config.selectors';
+
+interface SyslogServerRow {
+  host: string;
+  transport: SyslogTransport;
+  tls_certificate: number | null;
+}
+
+interface SyslogFormModel {
+  fqdn_syslog: boolean;
+  sysloglevel: SyslogLevel | null;
+  syslog_audit: boolean;
+  syslogservers: SyslogServerRow[];
+}
+
+/** `system.advanced.update` takes at most two servers. */
+const maxServers = 2;
 
 @Component({
   selector: 'ix-syslog-form',
@@ -35,7 +50,7 @@ import { waitForAdvancedConfig } from 'app/store/system-config/system-config.sel
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TnTestIdDirective,
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -46,37 +61,36 @@ import { waitForAdvancedConfig } from 'app/store/system-config/system-config.sel
     TranslateModule,
     AsyncPipe,
   ],
+  providers: [SignalFormErrors],
 })
-export class SyslogFormComponent extends IxFormHostForm implements OnInit {
-  private fb = inject(FormBuilder);
+export class SyslogFormComponent extends IxFormHostForm<boolean, SyslogFormModel> implements OnInit {
   private api = inject(ApiService);
   private store$ = inject<Store<AppState>>(Store);
   private translate = inject(TranslateService);
-  private destroyRef = inject(DestroyRef);
+  private serverErrors = inject(SignalFormErrors);
 
   protected readonly requiredRoles = [Role.SystemAdvancedWrite];
   protected readonly SyslogTransport = SyslogTransport;
 
-  private subscriptions: Subscription[] = [];
-
-  protected readonly form = this.fb.group({
-    fqdn_syslog: [false],
-    sysloglevel: new FormControl(null as SyslogLevel | null),
-    syslog_audit: [false],
-    syslogservers: this.fb.array<FormGroup<ControlsOf<SyslogServer>>>([]),
+  private readonly model = signal<SyslogFormModel>({
+    fqdn_syslog: false,
+    sysloglevel: null,
+    syslog_audit: false,
+    syslogservers: [],
   });
 
-  get syslogServersArray(): FormArray<FormGroup<ControlsOf<SyslogServer>>> {
-    return this.form.controls.syslogservers;
-  }
+  protected readonly form = form(this.model, (path) => {
+    required(path.sysloglevel);
+    applyEach(path.syslogservers, (server) => {
+      required(server.tls_certificate, {
+        when: ({ valueOf }) => valueOf(server.transport) === SyslogTransport.Tls,
+      });
+    });
+    this.serverErrors.apply(path);
+  });
 
-  get canAddServer(): boolean {
-    return this.syslogServersArray.length < 2;
-  }
-
-  get canRemoveServer(): boolean {
-    return this.syslogServersArray.length > 0;
-  }
+  protected readonly serverCount = computed(() => this.model().syslogservers.length);
+  protected readonly canAddServer = computed(() => this.serverCount() < maxServers);
 
   readonly tooltips = {
     fqdn_syslog: helptext.fqdnTooltip,
@@ -98,61 +112,55 @@ export class SyslogFormComponent extends IxFormHostForm implements OnInit {
     }))),
   );
 
-  constructor() {
-    super();
-    this.destroyRef.onDestroy(() => {
-      this.subscriptions.forEach((sub) => sub.unsubscribe());
-    });
-  }
-
   ngOnInit(): void {
     this.loadFormConfig(this.store$.pipe(waitForAdvancedConfig), (config) => {
-      this.loadForm({
+      this.model.set({
         fqdn_syslog: config.fqdn_syslog,
         sysloglevel: config.sysloglevel,
         syslog_audit: config.syslog_audit,
-        syslogservers: config.syslogservers || [],
+        syslogservers: (config.syslogservers || []).map((server) => ({
+          host: server.host,
+          transport: server.transport || SyslogTransport.Udp,
+          tls_certificate: server.tls_certificate ?? null,
+        })),
       });
     });
   }
 
-  addServer(): void {
-    if (this.canAddServer) {
-      const serverGroup = this.fb.group({
-        host: [''],
-        transport: [SyslogTransport.Udp],
-        tls_certificate: [null as number | null],
-      });
-
-      // Add conditional validation for TLS certificate
-      const subscription = serverGroup.controls.transport.valueChanges.pipe(
-        takeUntilDestroyed(this.destroyRef),
-      ).subscribe((transport) => {
-        const tlsCertControl = serverGroup.controls.tls_certificate;
-        if (transport === SyslogTransport.Tls) {
-          tlsCertControl.setValidators([Validators.required]);
-        } else {
-          tlsCertControl.clearValidators();
-        }
-        tlsCertControl.updateValueAndValidity();
-      });
-
-      this.subscriptions.push(subscription);
-      this.syslogServersArray.push(serverGroup);
+  protected addServer(): void {
+    if (!this.canAddServer()) {
+      return;
     }
+    this.model.update((model) => ({
+      ...model,
+      syslogservers: [...model.syslogservers, { host: '', transport: SyslogTransport.Udp, tls_certificate: null }],
+    }));
   }
 
-  removeServer(index: number): void {
-    this.syslogServersArray.removeAt(index);
+  protected removeServer(index: number): void {
+    this.model.update((model) => ({
+      ...model,
+      syslogservers: model.syslogservers.filter((_, i) => i !== index),
+    }));
   }
 
+  /**
+   * The certificate is sent as the row holds it, whatever the transport, as the Reactive form did: its
+   * select is only hidden from the template, so `activeValue()` would change nothing here.
+   */
   protected handleSubmit = (): SubmitResult => {
-    const values = this.form.value;
+    const values = this.model();
     const configUpdate: Partial<AdvancedConfigUpdate> = {
       fqdn_syslog: values.fqdn_syslog,
       sysloglevel: values.sysloglevel || undefined,
       syslog_audit: values.syslog_audit,
-      syslogservers: values.syslogservers.filter((server) => server.host) as SyslogServer[],
+      syslogservers: values.syslogservers
+        .filter((server) => server.host)
+        .map((server): SyslogServer => ({
+          host: server.host,
+          transport: server.transport,
+          tls_certificate: server.tls_certificate,
+        })),
     };
 
     return {
@@ -161,53 +169,4 @@ export class SyslogFormComponent extends IxFormHostForm implements OnInit {
       onSuccess: () => this.store$.dispatch(advancedConfigUpdated()),
     };
   };
-
-  private loadForm(syslogConfig: {
-    fqdn_syslog: boolean;
-    sysloglevel: SyslogLevel;
-    syslog_audit: boolean;
-    syslogservers: SyslogServer[];
-  }): void {
-    this.form.patchValue({
-      fqdn_syslog: syslogConfig.fqdn_syslog,
-      sysloglevel: syslogConfig.sysloglevel,
-      syslog_audit: syslogConfig.syslog_audit,
-    });
-
-    // Clear existing servers and add from config
-    this.syslogServersArray.clear();
-
-    if (syslogConfig.syslogservers && syslogConfig.syslogservers.length > 0) {
-      syslogConfig.syslogservers.forEach((server) => {
-        const serverGroup = this.fb.group({
-          host: [server.host],
-          transport: [server.transport || SyslogTransport.Udp],
-          tls_certificate: [server.tls_certificate],
-        });
-
-        // Add conditional validation for TLS certificate
-        if (server.transport === SyslogTransport.Tls && !server.tls_certificate) {
-          serverGroup.controls.tls_certificate.setValidators([Validators.required]);
-          serverGroup.controls.tls_certificate.updateValueAndValidity();
-        }
-
-        // Watch for transport changes
-        this.subscriptions.push(
-          serverGroup.controls.transport.valueChanges.pipe(
-            takeUntilDestroyed(this.destroyRef),
-          ).subscribe((transport) => {
-            const tlsCertControl = serverGroup.controls.tls_certificate;
-            if (transport === SyslogTransport.Tls) {
-              tlsCertControl.setValidators([Validators.required]);
-            } else {
-              tlsCertControl.clearValidators();
-            }
-            tlsCertControl.updateValueAndValidity();
-          }),
-        );
-
-        this.syslogServersArray.push(serverGroup);
-      });
-    }
-  }
 }

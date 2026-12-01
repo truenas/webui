@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
   (closed)="closed.emit($event)"
@@ -11,25 +11,25 @@
       [tooltip]="tooltips.preferred_trains | translate"
     >
       <tn-checkbox-group
-        formControlName="preferred_trains"
+        testId="preferred-trains"
+        [formField]="form.preferred_trains"
         [inline]="true"
         [options]="(allTrains$ | async) ?? []"
       ></tn-checkbox-group>
     </tn-form-field>
 
     <tn-form-list
-      formArrayName="address_pools"
       class="address-pools"
-      [control]="form.controls.address_pools"
+      [control]="form.address_pools"
+      [empty]="form.address_pools().value().length === 0"
       [label]="'Address Pools' | translate"
       [addLabel]="'Add' | translate"
       [emptyMessage]="'No items have been added yet.' | translate"
       (add)="addAddressPool()"
     >
-      @for (network of form.controls.address_pools.controls; track network; let i = $index) {
+      @for (pool of form.address_pools; track pool; let i = $index) {
         <tn-form-list-item
           testId="remove-from-list"
-          [formGroupName]="i"
           [label]="'Address Pool' | translate"
           [removeAriaLabel]="'Remove {label} item' | translate: { label: 'Address Pool' | translate }"
           (delete)="removeAddressPool(i)"
@@ -38,22 +38,17 @@
             <tn-form-field
               class="base"
               [label]="'Base' | translate"
-              [required]="true"
               [tooltip]="helptext.dockerSettings.addressPoolsBase | translate"
             >
-              <ix-ip-input-with-netmask
-                formControlName="base"
-                [required]="true"
-              ></ix-ip-input-with-netmask>
+              <ix-ip-input-with-netmask [formField]="pool.base"></ix-ip-input-with-netmask>
             </tn-form-field>
 
             <tn-form-field
               class="size"
               [label]="'Size' | translate"
-              [required]="true"
               [tooltip]="helptext.dockerSettings.addressPoolsSize | translate"
             >
-              <tn-input formControlName="size" [inputType]="InputType.Number"></tn-input>
+              <tn-input testId="size" [formField]="pool.size" [inputType]="InputType.Number"></tn-input>
             </tn-form-field>
           </div>
         </tn-form-list-item>
@@ -61,30 +56,29 @@
     </tn-form-list>
 
     <tn-form-list
-      formArrayName="registry_mirrors"
       class="registry-mirrors"
-      [control]="form.controls.registry_mirrors"
+      [control]="form.registry_mirrors"
+      [empty]="form.registry_mirrors().value().length === 0"
       [label]="'Registry Mirrors' | translate"
       [tooltip]="tooltips.registry_mirrors | translate"
       [addLabel]="'Add' | translate"
       [emptyMessage]="'No items have been added yet.' | translate"
       (add)="addRegistryMirror()"
     >
-      @for (mirror of form.controls.registry_mirrors.controls; track mirror; let i = $index) {
+      @for (mirror of form.registry_mirrors; track mirror; let i = $index) {
         <tn-form-list-item
           testId="remove-from-list"
-          [formGroupName]="i"
           [label]="'Registry Mirror' | translate"
           [removeAriaLabel]="'Remove {label} item' | translate: { label: 'Registry Mirror' | translate }"
           (delete)="removeRegistryMirror(i)"
         >
           <div class="registry-mirror" tnTestIdType="row" [tnTestId]="['registry-mirror', i]">
-            <tn-form-field class="url" [label]="'Mirror URL' | translate" [required]="true">
-              <tn-input formControlName="url"></tn-input>
+            <tn-form-field class="url" [label]="'Mirror URL' | translate">
+              <tn-input testId="url" [formField]="mirror.url"></tn-input>
             </tn-form-field>
 
             <tn-form-field class="insecure">
-              <tn-checkbox formControlName="insecure" [label]="'Insecure' | translate"></tn-checkbox>
+              <tn-checkbox testId="insecure" [formField]="mirror.insecure" [label]="'Insecure' | translate"></tn-checkbox>
             </tn-form-field>
           </div>
         </tn-form-list-item>
@@ -95,7 +89,7 @@
       <tn-form-field [tooltip]="tooltips.install_nvidia_driver | translate">
         <tn-checkbox
           testId="nvidia"
-          formControlName="nvidia"
+          [formField]="form.nvidia"
           [label]="'Enable NVIDIA GPU Support' | translate"
         ></tn-checkbox>
       </tn-form-field>
@@ -104,7 +98,7 @@
     <tn-form-field>
       <tn-checkbox
         testId="enable-image-updates"
-        formControlName="enable_image_updates"
+        [formField]="form.enable_image_updates"
         [label]="'Check for docker image updates' | translate"
       ></tn-checkbox>
     </tn-form-field>

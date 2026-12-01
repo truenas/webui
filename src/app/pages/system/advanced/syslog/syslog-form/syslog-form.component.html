@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="true"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
@@ -8,7 +8,8 @@
   <tn-form-section>
     <tn-form-field [tooltip]="tooltips.fqdn_syslog | translate">
       <tn-checkbox
-        formControlName="fqdn_syslog"
+        testId="fqdn-syslog"
+        [formField]="form.fqdn_syslog"
         [label]="'Use FQDN for Logging' | translate"
       ></tn-checkbox>
     </tn-form-field>
@@ -16,57 +17,57 @@
     <tn-form-field
       [label]="'Syslog Level' | translate"
       [tooltip]="tooltips.sysloglevel | translate"
-      [required]="true"
     >
       <tn-select
-        formControlName="sysloglevel"
+        testId="sysloglevel"
+        [formField]="form.sysloglevel"
         [options]="levelOptions"
       ></tn-select>
     </tn-form-field>
 
-    <div formArrayName="syslogservers" role="group" [attr.aria-label]="'Syslog Servers List' | translate">
-      @for (server of syslogServersArray.controls; track server; let i = $index) {
-        <div class="server-group" [formGroupName]="i" [attr.aria-label]="('Syslog Server' | translate) + ' ' + (i + 1)">
+    <div role="group" [attr.aria-label]="'Syslog Servers List' | translate">
+      @for (server of form.syslogservers; track server; let i = $index) {
+        <div class="server-group" [attr.aria-label]="('Syslog Server' | translate) + ' ' + (i + 1)">
           <h4 tnTestIdType="text" [tnTestId]="['syslog-server-heading', i + 1]" [id]="'server-heading-' + i">{{ 'Syslog Server' | translate }} {{ i + 1 }}</h4>
           <tn-form-field [label]="'Host' | translate" [tooltip]="tooltips.syslogserver | translate">
-            <tn-input formControlName="host"></tn-input>
+            <tn-input testId="host" [formField]="server.host"></tn-input>
           </tn-form-field>
 
           <tn-form-field [label]="'Transport' | translate" [tooltip]="tooltips.syslog_transport | translate">
             <tn-select
-              formControlName="transport"
+              testId="transport"
+              [formField]="server.transport"
               [options]="transportOptions"
             ></tn-select>
           </tn-form-field>
 
-          @if (server.value.transport === SyslogTransport.Tls) {
+          @if (server.transport().value() === SyslogTransport.Tls) {
             <tn-form-field [label]="'TLS Certificate' | translate" [tooltip]="tooltips.syslog_tls_certificate | translate">
               <tn-select
-                formControlName="tls_certificate"
+                testId="tls-certificate"
+                [formField]="server.tls_certificate"
                 [options]="(certificateOptions$ | async) ?? []"
               ></tn-select>
             </tn-form-field>
           }
 
-          @if (canRemoveServer) {
-            <tn-button
-              color="warn"
-              [testId]="['remove-server', i + 1]"
-              [ariaLabel]="('Remove Syslog Server' | translate) + ' ' + (i + 1)"
-              [label]="'Remove Server' | translate"
-              (onClick)="removeServer(i)"
-            ></tn-button>
-          }
+          <tn-button
+            color="warn"
+            [testId]="['remove-server', i + 1]"
+            [ariaLabel]="('Remove Syslog Server' | translate) + ' ' + (i + 1)"
+            [label]="'Remove Server' | translate"
+            (onClick)="removeServer(i)"
+          ></tn-button>
         </div>
       }
     </div>
 
-    @if (canAddServer) {
+    @if (canAddServer()) {
       <tn-button
         class="add-server-button"
         testId="add-server"
         [ariaLabel]="'Add another syslog server' | translate"
-        [label]="('Add Syslog Server' | translate) + ' (' + syslogServersArray.length + '/2)'"
+        [label]="('Add Syslog Server' | translate) + ' (' + serverCount() + '/2)'"
         (onClick)="addServer()"
       ></tn-button>
     } @else {
@@ -77,7 +78,8 @@
 
     <tn-form-field [tooltip]="tooltips.syslog_audit | translate">
       <tn-checkbox
-        formControlName="syslog_audit"
+        testId="syslog-audit"
+        [formField]="form.syslog_audit"
         [label]="'Include Audit Logs' | translate"
       ></tn-checkbox>
     </tn-form-field>
