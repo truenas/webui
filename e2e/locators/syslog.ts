@@ -1,7 +1,7 @@
 /**
- * The Syslog card on System > Advanced Settings (static `text` readouts, value only), and its form. Form controls
- * fall back to their `formControlName`, including each server's Host and Transport in the form array, with no
- * index: two servers would both be `input-host`, so the specs only ever add one.
+ * The Syslog card on System > Advanced Settings (static `text` readouts, value only), and its form. Each server's
+ * Host and Transport carry the same id in every row, with no index: two servers would both be `input-host`, so the
+ * specs only ever add one.
  */
 import { kebabTestSegment } from './test-id';
 

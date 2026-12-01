@@ -1,12 +1,9 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createRoutingFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import {
-  TnCheckboxHarness, TnInputHarness, TnSelectHarness,
-} from '@truenas/ui-components';
+import { TnSelectHarness } from '@truenas/ui-components';
 import { catchError, EMPTY, Observable, of } from 'rxjs';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
@@ -15,6 +12,7 @@ import { NfsProtocol } from 'app/enums/nfs-protocol.enum';
 import { RdmaProtocolName } from 'app/enums/service-name.enum';
 import { NfsConfig } from 'app/interfaces/nfs-config.interface';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ServiceNfsComponent } from 'app/pages/services/components/service-nfs/service-nfs.component';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
@@ -24,41 +22,34 @@ describe('ServiceNfsComponent', () => {
   let loader: HarnessLoader;
   let api: ApiService;
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getField = (label: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
   );
 
   // Varied per scenario by a nested `beforeAll`, which runs before the outer `beforeEach`
   // that builds the component. `createRoutingFactory` cannot re-create inside a test.
   let rdmaCapableProtocols: RdmaProtocolName[] = [RdmaProtocolName.Nfs];
 
+  const nfsConfig = {
+    allow_nonroot: false,
+    servers: 3,
+    bindip: ['192.168.1.117', '192.168.1.118'],
+    protocols: [NfsProtocol.V3, NfsProtocol.V4],
+    v4_krb: true,
+    v4_domain: 'nfs-domain.com',
+    mountd_port: 123,
+    rpcstatd_port: 124,
+    rpclockd_port: 124,
+    userd_manage_gids: false,
+    rdma: false,
+  } as NfsConfig;
+
   const createComponent = createRoutingFactory({
     component: ServiceNfsComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockAuth(),
       mockApi([
-        mockCall('nfs.config', {
-          allow_nonroot: false,
-          servers: 3,
-          bindip: ['192.168.1.117', '192.168.1.118'],
-          protocols: [NfsProtocol.V3, NfsProtocol.V4],
-          v4_krb: true,
-          v4_domain: 'nfs-domain.com',
-          mountd_port: 123,
-          rpcstatd_port: 124,
-          rpclockd_port: 124,
-          userd_manage_gids: false,
-          rdma: false,
-        } as NfsConfig),
+        mockCall('nfs.config', nfsConfig),
         mockCall('nfs.bindip_choices', {
           '192.168.1.117': '192.168.1.117',
           '192.168.1.118': '192.168.1.118',
@@ -96,7 +87,7 @@ describe('ServiceNfsComponent', () => {
     spectator.inject(MockApiService).mockCallError('nfs.config');
 
     // A fresh instance rather than a second `ngOnInit()` on the one from `beforeEach`:
-    // re-initialising an already-initialised form re-registers its valueChanges subscriptions,
+    // re-initialising an already-initialised form re-runs the config load,
     // so the assertion would hinge on double-init being harmless.
     const failed = TestBed.createComponent(ServiceNfsComponent);
     failed.detectChanges();
@@ -137,8 +128,8 @@ describe('ServiceNfsComponent', () => {
     expect(loaded.componentInstance.canSubmit()).toBe(true);
 
     const bindIp = await TestbedHarnessEnvironment.loader(loaded)
-      .getHarness(TnSelectHarness.with({ selector: '[formControlName="bindip"]' }));
-    expect(await bindIp.getDisplayText()).toBe('192.168.1.117, 192.168.1.118');
+      .getHarness(TnFormControlHarness.with({ label: 'Bind IP Addresses' }));
+    expect(await bindIp.getValue()).toBe('192.168.1.117, 192.168.1.118');
   });
 
   // The Bind IP option list needs the addresses the config already selects; it takes them from this
@@ -152,31 +143,31 @@ describe('ServiceNfsComponent', () => {
   it('shows current settings for NFS service when form is opened', async () => {
     expect(api.call).toHaveBeenCalledWith('nfs.config');
 
-    expect(await (await getSelect('bindip')).getDisplayText()).toBe('192.168.1.117, 192.168.1.118');
-    expect(await (await getCheckbox('servers_auto')).isChecked()).toBe(false);
-    expect(await (await getInput('servers')).getValue()).toBe('3');
-    expect(await (await getSelect('protocols')).getDisplayText()).toBe('NFSv3, NFSv4');
-    expect(await (await getInput('v4_domain')).getValue()).toBe('nfs-domain.com');
-    expect(await (await getCheckbox('v4_krb')).isChecked()).toBe(true);
-    expect(await (await getInput('mountd_port')).getValue()).toBe('123');
-    expect(await (await getInput('rpcstatd_port')).getValue()).toBe('124');
-    expect(await (await getInput('rpclockd_port')).getValue()).toBe('124');
-    expect(await (await getCheckbox('allow_nonroot')).isChecked()).toBe(false);
-    expect(await (await getCheckbox('userd_manage_gids')).isChecked()).toBe(false);
+    expect(await (await getField('Bind IP Addresses')).getValue()).toBe('192.168.1.117, 192.168.1.118');
+    expect(await (await getField('Calculate number of threads dynamically')).getValue()).toBe(false);
+    expect(await (await getField('Specify number of threads manually')).getValue()).toBe('3');
+    expect(await (await getField('Enabled Protocols')).getValue()).toBe('NFSv3, NFSv4');
+    expect(await (await getField('NFSv4 DNS Domain')).getValue()).toBe('nfs-domain.com');
+    expect(await (await getField('Require Kerberos for NFSv4')).getValue()).toBe(true);
+    expect(await (await getField('mountd(8) bind port')).getValue()).toBe('123');
+    expect(await (await getField('rpc.statd(8) bind port')).getValue()).toBe('124');
+    expect(await (await getField('rpc.lockd(8) bind port')).getValue()).toBe('124');
+    expect(await (await getField('Allow non-root mount')).getValue()).toBe(false);
+    expect(await (await getField('Manage Groups Server-side')).getValue()).toBe(false);
   });
 
   it('sends an update payload to websocket when form is saved', async () => {
-    await (await getSelect('bindip')).selectOption('192.168.1.117');
-    await (await getSelect('bindip')).selectOption('192.168.1.118');
-    await (await getSelect('bindip')).selectOption('192.168.1.119');
-    await (await getCheckbox('servers_auto')).check();
-    await (await getSelect('protocols')).selectOption('NFSv3');
-    await (await getInput('v4_domain')).setValue('new-nfs-domain.com');
-    await (await getCheckbox('allow_nonroot')).check();
-    await (await getCheckbox('userd_manage_gids')).check();
-    await (await getInput('mountd_port')).setValue('554');
-    await (await getInput('rpcstatd_port')).setValue('562');
-    await (await getInput('rpclockd_port')).setValue('510');
+    await (await getField('Bind IP Addresses')).setValue('192.168.1.117');
+    await (await getField('Bind IP Addresses')).setValue('192.168.1.118');
+    await (await getField('Bind IP Addresses')).setValue('192.168.1.119');
+    await (await getField('Calculate number of threads dynamically')).setValue(true);
+    await (await getField('Enabled Protocols')).setValue('NFSv3');
+    await (await getField('NFSv4 DNS Domain')).setValue('new-nfs-domain.com');
+    await (await getField('Allow non-root mount')).setValue(true);
+    await (await getField('Manage Groups Server-side')).setValue(true);
+    await (await getField('mountd(8) bind port')).setValue('554');
+    await (await getField('rpc.statd(8) bind port')).setValue('562');
+    await (await getField('rpc.lockd(8) bind port')).setValue('510');
 
     spectator.component.submit();
     await spectator.fixture.whenStable();
@@ -198,7 +189,8 @@ describe('ServiceNfsComponent', () => {
 
   // Keyed on the protocol, not the `NFSv3` label, which the library would kebab-case to `nf-sv3`.
   it('gives the protocol options test ids built from the protocol', async () => {
-    await (await getSelect('protocols')).open();
+    // Found by what it shows: the loaded config enables both protocols.
+    await (await loader.getHarness(TnSelectHarness.with({ displayText: 'NFSv3, NFSv4' }))).open();
 
     const options = Array.from(document.querySelectorAll('[role="option"]'));
     const nfsv3 = options.find((option) => option.textContent?.trim() === 'NFSv3');
@@ -209,14 +201,47 @@ describe('ServiceNfsComponent', () => {
   });
 
   it('disables NFSv4 specific fields when NFSv4 is not enabled', async () => {
-    await (await getSelect('protocols')).selectOption('NFSv4');
+    await (await getField('Enabled Protocols')).setValue('NFSv4');
 
-    expect(await (await getInput('v4_domain')).isDisabled()).toBe(true);
-    expect(await (await getCheckbox('v4_krb')).isDisabled()).toBe(true);
+    expect(await (await getField('NFSv4 DNS Domain')).isDisabled()).toBe(true);
+    expect(await (await getField('Require Kerberos for NFSv4')).isDisabled()).toBe(true);
+  });
+
+  it('blanks the NFSv4 domain when NFSv4 is turned off', async () => {
+    await (await getField('Enabled Protocols')).setValue('NFSv4');
+
+    spectator.component.submit();
+    await spectator.fixture.whenStable();
+
+    expect(api.call).toHaveBeenCalledWith('nfs.update', [expect.objectContaining({
+      protocols: [NfsProtocol.V3],
+      v4_domain: '',
+      v4_krb: true,
+    })]);
+  });
+
+  it('keeps the NFSv4 domain of a config that was loaded with NFSv4 off', async () => {
+    spectator.inject(MockApiService).mockCall('nfs.config', { ...nfsConfig, protocols: [NfsProtocol.V3] });
+
+    // A fresh instance, so the form loads this config instead of the one from `beforeEach`.
+    const fixture = TestBed.createComponent(ServiceNfsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const freshLoader = TestbedHarnessEnvironment.loader(fixture);
+    await (await freshLoader.getHarness(TnFormControlHarness.with({ label: 'Allow non-root mount' }))).setValue(true);
+
+    fixture.componentInstance.submit();
+    await fixture.whenStable();
+
+    expect(api.call).toHaveBeenCalledWith('nfs.update', [expect.objectContaining({
+      allow_nonroot: true,
+      protocols: [NfsProtocol.V3],
+      v4_domain: 'nfs-domain.com',
+    })]);
   });
 
   it('enables the RDMA field when NFS is an RDMA capable protocol', async () => {
-    expect(await (await getCheckbox('rdma')).isDisabled()).toBe(false);
+    expect(await (await getField('Enable NFS over RDMA')).isDisabled()).toBe(false);
   });
 
   describe('when NFS is not an RDMA capable protocol', () => {
@@ -231,7 +256,7 @@ describe('ServiceNfsComponent', () => {
     });
 
     it('disables the RDMA field', async () => {
-      expect(await (await getCheckbox('rdma')).isDisabled()).toBe(true);
+      expect(await (await getField('Enable NFS over RDMA')).isDisabled()).toBe(true);
     });
   });
 });

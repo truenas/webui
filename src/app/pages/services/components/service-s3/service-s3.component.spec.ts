@@ -1,16 +1,12 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { computed, signal } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createRoutingFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import {
   TnAutocompleteHarness,
   TnCheckboxHarness,
   TnDialog,
   TnFormListHarness,
-  TnInputHarness,
-  TnSelectHarness,
-  TnFilePickerHarness,
   TnFilePickerComponent,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
@@ -23,6 +19,7 @@ import {
 import { Certificate } from 'app/interfaces/certificate.interface';
 import { S3Config } from 'app/interfaces/s3.interface';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { ServiceS3Component } from 'app/pages/services/components/service-s3/service-s3.component';
@@ -59,25 +56,15 @@ describe('ServiceS3Component', () => {
     ],
   } as S3Config;
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getField = (label: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
   );
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getAllSelects = (name: string): Promise<TnSelectHarness[]> => loader.getAllHarnesses(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getAllInputs = (name: string): Promise<TnInputHarness[]> => loader.getAllHarnesses(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getManagedRootDataset = (): Promise<TnFilePickerHarness> => loader.getHarness(
-    TnFilePickerHarness.with({ selector: '[formControlName="managed_root_dataset"]' }),
+  const getAllFields = (label: string): Promise<TnFormControlHarness[]> => loader.getAllHarnesses(
+    TnFormControlHarness.with({ label }),
   );
 
   const createComponent = createRoutingFactory({
     component: ServiceS3Component,
-    imports: [ReactiveFormsModule],
     providers: [
       mockAuth(),
       mockProvider(EntitlementsService, {
@@ -116,32 +103,32 @@ describe('ServiceS3Component', () => {
   it('loads current config into the form', async () => {
     expect(api.call).toHaveBeenCalledWith('s3.config');
 
-    expect(await (await getSelect('address')).getDisplayText()).toBe('192.168.1.10');
-    expect(await (await getInput('port')).getValue()).toBe('9000');
+    expect(await (await getField('Address')).getValue()).toBe('192.168.1.10');
+    expect(await (await getField('Port')).getValue()).toBe('9000');
     expect(await (await loader.getHarness(TnCheckboxHarness.with({ label: 'TLS' }))).isChecked()).toBe(true);
-    expect(await (await getSelect('certificate')).getDisplayText()).toBe('s3-cert');
-    expect(await (await getInput('servers')).getValue()).toBe('2');
-    expect(await (await getInput('region')).getValue()).toBe('us-east-1');
-    expect(await (await getSelect('log_level')).getDisplayText()).toBe('Notice');
-    expect(await (await getManagedRootDataset()).getValue()).toBe('tank/s3');
+    expect(await (await getField('Certificate')).getValue()).toBe('s3-cert');
+    expect(await (await getField('Servers')).getValue()).toBe('2');
+    expect(await (await getField('Region')).getValue()).toBe('us-east-1');
+    expect(await (await getField('Log Level')).getValue()).toBe('Notice');
+    expect(await (await getField('Managed Root Dataset')).getValue()).toBe('tank/s3');
 
-    expect(await (await getSelect('principal_type')).getDisplayText()).toBe('User');
+    expect(await (await getField('Principal')).getValue()).toBe('User');
     const principal = await loader.getHarness(TnAutocompleteHarness);
     expect(await principal.getInputValue()).toBe('alice');
-    expect(await (await getSelect('access')).getDisplayText()).toBe('Deny');
+    expect(await (await getField('Access')).getValue()).toBe('Deny');
   });
 
   it('saves updated config', async () => {
-    await (await getInput('servers')).setValue('4');
-    await (await getInput('region')).setValue('eu-west-1');
-    await (await getSelect('log_level')).selectOption('Info');
-    await (await getManagedRootDataset()).setValue('tank/buckets');
+    await (await getField('Servers')).setValue('4');
+    await (await getField('Region')).setValue('eu-west-1');
+    await (await getField('Log Level')).setValue('Info');
+    await (await getField('Managed Root Dataset')).setValue('tank/buckets');
 
     const listeners = await loader.getHarness(TnFormListHarness.with({ label: 'Listen Addresses' }));
     await listeners.add();
-    const [, newAddress] = await getAllSelects('address');
-    await newAddress.selectOption('0.0.0.0');
-    const [, newPort] = await getAllInputs('port');
+    const [, newAddress] = await getAllFields('Address');
+    await newAddress.setValue('0.0.0.0');
+    const [, newPort] = await getAllFields('Port');
     await newPort.setValue('9001');
 
     const closed = jest.fn();
@@ -167,10 +154,10 @@ describe('ServiceS3Component', () => {
   });
 
   it('saves a global grant that lists its own actions', async () => {
-    await (await getSelect('access')).selectOption('Custom');
-    const actions = await getSelect('actions');
-    await actions.selectOption('GetObject');
-    await actions.selectOption('PutObjectRetention');
+    await (await getField('Access')).setValue('Custom');
+    const actions = await getField('Actions');
+    await actions.setValue('GetObject');
+    await actions.setValue('PutObjectRetention');
 
     spectator.component.submit();
     await spectator.fixture.whenStable();
@@ -184,6 +171,29 @@ describe('ServiceS3Component', () => {
     })]);
   });
 
+  it('drops the principal when a global grant is switched to Everyone', async () => {
+    await (await getField('Principal')).setValue('Everyone');
+
+    expect(await loader.getHarnessOrNull(TnAutocompleteHarness)).toBeNull();
+
+    spectator.component.submit();
+    await spectator.fixture.whenStable();
+
+    expect(api.call).toHaveBeenCalledWith('s3.update', [expect.objectContaining({
+      global_grants: [{ principal_type: S3PrincipalType.Everyone, xid: null, access: S3Access.Deny }],
+    })]);
+  });
+
+  it('does not save a global grant whose principal was cleared by a type change', async () => {
+    const principalType = await getField('Principal');
+    await principalType.setValue('Group');
+    expect(spectator.component.canSubmit()).toBe(false);
+
+    // Everyone needs no principal, so the same edited form can be saved again.
+    await principalType.setValue('Everyone');
+    expect(spectator.component.canSubmit()).toBe(true);
+  });
+
   describe('premium features', () => {
     // By the section's own <legend> rather than by a data-test id — see the bucket form's spec.
     const auditBadge = (): HTMLElement | null => {
@@ -193,8 +203,8 @@ describe('ServiceS3Component', () => {
       return wrapper?.querySelector('ix-premium-badge') ?? null;
     };
 
-    function getAuditModeSelect(): Promise<TnSelectHarness | null> {
-      return loader.getHarnessOrNull(TnSelectHarness.with({ selector: '[formControlName="default_audit_mode"]' }));
+    function getAuditModeSelect(): Promise<TnFormControlHarness | null> {
+      return loader.getHarnessOrNull(TnFormControlHarness.with({ label: 'Default Audit' }));
     }
 
     it('leaves auditing untagged when the system is entitled', async () => {

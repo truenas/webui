@@ -1,7 +1,10 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, signal, inject, DestroyRef } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Validators, ReactiveFormsModule, NonNullableFormBuilder } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, OnInit, computed, inject, signal,
+} from '@angular/core';
+import {
+  form, hidden, pattern, required,
+} from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { CallParams } from '@truenas/api-client';
 import {
@@ -16,6 +19,9 @@ import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix
 import {
   IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { activeValue, patchModelValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { translateOptions } from 'app/modules/translate/translate.helper';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
@@ -23,36 +29,50 @@ import {
   serviceConfigSavedMessage,
 } from 'app/pages/services/components/service-config-forms.constants';
 
-// Built here rather than inline in the component, and left with an inferred return type — see
-// the `V` type parameter on IxFormHostForm for why.
-// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-function createUpsForm(fb: NonNullableFormBuilder) {
-  return fb.group({
-    identifier: [null as string | null, [Validators.required, Validators.pattern(/^[\w|,|.|\-|_]+$/)]],
-    mode: [null as UpsMode | null],
-    remotehost: [null as string | null, Validators.required],
-    remoteport: [null as number | null, Validators.required],
-    driver: [null as string | null, Validators.required],
-    port: [null as string | null, Validators.required],
-    monuser: [null as string | null, Validators.required],
-    monpwd: [null as string | null, Validators.pattern(/^((?![#|\s]).)*$/)],
-    extrausers: [null as string | null],
-    rmonitor: [false],
-    shutdown: [null as string | null],
-    shutdowntimer: [null as number | null],
-    shutdowncmd: [null as string | null],
-    powerdown: [false],
-    nocommwarntime: [300 as number | null],
-    hostsync: [15],
-    options: [null as string | null],
-    optionsupsd: [null as string | null],
-  });
+/** The form's own value shape, which is NOT the `ups.update` payload — every field is nullable here. */
+interface UpsFormModel {
+  identifier: string | null;
+  mode: UpsMode | null;
+  remotehost: string | null;
+  remoteport: number | null;
+  driver: string | null;
+  port: string | null;
+  monuser: string | null;
+  monpwd: string | null;
+  extrausers: string | null;
+  rmonitor: boolean;
+  shutdown: string | null;
+  shutdowntimer: number | null;
+  shutdowncmd: string | null;
+  powerdown: boolean;
+  nocommwarntime: number | null;
+  hostsync: number | null;
+  options: string | null;
+  optionsupsd: string | null;
 }
 
-type UpsConfigUpdate = CallParams<WebUiApiDirectory, 'ups.update'>[0];
+const defaultModel: UpsFormModel = {
+  identifier: null,
+  mode: null,
+  remotehost: null,
+  remoteport: null,
+  driver: null,
+  port: null,
+  monuser: null,
+  monpwd: null,
+  extrausers: null,
+  rmonitor: false,
+  shutdown: null,
+  shutdowntimer: null,
+  shutdowncmd: null,
+  powerdown: false,
+  nocommwarntime: 300,
+  hostsync: 15,
+  options: null,
+  optionsupsd: null,
+};
 
-/** The form's own value shape, which is NOT the `ups.update` payload — every control is nullable here. */
-type UpsFormValue = ReturnType<ReturnType<typeof createUpsForm>['getRawValue']>;
+type UpsConfigUpdate = CallParams<WebUiApiDirectory, 'ups.update'>[0];
 
 @Component({
   selector: 'ix-service-ups',
@@ -62,7 +82,7 @@ type UpsFormValue = ReturnType<ReturnType<typeof createUpsForm>['getRawValue']>;
   imports: [
     AsyncPipe,
     IxFormComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnInputComponent,
@@ -71,19 +91,44 @@ type UpsFormValue = ReturnType<ReturnType<typeof createUpsForm>['getRawValue']>;
     TnAutocompleteComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class ServiceUpsComponent extends IxFormHostForm<boolean, UpsFormValue> implements OnInit {
+export class ServiceUpsComponent extends IxFormHostForm<boolean, UpsFormModel> implements OnInit {
   private api = inject(ApiService);
-  private fb = inject(NonNullableFormBuilder);
   private translate = inject(TranslateService);
-  private destroyRef = inject(DestroyRef);
+  private serverErrors = inject(SignalFormErrors);
 
   readonly requiredRoles = [Role.SystemGeneralWrite];
   protected readonly InputType = InputType;
 
-  protected readonly isMasterMode = signal(true);
+  private readonly model = signal<UpsFormModel>({ ...defaultModel });
 
-  protected readonly form = createUpsForm(this.fb);
+  /** Master until the user picks Slave; an unset mode is treated as Master, as it always was. */
+  protected readonly isMasterMode = computed(() => this.model().mode !== UpsMode.Slave);
+
+  /**
+   * Each mode hides the fields of the other one, so they neither block Save nor reach the payload:
+   * Master sends the driver, Slave sends the remote host and port. The port is only required for a
+   * Master, which talks to the UPS itself.
+   */
+  protected readonly form = form(this.model, (path) => {
+    required(path.identifier);
+    pattern(path.identifier, /^[\w|,|.|\-|_]+$/);
+
+    hidden(path.driver, { when: () => !this.isMasterMode() });
+    required(path.driver);
+
+    hidden(path.remotehost, { when: () => this.isMasterMode() });
+    required(path.remotehost);
+    hidden(path.remoteport, { when: () => this.isMasterMode() });
+    required(path.remoteport);
+
+    required(path.port, { when: () => this.isMasterMode() });
+    required(path.monuser);
+    pattern(path.monpwd, /^((?![#|\s]).)*$/);
+
+    this.serverErrors.apply(path);
+  });
 
   readonly helptext = helptextServiceUps;
   readonly labels = {
@@ -147,49 +192,17 @@ export class ServiceUpsComponent extends IxFormHostForm<boolean, UpsFormValue> i
   readonly shutdownOptions = translateOptions(this.translate, helptextServiceUps.shutdownOptions);
 
   ngOnInit(): void {
-    this.loadFormConfig(this.api.call('ups.config'), (config) => this.form.patchValue({
-      ...config,
-      // `ups.config` spells it as the wire literal; the control holds the UI's enum of the same values.
-      mode: config.mode as UpsMode,
-    }));
-    this.form.controls.remotehost.disable();
-    this.form.controls.remoteport.disable();
-
-    this.form.controls.mode.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((mode) => {
-      if (mode === UpsMode.Master) {
-        this.form.controls.remotehost.disable();
-        this.form.controls.remoteport.disable();
-        this.form.controls.port.setValidators(Validators.required);
-        this.form.controls.driver.enable();
-        this.isMasterMode.set(true);
-      } else {
-        this.form.controls.remotehost.enable();
-        this.form.controls.remoteport.enable();
-        this.form.controls.port.clearValidators();
-        this.form.controls.driver.disable();
-        this.isMasterMode.set(false);
-      }
+    this.loadFormConfig(this.api.call('ups.config'), (config) => {
+      this.model.set(patchModelValue({ ...defaultModel }, {
+        ...config,
+        // `ups.config` spells it as the wire literal; the model holds the UI's enum of the same values.
+        mode: config.mode as UpsMode,
+      }));
     });
   }
 
-  // The one form here that reads the live form rather than the event's `allValues`: the mode
-  // watcher disables the fields belonging to the other mode, and `form.value` is what drops them
-  // (`allValues` is a `getRawValue()`, disabled controls included). Copied because keys are deleted
-  // below and `form.value` hands back the FormGroup's own live value object.
-  protected handleSubmit = (): SubmitResult => {
-    const params = { ...this.form.value };
-
-    // Belt-and-braces given the disables above, but they are what pins the payload to the mode.
-    if (this.isMasterMode()) {
-      delete params.remoteport;
-      delete params.remotehost;
-    } else {
-      delete params.driver;
-    }
-
-    return {
-      request$: this.api.call('ups.update', [params as UpsConfigUpdate]),
-      successMessage: this.translate.instant(serviceConfigSavedMessage),
-    };
-  };
+  protected handleSubmit = (): SubmitResult => ({
+    request$: this.api.call('ups.update', [activeValue(this.form) as UpsConfigUpdate]),
+    successMessage: this.translate.instant(serviceConfigSavedMessage),
+  });
 }

@@ -1,12 +1,9 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createRoutingFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
-import {
-  TnCheckboxHarness, TnInputHarness, TnSelectHarness,
-} from '@truenas/ui-components';
+import { TnCheckboxHarness } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
@@ -17,6 +14,7 @@ import {
   WithManageCertificatesLinkComponent,
 } from 'app/modules/forms/controls/with-manage-certificates-link/with-manage-certificates-link.component';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { ServiceFtpComponent } from 'app/pages/services/components/service-ftp/service-ftp.component';
@@ -71,20 +69,17 @@ describe('ServiceFtpComponent', () => {
     tls_policy: '!data',
   } as FtpConfig;
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getField = (label: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
   );
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getCheckbox = (label: string): Promise<TnCheckboxHarness> => loader.getHarness(
+    TnCheckboxHarness.with({ label }),
   );
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const hasSelect = async (name: string): Promise<boolean> => (await loader.getAllHarnesses(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
+  const hasField = async (label: string): Promise<boolean> => (await loader.getAllHarnesses(
+    TnFormControlHarness.with({ label }),
   )).length > 0;
-  const hasCheckbox = async (name: string): Promise<boolean> => (await loader.getAllHarnesses(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+  const hasCheckbox = async (label: string): Promise<boolean> => (await loader.getAllHarnesses(
+    TnCheckboxHarness.with({ label }),
   )).length > 0;
   // The Advanced/Basic toggle is rendered by the side-panel host from `footerActions`.
   const toggleAdvancedOptions = (): void => {
@@ -96,7 +91,6 @@ describe('ServiceFtpComponent', () => {
   const createComponent = createRoutingFactory({
     component: ServiceFtpComponent,
     imports: [
-      ReactiveFormsModule,
       IxPermissionsComponent,
       WithManageCertificatesLinkComponent,
     ],
@@ -139,7 +133,7 @@ describe('ServiceFtpComponent', () => {
     spectator.inject(MockApiService).mockCallError('ftp.config');
 
     // A fresh instance rather than a second `ngOnInit()` on the one from `beforeEach`:
-    // re-initialising an already-initialised form re-registers its valueChanges subscriptions,
+    // re-initialising an already-initialised form re-runs the config load,
     // so the assertion would hinge on double-init being harmless.
     const failed = TestBed.createComponent(ServiceFtpComponent);
     failed.detectChanges();
@@ -155,12 +149,12 @@ describe('ServiceFtpComponent', () => {
   it('loads and shows current settings for FTP service', async () => {
     expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('ftp.config');
 
-    expect(await (await getInput('port')).getValue()).toBe('21');
-    expect(await (await getInput('clients')).getValue()).toBe('5');
-    expect(await (await getInput('ipconnections')).getValue()).toBe('2');
-    expect(await (await getInput('loginattempt')).getValue()).toBe('1');
-    expect(await (await getInput('timeout_notransfer')).getValue()).toBe('300');
-    expect(await (await getInput('timeout')).getValue()).toBe('600');
+    expect(await (await getField('Port')).getValue()).toBe('21');
+    expect(await (await getField('Clients')).getValue()).toBe('5');
+    expect(await (await getField('Connections')).getValue()).toBe('2');
+    expect(await (await getField('Login Attempts')).getValue()).toBe('1');
+    expect(await (await getField('Notransfer Timeout')).getValue()).toBe('300');
+    expect(await (await getField('Timeout')).getValue()).toBe('600');
   });
 
   it('exposes a single footer action that flips between Advanced and Basic Options', () => {
@@ -178,47 +172,47 @@ describe('ServiceFtpComponent', () => {
   it('shows advanced options when advanced mode is toggled', async () => {
     toggleAdvancedOptions();
 
-    expect(await (await getSelect('ssltls_certificate')).getDisplayText()).toBe('Secure certificate');
+    expect(await (await getField('Certificate')).getValue()).toBe('Secure certificate');
 
-    expect(await (await getCheckbox('defaultroot')).isChecked()).toBe(true);
-    expect(await (await getCheckbox('onlyanonymous')).isChecked()).toBe(true);
-    expect(await (await getCheckbox('onlylocal')).isChecked()).toBe(true);
-    expect(await (await getCheckbox('ident')).isChecked()).toBe(true);
+    expect(await (await getCheckbox('Always Chroot')).isChecked()).toBe(true);
+    expect(await (await getCheckbox('Allow Anonymous Login')).isChecked()).toBe(true);
+    expect(await (await getCheckbox('Allow Local User Login')).isChecked()).toBe(true);
+    expect(await (await getCheckbox('Require IDENT Authentication')).isChecked()).toBe(true);
 
-    expect(await (await getCheckbox('tls')).isChecked()).toBe(true);
-    expect(await (await getSelect('tls_policy')).getDisplayText()).toBe('!Data');
-    expect(await (await getCheckbox('tls_opt_allow_client_renegotiations')).isChecked()).toBe(true);
-    expect(await (await getCheckbox('tls_opt_allow_dot_login')).isChecked()).toBe(false);
-    expect(await (await getCheckbox('tls_opt_allow_per_user')).isChecked()).toBe(true);
-    expect(await (await getCheckbox('tls_opt_common_name_required')).isChecked()).toBe(true);
-    expect(await (await getCheckbox('tls_opt_enable_diags')).isChecked()).toBe(false);
-    expect(await (await getCheckbox('tls_opt_export_cert_data')).isChecked()).toBe(true);
-    expect(await (await getCheckbox('tls_opt_no_empty_fragments')).isChecked()).toBe(false);
-    expect(await (await getCheckbox('tls_opt_no_session_reuse_required')).isChecked()).toBe(false);
-    expect(await (await getCheckbox('tls_opt_stdenvvars')).isChecked()).toBe(true);
-    expect(await (await getCheckbox('tls_opt_dns_name_required')).isChecked()).toBe(true);
-    expect(await (await getCheckbox('tls_opt_ip_address_required')).isChecked()).toBe(false);
+    expect(await (await getCheckbox('Enable TLS')).isChecked()).toBe(true);
+    expect(await (await getField('TLS Policy')).getValue()).toBe('!Data');
+    expect(await (await getCheckbox('TLS Allow Client Renegotiations')).isChecked()).toBe(true);
+    expect(await (await getCheckbox('TLS Allow Dot Login')).isChecked()).toBe(false);
+    expect(await (await getCheckbox('TLS Allow Per User')).isChecked()).toBe(true);
+    expect(await (await getCheckbox('TLS Common Name Required')).isChecked()).toBe(true);
+    expect(await (await getCheckbox('TLS Enable Diagnostics')).isChecked()).toBe(false);
+    expect(await (await getCheckbox('TLS Export Certificate Data')).isChecked()).toBe(true);
+    expect(await (await getCheckbox('TLS No Empty Fragments')).isChecked()).toBe(false);
+    expect(await (await getCheckbox('TLS No Session Reuse Required')).isChecked()).toBe(false);
+    expect(await (await getCheckbox('TLS Export Standard Vars')).isChecked()).toBe(true);
+    expect(await (await getCheckbox('TLS DNS Name Required')).isChecked()).toBe(true);
+    expect(await (await getCheckbox('TLS IP Address Required')).isChecked()).toBe(false);
 
-    expect(await (await getInput('passiveportsmin')).getValue()).toBe('10000');
-    expect(await (await getInput('passiveportsmax')).getValue()).toBe('12000');
-    expect(await (await getCheckbox('fxp')).isChecked()).toBe(true);
-    expect(await (await getCheckbox('resume')).isChecked()).toBe(true);
-    expect(await (await getCheckbox('reversedns')).isChecked()).toBe(true);
-    expect(await (await getInput('masqaddress')).getValue()).toBe('192.168.1.110');
-    expect(await (await getInput('banner')).getValue()).toBe('Welcome');
-    expect(await (await getInput('options')).getValue()).toBe('--test=value');
+    expect(await (await getField('Minimum Passive Port')).getValue()).toBe('10000');
+    expect(await (await getField('Maximum Passive Port')).getValue()).toBe('12000');
+    expect(await (await getCheckbox('Enable FXP')).isChecked()).toBe(true);
+    expect(await (await getCheckbox('Allow Transfer Resumption')).isChecked()).toBe(true);
+    expect(await (await getCheckbox('Perform Reverse DNS Lookups')).isChecked()).toBe(true);
+    expect(await (await getField('Masquerade Address')).getValue()).toBe('192.168.1.110');
+    expect(await (await getField('Display Login')).getValue()).toBe('Welcome');
+    expect(await (await getField('Auxiliary Parameters')).getValue()).toBe('--test=value');
 
-    expect(await (await getInput('localuserbw')).getValue()).toBe('1 GiB');
-    expect(await (await getInput('localuserdlbw')).getValue()).toBe('2 GiB');
-    expect(await (await getInput('anonuserbw')).getValue()).toBe('3 GiB');
-    expect(await (await getInput('anonuserdlbw')).getValue()).toBe('5 MiB');
+    expect(await (await getField('Local User Upload Bandwidth')).getValue()).toBe('1 GiB');
+    expect(await (await getField('Local User Download Bandwidth')).getValue()).toBe('2 GiB');
+    expect(await (await getField('Anonymous User Upload Bandwidth')).getValue()).toBe('3 GiB');
+    expect(await (await getField('Anonymous User Download Bandwidth')).getValue()).toBe('5 MiB');
   });
 
   it('updates config for FTP service when form is submitted', async () => {
     toggleAdvancedOptions();
 
-    await (await getCheckbox('tls_opt_ip_address_required')).check();
-    await (await getInput('anonuserdlbw')).setValue('5');
+    await (await getCheckbox('TLS IP Address Required')).check();
+    await (await getField('Anonymous User Download Bandwidth')).setValue('5');
 
     spectator.component.submit();
     await spectator.fixture.whenStable();
@@ -233,14 +227,15 @@ describe('ServiceFtpComponent', () => {
   it('blocks Save while TLS is on without a certificate, and sends TLS on once one is picked', async () => {
     toggleAdvancedOptions();
 
-    await (await getCheckbox('tls')).uncheck();
+    await (await getCheckbox('Enable TLS')).uncheck();
     expect(spectator.component.canSubmit()).toBe(true);
 
-    await (await getCheckbox('tls')).check();
-    expect(await (await getSelect('ssltls_certificate')).getDisplayText()).toBe('Select an option');
+    await (await getCheckbox('Enable TLS')).check();
+    // An empty value is what the select shows as its 'Select an option' placeholder.
+    expect(await (await getField('Certificate')).getValue()).toBe('');
     expect(spectator.component.canSubmit()).toBe(false);
 
-    await (await getSelect('ssltls_certificate')).selectOption('Secure certificate');
+    await (await getField('Certificate')).setValue('Secure certificate');
     expect(spectator.component.canSubmit()).toBe(true);
 
     spectator.component.submit();
@@ -256,19 +251,19 @@ describe('ServiceFtpComponent', () => {
   it('does not show TLS fields when TLS is off', async () => {
     toggleAdvancedOptions();
 
-    await (await getCheckbox('tls')).uncheck();
+    await (await getCheckbox('Enable TLS')).uncheck();
 
-    expect(await hasSelect('tls_policy')).toBe(false);
-    expect(await hasCheckbox('tls_opt_allow_client_renegotiations')).toBe(false);
-    expect(await hasCheckbox('tls_opt_allow_dot_login')).toBe(false);
-    expect(await hasCheckbox('tls_opt_allow_per_user')).toBe(false);
-    expect(await hasCheckbox('tls_opt_common_name_required')).toBe(false);
-    expect(await hasCheckbox('tls_opt_enable_diags')).toBe(false);
-    expect(await hasCheckbox('tls_opt_export_cert_data')).toBe(false);
-    expect(await hasCheckbox('tls_opt_no_empty_fragments')).toBe(false);
-    expect(await hasCheckbox('tls_opt_no_session_reuse_required')).toBe(false);
-    expect(await hasCheckbox('tls_opt_stdenvvars')).toBe(false);
-    expect(await hasCheckbox('tls_opt_dns_name_required')).toBe(false);
-    expect(await hasCheckbox('tls_opt_ip_address_required')).toBe(false);
+    expect(await hasField('TLS Policy')).toBe(false);
+    expect(await hasCheckbox('TLS Allow Client Renegotiations')).toBe(false);
+    expect(await hasCheckbox('TLS Allow Dot Login')).toBe(false);
+    expect(await hasCheckbox('TLS Allow Per User')).toBe(false);
+    expect(await hasCheckbox('TLS Common Name Required')).toBe(false);
+    expect(await hasCheckbox('TLS Enable Diagnostics')).toBe(false);
+    expect(await hasCheckbox('TLS Export Certificate Data')).toBe(false);
+    expect(await hasCheckbox('TLS No Empty Fragments')).toBe(false);
+    expect(await hasCheckbox('TLS No Session Reuse Required')).toBe(false);
+    expect(await hasCheckbox('TLS Export Standard Vars')).toBe(false);
+    expect(await hasCheckbox('TLS DNS Name Required')).toBe(false);
+    expect(await hasCheckbox('TLS IP Address Required')).toBe(false);
   });
 });

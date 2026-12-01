@@ -41,8 +41,8 @@ export const appsLocators = {
 /**
  * The Apps Settings side panel, `apps-settings.component.html`.
  *
- * Both lists are form arrays whose controls keep their own names, so every address pool's base is
- * `input-base` and every mirror's URL is `input-url`. The row ids are what tell the rows apart, as
+ * Both lists repeat their controls' ids in every row, so every address pool's base is `input-base`
+ * and every mirror's URL is `input-url`. The row ids are what tell the rows apart, as
  * `row-environment-variable-<i>` does on the container form.
  */
 export const appsSettingsLocators = {
@@ -53,18 +53,20 @@ export const appsSettingsLocators = {
   preferredTrains: '[data-test="form-field-preferred-trains"]',
   /**
    * One train's checkbox. `tn-checkbox-group` scopes each option by its label, which is the train's
-   * name, under the group's id, which falls back to `formControlName="preferred_trains"`.
+   * name, under the group's id, `testId="preferred-trains"`.
    */
   preferredTrain: (train: string): string => `[data-test="checkbox-preferred-trains-${kebabTestSegment(train)}"]`,
 
   /**
    * One address pool, by its position. The base is an `ix-ip-input-with-netmask` with no `testId`,
    * so its address is `input-base` and its prefix `select-netmasks`. The prefix's options render in
-   * an overlay outside the row, and only the open select has any.
+   * an overlay outside the row, and only the open select has any. `row` holds the fields and the
+   * refusals of `docker.update` that middleware pins to this pool, which render no id of their own.
    */
-  addressPool: (index: number): { base: string; prefix: string; size: string } => {
+  addressPool: (index: number): { row: string; base: string; prefix: string; size: string } => {
     const row = `[data-test="row-address-pool-${index}"]`;
     return {
+      row,
       base: `${row} [data-test="input-base"]`,
       prefix: `${row} [data-test="select-netmasks"]`,
       size: `${row} [data-test="input-size"]`,

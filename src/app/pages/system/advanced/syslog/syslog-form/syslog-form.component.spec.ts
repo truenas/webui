@@ -1,16 +1,15 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule, FormBuilder } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import { TnCheckboxHarness, TnSelectHarness } from '@truenas/ui-components';
-import { mockApi, mockCall, mockJob } from 'app/core/testing/utils/mock-api.utils';
+import { TnButtonHarness, TnCheckboxHarness } from '@truenas/ui-components';
+import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
-import { JobState } from 'app/enums/job-state.enum';
 import { SyslogLevel, SyslogTransport } from 'app/enums/syslog.enum';
 import { AdvancedConfig } from 'app/interfaces/advanced-config.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { SyslogFormComponent } from 'app/pages/system/advanced/syslog/syslog-form/syslog-form.component';
 import { selectAdvancedConfig } from 'app/store/system-config/system-config.selectors';
@@ -20,18 +19,35 @@ describe('SyslogFormComponent', () => {
   let loader: HarnessLoader;
   let api: ApiService;
 
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
+  const config = {
+    fqdn_syslog: true,
+    sysloglevel: SyslogLevel.Error,
+    syslog_audit: false,
+    syslogservers: [
+      { host: 'existing.server.com', transport: SyslogTransport.Udp },
+    ],
+  } as AdvancedConfig;
+
+  const getCheckbox = (label: string): Promise<TnCheckboxHarness> => {
+    return loader.getHarness(TnCheckboxHarness.with({ label }));
+  };
+  const getFields = (label: string): Promise<TnFormControlHarness[]> => {
+    return loader.getAllHarnesses(TnFormControlHarness.with({ label }));
+  };
+  const getAddButton = (): Promise<TnButtonHarness | null> => {
+    return loader.getHarnessOrNull(TnButtonHarness.with({ label: /Add Syslog Server/ }));
+  };
+  const getRemoveButtons = (): Promise<TnButtonHarness[]> => {
+    return loader.getAllHarnesses(TnButtonHarness.with({ label: 'Remove Server' }));
+  };
+
+  async function save(): Promise<void> {
+    spectator.component.submit();
+    await spectator.fixture.whenStable();
+  }
 
   const createComponent = createComponentFactory({
     component: SyslogFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       ...ixFormTestingProviders(),
       mockApi([
@@ -40,26 +56,17 @@ describe('SyslogFormComponent', () => {
           2: 'Certificate 2',
         }),
         mockCall('system.advanced.update', null),
-        mockJob('systemdataset.update', { state: JobState.Success }),
       ]),
       mockProvider(DialogService),
       provideMockStore({
-        selectors: [
-          {
-            selector: selectAdvancedConfig,
-            value: {
-              fqdn_syslog: true,
-              sysloglevel: SyslogLevel.Error,
-              syslog_audit: false,
-              syslogservers: [
-                {
-                  host: 'existing.server.com',
-                  transport: SyslogTransport.Udp,
-                },
-              ],
-            } as AdvancedConfig,
-          },
-        ],
+        selectors: [{
+          selector: selectAdvancedConfig,
+          // Frozen, as NgRx freezes store state in dev mode: rows must be copied into the model.
+          value: Object.freeze({
+            ...config,
+            syslogservers: Object.freeze(config.syslogservers.map((server) => Object.freeze({ ...server }))),
+          }),
+        }],
       }),
       mockAuth(),
     ],
@@ -72,184 +79,98 @@ describe('SyslogFormComponent', () => {
   });
 
   it('loads current settings for syslog form and shows them', async () => {
-    expect(await (await getCheckbox('fqdn_syslog')).isChecked()).toBe(true);
-    expect(await (await getSelect('sysloglevel')).getDisplayText()).toBe('Error');
-    expect(await (await getCheckbox('syslog_audit')).isChecked()).toBe(false);
-    expect(spectator.component.syslogServersArray.at(0).value.host).toBe('existing.server.com');
+    expect(await (await getCheckbox('Use FQDN for Logging')).isChecked()).toBe(true);
+    expect(await (await getFields('Syslog Level'))[0].getValue()).toBe('Error');
+    expect(await (await getCheckbox('Include Audit Logs')).isChecked()).toBe(false);
+    expect(await (await getFields('Host'))[0].getValue()).toBe('existing.server.com');
+    expect(await (await getFields('Transport'))[0].getValue()).toBe('UDP');
+    expect(await getFields('TLS Certificate')).toHaveLength(0);
   });
 
   it('saves advanced config when form is submitted', async () => {
-    await (await getCheckbox('fqdn_syslog')).uncheck();
-    await (await getSelect('sysloglevel')).selectOption('Info');
-    await (await getCheckbox('syslog_audit')).check();
+    await (await getCheckbox('Use FQDN for Logging')).uncheck();
+    await (await getFields('Syslog Level'))[0].setValue('Info');
+    await (await getCheckbox('Include Audit Logs')).check();
 
-    // Panel-hosted form: the `<tn-side-panel>` footer owns Save and calls `submit()`.
+    await save();
 
-    spectator.component.submit();
-    await spectator.fixture.whenStable();
-
-    spectator.detectChanges();
-
-    expect(api.call).toHaveBeenCalledWith('system.advanced.update', [
-      {
-        fqdn_syslog: false,
-        sysloglevel: SyslogLevel.Info,
-        syslog_audit: true,
-        syslogservers: [
-          {
-            host: 'existing.server.com',
-            transport: SyslogTransport.Udp,
-            tls_certificate: null,
-          },
-        ],
-      },
-    ]);
+    expect(api.call).toHaveBeenCalledWith('system.advanced.update', [{
+      fqdn_syslog: false,
+      sysloglevel: SyslogLevel.Info,
+      syslog_audit: true,
+      syslogservers: [
+        { host: 'existing.server.com', transport: SyslogTransport.Udp, tls_certificate: null },
+      ],
+    }]);
   });
 
-  it('filters out servers without host on save', async () => {
-    // Directly add an empty server to the form array
-    spectator.component.syslogServersArray.push(spectator.inject(FormBuilder).group({
-      host: [''],
-      transport: [SyslogTransport.Udp],
-      tls_certificate: [null as number | null],
-    }));
+  it('leaves out servers without a host on save', async () => {
+    await (await getAddButton()).click();
 
-    // Submit with an empty second server
-    // Panel-hosted form: the `<tn-side-panel>` footer owns Save and calls `submit()`.
-    spectator.component.submit();
-    await spectator.fixture.whenStable();
-    spectator.detectChanges();
+    await save();
 
-    // Should only save servers with hosts
     expect(api.call).toHaveBeenCalledWith('system.advanced.update', [
       expect.objectContaining({
         syslogservers: [
-          {
-            host: 'existing.server.com',
-            transport: SyslogTransport.Udp,
-            tls_certificate: null,
-          },
+          { host: 'existing.server.com', transport: SyslogTransport.Udp, tls_certificate: null },
         ],
       }),
     ]);
   });
 
-  it('handles TLS certificate as integer', async () => {
-    // Add a server with TLS and certificate
-    spectator.component.addServer();
-    spectator.component.syslogServersArray.at(1).patchValue({
-      host: 'tls.server.com',
-      transport: SyslogTransport.Tls,
-      tls_certificate: 2, // Already an integer from the select with converted options
-    });
+  it('requires a TLS certificate only while the transport is TLS, and saves it as a number', async () => {
+    await (await getAddButton()).click();
+    await (await getFields('Host'))[1].setValue('tls.server.com');
+    await (await getFields('Transport'))[1].setValue('TLS');
 
-    // Submit the form
-    // Panel-hosted form: the `<tn-side-panel>` footer owns Save and calls `submit()`.
-    spectator.component.submit();
-    await spectator.fixture.whenStable();
-    spectator.detectChanges();
+    expect(await getFields('TLS Certificate')).toHaveLength(1);
+    expect(spectator.component.canSubmit()).toBe(false);
 
-    // Should keep certificate as integer
+    await (await getFields('Transport'))[1].setValue('TCP');
+    expect(await getFields('TLS Certificate')).toHaveLength(0);
+    expect(spectator.component.canSubmit()).toBe(true);
+
+    await (await getFields('Transport'))[1].setValue('TLS');
+    await (await getFields('TLS Certificate'))[0].setValue('Certificate 2');
+    expect(spectator.component.canSubmit()).toBe(true);
+
+    await save();
+
     expect(api.call).toHaveBeenCalledWith('system.advanced.update', [
       expect.objectContaining({
-        syslogservers: expect.arrayContaining([
-          expect.objectContaining({
-            host: 'tls.server.com',
-            transport: SyslogTransport.Tls,
-            tls_certificate: 2, // Should be integer
-          }),
-        ]),
+        syslogservers: [
+          { host: 'existing.server.com', transport: SyslogTransport.Udp, tls_certificate: null },
+          { host: 'tls.server.com', transport: SyslogTransport.Tls, tls_certificate: 2 },
+        ],
       }),
     ]);
   });
 
-  it('can add and remove multiple syslog servers', () => {
-    // The form is already initialized in beforeEach -> createComponent
-    // which calls ngOnInit automatically
+  it('allows at most two servers, and any of them can be removed', async () => {
+    expect(await getRemoveButtons()).toHaveLength(1);
 
-    // Start with one server from mock data
-    expect(spectator.component.syslogServersArray.controls).toHaveLength(1);
-    expect(spectator.component.canAddServer).toBe(true);
+    await (await getAddButton()).click();
+    await (await getFields('Host'))[1].setValue('second.server.com');
 
-    // Click add server button
-    spectator.component.addServer();
-    expect(spectator.component.syslogServersArray.controls).toHaveLength(2);
+    expect(await getAddButton()).toBeNull();
+    expect(spectator.query('.server-limit-message')).toHaveText('Maximum of 2 syslog servers allowed');
 
-    // Fill in the second server
-    spectator.component.syslogServersArray.at(1).patchValue({
-      host: 'second.server.com',
-      transport: SyslogTransport.Tcp,
-    });
+    await (await getRemoveButtons())[0].click();
+    expect(await (await getFields('Host'))[0].getValue()).toBe('second.server.com');
+    expect(await getAddButton()).not.toBeNull();
 
-    // Try to add a third server (should not work due to limit)
-    expect(spectator.component.canAddServer).toBe(false);
-
-    // Remove first server
-    spectator.component.removeServer(0);
-    expect(spectator.component.syslogServersArray.controls).toHaveLength(1);
-    expect(spectator.component.syslogServersArray.at(0).value.host).toBe('second.server.com');
-
-    // Can remove the last server too
-    expect(spectator.component.canRemoveServer).toBe(true);
-    spectator.component.removeServer(0);
-    expect(spectator.component.syslogServersArray.controls).toHaveLength(0);
-    expect(spectator.component.canRemoveServer).toBe(false);
-  });
-
-  it('shows TLS certificate field only when transport is TLS', () => {
-    // Add a new server
-    spectator.component.addServer();
-    const newServerGroup = spectator.component.syslogServersArray.at(1);
-
-    // Initially TLS certificate should not be required
-    expect(newServerGroup.controls.tls_certificate.hasError('required')).toBe(false);
-
-    // Change transport to TLS
-    newServerGroup.controls.transport.setValue(SyslogTransport.Tls);
-    newServerGroup.controls.tls_certificate.updateValueAndValidity();
-
-    // Now TLS certificate should be required
-    expect(newServerGroup.controls.tls_certificate.hasError('required')).toBe(true);
-
-    // Change back to UDP
-    newServerGroup.controls.transport.setValue(SyslogTransport.Udp);
-    newServerGroup.controls.tls_certificate.updateValueAndValidity();
-
-    // TLS certificate should no longer be required
-    expect(newServerGroup.controls.tls_certificate.hasError('required')).toBe(false);
+    await (await getRemoveButtons())[0].click();
+    expect(await getFields('Host')).toHaveLength(0);
+    expect(await getRemoveButtons()).toHaveLength(0);
   });
 
   it('allows configuration with no syslog servers', async () => {
-    // Remove the existing server
-    spectator.component.removeServer(0);
-    expect(spectator.component.syslogServersArray.controls).toHaveLength(0);
+    await (await getRemoveButtons())[0].click();
 
-    // Save with no servers
-    // Panel-hosted form: the `<tn-side-panel>` footer owns Save and calls `submit()`.
-    spectator.component.submit();
-    await spectator.fixture.whenStable();
-    spectator.detectChanges();
+    await save();
 
     expect(api.call).toHaveBeenCalledWith('system.advanced.update', [
-      expect.objectContaining({
-        syslogservers: [],
-      }),
+      expect.objectContaining({ syslogservers: [] }),
     ]);
-  });
-
-  it('enforces remove button visibility based on server count', () => {
-    // With one server, can still remove it
-    expect(spectator.component.canRemoveServer).toBe(true);
-
-    // Add a second server
-    spectator.component.addServer();
-    expect(spectator.component.canRemoveServer).toBe(true);
-
-    // Remove both servers
-    spectator.component.removeServer(1);
-    expect(spectator.component.canRemoveServer).toBe(true);
-
-    spectator.component.removeServer(0);
-    expect(spectator.component.canRemoveServer).toBe(false);
   });
 });

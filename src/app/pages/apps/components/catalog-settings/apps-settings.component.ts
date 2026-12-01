@@ -4,8 +4,8 @@ import {
 } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import {
-  FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators,
-} from '@angular/forms';
+  applyEach, form, pattern, required,
+} from '@angular/forms/signals';
 import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
@@ -27,33 +27,32 @@ import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix
 import {
   FormSubmitEvent, IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { ipv4or6cidrValidator } from 'app/modules/forms/ix-forms/validators/ip-validation';
 import { UrlValidationService } from 'app/modules/forms/ix-forms/validators/url-validation.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { requiredList, validateIpAddress } from 'app/modules/forms/signal-forms/signal-validators';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { DockerStore } from 'app/pages/apps/store/docker.store';
 import { AppState } from 'app/store';
 import { advancedConfigUpdated } from 'app/store/system-config/system-config.actions';
 
-// Built here rather than inline in the component, and left with an inferred return type — see
-// the `V` type parameter on IxFormHostForm for why.
-// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-function createAppsSettingsForm(formBuilder: FormBuilder) {
-  return formBuilder.nonNullable.group({
-    preferred_trains: [[] as string[], Validators.required],
-    nvidia: [false],
-    enable_image_updates: [true],
-    address_pools: new FormArray<FormGroup<{
-      base: FormControl<string>;
-      size: FormControl<number | null>;
-    }>>([]),
-    registry_mirrors: new FormArray<FormGroup<{
-      url: FormControl<string>;
-      insecure: FormControl<boolean>;
-    }>>([]),
-  });
+interface AddressPoolRow {
+  base: string;
+  size: number | null;
 }
 
-type AppsSettingsFormValue = ReturnType<ReturnType<typeof createAppsSettingsForm>['getRawValue']>;
+interface RegistryMirrorRow {
+  url: string;
+  insecure: boolean;
+}
+
+interface AppsSettingsModel {
+  preferred_trains: string[];
+  nvidia: boolean;
+  enable_image_updates: boolean;
+  address_pools: AddressPoolRow[];
+  registry_mirrors: RegistryMirrorRow[];
+}
 
 @Component({
   selector: 'ix-apps-settings',
@@ -63,7 +62,7 @@ type AppsSettingsFormValue = ReturnType<ReturnType<typeof createAppsSettingsForm
   imports: [
     AsyncPipe,
     IxFormComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormSectionComponent,
     IxIpInputWithNetmaskComponent,
     TnCheckboxComponent,
@@ -77,22 +76,43 @@ type AppsSettingsFormValue = ReturnType<ReturnType<typeof createAppsSettingsForm
   ],
   providers: [
     DockerStore,
+    SignalFormErrors,
   ],
 })
-export class AppsSettingsComponent extends IxFormHostForm<boolean, AppsSettingsFormValue> implements OnInit {
+export class AppsSettingsComponent extends IxFormHostForm<boolean, AppsSettingsModel> implements OnInit {
   private dockerStore = inject(DockerStore);
   private readonly dockerConfig$ = toObservable(this.dockerStore.dockerConfig).pipe(filter(Boolean), take(1));
   private api = inject(ApiService);
   private store$ = inject<Store<AppState>>(Store);
-  private fb = inject(FormBuilder);
   private translate = inject(TranslateService);
   private urlValidationService = inject(UrlValidationService);
+  private serverErrors = inject(SignalFormErrors);
 
   protected readonly InputType = InputType;
   protected showNvidiaCheckbox = signal(false);
   readonly requiredRoles = [Role.AppsWrite, Role.CatalogWrite];
 
-  protected readonly form = createAppsSettingsForm(this.fb);
+  private readonly model = signal<AppsSettingsModel>({
+    preferred_trains: [],
+    nvidia: false,
+    enable_image_updates: true,
+    address_pools: [],
+    registry_mirrors: [],
+  });
+
+  protected readonly form = form(this.model, (path) => {
+    requiredList(path.preferred_trains);
+    applyEach(path.address_pools, (pool) => {
+      required(pool.base);
+      validateIpAddress(pool.base, { cidr: true });
+      required(pool.size);
+    });
+    applyEach(path.registry_mirrors, (mirror) => {
+      required(mirror.url);
+      pattern(mirror.url, this.urlValidationService.urlRegex);
+    });
+    this.serverErrors.apply(path);
+  });
 
   protected allTrains$ = this.api.call('catalog.trains').pipe(
     singleArrayToOptions(),
@@ -124,23 +144,7 @@ export class AppsSettingsComponent extends IxFormHostForm<boolean, AppsSettingsF
       ([catalogConfig, dockerConfig, hasNvidiaCard, advancedConfig]) => {
         this.showNvidiaCheckbox.set(hasNvidiaCard || advancedConfig.nvidia);
 
-        // `patch` replays on retry, so rebuild the rows instead of appending to the ones a
-        // previous attempt already pushed.
-        this.form.controls.address_pools.clear();
-        this.form.controls.registry_mirrors.clear();
-
-        dockerConfig.address_pools.forEach(() => {
-          this.addAddressPool();
-        });
-
-        // Populate registry_mirrors from the new format if available
-        if (dockerConfig.registry_mirrors) {
-          dockerConfig.registry_mirrors.forEach(() => {
-            this.addRegistryMirror();
-          });
-        }
-
-        this.form.patchValue({
+        this.model.set({
           preferred_trains: catalogConfig.preferred_trains,
           nvidia: advancedConfig.nvidia,
           enable_image_updates: dockerConfig.enable_image_updates,
@@ -152,35 +156,34 @@ export class AppsSettingsComponent extends IxFormHostForm<boolean, AppsSettingsF
   }
 
   protected addAddressPool(): void {
-    const control = this.fb.nonNullable.group({
-      base: ['', [Validators.required, ipv4or6cidrValidator()]],
-      size: [null as number | null, [Validators.required]],
-    });
-
-    this.form.controls.address_pools.push(control);
+    this.model.update((model) => ({
+      ...model,
+      address_pools: [...model.address_pools, { base: '', size: null }],
+    }));
   }
 
   protected removeAddressPool(index: number): void {
-    this.form.controls.address_pools.removeAt(index);
+    this.model.update((model) => ({
+      ...model,
+      address_pools: model.address_pools.filter((_, i) => i !== index),
+    }));
   }
 
   protected addRegistryMirror(): void {
-    const control = this.fb.nonNullable.group({
-      url: ['', [
-        Validators.required,
-        Validators.pattern(this.urlValidationService.urlRegex),
-      ]],
-      insecure: [false],
-    });
-
-    this.form.controls.registry_mirrors.push(control);
+    this.model.update((model) => ({
+      ...model,
+      registry_mirrors: [...model.registry_mirrors, { url: '', insecure: false }],
+    }));
   }
 
   protected removeRegistryMirror(index: number): void {
-    this.form.controls.registry_mirrors.removeAt(index);
+    this.model.update((model) => ({
+      ...model,
+      registry_mirrors: model.registry_mirrors.filter((_, i) => i !== index),
+    }));
   }
 
-  protected handleSubmit = ({ allValues }: FormSubmitEvent<AppsSettingsFormValue>): SubmitResult => ({
+  protected handleSubmit = ({ allValues }: FormSubmitEvent<AppsSettingsModel>): SubmitResult => ({
     request$: forkJoin([
       this.api.call('catalog.update', [{ preferred_trains: allValues.preferred_trains }]),
       this.api.job('docker.update', [{

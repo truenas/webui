@@ -108,7 +108,14 @@ field changes, so a verdict answered from another field (Force on an unreachable
 for good. The service follows `FormErrorHandlerService`: editing a flagged field drops its error, editing any other
 field drops them all, and dismissing one drops that one. A path the form does not show goes to the error modal. Pass
 `fieldsMap` to `handleValidationErrors()` when the API names a field differently; outside `<ix-form>`, call
-`connect(form)` and `handleValidationErrors(error)` yourself.
+`connect(form)` and `handleValidationErrors(error)` yourself. `FormErrorHandlerService` could not resolve row paths
+(`docker_update.address_pools.0.base`), so in a converted list form an error that names a row moves from the error
+modal to under that row's field: E2E that waited for the modal must look in the row instead.
+
+**Don't add a `testId` to keep a control's `data-test`.** A tn-* control with no `testId` takes its id from
+`formControlName`, and under `[formField]` from the last segment of the field's path, so
+`[formField]="mirror.insecure"` still renders `checkbox-insecure`. Add a `testId` only when the model key differs
+from the old `formControlName`.
 
 **Use `{ when }`.** `hidden(path, fn)` and `disabled(path, fn)` are deprecated in 22.2; write
 `hidden(path, { when: fn })`.
@@ -120,6 +127,11 @@ field drops them all, and dismissing one drops that one. A path the form does no
 
 **Cross-field rules need a cast.** Under the repo's `strict: false`, `fieldTree: fieldTree.other` does not compile.
 Wrap it: `{ kind: 'mismatch', message, fieldTree: errorTarget(fieldTree.other) }`.
+
+**Give every model key a defined value.** A signal form creates no field for a key whose value is `undefined`, so
+`[formField]="form.x"` throws "`this.field(...) is not a function`" when a config load leaves `x` undefined (a key
+missing from the API answer, laid over the defaults by `patchModelValue`). Default it, or coerce it in the patch
+(`Boolean(config.x)`, `config.x ?? null`).
 
 **A required list needs `requiredList()`.** Angular's `required()` treats `''`, `false` and `null` as empty but
 not `[]`, so on a multi-select or listbox it draws the asterisk and never fails. `requiredList(path)` adds the check.
@@ -157,7 +169,7 @@ compares it with `formControlName`. Values go both ways and mark the field dirty
 | Control | `[formField]` |
 |---|---|
 | `ix-code-editor`, `ix-filter-select-list`, `ix-unused-disk-select`, `ix-ssh-credentials-select` / `ix-cloud-credentials-select` | Work, same `data-test` ids |
-| `ix-ip-input-with-netmask`, `ix-scheduler`, `ix-ordered-listbox` | Work. Their ids came from `controlDirective.name`, which a `[formField]` control lacks, so `input-address` and the like vanished; they now go through `injectControlName()` and match |
+| `ix-ip-input-with-netmask`, `ix-scheduler`, `ix-ordered-listbox`, `ix-permissions` | Work. Their ids came from `controlDirective.name`, which a `[formField]` control lacks, so `input-address` and the like vanished; they now go through `injectControlName()` and match |
 | `ix-user-combobox`, `ix-group-combobox` and other `DirectoryFieldBase` pickers | Work, same `data-test` ids. Add New commits through the accessor. `validateExistence` does nothing under `[formField]`: call `validatePrincipalExists(path.user, { kind: 'user' })` in the schema instead (NAS-145171) |
 | `ix-ip-input-with-netmask`, `ix-code-editor` | `RegisteredControlDirective` never registers them with `IxFormService`, which only matters to Reactive error focus |
 

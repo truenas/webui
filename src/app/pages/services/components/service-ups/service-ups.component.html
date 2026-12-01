@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
   (closed)="closed.emit($event)"
@@ -11,14 +11,14 @@
         [label]="labels.identifier | translate"
         [tooltip]="tooltips.identifier | translate"
       >
-        <tn-input formControlName="identifier"></tn-input>
+        <tn-input [formField]="form.identifier"></tn-input>
       </tn-form-field>
 
       <tn-form-field
         [label]="labels.mode | translate"
         [tooltip]="tooltips.mode | translate"
       >
-        <tn-select formControlName="mode" [options]="modeOptions"></tn-select>
+        <tn-select [formField]="form.mode" [options]="modeOptions"></tn-select>
       </tn-form-field>
 
       @if (isMasterMode()) {
@@ -28,8 +28,8 @@
           [required]="true"
         >
           <tn-autocomplete
-            formControlName="driver"
             placeholder=""
+            [formField]="form.driver"
             [options]="(driverOptions$ | async) ?? []"
             [requireSelection]="true"
           ></tn-autocomplete>
@@ -40,7 +40,7 @@
           [tooltip]="tooltips.remotehost | translate"
           [required]="true"
         >
-          <tn-input formControlName="remotehost"></tn-input>
+          <tn-input [formField]="form.remotehost"></tn-input>
         </tn-form-field>
 
         <tn-form-field
@@ -48,7 +48,7 @@
           [tooltip]="tooltips.remoteport | translate"
           [required]="true"
         >
-          <tn-input formControlName="remoteport" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
+          <tn-input [formField]="form.remoteport" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
         </tn-form-field>
       }
 
@@ -58,8 +58,8 @@
         [required]="isMasterMode()"
       >
         <tn-autocomplete
-          formControlName="port"
           placeholder=""
+          [formField]="form.port"
           [options]="(portOptions$ | async) ?? []"
           [allowCustomValue]="true"
         ></tn-autocomplete>
@@ -71,7 +71,7 @@
         [label]="labels.monuser | translate"
         [tooltip]="tooltips.monuser | translate"
       >
-        <tn-input formControlName="monuser"></tn-input>
+        <tn-input [formField]="form.monuser"></tn-input>
       </tn-form-field>
 
       <tn-form-field
@@ -79,18 +79,18 @@
         [tooltip]="tooltips.monpwd | translate"
         [required]="true"
       >
-        <tn-input formControlName="monpwd" [inputType]="InputType.Password"></tn-input>
+        <tn-input [formField]="form.monpwd" [inputType]="InputType.Password"></tn-input>
       </tn-form-field>
 
       <tn-form-field
         [label]="labels.extrausers | translate"
         [tooltip]="tooltips.extrausers | translate"
       >
-        <tn-input formControlName="extrausers" [multiline]="true"></tn-input>
+        <tn-input [formField]="form.extrausers" [multiline]="true"></tn-input>
       </tn-form-field>
 
       <tn-form-field [tooltip]="tooltips.rmonitor | translate">
-        <tn-checkbox formControlName="rmonitor" [label]="labels.rmonitor | translate"></tn-checkbox>
+        <tn-checkbox [formField]="form.rmonitor" [label]="labels.rmonitor | translate"></tn-checkbox>
       </tn-form-field>
     </tn-form-section>
   </div>
@@ -101,25 +101,25 @@
         [label]="labels.shutdown | translate"
         [tooltip]="tooltips.shutdown | translate"
       >
-        <tn-select formControlName="shutdown" [options]="shutdownOptions"></tn-select>
+        <tn-select [formField]="form.shutdown" [options]="shutdownOptions"></tn-select>
       </tn-form-field>
 
       <tn-form-field
         [label]="labels.shutdowntimer | translate"
         [tooltip]="tooltips.shutdowntimer | translate"
       >
-        <tn-input formControlName="shutdowntimer" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
+        <tn-input [formField]="form.shutdowntimer" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
       </tn-form-field>
 
       <tn-form-field
         [label]="labels.shutdowncmd | translate"
         [tooltip]="tooltips.shutdowncmd | translate"
       >
-        <tn-input formControlName="shutdowncmd"></tn-input>
+        <tn-input [formField]="form.shutdowncmd"></tn-input>
       </tn-form-field>
 
       <tn-form-field [tooltip]="tooltips.powerdown | translate">
-        <tn-checkbox formControlName="powerdown" [label]="labels.powerdown | translate"></tn-checkbox>
+        <tn-checkbox [formField]="form.powerdown" [label]="labels.powerdown | translate"></tn-checkbox>
       </tn-form-field>
     </tn-form-section>
   </div>
@@ -130,28 +130,28 @@
         [label]="labels.nocommwarntime | translate"
         [tooltip]="tooltips.nocommwarntime | translate"
       >
-        <tn-input formControlName="nocommwarntime" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
+        <tn-input [formField]="form.nocommwarntime" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
       </tn-form-field>
 
       <tn-form-field
         [label]="labels.hostsync | translate"
         [tooltip]="tooltips.hostsync | translate"
       >
-        <tn-input formControlName="hostsync" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
+        <tn-input [formField]="form.hostsync" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
       </tn-form-field>
 
       <tn-form-field
         [label]="labels.options | translate"
         [tooltip]="tooltips.options | translate"
       >
-        <tn-input formControlName="options" [multiline]="true"></tn-input>
+        <tn-input [formField]="form.options" [multiline]="true"></tn-input>
       </tn-form-field>
 
       <tn-form-field
         [label]="labels.optionsupsd | translate"
         [tooltip]="tooltips.optionsupsd | translate"
       >
-        <tn-input formControlName="optionsupsd" [multiline]="true"></tn-input>
+        <tn-input [formField]="form.optionsupsd" [multiline]="true"></tn-input>
       </tn-form-field>
     </tn-form-section>
   </div>

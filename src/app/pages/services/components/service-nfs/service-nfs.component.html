@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
   (closed)="closed.emit($event)"
@@ -10,7 +10,7 @@
       [tooltip]="tooltips.bindip | translate"
     >
       <tn-select
-        formControlName="bindip"
+        [formField]="form.bindip"
         [options]="ipChoices()"
         [multiple]="true"
       ></tn-select>
@@ -18,18 +18,18 @@
 
     <tn-form-field [tooltip]="tooltips.servers_auto | translate">
       <tn-checkbox
-        formControlName="servers_auto"
+        [formField]="form.servers_auto"
         [label]="'Calculate number of threads dynamically' | translate"
       ></tn-checkbox>
     </tn-form-field>
 
-    @if (!form.controls.servers_auto.value) {
+    @if (!form.servers_auto().value()) {
       <tn-form-field
         [label]="'Specify number of threads manually' | translate"
         [required]="true"
         [tooltip]="tooltips.servers | translate"
       >
-        <tn-input formControlName="servers" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
+        <tn-input [formField]="form.servers" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
       </tn-form-field>
     }
   </tn-form-section>
@@ -42,7 +42,7 @@
         [required]="true"
       >
         <tn-select
-          formControlName="protocols"
+          [formField]="form.protocols"
           [options]="(protocolOptions$ | async) ?? []"
           [optionTestIdKey]="protocolOptionTestId"
           [multiple]="true"
@@ -53,12 +53,12 @@
         [label]="'NFSv4 DNS Domain' | translate"
         [tooltip]="tooltips.v4_domain | translate"
       >
-        <tn-input formControlName="v4_domain"></tn-input>
+        <tn-input [formField]="form.v4_domain"></tn-input>
       </tn-form-field>
 
       <tn-form-field [tooltip]="tooltips.v4_krb | translate">
         <tn-checkbox
-          formControlName="v4_krb"
+          [formField]="form.v4_krb"
           [label]="'Require Kerberos for NFSv4' | translate"
         ></tn-checkbox>
       </tn-form-field>
@@ -69,21 +69,21 @@
         [label]="'mountd(8) bind port' | translate"
         [tooltip]="tooltips.mountd_port | translate"
       >
-        <tn-input formControlName="mountd_port" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
+        <tn-input [formField]="form.mountd_port" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
       </tn-form-field>
 
       <tn-form-field
         [label]="'rpc.statd(8) bind port' | translate"
         [tooltip]="tooltips.rpcstatd_port | translate"
       >
-        <tn-input formControlName="rpcstatd_port" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
+        <tn-input [formField]="form.rpcstatd_port" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
       </tn-form-field>
 
       <tn-form-field
         [label]="'rpc.lockd(8) bind port' | translate"
         [tooltip]="tooltips.rpclockd_port | translate"
       >
-        <tn-input formControlName="rpclockd_port" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
+        <tn-input [formField]="form.rpclockd_port" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
       </tn-form-field>
     </tn-form-section>
   </div>
@@ -91,21 +91,21 @@
   <tn-form-section [heading]="'Other Options' | translate">
     <tn-form-field>
       <tn-checkbox
-        formControlName="rdma"
+        [formField]="form.rdma"
         [label]="'Enable NFS over RDMA' | translate"
       ></tn-checkbox>
     </tn-form-field>
 
     <tn-form-field [tooltip]="tooltips.allow_nonroot | translate">
       <tn-checkbox
-        formControlName="allow_nonroot"
+        [formField]="form.allow_nonroot"
         [label]="'Allow non-root mount' | translate"
       ></tn-checkbox>
     </tn-form-field>
 
     <tn-form-field [tooltip]="tooltips.userd_manage_gids | translate">
       <tn-checkbox
-        formControlName="userd_manage_gids"
+        [formField]="form.userd_manage_gids"
         [label]="'Manage Groups Server-side' | translate"
       ></tn-checkbox>
     </tn-form-field>

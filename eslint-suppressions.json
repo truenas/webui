@@ -169,11 +169,6 @@
       "count": 1
     }
   },
-  "src/app/pages/apps/components/catalog-settings/apps-settings.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 3
-    }
-  },
   "src/app/pages/apps/components/custom-app-form/custom-app-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
@@ -734,42 +729,7 @@
       "count": 1
     }
   },
-  "src/app/pages/services/components/service-ftp/service-ftp.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/services/components/service-nfs/service-nfs.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/services/components/service-s3/service-s3.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
-    }
-  },
-  "src/app/pages/services/components/service-smb/service-smb.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
-    }
-  },
-  "src/app/pages/services/components/service-snmp/service-snmp.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/services/components/service-ssh/service-ssh.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/services/components/service-ups/service-ups.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/services/components/service-webshare/service-webshare.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }
@@ -1092,11 +1052,6 @@
   "src/app/pages/system/advanced/storage/storage-settings-form/storage-settings-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
-    }
-  },
-  "src/app/pages/system/advanced/syslog/syslog-form/syslog-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 3
     }
   },
   "src/app/pages/system/advanced/system-security/system-security-form/system-security-form.component.ts": {

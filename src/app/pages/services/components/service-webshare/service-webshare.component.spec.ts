@@ -2,10 +2,9 @@ import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
-import { TnCheckboxHarness, TnSelectHarness } from '@truenas/ui-components';
+import { TnCheckboxHarness } from '@truenas/ui-components';
 import { of, Subject } from 'rxjs';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
@@ -15,8 +14,9 @@ import { EntitlementFeature } from 'app/enums/entitlement-feature.enum';
 import { TruenasConnectStatus } from 'app/enums/truenas-connect-status.enum';
 import { WebSharePasskey } from 'app/enums/webshare-passkey.enum';
 import { TruenasConnectConfig } from 'app/interfaces/truenas-connect-config.interface';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { TruenasConnectService } from 'app/modules/truenas-connect/services/truenas-connect.service';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -47,18 +47,15 @@ describe('ServiceWebshareComponent', () => {
     { status: TruenasConnectStatus.Configured } as TruenasConnectConfig,
   );
 
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getSelect = (label: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
   );
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getCheckbox = (label: string): Promise<TnCheckboxHarness> => loader.getHarness(
+    TnCheckboxHarness.with({ label }),
   );
 
   const createComponent = createComponentFactory({
     component: ServiceWebshareComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockAuth(),
       mockApi([
@@ -77,8 +74,8 @@ describe('ServiceWebshareComponent', () => {
   /**
    * A second instance, for tests that need a different `webshare.config` response than the one
    * `beforeEach` loaded. Always a fresh component rather than a second `ngOnInit()` on the shared
-   * one: re-initialising re-registers the form's valueChanges subscriptions on top of the guard
-   * effect already wired in the constructor, so the result would hinge on double-init being
+   * one: re-initialising re-runs the config load on top of the effects already wired in the
+   * constructor, so the result would hinge on double-init being
    * harmless. Repoints `loader` at the new fixture so `getCheckbox`/`getSelect` address it.
    */
   const createSecondFixture = (): ComponentFixture<ServiceWebshareComponent> => {
@@ -97,13 +94,13 @@ describe('ServiceWebshareComponent', () => {
   it('loads current webshare config and populates form on init', async () => {
     expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('webshare.config');
 
-    expect(await (await getCheckbox('search')).isChecked()).toBe(true);
-    expect(await (await getSelect('passkey')).getDisplayText()).toBe('Enabled');
+    expect(await (await getCheckbox('Enable TrueSearch')).isChecked()).toBe(true);
+    expect(await (await getSelect('Passkey')).getValue()).toBe('Enabled');
   });
 
   it('submits updated config when form is saved', async () => {
-    await (await getCheckbox('search')).uncheck();
-    await (await getSelect('passkey')).selectOption('Required');
+    await (await getCheckbox('Enable TrueSearch')).uncheck();
+    await (await getSelect('Passkey')).setValue('Required');
 
     const closeSpy = jest.spyOn(spectator.component.closed, 'emit');
     spectator.component.submit();
@@ -115,7 +112,7 @@ describe('ServiceWebshareComponent', () => {
   });
 
   it('submits updated config and closes the panel on successful save', async () => {
-    await (await getCheckbox('search')).uncheck();
+    await (await getCheckbox('Enable TrueSearch')).uncheck();
 
     const closeSpy = jest.spyOn(spectator.component.closed, 'emit');
     spectator.component.submit();
@@ -177,18 +174,20 @@ describe('ServiceWebshareComponent', () => {
     spectator.inject(MockApiService).mockCallError('webshare.update');
 
     const closeSpy = jest.spyOn(spectator.component.closed, 'emit');
+    // The form provides its own `SignalFormErrors`, which is where `<ix-form>` sends a failed save.
+    const handleValidationErrors = jest.spyOn(spectator.inject(SignalFormErrors, true), 'handleValidationErrors');
     spectator.component.submit();
     await spectator.fixture.whenStable();
 
     // Assert the failure actually reached the error handler — `closed` not firing alone would
     // also hold if the submit never ran at all.
-    expect(spectator.inject(FormErrorHandlerService).handleValidationErrors).toHaveBeenCalled();
+    expect(handleValidationErrors).toHaveBeenCalled();
     expect(closeSpy).not.toHaveBeenCalled();
   });
 
   it('saves config with search enabled when keeping it enabled', async () => {
     // Form already has search enabled from mock config
-    expect(await (await getCheckbox('search')).isChecked()).toBe(true);
+    expect(await (await getCheckbox('Enable TrueSearch')).isChecked()).toBe(true);
 
     spectator.component.submit();
     await spectator.fixture.whenStable();
@@ -207,15 +206,15 @@ describe('ServiceWebshareComponent', () => {
     const fixture = createSecondFixture();
     await fixture.whenStable();
 
-    expect(await (await getCheckbox('search')).isChecked()).toBe(false);
-    expect(await (await getSelect('passkey')).getDisplayText()).toBe('Disabled');
+    expect(await (await getCheckbox('Enable TrueSearch')).isChecked()).toBe(false);
+    expect(await (await getSelect('Passkey')).getValue()).toBe('Disabled');
   });
 
   it('disables and clears the TrueSearch toggle when TrueNAS Connect is not configured', async () => {
     tnConnectConfig.set({ status: TruenasConnectStatus.Disabled } as TruenasConnectConfig);
     spectator.detectChanges();
 
-    const searchCheckbox = await getCheckbox('search');
+    const searchCheckbox = await getCheckbox('Enable TrueSearch');
     expect(await searchCheckbox.isDisabled()).toBe(true);
     expect(await searchCheckbox.isChecked()).toBe(false);
   });
@@ -228,21 +227,21 @@ describe('ServiceWebshareComponent', () => {
     };
 
     it('hides the MCP group and write settings while MCP is disabled', async () => {
-      expect(await (await getCheckbox('mcp_enabled')).isChecked()).toBe(false);
+      expect(await (await getCheckbox('Enable MCP')).isChecked()).toBe(false);
       expect(await loader.getHarnessOrNull(
-        TnSelectHarness.with({ selector: '[formControlName="mcp_allowed_groups"]' }),
+        TnFormControlHarness.with({ label: 'Allowed Groups' }),
       )).toBeNull();
       expect(await loader.getHarnessOrNull(
-        TnCheckboxHarness.with({ selector: '[formControlName="mcp_allow_write"]' }),
+        TnCheckboxHarness.with({ label: 'Allow Write' }),
       )).toBeNull();
     });
 
     it('prefills truenas_webshare and offers only groups that grant Webshare access when MCP is enabled', async () => {
-      await (await getCheckbox('mcp_enabled')).check();
+      await (await getCheckbox('Enable MCP')).check();
 
-      const groupsSelect = await getSelect('mcp_allowed_groups');
-      expect(await groupsSelect.getDisplayText()).toBe('truenas_webshare');
-      expect(await groupsSelect.getOptions()).toEqual(['truenas_webshare', 'ad_staff']);
+      const groupsSelect = await getSelect('Allowed Groups');
+      expect(await groupsSelect.getValue()).toBe('truenas_webshare');
+      expect(await groupsSelect.getSelectOptions()).toEqual(['truenas_webshare', 'ad_staff']);
     });
 
     it('hides the group picker and submits truenas_webshare when there are no login groups', async () => {
@@ -250,10 +249,10 @@ describe('ServiceWebshareComponent', () => {
 
       const fixture = createSecondFixture();
       await fixture.whenStable();
-      await (await getCheckbox('mcp_enabled')).check();
+      await (await getCheckbox('Enable MCP')).check();
 
       expect(await loader.getHarnessOrNull(
-        TnSelectHarness.with({ selector: '[formControlName="mcp_allowed_groups"]' }),
+        TnFormControlHarness.with({ label: 'Allowed Groups' }),
       )).toBeNull();
 
       fixture.componentInstance.submit();
@@ -266,9 +265,9 @@ describe('ServiceWebshareComponent', () => {
     });
 
     it('submits MCP settings', async () => {
-      await (await getCheckbox('mcp_enabled')).check();
-      await (await getSelect('mcp_allowed_groups')).selectOption('ad_staff');
-      await (await getCheckbox('mcp_allow_write')).check();
+      await (await getCheckbox('Enable MCP')).check();
+      await (await getSelect('Allowed Groups')).setValue('ad_staff');
+      await (await getCheckbox('Allow Write')).check();
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -286,9 +285,9 @@ describe('ServiceWebshareComponent', () => {
       const fixture = createSecondFixture();
       await fixture.whenStable();
 
-      expect(await (await getCheckbox('mcp_enabled')).isChecked()).toBe(true);
-      expect(await (await getSelect('mcp_allowed_groups')).getDisplayText()).toBe('ad_staff');
-      expect(await (await getCheckbox('mcp_allow_write')).isChecked()).toBe(true);
+      expect(await (await getCheckbox('Enable MCP')).isChecked()).toBe(true);
+      expect(await (await getSelect('Allowed Groups')).getValue()).toBe('ad_staff');
+      expect(await (await getCheckbox('Allow Write')).isChecked()).toBe(true);
     });
 
     it('keeps saved MCP groups and write access when MCP is turned off', async () => {
@@ -296,7 +295,7 @@ describe('ServiceWebshareComponent', () => {
 
       const fixture = createSecondFixture();
       await fixture.whenStable();
-      await (await getCheckbox('mcp_enabled')).uncheck();
+      await (await getCheckbox('Enable MCP')).uncheck();
 
       fixture.componentInstance.submit();
       await fixture.whenStable();
@@ -309,9 +308,9 @@ describe('ServiceWebshareComponent', () => {
     });
 
     it('does not allow saving MCP enabled without a group', async () => {
-      await (await getCheckbox('mcp_enabled')).check();
+      await (await getCheckbox('Enable MCP')).check();
       // Toggles the prefilled group back off, leaving none selected.
-      await (await getSelect('mcp_allowed_groups')).selectOption('truenas_webshare');
+      await (await getSelect('Allowed Groups')).setValue('truenas_webshare');
 
       expect(spectator.component.canSubmit()).toBe(false);
     });
@@ -320,7 +319,6 @@ describe('ServiceWebshareComponent', () => {
   describe('when the system is not entitled to TRUESEARCH', () => {
     const createDenied = createComponentFactory({
       component: ServiceWebshareComponent,
-      imports: [ReactiveFormsModule],
       providers: [
         mockAuth(),
         mockApi([
@@ -342,7 +340,7 @@ describe('ServiceWebshareComponent', () => {
 
       const deniedLoader = TestbedHarnessEnvironment.loader(deniedSpectator.fixture);
       const searchCheckbox = await deniedLoader.getHarness(
-        TnCheckboxHarness.with({ selector: '[formControlName="search"]' }),
+        TnCheckboxHarness.with({ label: 'Enable TrueSearch' }),
       );
 
       expect(await searchCheckbox.isDisabled()).toBe(true);
@@ -382,7 +380,7 @@ describe('ServiceWebshareComponent', () => {
     config$.next({ ...mockWebShareConfig, search: true });
     fixture.detectChanges();
 
-    expect(await (await getCheckbox('search')).isChecked()).toBe(false);
+    expect(await (await getCheckbox('Enable TrueSearch')).isChecked()).toBe(false);
 
     fixture.componentInstance.submit();
 
@@ -395,11 +393,11 @@ describe('ServiceWebshareComponent', () => {
   it('re-enables the TrueSearch toggle when TrueNAS Connect becomes configured', async () => {
     tnConnectConfig.set({ status: TruenasConnectStatus.Disabled } as TruenasConnectConfig);
     spectator.detectChanges();
-    expect(await (await getCheckbox('search')).isDisabled()).toBe(true);
+    expect(await (await getCheckbox('Enable TrueSearch')).isDisabled()).toBe(true);
 
     tnConnectConfig.set({ status: TruenasConnectStatus.Configured } as TruenasConnectConfig);
     spectator.detectChanges();
-    expect(await (await getCheckbox('search')).isDisabled()).toBe(false);
+    expect(await (await getCheckbox('Enable TrueSearch')).isDisabled()).toBe(false);
   });
 
   describe('when entitlements resolve after webshare.config', () => {
@@ -408,7 +406,6 @@ describe('ServiceWebshareComponent', () => {
 
     const createLateComponent = createComponentFactory({
       component: ServiceWebshareComponent,
-      imports: [ReactiveFormsModule],
       providers: [
         mockAuth(),
         mockApi([
@@ -438,7 +435,7 @@ describe('ServiceWebshareComponent', () => {
       isEntitled.set(true);
       spectator.detectChanges();
 
-      const checkbox = await getCheckbox('search');
+      const checkbox = await getCheckbox('Enable TrueSearch');
       expect(await checkbox.isDisabled()).toBe(false);
       expect(await checkbox.isChecked()).toBe(true);
 
