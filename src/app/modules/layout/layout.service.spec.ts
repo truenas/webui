@@ -1,14 +1,19 @@
 import { ApplicationRef } from '@angular/core';
-import { Router } from '@angular/router';
-import { createServiceFactory, SpectatorService } from '@ngneat/spectator/jest';
+import { NavigationEnd, Router, Event } from '@angular/router';
+import { createServiceFactory, mockProvider, SpectatorService } from '@ngneat/spectator/jest';
+import { Subject } from 'rxjs';
 import { LayoutService } from 'app/modules/layout/layout.service';
 
 describe('LayoutService', () => {
   let spectator: SpectatorService<LayoutService>;
   let content: HTMLElement;
+  const routerEvents$ = new Subject<Event>();
 
   const createService = createServiceFactory({
     service: LayoutService,
+    providers: [
+      mockProvider(Router, { events: routerEvents$ }),
+    ],
   });
 
   function render(): void {
@@ -45,6 +50,27 @@ describe('LayoutService', () => {
 
       render();
       expect(content.scrollTop).toBe(300);
+    });
+
+    it('does not restore the position when a navigation ends before the next render', () => {
+      spectator.service.setMobileDetailsOpen(true);
+      spectator.service.setMobileDetailsOpen(false);
+
+      routerEvents$.next(new NavigationEnd(1, '/dashboard', '/dashboard'));
+      render();
+
+      expect(content.scrollTop).toBe(0);
+    });
+
+    it('does not restore the position when the details open again before the next render', () => {
+      spectator.service.setMobileDetailsOpen(true);
+      spectator.service.setMobileDetailsOpen(false);
+      spectator.service.setMobileDetailsOpen(true);
+
+      render();
+
+      expect(content.scrollTop).toBe(0);
+      expect(content.classList).toContain('mobile-details-open');
     });
 
     it('changes nothing when the details are closed while not open', () => {

@@ -1,8 +1,8 @@
 import {
-  Injectable, Injector, afterNextRender, inject,
+  AfterRenderRef, Injectable, Injector, afterNextRender, inject,
 } from '@angular/core';
-import { NavigationExtras, Router } from '@angular/router';
-import { BehaviorSubject } from 'rxjs';
+import { NavigationEnd, NavigationExtras, Router } from '@angular/router';
+import { BehaviorSubject, filter } from 'rxjs';
 import { WINDOW } from 'app/helpers/window.helper';
 
 @Injectable({
@@ -11,11 +11,23 @@ import { WINDOW } from 'app/helpers/window.helper';
 export class LayoutService {
   private window = inject<Window>(WINDOW);
   private injector = inject(Injector);
+  private router = inject(Router);
 
   readonly hasCustomPageHeader$ = new BehaviorSubject<boolean>(false);
 
   /** The page scroller's position when mobile details were opened; null while they are closed. */
   private scrollTopBeforeMobileDetails: number | null = null;
+
+  /** The restore of the list's position after the details close, until the next render runs it. */
+  private pendingScrollRestore: AfterRenderRef | null = null;
+
+  constructor() {
+    // Details closed by leaving the page would otherwise restore the old list's position on the next page,
+    // after the navigation has scrolled it to the top.
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+    ).subscribe(() => this.cancelScrollRestore());
+  }
 
   getContentContainer(): HTMLElement | null {
     return this.window.document.querySelector('.rightside-content-hold');
@@ -25,7 +37,7 @@ export class LayoutService {
    * Locks the page scroller while a master-detail page shows its details over the list on a phone.
    * The details are positioned inside the scroller's content, so scrolling it would move them and
    * show the list behind (#15090). Closing unlocks it and puts the list back where it was, once
-   * the list is rendered again. Does nothing when the state doesn't change.
+   * the list is rendered again, unless a navigation ends first. Does nothing when the state doesn't change.
    */
   setMobileDetailsOpen(open: boolean): void {
     if (open === (this.scrollTopBeforeMobileDetails !== null)) {
@@ -34,6 +46,8 @@ export class LayoutService {
 
     const content = this.getContentContainer();
     if (open) {
+      // Details opened again before the render would be scrolled away.
+      this.cancelScrollRestore();
       this.scrollTopBeforeMobileDetails = content?.scrollTop ?? 0;
       if (content) {
         content.scrollTop = 0;
@@ -49,14 +63,17 @@ export class LayoutService {
     }
 
     content.classList.remove('mobile-details-open');
-    afterNextRender({
+    this.pendingScrollRestore = afterNextRender({
       read: () => {
-        // Details opened again before the render would be scrolled away.
-        if (this.scrollTopBeforeMobileDetails === null) {
-          content.scrollTop = scrollTop;
-        }
+        this.pendingScrollRestore = null;
+        content.scrollTop = scrollTop;
       },
     }, { injector: this.injector });
+  }
+
+  private cancelScrollRestore(): void {
+    this.pendingScrollRestore?.destroy();
+    this.pendingScrollRestore = null;
   }
 
   navigatePreservingScroll(
