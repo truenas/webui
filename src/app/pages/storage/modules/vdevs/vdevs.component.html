@@ -1,15 +1,24 @@
 @let pool = poolId();
 <ix-page-header [pageTitle]="pageTitle">
-  <a
-    *ixRequiresRoles="requiredRoles"
-    mat-button
-    color="primary"
-    ixTest="add-vdev"
-    [routerLink]="['/storage', pool, 'add-vdevs']"
-  >
-    {{ 'Add VDEV' | translate }}
-  </a>
+  @if (!isPoolUnavailable()) {
+    <a
+      *ixRequiresRoles="requiredRoles"
+      mat-button
+      color="primary"
+      ixTest="add-vdev"
+      [routerLink]="['/storage', pool, 'add-vdevs']"
+    >
+      {{ 'Add VDEV' | translate }}
+    </a>
+  }
 </ix-page-header>
+
+@if (offlinePool(); as offline) {
+  <ix-offline-pool-warning
+    [pool]="offline"
+    (importSuccess)="vDevsStore.reloadList()"
+  ></ix-offline-pool-warning>
+}
 
 @if (pool) {
   @let selectedNode = selectedNode$ | async;

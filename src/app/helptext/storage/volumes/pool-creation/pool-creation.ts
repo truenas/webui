@@ -3,6 +3,8 @@ import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 export const helptextPoolCreation = {
   exportedDisksWarning: T('The following disks have exported pools on them.\nUsing those disks will make existing pools on them unable to be imported.\nYou will lose any and all data in selected disks.'),
 
+  hiddenSedDisksWarning: T('Locked or initialized SED disks can only be used in a pool with SED encryption, so they are not offered here: {disks}. To use them in this pool, reset them on the Disks page. Resetting erases all data on the disk.'),
+
   exportedSelectedDisksWarning: T('Some of the selected disks have exported pools on them. Using those disks will make existing pools on them unable to be imported. You will lose any and all data in selected disks.'),
 
   encryptionMessage: T('Encryption is for users storing sensitive data.\
@@ -50,7 +52,12 @@ export const helptextPoolCreation = {
   sedGlobalPasswordWarning: T('The Global SED Password is a system-wide setting. A password is already configured. Entering a new password here will update it for all pools using SED encryption.'),
   sedPasswordLabel: T('Global SED Password'),
   sedPasswordConfirmLabel: T('Confirm SED Password'),
-  sedPasswordTooltip: T('This password will be used to configure all SED-capable disks in this pool.'),
+  sedPasswordTooltip: T('Used to set up the uninitialized SED disks in this pool, except those given an individual password on the Review step.'),
+  sedDiskPasswordsTitle: T('SED Disk Passwords'),
+  sedDiskPasswordsHint: T('These uninitialized self-encrypting drives are set up with the password chosen for each as they join the pool. Record any individual password: a drive cannot be unlocked without the password it was set up with.'),
+  sedDiskPasswordGlobal: T('Global SED password'),
+  sedDiskPasswordIndividual: T('Individual password'),
+  sedDiskPasswordIndividualTooltip: T('Stored as this disk\'s own SED password, and used instead of the Global SED password to unlock it.'),
   sedPasswordsMustMatch: T('SED passwords must match.'),
   encryptionTypeNone: T('None'),
   encryptionTypeSoftware: T('Software Encryption (ZFS)'),
