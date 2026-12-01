@@ -30,24 +30,26 @@ describe('ServiceNfsComponent', () => {
   // that builds the component. `createRoutingFactory` cannot re-create inside a test.
   let rdmaCapableProtocols: RdmaProtocolName[] = [RdmaProtocolName.Nfs];
 
+  const nfsConfig = {
+    allow_nonroot: false,
+    servers: 3,
+    bindip: ['192.168.1.117', '192.168.1.118'],
+    protocols: [NfsProtocol.V3, NfsProtocol.V4],
+    v4_krb: true,
+    v4_domain: 'nfs-domain.com',
+    mountd_port: 123,
+    rpcstatd_port: 124,
+    rpclockd_port: 124,
+    userd_manage_gids: false,
+    rdma: false,
+  } as NfsConfig;
+
   const createComponent = createRoutingFactory({
     component: ServiceNfsComponent,
     providers: [
       mockAuth(),
       mockApi([
-        mockCall('nfs.config', {
-          allow_nonroot: false,
-          servers: 3,
-          bindip: ['192.168.1.117', '192.168.1.118'],
-          protocols: [NfsProtocol.V3, NfsProtocol.V4],
-          v4_krb: true,
-          v4_domain: 'nfs-domain.com',
-          mountd_port: 123,
-          rpcstatd_port: 124,
-          rpclockd_port: 124,
-          userd_manage_gids: false,
-          rdma: false,
-        } as NfsConfig),
+        mockCall('nfs.config', nfsConfig),
         mockCall('nfs.bindip_choices', {
           '192.168.1.117': '192.168.1.117',
           '192.168.1.118': '192.168.1.118',
@@ -215,6 +217,26 @@ describe('ServiceNfsComponent', () => {
       protocols: [NfsProtocol.V3],
       v4_domain: '',
       v4_krb: true,
+    })]);
+  });
+
+  it('keeps the NFSv4 domain of a config that was loaded with NFSv4 off', async () => {
+    spectator.inject(MockApiService).mockCall('nfs.config', { ...nfsConfig, protocols: [NfsProtocol.V3] });
+
+    // A fresh instance, so the form loads this config instead of the one from `beforeEach`.
+    const fixture = TestBed.createComponent(ServiceNfsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const freshLoader = TestbedHarnessEnvironment.loader(fixture);
+    await (await freshLoader.getHarness(TnFormControlHarness.with({ label: 'Allow non-root mount' }))).setValue(true);
+
+    fixture.componentInstance.submit();
+    await fixture.whenStable();
+
+    expect(api.call).toHaveBeenCalledWith('nfs.update', [expect.objectContaining({
+      allow_nonroot: true,
+      protocols: [NfsProtocol.V3],
+      v4_domain: 'nfs-domain.com',
     })]);
   });
 

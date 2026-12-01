@@ -195,7 +195,7 @@ export class ServiceNfsComponent extends IxFormHostForm<boolean, NfsFormModel> i
     const { servers_auto: serversAuto, ...params } = allValues;
     // Turning NFSv4 off blanks its domain; a config that was loaded without NFSv4 keeps the one it has.
     const hasDroppedNfs4 = !params.protocols.includes(NfsProtocol.V4)
-      && params.protocols !== this.loadedProtocols();
+      && Boolean(this.loadedProtocols()?.includes(NfsProtocol.V4));
 
     return {
       request$: this.api.call('nfs.update', [{
