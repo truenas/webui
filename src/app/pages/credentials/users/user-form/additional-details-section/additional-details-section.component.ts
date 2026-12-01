@@ -142,7 +142,7 @@ export class AdditionalDetailsSectionComponent implements OnInit {
 
   protected readonly auxGroupOptions = computed(() => {
     const options = this.mutableGroupOptions() ?? [];
-    const offered = new Set(options.map((option) => option.value));
+    const offered = new Set<Option['value']>(options.map((option) => option.value));
     return [...options, ...this.membershipOptions().filter((option) => !offered.has(option.value))];
   });
 
