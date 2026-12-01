@@ -3,7 +3,9 @@ import {
   ChangeDetectionStrategy, Component, OnInit, computed, signal, inject, DestroyRef,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { Validators, ReactiveFormsModule, NonNullableFormBuilder } from '@angular/forms';
+import {
+  disabled, form, hidden, required,
+} from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { CallResponse } from '@truenas/api-client';
 import {
@@ -25,8 +27,10 @@ import {
   FormSubmitEvent, IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
 import { optionTestIdByValue } from 'app/modules/forms/ix-forms/constants/tn-select-option-test-id.constant';
-import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
-import { rangeValidator, portRangeValidator } from 'app/modules/forms/ix-forms/validators/range-validation/range-validation';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { patchModelValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
+import { requiredList, validateRange } from 'app/modules/forms/signal-forms/signal-validators';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import {
@@ -34,34 +38,39 @@ import {
 } from 'app/pages/services/components/service-config-forms.constants';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 
-// Built here rather than inline in the component, and left with an inferred return type — see
-// the `V` type parameter on IxFormHostForm for why.
-// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-function createNfsForm(fb: NonNullableFormBuilder, validatorsService: IxValidatorsService) {
-  return fb.group({
-    allow_nonroot: [false],
-    bindip: [[] as string[]],
-    servers_auto: [true],
-    servers: [null as number | null, [rangeValidator(1, 256), validatorsService.validateOnCondition(
-      (control) => !control.parent?.get('servers_auto')?.value,
-      Validators.required,
-    )]],
-    protocols: [[NfsProtocol.V3], Validators.required],
-    v4_domain: [''],
-    v4_krb: [false],
-    mountd_port: [null as number | null, portRangeValidator()],
-    rpcstatd_port: [null as number | null, portRangeValidator()],
-    rpclockd_port: [null as number | null, portRangeValidator()],
-    userd_manage_gids: [false],
-    rdma: [false],
-  });
-}
-
 /**
- * The form's own value shape, which is NOT the `nfs.config` entry: `servers_auto` is a UI-only control
+ * The form's own value shape, which is NOT the `nfs.config` entry: `servers_auto` is a UI-only field
  * (mapped from `managed_nfsd` and dropped in {@link ServiceNfsComponent.handleSubmit}).
  */
-type NfsFormValue = ReturnType<ReturnType<typeof createNfsForm>['getRawValue']>;
+interface NfsFormModel {
+  allow_nonroot: boolean;
+  bindip: string[];
+  servers_auto: boolean;
+  servers: number | null;
+  protocols: NfsProtocol[];
+  v4_domain: string;
+  v4_krb: boolean;
+  mountd_port: number | null;
+  rpcstatd_port: number | null;
+  rpclockd_port: number | null;
+  userd_manage_gids: boolean;
+  rdma: boolean;
+}
+
+const defaultModel: NfsFormModel = {
+  allow_nonroot: false,
+  bindip: [],
+  servers_auto: true,
+  servers: null,
+  protocols: [NfsProtocol.V3],
+  v4_domain: '',
+  v4_krb: false,
+  mountd_port: null,
+  rpcstatd_port: null,
+  rpclockd_port: null,
+  userd_manage_gids: false,
+  rdma: false,
+};
 
 @Component({
   selector: 'ix-service-nfs',
@@ -70,7 +79,7 @@ type NfsFormValue = ReturnType<ReturnType<typeof createNfsForm>['getRawValue']>;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnSelectComponent,
@@ -79,18 +88,49 @@ type NfsFormValue = ReturnType<ReturnType<typeof createNfsForm>['getRawValue']>;
     IxFormComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class ServiceNfsComponent extends IxFormHostForm<boolean, NfsFormValue> implements OnInit {
+export class ServiceNfsComponent extends IxFormHostForm<boolean, NfsFormModel> implements OnInit {
   private api = inject(ApiService);
-  private fb = inject(NonNullableFormBuilder);
   private translate = inject(TranslateService);
-  private validatorsService = inject(IxValidatorsService);
   private errorHandler = inject(ErrorHandlerService);
   private destroyRef = inject(DestroyRef);
+  private serverErrors = inject(SignalFormErrors);
 
   protected readonly InputType = InputType;
 
-  protected readonly form = createNfsForm(this.fb, this.validatorsService);
+  private readonly model = signal<NfsFormModel>({ ...defaultModel });
+
+  /** False once `rdma.capable_protocols` says NFS cannot run over RDMA here; a failed check leaves it on. */
+  private readonly isRdmaCapable = signal(true);
+
+  /** The protocols the config was loaded with, so {@link handleSubmit} can tell a user change from the load. */
+  private readonly loadedProtocols = signal<NfsProtocol[] | null>(null);
+
+  protected readonly isNfs4Enabled = computed(() => this.model().protocols.includes(NfsProtocol.V4));
+
+  /**
+   * Every field stays in the payload (`allValues`), disabled ones included: the NFSv4 fields are only
+   * locked while NFSv4 is off, and RDMA while the system can't do it. The thread count is hidden, so it
+   * neither shows nor blocks Save, while the server calculates it.
+   */
+  protected readonly form = form(this.model, (path) => {
+    hidden(path.servers, { when: ({ valueOf }) => valueOf(path.servers_auto) });
+    required(path.servers);
+    validateRange(path.servers, 1, 256);
+
+    requiredList(path.protocols);
+    disabled(path.v4_domain, { when: () => !this.isNfs4Enabled() });
+    disabled(path.v4_krb, { when: () => !this.isNfs4Enabled() });
+
+    validateRange(path.mountd_port, 1, 65535);
+    validateRange(path.rpcstatd_port, 1, 65535);
+    validateRange(path.rpclockd_port, 1, 65535);
+
+    disabled(path.rdma, { when: () => !this.isRdmaCapable() });
+
+    this.serverErrors.apply(path);
+  });
 
   readonly tooltips = {
     allow_nonroot: helptextServiceNfs.allowNonrootTooltip,
@@ -137,14 +177,7 @@ export class ServiceNfsComponent extends IxFormHostForm<boolean, NfsFormValue> i
   protected readonly protocolOptionTestId = optionTestIdByValue;
   readonly requiredRoles = [Role.SharingNfsWrite, Role.SharingWrite];
 
-  private readonly v4SpecificFields = ['v4_domain', 'v4_krb'] as const;
-
   ngOnInit(): void {
-    // Wired up front, once — not from the load patch, which `loadFormConfig` replays on retry and
-    // would therefore re-subscribe. `applyConfig` writes `protocols` silently so this still only
-    // ever sees a user-driven change.
-    this.setFieldDependencies();
-
     // Only `nfs.config` gates the form: it is what populates the controls, so its failure is what
     // leaves them on defaults the user must not save. RDMA availability merely enriches the UI and
     // fails soft below — folding it into the same load would let an `rdma.capable_protocols`
@@ -158,12 +191,16 @@ export class ServiceNfsComponent extends IxFormHostForm<boolean, NfsFormValue> i
     ).subscribe();
   }
 
-  protected handleSubmit = ({ allValues }: FormSubmitEvent<NfsFormValue>): SubmitResult => {
+  protected handleSubmit = ({ allValues }: FormSubmitEvent<NfsFormModel>): SubmitResult => {
     const { servers_auto: serversAuto, ...params } = allValues;
+    // Turning NFSv4 off blanks its domain; a config that was loaded without NFSv4 keeps the one it has.
+    const hasDroppedNfs4 = !params.protocols.includes(NfsProtocol.V4)
+      && Boolean(this.loadedProtocols()?.includes(NfsProtocol.V4));
 
     return {
       request$: this.api.call('nfs.update', [{
         ...params,
+        v4_domain: hasDroppedNfs4 ? '' : params.v4_domain,
         servers: serversAuto ? null : params.servers,
       }]),
       successMessage: this.translate.instant(serviceConfigSavedMessage),
@@ -177,17 +214,16 @@ export class ServiceNfsComponent extends IxFormHostForm<boolean, NfsFormValue> i
     const bindIps = config.bindip ?? [];
     this.configuredBindIps.set(bindIps);
 
-    // Silently, so loading a config is not mistaken for the user changing the protocols: the
-    // dependency below blanks `v4_domain` whenever NFSv4 is off, and a stored value must survive
-    // its own load rather than be cleared out from under a config the user never touched.
-    const { protocols, ...rest } = config;
-    // `nfs.config` spells them as the wire literals; the control holds the UI's enum of the same values.
-    this.form.controls.protocols.setValue(protocols as NfsProtocol[], { emitEvent: false });
-    this.form.patchValue({
-      ...rest,
+    // `nfs.config` spells them as the wire literals; the model holds the UI's enum of the same values.
+    const protocols = config.protocols as NfsProtocol[];
+    this.loadedProtocols.set(protocols);
+    this.model.set(patchModelValue({ ...defaultModel }, {
+      ...config,
+      protocols,
       bindip: bindIps,
-      servers_auto: config.managed_nfsd,
-    });
+      // A field whose value is `undefined` has no field tree node, so the flag is always a boolean.
+      servers_auto: Boolean(config.managed_nfsd),
+    }));
   }
 
   private checkForRdmaSupport(): Observable<void> {
@@ -195,34 +231,9 @@ export class ServiceNfsComponent extends IxFormHostForm<boolean, NfsFormValue> i
     // alone. It used to be qualified by product type, which is not a licensing signal.
     return this.api.call('rdma.capable_protocols').pipe(
       map((capableProtocols): void => {
-        const hasRdmaSupport = capableProtocols.includes(RdmaProtocolName.Nfs);
-        if (hasRdmaSupport) {
-          this.form.controls.rdma.enable();
-        } else {
-          this.form.controls.rdma.disable();
-        }
-
+        this.isRdmaCapable.set(capableProtocols.includes(RdmaProtocolName.Nfs));
         return undefined;
       }),
     );
-  }
-
-  private setFieldDependencies(): void {
-    this.form.controls.protocols.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((protocols) => {
-      const nfs4Enabled = protocols.includes(NfsProtocol.V4);
-      if (!nfs4Enabled) {
-        this.form.patchValue({
-          v4_domain: '',
-        });
-      }
-
-      this.v4SpecificFields.forEach((field) => {
-        if (nfs4Enabled) {
-          this.form.controls[field].enable();
-        } else {
-          this.form.controls[field].disable();
-        }
-      });
-    });
   }
 }

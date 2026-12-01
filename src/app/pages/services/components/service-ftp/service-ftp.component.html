@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
   (closed)="closed.emit($event)"
@@ -11,63 +11,63 @@
           [label]="'Port' | translate"
           [tooltip]="helptext.portTooltip | translate"
         >
-          <tn-input formControlName="port" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
+          <tn-input [formField]="form.port" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
         </tn-form-field>
 
         <tn-form-field
           [label]="'Clients' | translate"
           [tooltip]="helptext.clientsTooltip | translate"
         >
-          <tn-input formControlName="clients" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
+          <tn-input [formField]="form.clients" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
         </tn-form-field>
 
         <tn-form-field
           [label]="'Connections' | translate"
           [tooltip]="helptext.ipconnectionsTooltip | translate"
         >
-          <tn-input formControlName="ipconnections" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
+          <tn-input [formField]="form.ipconnections" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
         </tn-form-field>
 
         <tn-form-field
           [label]="'Login Attempts' | translate"
           [tooltip]="helptext.loginattemptTooltip | translate"
         >
-          <tn-input formControlName="loginattempt" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
+          <tn-input [formField]="form.loginattempt" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
         </tn-form-field>
 
         <tn-form-field
           [label]="'Notransfer Timeout' | translate"
           [tooltip]="helptext.timeoutNotransferTooltip | translate"
         >
-          <tn-input formControlName="timeout_notransfer" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
+          <tn-input [formField]="form.timeout_notransfer" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
         </tn-form-field>
 
         <tn-form-field
           [label]="'Timeout' | translate"
           [tooltip]="helptext.timeoutTooltip | translate"
         >
-          <tn-input formControlName="timeout" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
+          <tn-input [formField]="form.timeout" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
         </tn-form-field>
       </tn-form-section>
 
       @if (isAdvancedMode()) {
         <tn-form-section [heading]="'Access' | translate">
           <tn-form-field [tooltip]="helptext.defaultrootTooltip | translate">
-            <tn-checkbox formControlName="defaultroot" [label]="'Always Chroot' | translate"></tn-checkbox>
+            <tn-checkbox [formField]="form.defaultroot" [label]="'Always Chroot' | translate"></tn-checkbox>
           </tn-form-field>
 
           <tn-form-field [tooltip]="helptext.onlyanonymousTooltip | translate">
-            <tn-checkbox formControlName="onlyanonymous" [label]="'Allow Anonymous Login' | translate"></tn-checkbox>
+            <tn-checkbox [formField]="form.onlyanonymous" [label]="'Allow Anonymous Login' | translate"></tn-checkbox>
           </tn-form-field>
 
-          @if (isAnonymousLoginAllowed$ | async) {
+          @if (isAnonymousLoginAllowed()) {
             <tn-form-field
               [label]="'Path' | translate"
               [tooltip]="helptext.anonpathTooltip | translate"
             >
               @let anonpathSource = treeNodeProvider | filePickerSource;
               <tn-file-picker
-                formControlName="anonpath"
+                [formField]="form.anonpath"
                 [source]="anonpathSource"
                 [createActions]="[anonpathSource | createDatasetAction]"
                 [openOnClick]="true"
@@ -77,11 +77,11 @@
           }
 
           <tn-form-field [tooltip]="helptext.onlylocalTooltip | translate">
-            <tn-checkbox formControlName="onlylocal" [label]="'Allow Local User Login' | translate"></tn-checkbox>
+            <tn-checkbox [formField]="form.onlylocal" [label]="'Allow Local User Login' | translate"></tn-checkbox>
           </tn-form-field>
 
           <tn-form-field [tooltip]="helptext.identTooltip | translate">
-            <tn-checkbox formControlName="ident" [label]="'Require IDENT Authentication' | translate"></tn-checkbox>
+            <tn-checkbox [formField]="form.ident" [label]="'Require IDENT Authentication' | translate"></tn-checkbox>
           </tn-form-field>
 
           <tn-form-field
@@ -89,7 +89,7 @@
             [tooltip]="helptext.filemaskTooltip | translate"
           >
             <ix-permissions
-              formControlName="filemask"
+              [formField]="form.filemask"
             ></ix-permissions>
           </tn-form-field>
 
@@ -98,7 +98,7 @@
             [tooltip]="helptext.dirmaskTooltip | translate"
           >
             <ix-permissions
-              formControlName="dirmask"
+              [formField]="form.dirmask"
             ></ix-permissions>
           </tn-form-field>
         </tn-form-section>
@@ -108,17 +108,17 @@
       <div class="column">
         <tn-form-section [heading]="ignoreTranslation('TLS')">
           <tn-form-field [tooltip]="helptext.tlsTooltip | translate">
-            <tn-checkbox formControlName="tls" [label]="'Enable TLS' | translate"></tn-checkbox>
+            <tn-checkbox [formField]="form.tls" [label]="'Enable TLS' | translate"></tn-checkbox>
           </tn-form-field>
 
-          @if (isTlsEnabled$ | async) {
+          @if (isTlsEnabled()) {
             <ix-with-manage-certificates-link>
               <tn-form-field
                 [label]="'Certificate' | translate"
                 [required]="true"
                 [tooltip]="helptext.ssltlsCertificateTooltip | translate"
               >
-                <tn-select formControlName="ssltls_certificate" [options]="(certificates$ | async) ?? []"></tn-select>
+                <tn-select [formField]="form.ssltls_certificate" [options]="(certificates$ | async) ?? []"></tn-select>
               </tn-form-field>
             </ix-with-manage-certificates-link>
 
@@ -126,51 +126,51 @@
               [label]="'TLS Policy' | translate"
               [tooltip]="helptext.tlsPolicyTooltip | translate"
             >
-              <tn-select formControlName="tls_policy" [options]="tlsPolicyOptions"></tn-select>
+              <tn-select [formField]="form.tls_policy" [options]="tlsPolicyOptions"></tn-select>
             </tn-form-field>
 
             <tn-form-field [tooltip]="helptext.tlsAllowClientRenegotiationsTooltip | translate">
-              <tn-checkbox formControlName="tls_opt_allow_client_renegotiations" [label]="'TLS Allow Client Renegotiations' | translate"></tn-checkbox>
+              <tn-checkbox [formField]="form.tls_opt_allow_client_renegotiations" [label]="'TLS Allow Client Renegotiations' | translate"></tn-checkbox>
             </tn-form-field>
 
             <tn-form-field [tooltip]="helptext.tlsAllowDotLoginTooltip | translate">
-              <tn-checkbox formControlName="tls_opt_allow_dot_login" [label]="'TLS Allow Dot Login' | translate"></tn-checkbox>
+              <tn-checkbox [formField]="form.tls_opt_allow_dot_login" [label]="'TLS Allow Dot Login' | translate"></tn-checkbox>
             </tn-form-field>
 
             <tn-form-field [tooltip]="helptext.tlsAllowPerUserTooltip | translate">
-              <tn-checkbox formControlName="tls_opt_allow_per_user" [label]="'TLS Allow Per User' | translate"></tn-checkbox>
+              <tn-checkbox [formField]="form.tls_opt_allow_per_user" [label]="'TLS Allow Per User' | translate"></tn-checkbox>
             </tn-form-field>
 
             <tn-form-field [tooltip]="helptext.tlsCommonNameRequiredTooltip | translate">
-              <tn-checkbox formControlName="tls_opt_common_name_required" [label]="'TLS Common Name Required' | translate"></tn-checkbox>
+              <tn-checkbox [formField]="form.tls_opt_common_name_required" [label]="'TLS Common Name Required' | translate"></tn-checkbox>
             </tn-form-field>
 
             <tn-form-field [tooltip]="helptext.tlsEnableDiagsTooltip | translate">
-              <tn-checkbox formControlName="tls_opt_enable_diags" [label]="'TLS Enable Diagnostics' | translate"></tn-checkbox>
+              <tn-checkbox [formField]="form.tls_opt_enable_diags" [label]="'TLS Enable Diagnostics' | translate"></tn-checkbox>
             </tn-form-field>
 
             <tn-form-field [tooltip]="helptext.tlsExportCertDataTooltip | translate">
-              <tn-checkbox formControlName="tls_opt_export_cert_data" [label]="'TLS Export Certificate Data' | translate"></tn-checkbox>
+              <tn-checkbox [formField]="form.tls_opt_export_cert_data" [label]="'TLS Export Certificate Data' | translate"></tn-checkbox>
             </tn-form-field>
 
             <tn-form-field [tooltip]="helptext.tlsNoEmptyFragmentsTooltip | translate">
-              <tn-checkbox formControlName="tls_opt_no_empty_fragments" [label]="'TLS No Empty Fragments' | translate"></tn-checkbox>
+              <tn-checkbox [formField]="form.tls_opt_no_empty_fragments" [label]="'TLS No Empty Fragments' | translate"></tn-checkbox>
             </tn-form-field>
 
             <tn-form-field [tooltip]="helptext.tlsNoSessionReuseRequiredTooltip | translate">
-              <tn-checkbox formControlName="tls_opt_no_session_reuse_required" [label]="'TLS No Session Reuse Required' | translate"></tn-checkbox>
+              <tn-checkbox [formField]="form.tls_opt_no_session_reuse_required" [label]="'TLS No Session Reuse Required' | translate"></tn-checkbox>
             </tn-form-field>
 
             <tn-form-field [tooltip]="helptext.tlsStdenvvarsTooltip | translate">
-              <tn-checkbox formControlName="tls_opt_stdenvvars" [label]="'TLS Export Standard Vars' | translate"></tn-checkbox>
+              <tn-checkbox [formField]="form.tls_opt_stdenvvars" [label]="'TLS Export Standard Vars' | translate"></tn-checkbox>
             </tn-form-field>
 
             <tn-form-field [tooltip]="helptext.tlsDnsNameRequiredTooltip | translate">
-              <tn-checkbox formControlName="tls_opt_dns_name_required" [label]="'TLS DNS Name Required' | translate"></tn-checkbox>
+              <tn-checkbox [formField]="form.tls_opt_dns_name_required" [label]="'TLS DNS Name Required' | translate"></tn-checkbox>
             </tn-form-field>
 
             <tn-form-field [tooltip]="helptext.tlsIpAddressRequiredTooltip | translate">
-              <tn-checkbox formControlName="tls_opt_ip_address_required" [label]="'TLS IP Address Required' | translate"></tn-checkbox>
+              <tn-checkbox [formField]="form.tls_opt_ip_address_required" [label]="'TLS IP Address Required' | translate"></tn-checkbox>
             </tn-form-field>
           }
         </tn-form-section>
@@ -179,7 +179,7 @@
             [label]="'Minimum Passive Port' | translate"
             [tooltip]="helptext.passiveportsminTooltip | translate"
           >
-            <tn-input formControlName="passiveportsmin" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
+            <tn-input [formField]="form.passiveportsmin" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
           </tn-form-field>
 
           <tn-form-field
@@ -187,40 +187,40 @@
             [label]="'Maximum Passive Port' | translate"
             [tooltip]="helptext.passiveportsmaxTooltip | translate"
           >
-            <tn-input formControlName="passiveportsmax" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
+            <tn-input [formField]="form.passiveportsmax" [inputType]="InputType.Number" [allowDecimals]="false"></tn-input>
           </tn-form-field>
 
           <tn-form-field [tooltip]="helptext.fxp_tooltip | translate">
-            <tn-checkbox formControlName="fxp" [label]="'Enable FXP' | translate"></tn-checkbox>
+            <tn-checkbox [formField]="form.fxp" [label]="'Enable FXP' | translate"></tn-checkbox>
           </tn-form-field>
 
           <tn-form-field [tooltip]="helptext.resumeTooltip | translate">
-            <tn-checkbox formControlName="resume" [label]="'Allow Transfer Resumption' | translate"></tn-checkbox>
+            <tn-checkbox [formField]="form.resume" [label]="'Allow Transfer Resumption' | translate"></tn-checkbox>
           </tn-form-field>
 
           <tn-form-field [tooltip]="helptext.reversednsTooltip | translate">
-            <tn-checkbox formControlName="reversedns" [label]="'Perform Reverse DNS Lookups' | translate"></tn-checkbox>
+            <tn-checkbox [formField]="form.reversedns" [label]="'Perform Reverse DNS Lookups' | translate"></tn-checkbox>
           </tn-form-field>
 
           <tn-form-field
             [label]="'Masquerade Address' | translate"
             [tooltip]="helptext.masqaddressTooltip | translate"
           >
-            <tn-input formControlName="masqaddress"></tn-input>
+            <tn-input [formField]="form.masqaddress"></tn-input>
           </tn-form-field>
 
           <tn-form-field
             [label]="'Display Login' | translate"
             [tooltip]="helptext.bannerTooltip | translate"
           >
-            <tn-input formControlName="banner" [multiline]="true"></tn-input>
+            <tn-input [formField]="form.banner" [multiline]="true"></tn-input>
           </tn-form-field>
 
           <tn-form-field
             [label]="'Auxiliary Parameters' | translate"
             [tooltip]="helptext.optionsTooltip | translate"
           >
-            <tn-input formControlName="options" [multiline]="true"></tn-input>
+            <tn-input [formField]="form.options" [multiline]="true"></tn-input>
           </tn-form-field>
         </tn-form-section>
 
@@ -230,9 +230,9 @@
             [tooltip]="helptext.userbwTooltip | translate"
           >
             <tn-input
-              formControlName="localuserbw"
               sizeStandard="iec"
               sizeDefaultUnit="KiB"
+              [formField]="form.localuserbw"
               [inputType]="InputType.Size"
             ></tn-input>
           </tn-form-field>
@@ -242,9 +242,9 @@
             [tooltip]="helptext.userbwTooltip | translate"
           >
             <tn-input
-              formControlName="localuserdlbw"
               sizeStandard="iec"
               sizeDefaultUnit="KiB"
+              [formField]="form.localuserdlbw"
               [inputType]="InputType.Size"
             ></tn-input>
           </tn-form-field>
@@ -254,9 +254,9 @@
             [tooltip]="helptext.userbwTooltip | translate"
           >
             <tn-input
-              formControlName="anonuserbw"
               sizeStandard="iec"
               sizeDefaultUnit="KiB"
+              [formField]="form.anonuserbw"
               [inputType]="InputType.Size"
             ></tn-input>
           </tn-form-field>
@@ -266,9 +266,9 @@
             [tooltip]="helptext.userbwTooltip | translate"
           >
             <tn-input
-              formControlName="anonuserdlbw"
               sizeStandard="iec"
               sizeDefaultUnit="KiB"
+              [formField]="form.anonuserdlbw"
               [inputType]="InputType.Size"
             ></tn-input>
           </tn-form-field>

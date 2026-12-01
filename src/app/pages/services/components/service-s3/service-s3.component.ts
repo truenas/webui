@@ -1,18 +1,14 @@
 import {
-  ChangeDetectionStrategy, Component, OnInit, computed, inject,
+  ChangeDetectionStrategy, Component, OnInit, inject, signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import {
-  FormControl, FormGroup, NonNullableFormBuilder, ReactiveFormsModule, Validators,
-} from '@angular/forms';
+import { applyEach, form, required } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   InputType, TnCheckboxComponent, TnFormFieldComponent, TnFormListComponent, TnFormListItemComponent,
   TnFormSectionComponent, TnInputComponent, TnSelectComponent, type TnSelectOption, TnFilePickerComponent,
 } from '@truenas/ui-components';
-import {
-  combineLatest, map, shareReplay, startWith,
-} from 'rxjs';
+import { combineLatest, map, shareReplay } from 'rxjs';
 import { emptyRootNode } from 'app/constants/basic-root-nodes.constant';
 import {
   PremiumFeatureDirective,
@@ -41,45 +37,58 @@ import { CreateDatasetActionPipe } from 'app/modules/forms/file-picker/create-da
 import { FilePickerSourcePipe } from 'app/modules/forms/file-picker/file-picker-source.pipe';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import {
-  FormSubmitEvent, IxFormComponent, SubmitResult,
+  IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { portRangeValidator, rangeValidator } from 'app/modules/forms/ix-forms/validators/range-validation/range-validation';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { validateRange } from 'app/modules/forms/signal-forms/signal-validators';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { serviceConfigSavedMessage } from 'app/pages/services/components/service-config-forms.constants';
-import { createS3GrantFormGroup, S3GrantFormGroup, toS3Grants } from 'app/pages/sharing/s3/s3-grants-list/s3-grant-form-group';
-import { S3GrantsListComponent } from 'app/pages/sharing/s3/s3-grants-list/s3-grants-list.component';
+import {
+  S3GrantRow, s3GrantRowRules, s3GrantRowsToGrants, toS3GrantRow,
+} from 'app/pages/sharing/s3/s3-grants-list/s3-grant-row';
+import {
+  S3GrantsFieldListComponent,
+} from 'app/pages/sharing/s3/s3-grants-list/s3-grants-field-list.component';
 import { DatasetService } from 'app/services/dataset/dataset.service';
 import { EntitlementsService } from 'app/services/entitlements.service';
 import { SystemGeneralService } from 'app/services/system-general.service';
 
-type ListenerFormGroup = FormGroup<{
-  address: FormControl<string>;
-  port: FormControl<number>;
-  tls: FormControl<boolean>;
-}>;
+interface S3ListenerRow {
+  address: string;
+  port: number | null;
+  tls: boolean;
+}
+
+/** The form's own value shape, which is NOT the `s3.update` payload: audit and grants are reshaped on save. */
+interface S3ServiceFormModel {
+  listeners: S3ListenerRow[];
+  certificate: number | null;
+  servers: number | null;
+  region: string;
+  log_level: S3LogLevel;
+  // Optional: empty refuses S3 protocol CreateBucket requests.
+  managed_root_dataset: string;
+  global_grants: S3GrantRow[];
+  default_audit_mode: S3AuditMode;
+  default_audit_actions: string[];
+  default_audit_overflow: S3AuditOverflow;
+}
 
 const defaultPort = 9000;
 
-// Built here rather than inline in the component, and left with an inferred return type — see
-// the `V` type parameter on IxFormHostForm for why.
-// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-function createS3ServiceForm(fb: NonNullableFormBuilder) {
-  return fb.group({
-    listeners: fb.array<ListenerFormGroup>([]),
-    certificate: [null as number | null],
-    servers: [1, [Validators.required, rangeValidator(1, 12)]],
-    region: [''],
-    log_level: [S3LogLevel.Notice, Validators.required],
-    // Optional: empty refuses S3 protocol CreateBucket requests.
-    managed_root_dataset: [''],
-    global_grants: fb.array<S3GrantFormGroup>([]),
-    default_audit_mode: [S3AuditMode.None],
-    default_audit_actions: [[] as string[]],
-    default_audit_overflow: [S3AuditOverflow.Drop],
-  });
-}
-
-type S3ServiceFormValue = ReturnType<ReturnType<typeof createS3ServiceForm>['getRawValue']>;
+const defaultModel: S3ServiceFormModel = {
+  listeners: [],
+  certificate: null,
+  servers: 1,
+  region: '',
+  log_level: S3LogLevel.Notice,
+  managed_root_dataset: '',
+  global_grants: [],
+  default_audit_mode: S3AuditMode.None,
+  default_audit_actions: [],
+  default_audit_overflow: S3AuditOverflow.Drop,
+};
 
 type S3DefaultAudit = NonNullable<S3ConfigUpdate['default_audit']>;
 
@@ -92,7 +101,7 @@ type S3DefaultAudit = NonNullable<S3ConfigUpdate['default_audit']>;
     FilePickerSourcePipe,
     CreateDatasetActionPipe,
     PremiumFeatureDirective,
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -102,13 +111,14 @@ type S3DefaultAudit = NonNullable<S3ConfigUpdate['default_audit']>;
     TnFormListComponent,
     TnFormListItemComponent,
     WithManageCertificatesLinkComponent,
-    S3GrantsListComponent,
+    S3GrantsFieldListComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class ServiceS3Component extends IxFormHostForm<boolean, S3ServiceFormValue> implements OnInit {
+export class ServiceS3Component extends IxFormHostForm<boolean, S3ServiceFormModel> implements OnInit {
   private api = inject(ApiService);
-  private fb = inject(NonNullableFormBuilder);
+  private serverErrors = inject(SignalFormErrors);
   private translate = inject(TranslateService);
   private entitlements = inject(EntitlementsService);
   private systemGeneralService = inject(SystemGeneralService);
@@ -126,22 +136,23 @@ export class ServiceS3Component extends IxFormHostForm<boolean, S3ServiceFormVal
    */
   protected readonly hasAudit = this.entitlements.entitledStrictly(EntitlementFeature.S3Audit);
 
-  protected readonly form = createS3ServiceForm(this.fb);
+  private readonly model = signal<S3ServiceFormModel>(structuredClone(defaultModel));
+
+  protected readonly form = form(this.model, (path) => {
+    applyEach(path.listeners, (row) => {
+      required(row.address);
+      required(row.port);
+      validateRange(row.port, 1, 65535);
+    });
+    required(path.servers);
+    validateRange(path.servers, 1, 12);
+    required(path.log_level);
+    applyEach(path.global_grants, s3GrantRowRules);
+    this.serverErrors.apply(path);
+  });
 
   protected readonly treeNodeProvider = this.datasetService.getDatasetNodeProvider();
   protected readonly emptyRootNode = [emptyRootNode];
-
-  /**
-   * Listener rows are pushed after first render (once `s3.config` resolves) into an array whose
-   * reference never changes, so under OnPush the `@for` reads them through a signal fed by the
-   * array's own `valueChanges` rather than off the array directly.
-   */
-  private readonly listenersChanged = toSignal(this.form.controls.listeners.valueChanges.pipe(startWith(null)));
-
-  protected readonly listenerRows = computed(() => {
-    this.listenersChanged();
-    return [...this.form.controls.listeners.controls];
-  });
 
   /**
    * Loaded once and shared between the form population and the listener address options.
@@ -196,28 +207,27 @@ export class ServiceS3Component extends IxFormHostForm<boolean, S3ServiceFormVal
     this.loadFormConfig(this.config$, (config) => this.patchConfig(config));
   }
 
-  protected addListener(listener?: S3Listener): void {
-    this.form.controls.listeners.push(this.fb.group({
-      address: [listener?.address ?? '', Validators.required],
-      port: [listener?.port ?? defaultPort, [Validators.required, portRangeValidator()]],
-      tls: [listener?.tls ?? false],
+  protected addListener(): void {
+    this.model.update((model) => ({
+      ...model,
+      listeners: [...model.listeners, { address: '', port: defaultPort, tls: false }],
     }));
   }
 
   protected removeListener(index: number): void {
-    this.form.controls.listeners.removeAt(index);
+    this.model.update((model) => ({ ...model, listeners: model.listeners.filter((_, i) => i !== index) }));
   }
 
-  protected handleSubmit = (_: FormSubmitEvent<S3ServiceFormValue>): SubmitResult => {
-    const values = this.form.getRawValue();
+  protected handleSubmit = (): SubmitResult => {
+    const values = this.model();
     const update = {
-      listeners: values.listeners,
+      listeners: values.listeners.map(({ address, port, tls }): S3Listener => ({ address, port: port as number, tls })),
       certificate: values.certificate,
       servers: values.servers,
       region: values.region,
       log_level: values.log_level,
       managed_root_dataset: values.managed_root_dataset,
-      global_grants: toS3GrantArgs(toS3Grants(this.form.controls.global_grants.controls)),
+      global_grants: toS3GrantArgs(s3GrantRowsToGrants(values.global_grants)),
       // Omitted rather than sent as the form's defaults when the appliance has no key:
       // middleware rejects audit settings it is not entitled to, and the controls the user saw
       // were inert, so nothing on screen was theirs to send. Only an outright denial omits it:
@@ -238,28 +248,22 @@ export class ServiceS3Component extends IxFormHostForm<boolean, S3ServiceFormVal
   };
 
   /**
-   * Idempotent: `loadFormConfig` replays it on retry, so the arrays are rebuilt from scratch.
-   *
-   * `s3.config` spells its enums as the wire literals, where the form's controls and the grant rows
-   * hold the UI's enums of the same values, and leaves the fields middleware defaults optional.
+   * `s3.config` spells its enums as the wire literals, where the model and the grant rows hold the UI's
+   * enums of the same values, and leaves the fields middleware defaults optional. Replayed whole on retry.
    */
   private patchConfig(config: S3Config): void {
-    this.form.controls.listeners.clear();
-    this.form.controls.global_grants.clear();
-    config.listeners?.forEach((listener) => this.addListener(listener));
-    config.global_grants?.forEach((grant) => {
-      this.form.controls.global_grants.push(createS3GrantFormGroup(grant as S3GrantEntry));
-    });
     const [auditMode, auditActions] = this.auditMaskToForm(config.default_audit ?? []);
-    this.form.patchValue({
-      certificate: config.certificate,
-      servers: config.servers,
-      region: config.region,
-      log_level: config.log_level as S3LogLevel,
-      managed_root_dataset: config.managed_root_dataset,
+    this.model.set({
+      listeners: (config.listeners ?? []).map(({ address, port, tls }) => ({ address, port, tls })),
+      certificate: config.certificate ?? null,
+      servers: config.servers ?? defaultModel.servers,
+      region: config.region ?? '',
+      log_level: (config.log_level ?? defaultModel.log_level) as S3LogLevel,
+      managed_root_dataset: config.managed_root_dataset ?? '',
+      global_grants: (config.global_grants ?? []).map((grant) => toS3GrantRow(grant as S3GrantEntry)),
       default_audit_mode: auditMode,
       default_audit_actions: auditActions,
-      default_audit_overflow: config.default_audit_overflow as S3AuditOverflow,
+      default_audit_overflow: (config.default_audit_overflow ?? defaultModel.default_audit_overflow) as S3AuditOverflow,
     });
   }
 

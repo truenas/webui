@@ -5,6 +5,7 @@ import { TnCheckboxComponent, TnTestIdDirective } from '@truenas/ui-components';
 import { PosixPermission } from 'app/enums/posix-acl.enum';
 import { parseMode } from 'app/helpers/mode.helper';
 import { registeredDirectiveConfig } from 'app/modules/forms/ix-forms/directives/registered-control.directive';
+import { injectControlName } from 'app/modules/forms/ix-forms/utils/control-name.utils';
 import { normalizeTestIdParts } from 'app/modules/test-id/normalize-test-id.utils';
 
 @Component({
@@ -24,6 +25,7 @@ import { normalizeTestIdParts } from 'app/modules/test-id/normalize-test-id.util
 })
 export class IxPermissionsComponent implements OnInit, ControlValueAccessor {
   controlDirective = inject(NgControl);
+  private readonly controlName = injectControlName(this.controlDirective);
   private cdr = inject(ChangeDetectorRef);
 
   readonly hideOthersPermissions = input(false);
@@ -60,7 +62,7 @@ export class IxPermissionsComponent implements OnInit, ControlValueAccessor {
   }
 
   ngOnInit(): void {
-    const name = this.controlDirective.name;
+    const name = this.controlName();
     this.rowTestIds = {
       header: normalizeTestIdParts([name, 'permissions-header']),
       user: normalizeTestIdParts([name, 'user-permissions']),
@@ -78,7 +80,7 @@ export class IxPermissionsComponent implements OnInit, ControlValueAccessor {
       this.value = value;
     } else {
       this.value = '000';
-      console.error('Invalid value format for ', this.controlDirective.name);
+      console.error('Invalid value format for ', this.controlName());
     }
 
     this.owner = parseInt(this.value[0]);

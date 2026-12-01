@@ -1,14 +1,14 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, signal, inject, DestroyRef } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Validators, ReactiveFormsModule, FormBuilder, FormControl } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal,
+} from '@angular/core';
+import { form, required } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { CallParams } from '@truenas/api-client';
 import {
   InputType, TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent,
   TnInputComponent, TnSelectComponent, TnFilePickerComponent,
 } from '@truenas/ui-components';
-import { distinctUntilChanged, map, startWith } from 'rxjs';
 import { Role } from 'app/enums/role.enum';
 import { invertUmask } from 'app/helpers/mode.helper';
 import { idNameArrayToOptions } from 'app/helpers/operators/options.operators';
@@ -21,7 +21,10 @@ import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix
 import {
   FormSubmitEvent, IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { portRangeValidator, rangeValidator } from 'app/modules/forms/ix-forms/validators/range-validation/range-validation';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { patchModelValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
+import { validateRange } from 'app/modules/forms/signal-forms/signal-validators';
 import {
   advancedModeFooterAction, SidePanelFooterAction,
 } from 'app/modules/slide-ins/form-side-panel/side-panel-footer-actions';
@@ -36,59 +39,94 @@ import { SystemGeneralService } from 'app/services/system-general.service';
 
 type FtpTlsPolicy = NonNullable<CallParams<WebUiApiDirectory, 'ftp.update'>[0]['tls_policy']>;
 
-// Built here rather than inline in the component, and left with an inferred return type — see
-// the `V` type parameter on IxFormHostForm for why.
-// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-function createFtpForm(formBuilder: FormBuilder) {
-  return formBuilder.group({
-    port: new FormControl(null as number | null, [portRangeValidator(), Validators.required]),
-    clients: new FormControl(null as number | null, [rangeValidator(1, 10000), Validators.required]),
-    ipconnections: new FormControl(null as number | null, [rangeValidator(0, 1000), Validators.required]),
-    loginattempt: new FormControl(null as number | null, [rangeValidator(0, 1000), Validators.required]),
-    timeout_notransfer: new FormControl(null as number | null, [rangeValidator(0, 10000), Validators.required]),
-    timeout: new FormControl(null as number | null, [rangeValidator(0, 10000), Validators.required]),
-    ssltls_certificate: new FormControl(null as number | null),
-    defaultroot: [false],
-    onlyanonymous: [false],
-    anonpath: [''],
-    onlylocal: [false],
-    ident: [false],
-    filemask: [''],
-    dirmask: [''],
-    tls: [false],
-    tls_policy: ['' as FtpTlsPolicy],
-    tls_opt_allow_client_renegotiations: [false],
-    tls_opt_allow_dot_login: [false],
-    tls_opt_allow_per_user: [false],
-    tls_opt_common_name_required: [false],
-    tls_opt_enable_diags: [false],
-    tls_opt_export_cert_data: [false],
-    tls_opt_no_empty_fragments: [false],
-    tls_opt_no_session_reuse_required: [false],
-    tls_opt_stdenvvars: [false],
-    tls_opt_dns_name_required: [false],
-    tls_opt_ip_address_required: [false],
-    localuserbw: new FormControl(null as number | null, Validators.required),
-    localuserdlbw: new FormControl(null as number | null, Validators.required),
-    anonuserbw: new FormControl(null as number | null, Validators.required),
-    anonuserdlbw: new FormControl(null as number | null, Validators.required),
-    passiveportsmin: new FormControl(null as number | null, [rangeValidator(0, 65535), Validators.required]),
-    passiveportsmax: new FormControl(null as number | null, [rangeValidator(0, 65535), Validators.required]),
-    fxp: [false],
-    resume: [false],
-    reversedns: [false],
-    masqaddress: [''],
-    banner: [''],
-    options: [''],
-  });
-}
-
 /**
  * The form's own value shape, which is NOT the `ftp.update` payload: `filemask`/`dirmask` hold
- * pre-{@link invertUmask} values and the bandwidth controls are in bytes where the API takes KB
+ * pre-{@link invertUmask} values and the bandwidth fields are in bytes where the API takes KB
  * (all reshaped in {@link ServiceFtpComponent.handleSubmit}).
  */
-type FtpFormValue = ReturnType<ReturnType<typeof createFtpForm>['getRawValue']>;
+interface FtpFormModel {
+  port: number | null;
+  clients: number | null;
+  ipconnections: number | null;
+  loginattempt: number | null;
+  timeout_notransfer: number | null;
+  timeout: number | null;
+  ssltls_certificate: number | null;
+  defaultroot: boolean;
+  onlyanonymous: boolean;
+  anonpath: string;
+  onlylocal: boolean;
+  ident: boolean;
+  filemask: string;
+  dirmask: string;
+  tls: boolean;
+  tls_policy: FtpTlsPolicy;
+  tls_opt_allow_client_renegotiations: boolean;
+  tls_opt_allow_dot_login: boolean;
+  tls_opt_allow_per_user: boolean;
+  tls_opt_common_name_required: boolean;
+  tls_opt_enable_diags: boolean;
+  tls_opt_export_cert_data: boolean;
+  tls_opt_no_empty_fragments: boolean;
+  tls_opt_no_session_reuse_required: boolean;
+  tls_opt_stdenvvars: boolean;
+  tls_opt_dns_name_required: boolean;
+  tls_opt_ip_address_required: boolean;
+  localuserbw: number | null;
+  localuserdlbw: number | null;
+  anonuserbw: number | null;
+  anonuserdlbw: number | null;
+  passiveportsmin: number | null;
+  passiveportsmax: number | null;
+  fxp: boolean;
+  resume: boolean;
+  reversedns: boolean;
+  masqaddress: string;
+  banner: string;
+  options: string;
+}
+
+const defaultModel: FtpFormModel = {
+  port: null,
+  clients: null,
+  ipconnections: null,
+  loginattempt: null,
+  timeout_notransfer: null,
+  timeout: null,
+  ssltls_certificate: null,
+  defaultroot: false,
+  onlyanonymous: false,
+  anonpath: '',
+  onlylocal: false,
+  ident: false,
+  filemask: '',
+  dirmask: '',
+  tls: false,
+  tls_policy: '' as FtpTlsPolicy,
+  tls_opt_allow_client_renegotiations: false,
+  tls_opt_allow_dot_login: false,
+  tls_opt_allow_per_user: false,
+  tls_opt_common_name_required: false,
+  tls_opt_enable_diags: false,
+  tls_opt_export_cert_data: false,
+  tls_opt_no_empty_fragments: false,
+  tls_opt_no_session_reuse_required: false,
+  tls_opt_stdenvvars: false,
+  tls_opt_dns_name_required: false,
+  tls_opt_ip_address_required: false,
+  localuserbw: null,
+  localuserdlbw: null,
+  anonuserbw: null,
+  anonuserdlbw: null,
+  passiveportsmin: null,
+  passiveportsmax: null,
+  fxp: false,
+  resume: false,
+  reversedns: false,
+  masqaddress: '',
+  banner: '',
+  options: '',
+};
 
 @Component({
   selector: 'ix-service-ftp',
@@ -100,7 +138,7 @@ type FtpFormValue = ReturnType<ReturnType<typeof createFtpForm>['getRawValue']>;
     FilePickerSourcePipe,
     CreateDatasetActionPipe,
     IxFormComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnInputComponent,
@@ -111,21 +149,54 @@ type FtpFormValue = ReturnType<ReturnType<typeof createFtpForm>['getRawValue']>;
     TranslateModule,
     AsyncPipe,
   ],
+  providers: [SignalFormErrors],
 })
-export class ServiceFtpComponent extends IxFormHostForm<boolean, FtpFormValue> implements OnInit {
-  private formBuilder = inject(FormBuilder);
+export class ServiceFtpComponent extends IxFormHostForm<boolean, FtpFormModel> implements OnInit {
   private api = inject(ApiService);
   private systemGeneralService = inject(SystemGeneralService);
   private filesystemService = inject(FilesystemService);
   private translate = inject(TranslateService);
-  private destroyRef = inject(DestroyRef);
+  private serverErrors = inject(SignalFormErrors);
 
   readonly requiredRoles = [Role.SharingFtpWrite];
   protected readonly InputType = InputType;
 
   protected readonly isAdvancedMode = signal(false);
 
-  protected readonly form = createFtpForm(this.formBuilder);
+  private readonly model = signal<FtpFormModel>({ ...defaultModel });
+
+  /**
+   * Fields the Basic view leaves out are still sent: the payload is the whole model, as it always
+   * was, so nothing here is `hidden()`. Middleware refuses TLS without a certificate, so the
+   * certificate is required while TLS is on — that blocks Save in Basic mode too.
+   */
+  protected readonly form = form(this.model, (path) => {
+    required(path.port);
+    validateRange(path.port, 1, 65535);
+    required(path.clients);
+    validateRange(path.clients, 1, 10000);
+    required(path.ipconnections);
+    validateRange(path.ipconnections, 0, 1000);
+    required(path.loginattempt);
+    validateRange(path.loginattempt, 0, 1000);
+    required(path.timeout_notransfer);
+    validateRange(path.timeout_notransfer, 0, 10000);
+    required(path.timeout);
+    validateRange(path.timeout, 0, 10000);
+
+    required(path.ssltls_certificate, { when: ({ valueOf }) => valueOf(path.tls) });
+
+    required(path.localuserbw);
+    required(path.localuserdlbw);
+    required(path.anonuserbw);
+    required(path.anonuserdlbw);
+    required(path.passiveportsmin);
+    validateRange(path.passiveportsmin, 0, 65535);
+    required(path.passiveportsmax);
+    validateRange(path.passiveportsmax, 0, 65535);
+
+    this.serverErrors.apply(path);
+  });
 
   readonly helptext = helptextServiceFtp;
 
@@ -135,17 +206,16 @@ export class ServiceFtpComponent extends IxFormHostForm<boolean, FtpFormValue> i
 
   readonly treeNodeProvider = this.filesystemService.getFilesystemNodeProvider();
 
-  readonly isAnonymousLoginAllowed$ = this.form.valueChanges.pipe(
-    startWith(null),
-    map(() => this.form.controls.onlyanonymous.value),
-    distinctUntilChanged(),
-  );
+  protected readonly isAnonymousLoginAllowed = computed(() => this.model().onlyanonymous);
+  protected readonly isTlsEnabled = computed(() => this.model().tls);
 
-  readonly isTlsEnabled$ = this.form.valueChanges.pipe(
-    startWith(null),
-    map(() => this.form.controls.tls.value),
-    distinctUntilChanged(),
-  );
+  /** Turning TLS off clears the certificate, so turning it back on asks for one again. */
+  private readonly clearCertificateWithoutTls = effect(() => {
+    const { tls, ssltls_certificate: certificate } = this.model();
+    if (!tls && certificate !== null) {
+      this.model.update((model) => ({ ...model, ssltls_certificate: null }));
+    }
+  });
 
   /** The Advanced/Basic toggle rendered in the `<tn-side-panel>` footer (before Save). */
   private readonly advancedToggle = advancedModeFooterAction(this.isAdvancedMode);
@@ -155,21 +225,10 @@ export class ServiceFtpComponent extends IxFormHostForm<boolean, FtpFormValue> i
   }
 
   ngOnInit(): void {
-    // Middleware refuses TLS without a certificate, so block Save here instead of sending it.
-    this.form.controls.tls.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((tlsEnabled) => {
-      const certificate = this.form.controls.ssltls_certificate;
-      if (tlsEnabled) {
-        certificate.addValidators(Validators.required);
-      } else {
-        certificate.removeValidators(Validators.required);
-        certificate.setValue(null, { emitEvent: false });
-      }
-      certificate.updateValueAndValidity();
-    });
     this.loadConfig();
   }
 
-  protected handleSubmit = ({ allValues }: FormSubmitEvent<FtpFormValue>): SubmitResult => {
+  protected handleSubmit = ({ allValues }: FormSubmitEvent<FtpFormModel>): SubmitResult => {
     const values = {
       ...allValues,
       filemask: invertUmask(allValues.filemask),
@@ -188,15 +247,17 @@ export class ServiceFtpComponent extends IxFormHostForm<boolean, FtpFormValue> i
 
   private loadConfig(): void {
     this.loadFormConfig(this.api.call('ftp.config'), (config) => {
-      this.form.patchValue({
+      this.model.set(patchModelValue({ ...defaultModel }, {
         ...config,
+        // Cleared up front too, not only by the effect, so the baseline already holds it.
+        ssltls_certificate: config.tls ? config.ssltls_certificate : null,
         filemask: invertUmask(config.filemask),
         dirmask: invertUmask(config.dirmask),
         localuserbw: this.convertKbyteToByte(config.localuserbw),
         localuserdlbw: this.convertKbyteToByte(config.localuserdlbw),
         anonuserbw: this.convertKbyteToByte(config.anonuserbw),
         anonuserdlbw: this.convertKbyteToByte(config.anonuserdlbw),
-      });
+      }));
     });
   }
 

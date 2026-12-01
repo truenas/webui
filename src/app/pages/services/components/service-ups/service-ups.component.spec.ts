@@ -1,12 +1,9 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createRoutingFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { CallParams, CallResponse } from '@truenas/api-client';
-import {
-  TnAutocompleteHarness, TnCheckboxHarness, TnInputHarness, TnSelectHarness,
-} from '@truenas/ui-components';
+import { TnAutocompleteHarness, TnCheckboxHarness } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
@@ -14,6 +11,7 @@ import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { UpsMode, UpsShutdownMode } from 'app/enums/ups-mode.enum';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { ServiceUpsComponent } from 'app/pages/services/components/service-ups/service-ups.component';
@@ -27,21 +25,23 @@ describe('ServiceUpsComponent', () => {
   let loader: HarnessLoader;
   let api: ApiService;
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getField = (label: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
   );
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getCheckbox = (label: string): Promise<TnCheckboxHarness> => loader.getHarness(
+    TnCheckboxHarness.with({ label }),
   );
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
+  // Both autocompletes have an empty placeholder, so they are told apart by order: in Master mode
+  // the Driver field comes before Port or Hostname.
+  const getDriver = async (): Promise<TnAutocompleteHarness> => {
+    return (await loader.getAllHarnesses(TnAutocompleteHarness))[0];
+  };
+  const getPort = async (): Promise<TnAutocompleteHarness> => {
+    return (await loader.getAllHarnesses(TnAutocompleteHarness)).at(-1);
+  };
 
   const createComponent = createRoutingFactory({
     component: ServiceUpsComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockApi([
         mockCall('ups.config', {
@@ -98,7 +98,7 @@ describe('ServiceUpsComponent', () => {
     spectator.inject(MockApiService).mockCallError('ups.config');
 
     // A fresh instance rather than a second `ngOnInit()` on the one from `beforeEach`:
-    // re-initialising an already-initialised form re-registers its valueChanges subscriptions,
+    // re-initialising an already-initialised form re-runs the config load,
     // so the assertion would hinge on double-init being harmless.
     const failed = TestBed.createComponent(ServiceUpsComponent);
     failed.detectChanges();
@@ -114,49 +114,49 @@ describe('ServiceUpsComponent', () => {
   it('shows current settings for UPS service when form is opened', async () => {
     expect(api.call).toHaveBeenCalledWith('ups.config');
 
-    expect(await (await getInput('identifier')).getValue()).toBe('ups');
-    expect(await (await getSelect('mode')).getDisplayText()).toBe('Master');
+    expect(await (await getField('Identifier')).getValue()).toBe('ups');
+    expect(await (await getField('UPS Mode')).getValue()).toBe('Master');
 
-    const driver = await loader.getHarness(TnAutocompleteHarness.with({ selector: '[formControlName="driver"]' }));
+    const driver = await getDriver();
     expect(await driver.getInputValue()).toBe('Powerware ups 5 PW9315 3-phase (bcmxcp)');
 
-    const port = await loader.getHarness(TnAutocompleteHarness.with({ selector: '[formControlName="port"]' }));
+    const port = await getPort();
     expect(await port.getInputValue()).toBe('/dev/uhid');
 
-    expect(await (await getInput('monuser')).getValue()).toBe('upsmon');
-    expect(await (await getInput('monpwd')).getValue()).toBe('');
-    expect(await (await getInput('extrausers')).getValue()).toBe('');
-    expect(await (await getCheckbox('rmonitor')).isChecked()).toBe(true);
+    expect(await (await getField('Monitor User')).getValue()).toBe('upsmon');
+    expect(await (await getField('Monitor Password')).getValue()).toBe('');
+    expect(await (await getField('Extra Users')).getValue()).toBe('');
+    expect(await (await getCheckbox('Remote Monitor')).isChecked()).toBe(true);
 
-    expect(await (await getSelect('shutdown')).getDisplayText()).toBe('UPS goes on battery');
-    expect(await (await getInput('shutdowntimer')).getValue()).toBe('30');
-    expect(await (await getInput('shutdowncmd')).getValue()).toBe('');
-    expect(await (await getCheckbox('powerdown')).isChecked()).toBe(true);
+    expect(await (await getField('Shutdown Mode')).getValue()).toBe('UPS goes on battery');
+    expect(await (await getField('Shutdown Timer')).getValue()).toBe('30');
+    expect(await (await getField('Shutdown Command')).getValue()).toBe('');
+    expect(await (await getCheckbox('Power Off UPS')).isChecked()).toBe(true);
 
-    expect(await (await getInput('nocommwarntime')).getValue()).toBe('');
-    expect(await (await getInput('hostsync')).getValue()).toBe('16');
-    expect(await (await getInput('options')).getValue()).toBe('');
-    expect(await (await getInput('optionsupsd')).getValue()).toBe('');
+    expect(await (await getField('No Communication Warning Time')).getValue()).toBe('');
+    expect(await (await getField('Host Sync')).getValue()).toBe('16');
+    expect(await (await getField('Auxiliary Parameters (ups.conf)')).getValue()).toBe('');
+    expect(await (await getField('Auxiliary Parameters (upsd.conf)')).getValue()).toBe('');
   });
 
   it('sends an update payload to websocket when form is saved', async () => {
-    await (await getInput('identifier')).setValue('ups');
-    await (await getSelect('mode')).selectOption('Master');
+    await (await getField('Identifier')).setValue('ups');
+    await (await getField('UPS Mode')).setValue('Master');
 
-    const driver = await loader.getHarness(TnAutocompleteHarness.with({ selector: '[formControlName="driver"]' }));
+    const driver = await getDriver();
     await driver.setInputValue('R1500');
     await driver.selectOption('HP ups 3 R1500 G2 Serial port (bcmxcp)');
 
-    const port = await loader.getHarness(TnAutocompleteHarness.with({ selector: '[formControlName="port"]' }));
+    const port = await getPort();
     await port.setInputValue('auto');
     await port.selectOption('auto');
 
-    await (await getInput('monuser')).setValue('upsmon');
-    await (await getInput('monpwd')).setValue('pleasechange');
-    await (await getCheckbox('rmonitor')).uncheck();
+    await (await getField('Monitor User')).setValue('upsmon');
+    await (await getField('Monitor Password')).setValue('pleasechange');
+    await (await getCheckbox('Remote Monitor')).uncheck();
 
-    await (await getSelect('shutdown')).selectOption('UPS goes on battery');
-    await (await getCheckbox('powerdown')).uncheck();
+    await (await getField('Shutdown Mode')).setValue('UPS goes on battery');
+    await (await getCheckbox('Power Off UPS')).uncheck();
 
     spectator.component.submit();
     await spectator.fixture.whenStable();
@@ -185,10 +185,10 @@ describe('ServiceUpsComponent', () => {
   // master-mode test never reaches: the mode watcher enables the remote fields and disables
   // `driver`, and the handler drops whichever key belongs to the other mode.
   it('sends the remote host and port, and no driver, when saved in slave mode', async () => {
-    await (await getSelect('mode')).selectOption('Slave');
+    await (await getField('UPS Mode')).setValue('Slave');
 
-    await (await getInput('remotehost')).setValue('10.0.0.5');
-    await (await getInput('remoteport')).setValue('3493');
+    await (await getField('Remote Host')).setValue('10.0.0.5');
+    await (await getField('Remote Port')).setValue('3493');
 
     spectator.component.submit();
     await spectator.fixture.whenStable();
@@ -206,7 +206,7 @@ describe('ServiceUpsComponent', () => {
   });
 
   it('allow custom values to be saved as form value for the port autocomplete', async () => {
-    const port = await loader.getHarness(TnAutocompleteHarness.with({ selector: '[formControlName="port"]' }));
+    const port = await getPort();
 
     await port.setInputValue('/my-custom-port');
     await port.blur();

@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
   (closed)="closed.emit($event)"
@@ -10,20 +10,20 @@
       [tooltip]="helptext.search_enabled_tooltip | translate"
       [hint]="trueSearchHint() | translate"
     >
-      <tn-checkbox formControlName="search" [label]="'Enable TrueSearch' | translate"></tn-checkbox>
+      <tn-checkbox [formField]="form.search" [label]="'Enable TrueSearch' | translate"></tn-checkbox>
     </tn-form-field>
 
     <tn-form-field
       [label]="'Passkey' | translate"
       [tooltip]="helptext.passkey_tooltip | translate"
     >
-      <tn-select formControlName="passkey" [options]="passkeyOptions"></tn-select>
+      <tn-select [formField]="form.passkey" [options]="passkeyOptions"></tn-select>
     </tn-form-field>
   </tn-form-section>
 
   <tn-form-section [heading]="'AI Assistant (MCP)' | translate">
     <tn-form-field [tooltip]="helptext.mcp_enabled_tooltip | translate">
-      <tn-checkbox formControlName="mcp_enabled" [label]="'Enable MCP' | translate"></tn-checkbox>
+      <tn-checkbox [formField]="form.mcp_enabled" [label]="'Enable MCP' | translate"></tn-checkbox>
     </tn-form-field>
 
     @if (isMcpEnabled()) {
@@ -34,7 +34,7 @@
           [required]="true"
         >
           <tn-select
-            formControlName="mcp_allowed_groups"
+            [formField]="form.mcp_allowed_groups"
             [multiple]="true"
             [options]="mcpGroupOptions()"
           ></tn-select>
@@ -42,7 +42,7 @@
       }
 
       <tn-form-field [tooltip]="helptext.mcp_allow_write_tooltip | translate">
-        <tn-checkbox formControlName="mcp_allow_write" [label]="'Allow Write' | translate"></tn-checkbox>
+        <tn-checkbox [formField]="form.mcp_allow_write" [label]="'Allow Write' | translate"></tn-checkbox>
       </tn-form-field>
     }
   </tn-form-section>
