@@ -17,6 +17,7 @@ import { DatasetDetails } from 'app/interfaces/dataset.interface';
 import { ZfsTierRewriteJobEntry } from 'app/interfaces/zfs-tier.interface';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
 import { BasicSearchHarness } from 'app/modules/forms/search-input/components/basic-search/basic-search.harness';
+import { LayoutService } from 'app/modules/layout/layout.service';
 import { FakeProgressBarComponent } from 'app/modules/loader/components/fake-progress-bar/fake-progress-bar.component';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
@@ -321,6 +322,56 @@ describe('DatasetsManagementComponent', () => {
 
         expect(await visibleRows()).toEqual(['pool', 'pool/a', 'pool/a/b', 'pool/a/b/c']);
       });
+    });
+  });
+
+  describe('details on a phone', () => {
+    let layoutService: LayoutService;
+
+    beforeEach(() => {
+      // Holds back the timer that focuses the back button, which would outlive the test.
+      jest.useFakeTimers();
+      spectator.setRouteParam('datasetId', 'first');
+      spectator.detectChanges();
+      layoutService = spectator.inject(LayoutService);
+      jest.spyOn(layoutService, 'setMobileDetailsOpen');
+      spectator.component.isMobileView = true;
+    });
+
+    afterEach(() => {
+      jest.clearAllTimers();
+      jest.useRealTimers();
+    });
+
+    // white-box: the virtual scroll viewport has no height in jsdom, so it renders no rows to click.
+    function selectDataset(): void {
+      // eslint-disable-next-line @typescript-eslint/dot-notation
+      spectator.component['viewDetails'](initialDatasets[1]);
+      spectator.detectChanges();
+    }
+
+    it('locks the page scroller when a dataset is selected', () => {
+      selectDataset();
+
+      expect(layoutService.setMobileDetailsOpen).toHaveBeenCalledWith(true);
+    });
+
+    it('unlocks the page scroller when the details are closed', () => {
+      selectDataset();
+
+      // white-box: the mocked store selects no dataset, so no details panel renders its back button.
+      // eslint-disable-next-line @typescript-eslint/dot-notation
+      spectator.component['closeMobileDetails']();
+
+      expect(layoutService.setMobileDetailsOpen).toHaveBeenLastCalledWith(false);
+    });
+
+    it('unlocks the page scroller when the page is left', () => {
+      selectDataset();
+
+      spectator.fixture.destroy();
+
+      expect(layoutService.setMobileDetailsOpen).toHaveBeenLastCalledWith(false);
     });
   });
 

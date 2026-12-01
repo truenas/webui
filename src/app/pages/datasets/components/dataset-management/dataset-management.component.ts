@@ -230,6 +230,7 @@ export class DatasetsManagementComponent implements OnInit, AfterViewInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(() => this.closeMobileDetails());
+    this.destroyRef.onDestroy(() => this.layoutService.setMobileDetailsOpen(false));
   }
 
   ngOnInit(): void {
@@ -365,6 +366,7 @@ export class DatasetsManagementComponent implements OnInit, AfterViewInit {
 
   protected closeMobileDetails(): void {
     this.showMobileDetails = false;
+    this.layoutService.setMobileDetailsOpen(false);
     this.cdr.markForCheck();
   }
 
@@ -382,6 +384,7 @@ export class DatasetsManagementComponent implements OnInit, AfterViewInit {
 
     if (this.isMobileView) {
       this.showMobileDetails = true;
+      this.layoutService.setMobileDetailsOpen(true);
 
       // focus on details container
       setTimeout(() => (this.window.document.getElementsByClassName('mobile-back-button')?.[0] as HTMLElement)?.focus(), 0);
