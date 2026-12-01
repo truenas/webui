@@ -11,7 +11,7 @@ import {
   TnInputHarness,
   TnFilePickerHarness,
 } from '@truenas/ui-components';
-import { throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { allCommands } from 'app/constants/all-commands.constant';
 import { provideTnFormFieldErrors } from 'app/core/providers/tn-form-field-errors.provider';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
@@ -808,6 +808,36 @@ describe('AdditionalDetailsSectionComponent', () => {
       const primaryGroup = await loader.getHarness(IxGroupComboboxHarness);
 
       expect(await primaryGroup.getInputValue()).toBe('test-group');
+    });
+  });
+
+  describe('auxiliary groups the picker does not offer', () => {
+    const rootGroup = { id: 41, group: 'root' };
+
+    beforeEach(() => {
+      spectator = createComponent({
+        props: { editingUser: { ...mockUser, groups: [rootGroup.id, 102] } as User },
+        detectChanges: false,
+      });
+      // The picker lists mutable groups only; the edited user's own memberships are looked up by id.
+      jest.spyOn(spectator.inject(ApiService), 'query').mockImplementation((_, filters) => {
+        const ids = (filters as [string, string, number[]][])[0][2];
+        return of([rootGroup, { id: 101, group: 'test-group' }, { id: 102, group: 'test-group-2' }]
+          .filter((group) => ids.includes(group.id)) as unknown as WebUiQueryEntity<'group.query'>[]);
+      });
+      spectator.detectChanges();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    });
+
+    it('shows a membership in an immutable group by name, so it can be removed', async () => {
+      const table = await loader.getHarness(DetailsTableHarness);
+      await (await table.getHarnessForItem('Groups', EditableHarness)).open();
+
+      const chipInput = await loader.getHarness(TnChipInputHarness);
+      expect(await chipInput.getChips()).toEqual(['root', 'test-group-2']);
+
+      await chipInput.removeChip('root');
+      expect(spectator.component.form.controls.groups.value).toEqual([102]);
     });
   });
 

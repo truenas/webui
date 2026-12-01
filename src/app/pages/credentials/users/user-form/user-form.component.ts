@@ -163,6 +163,19 @@ export class UserFormComponent extends IxFormHostForm<User> implements OnInit {
       || (!!homeMode && !!loadedHomeMode && loadedHomeMode !== homeMode);
   }
 
+  /**
+   * Whether the auxiliary groups differ from the ones the record was loaded with.
+   *
+   * `user.update` validates every membership it is sent, and some it will no longer accept: root may
+   * only be in builtin_administrators, and a legacy builtin membership may not be altered. Resending
+   * an untouched list would fail a save that only changed, say, the email — see {@link handleSubmit}.
+   */
+  private hasGroupChanges(editingUser: User, groups: number[] | undefined): boolean {
+    const loaded = new Set((editingUser.groups ?? []).filter((id) => id !== editingUser.group?.id));
+    const current = new Set(groups ?? []);
+    return current.size !== loaded.size || [...current].some((id) => !loaded.has(id));
+  }
+
   protected getHomeCreateWarning(): TranslatedString {
     const homeCreate = this.formValues.home_create;
     const home = this.formValues.home;
@@ -446,6 +459,10 @@ export class UserFormComponent extends IxFormHostForm<User> implements OnInit {
       delete payload.home;
       delete payload.home_create;
       delete payload.home_mode;
+    }
+
+    if (editingUser && !this.hasGroupChanges(editingUser, payload.groups)) {
+      delete payload.groups;
     }
 
     return {
