@@ -273,7 +273,7 @@ describe('InstalledAppsListComponent', () => {
     expect(spectator.component.checkedApps().map((app) => app.name)).toEqual(['test-app-2']);
 
     spectator.query(InstalledAppsListBulkActionsComponent)!.bulkStop.emit();
-    expect(applicationsService.stopApplication).not.toHaveBeenCalled();
+    expect(spectator.inject(ApiService).job).not.toHaveBeenCalled();
 
     spectator.inject(InstalledAppsStore).setSearchQuery('');
     spectator.detectChanges();
@@ -300,18 +300,63 @@ describe('InstalledAppsListComponent', () => {
     expect(applicationsService.restartApplication).toHaveBeenCalledWith('test-app-1');
   });
 
-  it('starts several applications', async () => {
-    await selectAllApps();
-    spectator.query(InstalledAppsListBulkActionsComponent)!.bulkStart.emit();
+  describe('bulk start and stop', () => {
+    function setAppsInState(state: AppState): void {
+      installedApps.set(['app-a', 'app-b', 'app-c'].map((name) => ({
+        ...apps[0], id: `ix-${name}`, name, state,
+      })));
+      spectator.detectChanges();
+    }
 
-    expect(applicationsService.startApplication).toHaveBeenCalledWith('test-app-2');
-  });
+    it('starts several applications in one job behind one dialog', async () => {
+      setAppsInState(AppState.Stopped);
+      await selectAllApps();
+      spectator.query(InstalledAppsListBulkActionsComponent)!.bulkStart.emit();
 
-  it('stops several applications', async () => {
-    await selectAllApps();
-    spectator.query(InstalledAppsListBulkActionsComponent)!.bulkStop.emit();
+      expect(spectator.inject(DialogService).jobDialog).toHaveBeenCalledTimes(1);
+      expect(spectator.inject(DialogService).jobDialog).toHaveBeenCalledWith(expect.anything(), {
+        title: 'Starting Apps', description: 'app-a, app-b, app-c', canMinimize: true,
+      });
+      expect(spectator.inject(ApiService).job).toHaveBeenCalledTimes(1);
+      expect(spectator.inject(ApiService).job).toHaveBeenCalledWith('core.bulk', [
+        'app.start', [['app-a'], ['app-b'], ['app-c']],
+      ]);
+      expect(applicationsService.startApplication).not.toHaveBeenCalled();
+    });
 
-    expect(applicationsService.stopApplication).toHaveBeenCalledWith('test-app-1');
+    it('stops several applications in one job behind one dialog', async () => {
+      setAppsInState(AppState.Running);
+      await selectAllApps();
+      spectator.query(InstalledAppsListBulkActionsComponent)!.bulkStop.emit();
+
+      expect(spectator.inject(DialogService).jobDialog).toHaveBeenCalledTimes(1);
+      expect(spectator.inject(DialogService).jobDialog).toHaveBeenCalledWith(expect.anything(), {
+        title: 'Stopping Apps', description: 'app-a, app-b, app-c', canMinimize: true,
+      });
+      expect(spectator.inject(ApiService).job).toHaveBeenCalledTimes(1);
+      expect(spectator.inject(ApiService).job).toHaveBeenCalledWith('core.bulk', [
+        'app.stop', [['app-a'], ['app-b'], ['app-c']],
+      ]);
+      expect(applicationsService.stopApplication).not.toHaveBeenCalled();
+    });
+
+    it('only stops the selected apps that are running', async () => {
+      await selectAllApps();
+      spectator.query(InstalledAppsListBulkActionsComponent)!.bulkStop.emit();
+
+      expect(spectator.inject(ApiService).job).toHaveBeenCalledWith('core.bulk', ['app.stop', [['test-app-1']]]);
+    });
+
+    it('shows the apps that failed once the job finishes', async () => {
+      setAppsInState(AppState.Stopped);
+      await selectAllApps();
+      spectator.query(InstalledAppsListBulkActionsComponent)!.bulkStart.emit();
+
+      // The mocked job dialog closes with one failed app.
+      expect(spectator.inject(DialogService).error).toHaveBeenCalledWith({
+        title: 'Bulk actions', message: '<ul><li>test error</li></ul>',
+      });
+    });
   });
 
   it('derives the active/stopped checked apps from the current row state', async () => {

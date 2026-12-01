@@ -51,6 +51,18 @@ export const encryptionCardLocators = {
    * encryption root whose key is stored, so never on a passphrase root.
    */
   exportKey: '[data-test="button-export-key"]',
+  /**
+   * `<tn-button [testId]="'export-all-keys'">`, which opens the Export All Keys dialog. Offered only on a
+   * pool's root dataset, when that root is unlocked and encrypted with a stored key.
+   */
+  exportAllKeys: '[data-test="button-export-all-keys"]',
+} as const;
+
+/** The Export All Keys dialog, `<tn-dialog-shell testId="export-all-keys">`, titled `Keys for '<pool>' datasets`. */
+export const exportAllKeysDialogLocators = {
+  title: '[data-test="dialog-title-export-all-keys"]',
+  /** Downloads every key under the root as one JSON file, and closes the dialog once it is done. */
+  download: '[data-test="button-download-keys"]',
 } as const;
 
 /** The Export Key dialog, `<tn-dialog-shell testId="export-dataset-key">`, titled `Key for '<dataset>'`. */

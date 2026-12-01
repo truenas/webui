@@ -48,6 +48,11 @@ export const virtualMachinesLocators = {
     running: (name: string): string => (
       `[data-test="toggle-running-${kebabTestSegment(rowTag(name))}-row-toggle"] input[type="checkbox"]`
     ),
+    /**
+     * "Suspended" beside the Running switch, which reads off for a suspended VM as for a stopped one.
+     * `tnTestIdType="text"` with `['Running', row tag, 'suspended']`.
+     */
+    suspended: (name: string): string => `[data-test="text-running-${kebabTestSegment(rowTag(name))}-suspended"]`,
   },
 
   /**
@@ -76,6 +81,12 @@ export const virtualMachinesLocators = {
      * off, which asks for confirmation first.
      */
     powerOff: (id: number): string => `[data-test="button-power-off-${id}"]`,
+    /** Shown only while the VM runs. Sends `vm.suspend` with no dialog. */
+    suspend: (id: number): string => `[data-test="button-suspend-${id}"]`,
+    /** Shown only while the VM is suspended, in place of Start. Sends `vm.resume`. */
+    resume: (id: number): string => `[data-test="button-resume-${id}"]`,
+    /** `<tn-banner [testId]="['vm-suspended', id]">` at the top of a suspended VM's detail panel. */
+    suspendedBanner: (id: number): string => `[data-test="banner-vm-suspended-${id}"]`,
     /**
      * `['open_display', id]`. Shown only while the VM runs and `vm.query` says `display_available`.
      * Opens the SPICE web client in a new tab, or a dialog saying how to connect.
@@ -265,6 +276,11 @@ export const virtualMachinesLocators = {
 
     /** Step 5, Installation Media. Nothing on it is required. */
     uploadImage: '[data-test="button-upload-image-file"]',
+    /**
+     * "Optional: Choose installation media image", a typable `tn-file-picker` whose inner `<input>`
+     * takes the control name. An upload fills it in with the uploaded file's path.
+     */
+    isoPath: '[data-test="input-iso-path"]',
 
     /** Step 6, GPU. Nothing on it is required either. */
     hideFromMsr: '[data-test="checkbox-hide-from-msr"]',
@@ -273,6 +289,23 @@ export const virtualMachinesLocators = {
     save: '[data-test="button-save"]',
     /** The side panel's own close. Once anything is filled in, it asks before discarding. */
     closePanel: '[data-test="button-close-side-panel"]',
+  },
+
+  /** `<tn-dialog-shell testId="upload-iso">`, raised by the wizard's Upload New Image File. */
+  uploadIsoDialog: {
+    title: '[data-test="dialog-title-upload-iso"]',
+    /** "ISO save location", a typable `tn-file-picker` of directories. Its inner `<input>` takes the control name. */
+    path: '[data-test="input-path"]',
+    /**
+     * "Installer image file": the `tn-file-input` host (`testId="files"`). The id is on the container, not on
+     * the native `<input type="file">` inside it; its Choose File button sits at the container's left edge.
+     */
+    file: '[data-test="file-input-files"]',
+    /**
+     * The dialog's Upload. It emits `button-save` like the wizard's own Save, which stays in the page on a
+     * collapsed step, so it is reached through the dialog's action row.
+     */
+    upload: '[data-test="actions-upload-iso"] [data-test="button-save"]',
   },
 
   /** The Edit VM form in the side panel. Every control falls back to its `formControlName`. */

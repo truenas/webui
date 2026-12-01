@@ -260,6 +260,20 @@ export const datasetLocators = {
    */
   treeNode: (name: string) => `[data-test="dataset-${kebabTestSegment(name)}"]`,
 
+  /**
+   * The search above the tree, `ix-basic-search`: a `tn-input` with `[testId]="'search'"`. It keeps the
+   * datasets whose full name contains the text, and their ancestors, but leaves each row open or closed as
+   * it was, so a match under a closed parent stays out of view.
+   */
+  search: '[data-test="input-search"]',
+  /** The search box's ✕, `[suffixActionTestId]="'clear-search'"`. Rendered only while the box holds text. */
+  clearSearch: '[data-test="button-clear-search"]',
+  /**
+   * The page's `tn-empty` for a search that matches nothing, `[tnTestId]="['datasets', emptyConfig().type]"`,
+   * so `no_search_results` here. It replaces the rows, and the details card goes with them.
+   */
+  noSearchResults: '[data-test="text-datasets-no-search-results"]',
+
   addDataset: '[data-test="button-add-dataset"]',
   /**
    * "Edit" on the dataset details card — `testId: 'edit-dataset'` in
@@ -473,6 +487,15 @@ export const poolCardLocators = {
   vdevs: (pool: string, type: Exclude<VdevCategory, 'data'>) => (
     `[data-test="text-${kebabTestSegment(pool)}-${type}-vdevs"]`
   ),
+} as const;
+
+/**
+ * The banner a pool's card (and its VDEVs page) shows while the pool is configured but not imported.
+ * Keyed by pool name, since every offline pool on the dashboard shows one.
+ */
+export const offlinePoolLocators = {
+  /** `[testId]="['import-again', pool().name]"` on a tn-button. Runs `pool.reimport`. */
+  importAgain: (pool: string) => `[data-test="button-import-again-${kebabTestSegment(pool)}"]`,
 } as const;
 
 /**

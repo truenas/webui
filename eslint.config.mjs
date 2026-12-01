@@ -1,5 +1,15 @@
 import baseConfig from '@truenas/common-typescript/eslint.config';
+import noNewReactiveForms from './eslint-rules/no-new-reactive-forms.mjs';
 import noUnmarkedAsyncFieldWrite from './eslint-rules/no-unmarked-async-field-write.mjs';
+
+// One object for every override that loads these rules: ESLint refuses to redefine a plugin
+// under the same name with a different object.
+const webuiPlugin = {
+  rules: {
+    'no-new-reactive-forms': noNewReactiveForms,
+    'no-unmarked-async-field-write': noUnmarkedAsyncFieldWrite,
+  },
+};
 
 // ESLint replaces a rule's options wholesale rather than merging them, so the base
 // config's `no-restricted-syntax` entries have to be carried over explicitly. Read them
@@ -102,11 +112,23 @@ const projectOverrides = {
 const zonelessOverrides = {
   files: ['src/**/*.ts'],
   ignores: ['src/**/*.spec.ts'],
-  plugins: {
-    webui: { rules: { 'no-unmarked-async-field-write': noUnmarkedAsyncFieldWrite } },
-  },
+  plugins: { webui: webuiPlugin },
   rules: {
     'webui/no-unmarked-async-field-write': 'error',
+  },
+};
+
+/**
+ * New forms use signal forms (NAS-145108, NAS-145117). The forms that already use Reactive Forms
+ * are listed in eslint-suppressions.json, so only new usage fails; the rule's header says how.
+ * Specs are left out — they build a FormGroup to host the control under test.
+ */
+const signalFormsOverrides = {
+  files: ['src/app/**/*.ts'],
+  ignores: ['src/**/*.spec.ts'],
+  plugins: { webui: webuiPlugin },
+  rules: {
+    'webui/no-new-reactive-forms': 'error',
   },
 };
 
@@ -211,5 +233,6 @@ export default [
   templateOverrides,
   specOverrides,
   zonelessOverrides,
+  signalFormsOverrides,
   e2eOverrides,
 ];

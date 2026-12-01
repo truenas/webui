@@ -122,6 +122,7 @@ async function buildStripePool(
   client: E2eApiClient,
   name: string,
   whatItCosts: string,
+  encryption?: { encryption: true; encryption_options: { generate_key: true } },
 ): Promise<void> {
   // The wizard's own view of the inventory, so the disk chosen here is one the
   // UI would have offered too — see `getSelectableDisks` for what it excludes.
@@ -138,6 +139,7 @@ async function buildStripePool(
     () => client.api.callAndGetJobId('pool.create', [{
       name,
       topology: { data: [{ type: 'STRIPE', disks: [disk.devname] }] },
+      ...encryption,
     }]),
     {
       timeoutMs: poolCreateTimeoutMs,
@@ -208,4 +210,21 @@ export function poolLifecycle(): {
       await ensurePoolAbsent(client, suiteOwnedPoolName);
     },
   };
+}
+
+/**
+ * {@link ensurePoolPresent}, for a pool whose root is encrypted with a key middleware generates: the only
+ * root that offers Export All Keys. Same one-disk stripe, and the same unconditional removal by the caller.
+ */
+export async function ensureKeyEncryptedPoolPresent(client: E2eApiClient, name: string): Promise<void> {
+  if (await findPool(client, name)) {
+    return;
+  }
+
+  await buildStripePool(
+    client,
+    name,
+    'so the journey has no encrypted pool to act on.',
+    { encryption: true, encryption_options: { generate_key: true } },
+  );
 }

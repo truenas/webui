@@ -1,10 +1,9 @@
 /**
- * Stories: an admin exports a stopped VM's disk to an image file, and creates a VM in the wizard from an image file;
- * both forms refuse what couldn't work. No VM is started. Export is checked in `filesystem.stat` and
- * `vm.device.virtual_size`; import in `pool.dataset.query`, `core.get_jobs` and `vm.device.query`: one new zvol at
- * the typed size, a successful conversion, and the VM's disk being that zvol, not a second one. Everything sits
- * under one plain dataset of this spec's own, both an export directory and a Zvol Location; teardown removes the
- * VMs first, then the dataset recursively.
+ * Stories: an admin exports a stopped VM's disk to an image file, creates a VM in the wizard from an image, and
+ * uploads an installer image from the wizard; both forms refuse what couldn't work. No VM is started. Export and
+ * upload are checked in `filesystem.stat`, export also in `vm.device.virtual_size`; import in `pool.dataset.query`,
+ * `core.get_jobs` and `vm.device.query`: one new zvol at the typed size, a successful conversion, and the VM's disk
+ * being that zvol. Everything sits under one dataset of this spec's own; teardown removes the VMs, then the dataset.
  */
 import {
   datasetMountPath, ensureDatasetAbsent, ensureDatasetPresent, ensureZvolPresent, findDataset, listZvolsUnder,
@@ -15,7 +14,7 @@ import {
 } from '../fixtures/virtual-machines';
 import {
   createVmWithWizard, discardVmWizard, exportDiskFromDevicesPage, fillExportDiskDialog, fillNewDiskStep,
-  openExportDiskDialog, openVmDevices, openVmWizardOnDisks,
+  openExportDiskDialog, openVmDevices, openVmWizardOnDisks, openVmWizardOnInstallationMedia, uploadIsoFromWizard,
 } from '../flows/virtual-machines';
 import { errorDialogLocators } from '../locators/dialogs';
 import { virtualMachinesLocators } from '../locators/virtual-machines';
@@ -198,4 +197,21 @@ test('the wizard refuses a disk smaller than the image it imports', async ({ pag
   // created the zvol or the VM before its last step.
   expect(await findVm(api, importedVm)).toBeUndefined();
   expect(await listZvolsUnder(api, images)).toEqual([]);
+});
+
+test('an admin uploads an installer image from the wizard, and the wizard picks it', async ({ page, api, pool }) => {
+  const images = `${pool}/${imagesLeaf}`;
+  await ensureDatasetPresent(api, images);
+  // Not a bootable image: `filesystem.put` stores bytes, and nothing here boots them.
+  const contents = Buffer.alloc(64 * 1024, 0x5a);
+  const uploaded = `${datasetMountPath(images)}/e2e-installer.iso`;
+
+  await openVmWizardOnInstallationMedia(page, wizardVm, { datastore: images, volsize: importedVolsize });
+  await uploadIsoFromWizard(page, datasetMountPath(images), { name: 'e2e-installer.iso', contents });
+
+  await expect(page.locator(virtualMachinesLocators.wizard.isoPath)).toHaveValue(uploaded);
+  expect(await findFile(api, uploaded)).toEqual({ type: 'FILE', size: contents.length });
+
+  await discardVmWizard(page);
+  expect(await findVm(api, importedVm)).toBeUndefined();
 });

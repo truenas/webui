@@ -139,6 +139,56 @@ export async function fillNewDiskStep(
 }
 
 /**
+ * Opens the wizard and walks it to Installation Media on a new zvol under `disk.datastore`, the NIC taking the
+ * first interface listed. Nothing is saved; {@link discardVmWizard} leaves from there.
+ */
+export async function openVmWizardOnInstallationMedia(
+  page: Page,
+  vm: WizardVm,
+  disk: Pick<NewVm, 'datastore' | 'volsize'>,
+): Promise<void> {
+  const { wizard } = virtualMachinesLocators;
+  await openVmWizardOnDisks(page, vm);
+  await fillNewDiskStep(page, disk);
+  await goToNextWizardStep(page, wizard.volsize, wizard.nicAttach);
+  await selectFirstOption(page, wizard.nicAttach, wizard.nicAttachOptions);
+  await goToNextWizardStep(page, wizard.nicAttach, wizard.uploadImage);
+}
+
+/**
+ * On Installation Media: uploads `contents` as `<directory>/<name>` through Upload New Image File, and waits for
+ * the dialog to close, which it does only once the server has accepted the file.
+ *
+ * The file goes in through the file chooser the Choose File button opens, the way a user picks one; the button
+ * has no id of its own and sits at the left of the field, so the click lands on the field's left edge.
+ */
+export async function uploadIsoFromWizard(
+  page: Page,
+  directory: string,
+  file: { name: string; contents: Buffer },
+): Promise<void> {
+  const dialog = virtualMachinesLocators.uploadIsoDialog;
+  await page.locator(virtualMachinesLocators.wizard.uploadImage).click();
+  await expect(page.locator(dialog.title)).toBeVisible();
+
+  const path = page.locator(dialog.path);
+  await path.fill(directory);
+  await path.blur();
+
+  const field = page.locator(dialog.file);
+  const box = await field.boundingBox();
+  expect(box, 'the installer image field has no box to click').not.toBeNull();
+  const chooserOpened = page.waitForEvent('filechooser');
+  await field.click({ position: { x: 8, y: (box?.height ?? 0) / 2 } });
+  const chooser = await chooserOpened;
+  await chooser.setFiles({ name: file.name, mimeType: 'application/octet-stream', buffer: file.contents });
+
+  await expect(page.locator(dialog.upload)).toBeEnabled();
+  await page.locator(dialog.upload).click();
+  await expect(page.locator(dialog.title)).toBeHidden({ timeout: saveTimeoutMs });
+}
+
+/**
  * Closes the wizard without saving, confirming the discard its unsaved steps ask for, and waits
  * for the panel to go.
  */

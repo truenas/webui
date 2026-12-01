@@ -1,0 +1,1322 @@
+{
+  "src/app/helpers/form-array-snapshot.helper.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/helpers/step-completed-signal.helper.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/interfaces/app-schema.interface.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/interfaces/container.interface.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/interfaces/dynamic-form-schema.interface.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/modules/dialog/components/reboot-required-dialog/reboot-required-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/modules/feedback/components/file-review/file-review.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/modules/feedback/components/file-ticket-licensed/file-ticket-licensed.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/modules/feedback/components/file-ticket/file-ticket.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/modules/forms/ix-dynamic-form/components/ix-dynamic-form/classes/custom-untped-form-array.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/modules/forms/ix-dynamic-form/components/ix-dynamic-form/classes/custom-untyped-form-group.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/modules/forms/ix-dynamic-form/components/ix-dynamic-form/ix-dynamic-form-item/ix-dynamic-form-item.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/modules/forms/ix-dynamic-form/components/ix-dynamic-form/ix-dynamic-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/modules/forms/ix-dynamic-form/components/ix-dynamic-wizard/ix-dynamic-wizard.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/modules/forms/ix-forms/components/ix-form-renderer/ix-form-renderer.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/modules/forms/ix-forms/components/ix-form/ix-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/modules/forms/ix-forms/services/form-error-handler.service.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/modules/forms/ix-forms/utils/get-form-errors.utils.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/modules/forms/ix-forms/validators/password-validation/password-validation.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/modules/forms/ix-forms/validators/validators.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/modules/forms/signal-forms-spike/signal-forms-spike.fixtures.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/modules/layout/topbar/change-password-dialog/change-password-form/change-password-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/modules/layout/topbar/reboot-or-shutdown-dialog/reboot-or-shutdown-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/modules/layout/topbar/user-menu/preferences-form/preferences-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/modules/scheduler/components/scheduler-modal/scheduler-modal.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/modules/truecommand/components/truecommand-connect-modal/truecommand-connect-modal.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/modules/websocket-debug-panel/components/enclosure-mock-tab/enclosure-mock-tab.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/modules/websocket-debug-panel/components/mock-config/job-event-builder/job-event-builder.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 3
+    }
+  },
+  "src/app/modules/websocket-debug-panel/components/mock-config/mock-config-form/mock-config-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/apps/components/app-delete-dialog/app-delete-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/apps/components/app-wizard/app-wizard.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/apps/components/available-apps/available-apps-header/available-apps-header.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/apps/components/available-apps/category-view/category-view.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/apps/components/catalog-settings/apps-settings.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 3
+    }
+  },
+  "src/app/pages/apps/components/custom-app-form/custom-app-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/apps/components/docker-images/docker-image-delete-dialog/docker-image-delete-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/apps/components/docker-registries/docker-registry-form/docker-registry-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/apps/components/installed-apps/app-bulk-update/app-bulk-update.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/apps/components/installed-apps/app-rollback-modal/app-rollback-modal.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/apps/components/logs-details-dialog/logs-details-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/apps/components/select-pool-dialog/select-pool-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/containers/components/all-containers/all-containers-header/global-config-form/global-config-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/containers/components/all-containers/all-containers-header/map-user-group-ids-dialog/new-mapping-form/new-mapping-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/containers/components/all-containers/container-details/container-filesystem-devices/container-filesystem-device-form/container-filesystem-device-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/containers/components/all-containers/container-list/stop-options-dialog/stop-options-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/containers/components/common/container-nic-form-dialog/container-nic-form-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/containers/components/common/delete-container-dialog/delete-container-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/containers/components/container-form/container-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/containers/components/container-wizard/select-image-dialog/select-image-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/cloud-credentials-form/cloud-credentials-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/cloud-credentials-form/oauth-provider/oauth-provider.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/azure-provider-form/azure-provider-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/backblaze-b2-provider-form/backblaze-b2-provider-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/ftp-provider-form/ftp-provider-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/google-cloud-provider-form/google-cloud-provider-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/google-drive-provider-form/google-drive-provider-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/google-photos-provider-form/google-photos-provider-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/http-provider-form/http-provider-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/mega-provider-form/mega-provider-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/one-drive-provider-form/one-drive-provider-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/openstack-swift-provider-form/openstack-swift-provider-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/pcloud-provider-form/pcloud-provider-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/s3-provider-form/s3-provider-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/sftp-provider-form/sftp-provider-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/storj-provider-form/storj-provider-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/token-provider-form/token-provider-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/webdav-provider-form/webdav-provider-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/ssh-connection-form/ssh-connection-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/backup-credentials/ssh-keypair-form/ssh-keypair-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/certificates-dash/acmedns-form/acmedns-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/credentials/certificates-dash/certificate-acme-add/certificate-acme-add.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/certificates-dash/certificate-edit/certificate-edit.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/credentials/certificates-dash/csr-add/steps/csr-constraints/csr-constraints.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/certificates-dash/csr-add/steps/csr-identifier-and-type/csr-identifier-and-type.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/certificates-dash/csr-add/steps/csr-import/csr-import.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/certificates-dash/csr-add/steps/csr-options/csr-options.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/certificates-dash/csr-add/steps/csr-subject/csr-subject.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/certificates-dash/import-certificate/import-certificate.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/kmip/kmip.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/privileges/privilege-form/privilege-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/s3-access-keys/s3-access-key-form/s3-access-key-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/users/user-api-keys/components/api-key-form/api-key-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/users/user-form/additional-details-section/additional-details-section.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/users/user-form/allowed-access-section/allowed-access-section.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/users/user-form/auth-section/auth-section.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/credentials/users/user-form/user-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/dashboard/components/widget-group-form/widget-group-slot-form/widget-group-slot-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/dashboard/widgets/apps/widget-app-settings/widget-app-settings.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/dashboard/widgets/custom/arbitrary-text/widget-arbitrary-text-settings/widget-arbitrary-text-settings.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/dashboard/widgets/network/widget-interface-ip/widget-interface-ip-settings/widget-interface-ip-settings.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/dashboard/widgets/storage/widget-pool/widget-pool-settings/widget-pool-settings.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/data-protection/cloud-backup/cloud-backup-details/cloud-backup-restore-form-snapshot-form/cloud-backup-restore-from-snapshot-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/data-protection/cloud-backup/cloud-backup-form/cloud-backup-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/data-protection/cloudsync/cloudsync-form/cloudsync-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/data-protection/cloudsync/cloudsync-restore-dialog/cloudsync-restore-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/data-protection/cloudsync/cloudsync-wizard/steps/cloudsync-provider/cloudsync-provider.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/data-protection/cloudsync/cloudsync-wizard/steps/cloudsync-what-and-when/cloudsync-what-and-when.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/data-protection/cloudsync/create-storj-bucket-dialog/create-storj-bucket-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/data-protection/replication/replication-form/replication-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/data-protection/replication/replication-form/sections/general-section/general-section.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/data-protection/replication/replication-form/sections/schedule-section/schedule-section.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/data-protection/replication/replication-form/sections/source-section/source-section.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/data-protection/replication/replication-form/sections/target-section/target-section.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/data-protection/replication/replication-form/sections/transport-section/transport-section.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/data-protection/replication/replication-restore-dialog/replication-restore-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/data-protection/replication/replication-wizard/steps/replication-what-and-where/replication-what-and-where.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/data-protection/replication/replication-wizard/steps/replication-when/replication-when.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/data-protection/snapshot-task/snapshot-task-form/snapshot-task-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/data-protection/vmware-snapshot/vmware-snapshot-form/vmware-snapshot-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/components/dataset-capacity-management-card/dataset-capacity-settings/dataset-capacity-settings.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/components/dataset-form/dataset-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/components/dataset-form/sections/encryption-section/encryption-section.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/components/dataset-form/sections/name-and-options-section/name-and-options-section.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/components/dataset-form/sections/other-options-section/other-options-section.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/components/dataset-form/sections/quotas-section/quotas-section.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/components/dataset-quotas/dataset-quota-add-form/dataset-quota-add-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/components/dataset-quotas/dataset-quota-edit-form/dataset-quota-edit-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/components/delete-dataset-dialog/delete-dataset-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/components/zvol-form/zvol-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/modules/encryption/components/dataset-unlock/dataset-unlock.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/datasets/modules/encryption/components/encryption-options-dialog/encryption-options-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/modules/permissions/components/edit-nfs-ace/edit-nfs-ace.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/datasets/modules/permissions/components/edit-posix-ace/edit-posix-ace.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/modules/permissions/components/save-as-preset-modal/save-as-preset-modal.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/modules/permissions/components/select-preset-modal/select-preset-modal.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/modules/permissions/containers/dataset-acl-editor/acl-editor-save-controls/acl-editor-save-controls.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/modules/permissions/containers/dataset-acl-editor/dataset-acl-editor.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/modules/permissions/containers/dataset-trivial-permissions/dataset-trivial-permissions.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/modules/snapshots/snapshot-add-form/snapshot-add-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/modules/snapshots/snapshot-batch-delete-dialog/snapshot-batch-delete-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/modules/snapshots/snapshot-clone-dialog/snapshot-clone-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/datasets/modules/snapshots/snapshot-rollback-dialog/snapshot-rollback-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/directory-service/components/directory-services-form/active-directory-config/active-directory-config.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/directory-service/components/directory-services-form/active-directory-config/idmap-config/idmap-config.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/directory-service/components/directory-services-form/active-directory-config/trusted-domains-config/trusted-domains-config.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 3
+    }
+  },
+  "src/app/pages/directory-service/components/directory-services-form/credential-config/credential-config.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/directory-service/components/directory-services-form/directory-services-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/directory-service/components/directory-services-form/ipa-config/ipa-config.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/directory-service/components/directory-services-form/ldap-config/ldap-config.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/directory-service/components/directory-services-form/services/directory-service-validation.service.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/directory-service/components/kerberos-keytabs/kerberos-keytabs-form/kerberos-keytabs-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/directory-service/components/kerberos-realms-form/kerberos-realms-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/directory-service/components/leave-domain-dialog/leave-domain-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/reports-dashboard/components/exporters/reporting-exporters-form/reporting-exporters-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/reports-dashboard/components/reports-global-controls/reports-global-controls.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/services/components/service-ftp/service-ftp.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/services/components/service-nfs/service-nfs.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/services/components/service-s3/service-s3.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/services/components/service-smb/service-smb.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/services/components/service-snmp/service-snmp.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/services/components/service-ssh/service-ssh.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/services/components/service-ups/service-ups.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/services/components/service-webshare/service-webshare.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/components/change-tier-dialog/change-tier-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/iscsi/extent/extent-form/extent-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/iscsi/extent/extent-list/delete-extent-dialog/delete-extent-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/iscsi/fibre-channel-ports/fc-port-item-controls/fc-port-item-controls.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/sharing/iscsi/fibre-channel-ports/virtual-ports-number-dialog/virtual-ports-number-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/iscsi/global-target-configuration/global-target-configuration.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/sharing/iscsi/initiator/initiator-form/initiator-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/iscsi/iscsi-wizard/iscsi-wizard.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/sharing/iscsi/iscsi-wizard/steps/protocol-options-wizard-step/protocol-options-wizard-step.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/iscsi/portal/portal-form/portal-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/iscsi/target/all-targets/target-details/associated-extents-card/associated-target-form/associated-target-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/iscsi/target/delete-target-dialog/delete-target-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/iscsi/target/target-form/target-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/sharing/nfs/nfs-form/nfs-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/nvme-of/add-subsystem/add-subsystem-namespaces/add-subsystem-namespace/add-subsystem-namespace.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/nvme-of/add-subsystem/add-subsystem.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/nvme-of/hosts/host-form/host-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/nvme-of/namespaces/base-namespace-form/namespace-form.utils.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/sharing/nvme-of/nvme-of-configuration/nvme-of-configuration.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/nvme-of/ports/port-form/port-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/nvme-of/subsystem-details/subsystem-details-card/subsystem-details-card.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/nvme-of/subsystem-details/subsystem-namespaces-card/namespace-form/namespace-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/s3/s3-bucket-form/s3-bucket-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/s3/s3-bucket-recover-form/s3-bucket-recover-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/sharing/s3/s3-grants-list/s3-grant-form-group.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/s3/s3-grants-list/s3-grants-list.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/smb/smb-acl/smb-acl.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/sharing/smb/smb-form/smb-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/sharing/webshare/webshare-shares-form/webshare-shares-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/signin/set-admin-password-form/set-admin-password-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/signin/signin-form/signin-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/components/dashboard-pool/disk-health-card/scrub-form/scrub-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/components/dashboard-pool/export-disconnect-modal/export-disconnect-modal.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/components/dashboard-pool/storage-health-card/prune-dedup-table-dialog/prune-dedup-table-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/components/dashboard-pool/storage-health-card/set-dedup-quota/set-dedup-quota.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/components/import-pool/import-pool.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/components/import-pool/unlock-sed-disks/unlock-sed-disks.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/storage/components/tier-config-form/tier-config-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/components/unused-resources/unused-disk-card/manage-unused-disk-dialog/manage-unused-disk-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/modules/disks/components/disk-bulk-edit/disk-bulk-edit.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/modules/disks/components/disk-form/disk-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/modules/disks/components/disk-list/bulk-unlock-sed-dialog/bulk-unlock-sed-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/modules/disks/components/disk-list/reset-sed-dialog/reset-sed-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/modules/disks/components/disk-list/unlock-sed-dialog/unlock-sed-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/modules/disks/components/disk-wipe-dialog/disk-wipe-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/modules/pool-manager/components/manual-disk-selection/components/manual-selection-disks/manual-selection-disk-filters/manual-selection-disk-filters.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/modules/pool-manager/components/pool-manager-wizard/components/layout-step/automated-disk-selection/disk-size-selects/disk-size-selects.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/modules/pool-manager/components/pool-manager-wizard/components/layout-step/automated-disk-selection/draid-selection/draid-selection.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/modules/pool-manager/components/pool-manager-wizard/components/layout-step/automated-disk-selection/normal-selection/normal-selection.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/modules/pool-manager/components/pool-manager-wizard/components/pool-warnings/pool-warnings.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/modules/pool-manager/components/pool-manager-wizard/steps/1-general-wizard-step/general-wizard-step.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/modules/pool-manager/components/pool-manager-wizard/steps/2-enclosure-wizard-step/enclosure-wizard-step.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/modules/pool-manager/components/pool-manager-wizard/steps/9-review-wizard-step/sed-disk-passwords/sed-disk-passwords.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/modules/vdevs/components/disk-info-card/replace-disk-dialog/replace-disk-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/modules/vdevs/components/sed-disk-password/sed-disk-password.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/modules/vdevs/components/zfs-info-card/extend-dialog/extend-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/storage/modules/vdevs/components/zfs-info-card/raidz-extend-dialog/raidz-extend-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/advanced/allowed-addresses/allowed-addresses-form/allowed-addresses-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/advanced/cron/cron-form/cron-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/advanced/failover/failover-form/failover-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/advanced/init-shutdown/init-shutdown-form/init-shutdown-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/advanced/isolated-gpus/isolated-gpus-form/isolated-gpus-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/advanced/manage-configuration-menu/upload-config-dialog/upload-config-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/advanced/storage/storage-settings-form/storage-settings-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/advanced/syslog/syslog-form/syslog-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 3
+    }
+  },
+  "src/app/pages/system/advanced/system-security/system-security-form/system-security-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/alert-config-form/alert-config-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/system/alert-service/alert-service/alert-service.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/alert-service/alert-service/alert-services/aws-sns-service/aws-sns-service.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/alert-service/alert-service/alert-services/base-alert-service-form.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/alert-service/alert-service/alert-services/email-service/email-service.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/alert-service/alert-service/alert-services/influx-db-service/influx-db-service.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/alert-service/alert-service/alert-services/mattermost-service/mattermost-service.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/alert-service/alert-service/alert-services/ops-genie-service/ops-genie-service.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/alert-service/alert-service/alert-services/pager-duty-service/pager-duty-service.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/alert-service/alert-service/alert-services/slack-service/slack-service.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/alert-service/alert-service/alert-services/snmp-trap-service/snmp-trap-service.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/alert-service/alert-service/alert-services/splunk-on-call-service/splunk-on-call-service.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/alert-service/alert-service/alert-services/telegram-service/telegram-service.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/bootenv/boot-pool-attach/boot-pool-attach-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/bootenv/boot-pool-delete-dialog/boot-pool-delete-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/bootenv/boot-pool-replace/boot-pool-replace-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/bootenv/bootenv-stats-dialog/bootenv-stats-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/enclosure/components/set-enclosure-label-dialog/set-enclosure-label-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/general-settings/email/email-form/email-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/general-settings/gui/gui-form/gui-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/general-settings/support/license/license.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/general-settings/support/proactive/proactive.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/network/components/default-gateway-dialog/default-gateway-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/network/components/ipmi-card/ipmi-form/ipmi-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/network/components/network-configuration/network-configuration.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/system/update/components/manual-update-form/manual-update-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/two-factor-auth/two-factor.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/vm/devices/device-form/device-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 2
+    }
+  },
+  "src/app/pages/vm/devices/device-list/device-delete-modal/device-delete-modal.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/vm/devices/device-list/export-disk-dialog/export-disk-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/vm/utils/cpu-validator.service.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/vm/utils/free-space-validator.service.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/vm/utils/image-virtual-size-validator.service.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/vm/vm-edit-form/vm-edit-form.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/vm/vm-list/delete-vm-dialog/delete-vm-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/vm/vm-wizard/steps/1-os-step/os-step.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/vm/vm-wizard/steps/2-cpu-and-memory-step/cpu-and-memory-step.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/vm/vm-wizard/steps/3-disk-step/disk-step.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/vm/vm-wizard/steps/4-network-interface-step/network-interface-step.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/vm/vm-wizard/steps/5-installation-media-step/installation-media-step.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/vm/vm-wizard/steps/6-gpu-step/gpu-step.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/pages/vm/vm-wizard/upload-iso-dialog/upload-iso-dialog.component.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
+  "src/app/services/schema/app-schema.service.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  }
+}
