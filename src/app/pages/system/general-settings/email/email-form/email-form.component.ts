@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy, Component, computed, DestroyRef, OnInit, signal, inject, input,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   disabled, form, hidden, required,
 } from '@angular/forms/signals';
@@ -12,7 +13,6 @@ import {
   InputType, TnBannerComponent, TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent, TnIconComponent,
   TnInputComponent, TnRadioComponent, TnRadioGroupComponent, TnSelectComponent,
 } from '@truenas/ui-components';
-import { omit } from 'lodash-es';
 import { map, of } from 'rxjs';
 import { MailSecurity } from 'app/enums/mail-security.enum';
 import { productTypeLabels } from 'app/enums/product-type.enum';
@@ -41,7 +41,6 @@ import { AppState } from 'app/store';
 import { selectProductType } from 'app/store/system-info/system-info.selectors';
 
 interface EmailFormModel {
-  send_method: MailSendMethod;
   fromemail: string;
   fromname: string;
   outgoingserver: string;
@@ -60,6 +59,7 @@ interface EmailFormModel {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     signalFormImports,
+    ReactiveFormsModule,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -105,7 +105,6 @@ export class EmailFormComponent extends IxFormHostForm<boolean, EmailFormModel> 
   }];
 
   private readonly model = signal<EmailFormModel>({
-    send_method: MailSendMethod.Smtp,
     fromemail: '',
     fromname: '',
     outgoingserver: '',
@@ -117,7 +116,15 @@ export class EmailFormComponent extends IxFormHostForm<boolean, EmailFormModel> 
     pass: '',
   });
 
-  private sendMethod = computed(() => this.model().send_method);
+  /**
+   * Outside the form model, as it was before signal forms: picking a method is not an unsaved change on its own,
+   * and the payload is built per method in `prepareConfigUpdate`.
+   */
+  protected readonly sendMethodControl = new FormControl(MailSendMethod.Smtp, { nonNullable: true });
+  private sendMethod = toSignal(this.sendMethodControl.valueChanges, {
+    initialValue: this.sendMethodControl.value,
+  });
+
   protected isSmtp = computed(() => this.sendMethod() === MailSendMethod.Smtp);
   protected hasSmtpAuthentication = computed(() => this.model().smtp);
 
@@ -263,11 +270,11 @@ export class EmailFormComponent extends IxFormHostForm<boolean, EmailFormModel> 
 
     const oauth = emailConfig.oauth?.client_id ? emailConfig.oauth as MailOauthConfig : null;
     if (oauth) {
+      this.sendMethodControl.setValue(oauth.provider);
       this.oauthCredentials.set(oauth);
     }
 
     this.model.set({
-      send_method: oauth?.provider ?? MailSendMethod.Smtp,
       fromemail: emailConfig.fromemail ?? '',
       fromname: emailConfig.fromname ?? '',
       outgoingserver: emailConfig.outgoingserver ?? '',
@@ -308,7 +315,7 @@ export class EmailFormComponent extends IxFormHostForm<boolean, EmailFormModel> 
     if (this.isSmtp()) {
       // Username and password are hidden, so left out, without SMTP authentication.
       update = {
-        ...omit(activeValue(this.form), 'send_method'),
+        ...activeValue(this.form),
         oauth: null,
       } as MailConfigUpdate;
     } else {

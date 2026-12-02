@@ -7,6 +7,7 @@ import {
   TnCheckboxHarness, TnRadioHarness,
 } from '@truenas/ui-components';
 import { throwError } from 'rxjs';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { IpmiChassisIdentifyState, IpmiIpAddressSource } from 'app/enums/ipmi.enum';
@@ -344,6 +345,16 @@ describe('IpmiFormComponent', () => {
       expect(spectator.component.canSubmit()).toBe(true);
     });
 
+    it('clears VLAN ID value when Enable VLAN is disabled', async () => {
+      const enableVlanCheckbox = await loader.getHarness(TnCheckboxHarness.with({ label: 'Enable VLAN' }));
+      await (await getField('VLAN ID')).setValue('10');
+
+      await enableVlanCheckbox.uncheck();
+      await enableVlanCheckbox.check();
+
+      expect(await (await getField('VLAN ID')).getValue()).toBe('');
+    });
+
     it('blocks Save on a password longer than 20 characters', async () => {
       await (await getField('Password')).setValue('a'.repeat(21));
 
@@ -435,6 +446,34 @@ describe('IpmiFormComponent', () => {
       await dhcpCheckbox.uncheck();
 
       expect(isManageDisabled()).toBe(false);
+    });
+  });
+
+  describe('DHCP config with an address', () => {
+    beforeEach(async () => {
+      spectator = createComponent({ props: { editIpmiId: 1 }, detectChanges: false });
+      spectator.inject(MockApiService).mockCall('ipmi.lan.query', [{
+        channel: 1,
+        ip_address_source: IpmiIpAddressSource.UseDhcp,
+        ip_address: '192.168.1.200',
+        default_gateway_ip_address: '192.168.1.1',
+        id: 1,
+        subnet_mask: '255.255.255.0',
+        vlan_id_enable: false,
+        vlan_id: null,
+      }] as Ipmi[] as unknown as CallResponse<WebUiApiDirectory, 'ipmi.lan.query'>);
+      spectator.detectChanges();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+      await spectator.fixture.whenStable();
+    });
+
+    it('shows the address DHCP handed out and keeps Manage enabled for it', async () => {
+      expect(await (await loader.getHarness(TnCheckboxHarness.with({ label: 'DHCP' }))).isChecked()).toBe(true);
+      expect(await (await getField('IPv4 Address')).getValue()).toBe('192.168.1.200');
+      expect(isManageDisabled()).toBe(false);
+
+      spectator.component.footerMenu().items.find((item) => item.testId === 'manage-ipmi')!.onClick();
+      expect(spectator.inject(RedirectService).openWindow).toHaveBeenCalledWith('https://192.168.1.200');
     });
   });
 

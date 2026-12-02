@@ -231,6 +231,13 @@ export class IpmiFormComponent extends IxFormHostForm<boolean, IpmiFormModel> im
     }));
   }
 
+  /** Unticking Enable VLAN clears VLAN ID, so ticking it again starts from an empty field. */
+  protected onVlanToggled(isEnabled: boolean): void {
+    if (!isEnabled) {
+      this.form.vlan_id().value.set(null);
+    }
+  }
+
   /** The radio group's `change` output is untyped; its values are the booleans of the controller options. */
   protected onRemoteControllerChanged(value: unknown): void {
     const isUsingRemote = value === true;

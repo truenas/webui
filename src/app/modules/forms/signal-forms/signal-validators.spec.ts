@@ -12,6 +12,7 @@ interface Model {
   cidr: string;
   v4: string;
   v6: string;
+  v4cidr: string;
   email: string;
   ports: string[];
 }
@@ -24,7 +25,7 @@ describe('signal validators', () => {
 
   function build(value: Partial<Model>): FieldTree<Model> {
     const model = signal<Model>({
-      tag: null, ip: '', cidr: '', v4: '', v6: '', email: '', ports: [], ...value,
+      tag: null, ip: '', cidr: '', v4: '', v6: '', v4cidr: '', email: '', ports: [], ...value,
     });
     return form(model, (path) => {
       validateRange(path.tag, 1, 4094);
@@ -32,6 +33,7 @@ describe('signal validators', () => {
       validateIpAddress(path.cidr, { cidr: true });
       validateIpAddress(path.v4, { version: 4 });
       validateIpAddress(path.v6, { version: 6 });
+      validateIpAddress(path.v4cidr, { version: 4, cidr: true });
       validateEmail(path.email);
       requiredList(path.ports);
     });
@@ -87,6 +89,17 @@ describe('signal validators', () => {
     tree.v6().value.set('fe80::1');
     expect(kinds(tree.v4)).toEqual([]);
     expect(kinds(tree.v6)).toEqual([]);
+  });
+
+  it('checks a netmask of one IP family when both version and cidr are given', () => {
+    const tree = createForm({ v4cidr: 'fe80::1/64' });
+    expect(kinds(tree.v4cidr)).toEqual(['ip2']);
+
+    tree.v4cidr().value.set('10.0.0.1');
+    expect(kinds(tree.v4cidr)).toEqual(['ip2']);
+
+    tree.v4cidr().value.set('10.0.0.0/24');
+    expect(kinds(tree.v4cidr)).toEqual([]);
   });
 
   it('checks an email address the way middleware does', () => {

@@ -33,8 +33,8 @@ export function validateRange(path: SchemaPath<number | null>, min: number, max:
 }
 
 /**
- * `ipv4or6Validator` (no netmask) or, with `cidr`, `ipv4or6cidrValidator` (`10.0.0.1/24`). With `version`,
- * `ipv4Validator` / `ipv6Validator`: only that family passes.
+ * `ipv4or6Validator` (no netmask) or, with `cidr`, `ipv4or6cidrValidator` (`10.0.0.1/24`). With `version`, only
+ * that family passes: `ipv4Validator` / `ipv6Validator`, or the CIDR form of that family when `cidr` is set too.
  */
 export function validateIpAddress(path: SchemaPath<string | null>, options: IpAddressOptions = {}): void {
   const translate = inject(TranslateService);
@@ -49,9 +49,11 @@ export function validateIpAddress(path: SchemaPath<string | null>, options: IpAd
 
 /** The check behind {@link validateIpAddress}, for code that needs it outside a schema. */
 export function isIpAddress(value: string, options: IpAddressOptions = {}): boolean {
-  if (options.version) {
-    const regex = options.version === 4 ? ipRegex.v4({ exact: true }) : ipRegex.v6({ exact: true });
-    return regex.test(value);
+  if (options.version === 4) {
+    return options.cidr ? isCidr.v4(value) : ipRegex.v4({ exact: true }).test(value);
+  }
+  if (options.version === 6) {
+    return options.cidr ? isCidr.v6(value) : ipRegex.v6({ exact: true }).test(value);
   }
   return options.cidr
     ? isCidr.v4(value) || isCidr.v6(value)

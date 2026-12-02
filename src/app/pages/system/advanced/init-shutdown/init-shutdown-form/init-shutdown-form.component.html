@@ -23,6 +23,7 @@
     @if (isCommand()) {
       <tn-form-field
         [label]="'Command' | translate"
+        [required]="true"
         [tooltip]="tooltips.command | translate"
       >
         <tn-input [formField]="form.command"></tn-input>
@@ -30,6 +31,7 @@
     } @else {
       <tn-form-field
         [label]="'Script' | translate"
+        [required]="true"
         [tooltip]="tooltips.script | translate"
       >
         @let scriptSource = treeNodeProvider | filePickerSource;
@@ -45,6 +47,7 @@
 
     <tn-form-field
       [label]="'When' | translate"
+      [required]="true"
       [tooltip]="tooltips.when | translate"
     >
       <tn-select [formField]="form.when" [options]="whenOptions"></tn-select>

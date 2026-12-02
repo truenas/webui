@@ -182,6 +182,12 @@ describe('EmailFormComponent', () => {
         .toHaveBeenCalledWith('message', expect.any(Function), false);
     });
 
+    it('does not count switching the send method alone as an unsaved change', async () => {
+      await form.fillForm({ 'Send Mail Method': 'GMail OAuth' });
+
+      expect(spectator.component.hasUnsavedChanges()).toBe(false);
+    });
+
     it('enables Save button after switching from SMTP to Gmail and completing OAuth', async () => {
       await form.fillForm({ 'Send Mail Method': 'GMail OAuth' });
 

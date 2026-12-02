@@ -53,6 +53,7 @@
       <tn-checkbox
         [formField]="form.vlan_id_enable"
         [label]="'Enable VLAN' | translate"
+        (change)="onVlanToggled($event)"
       ></tn-checkbox>
     </tn-form-field>
     @if (vlanEnabled()) {

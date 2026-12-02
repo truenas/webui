@@ -8,7 +8,7 @@
 >
   <tn-form-section>
     <tn-form-field [label]="'Send Mail Method' | translate">
-      <tn-radio-group [formField]="form.send_method">
+      <tn-radio-group [formControl]="sendMethodControl">
         @for (option of sendMethodOptions; track option.value) {
           <!-- `radio-button` in the base is absorbed by composeTestId's idempotent guard, keeping the
                legacy `radio-button-*` option ids that the legacy radio group produced. -->
