@@ -32,7 +32,7 @@ export const preferencesLocators = {
     sessionTimeout: '[data-test="input-token-lifetime"]',
 
     /**
-     * `<tn-autocomplete [testId]="'language'">`: the input is
+     * `<tn-autocomplete formControlName="language">`: the input is
      * `autocomplete-language` and its rows are `option-language-<label>`. A
      * label is the language's own name and its code, `Deutsch (de)`.
      */

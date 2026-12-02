@@ -176,7 +176,6 @@
           @if (isExportSelected) {
             <tn-form-field [tooltip]="helptext.exportDialog.cascade.tooltip | translate">
               <tn-checkbox
-                testId="cascade"
                 formControlName="cascade"
                 [label]="helptext.exportDialog.cascade.label | translate"
               ></tn-checkbox>
@@ -184,7 +183,6 @@
 
             <tn-form-field>
               <tn-checkbox
-                testId="confirm"
                 formControlName="confirm"
                 [label]="'Confirm Export Pool' | translate"
                 [required]="true"
@@ -195,7 +193,6 @@
           @if (isDeleteSelected) {
             <tn-form-field [tooltip]="helptext.exportDialog.cascade.tooltip | translate">
               <tn-checkbox
-                testId="cascade"
                 formControlName="cascade"
                 [label]="'Remove all related configurations' | translate"
               ></tn-checkbox>
@@ -203,7 +200,6 @@
 
             <tn-form-field>
               <tn-checkbox
-                testId="confirm"
                 formControlName="confirm"
                 [label]="'Confirm Delete Pool' | translate"
                 [required]="true"
@@ -214,7 +210,6 @@
           @if (isDeleteSelected && form.value.destroy) {
             <tn-form-field [label]="helptext.exportDialog.enterName | translate: { pool: pool.name }">
               <tn-input
-                testId="name-input"
                 formControlName="nameInput"
               ></tn-input>
             </tn-form-field>

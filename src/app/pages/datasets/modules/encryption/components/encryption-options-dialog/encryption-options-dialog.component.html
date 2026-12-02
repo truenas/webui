@@ -8,7 +8,6 @@
     @if (canInherit) {
       <tn-form-field>
         <tn-checkbox
-          testId="inherit-encryption"
           formControlName="inherit_encryption"
           [label]="'Inherit encryption properties from parent' | translate"
         ></tn-checkbox>
@@ -22,7 +21,6 @@
         [required]="true"
       >
         <tn-select
-          testId="encryption-type"
           formControlName="encryption_type"
           [options]="encryptionTypeOptions"
         ></tn-select>
@@ -31,7 +29,6 @@
       @if (isKeyEncryption()) {
         <tn-form-field [tooltip]="tooltips.generate_key | translate">
           <tn-checkbox
-            testId="generate-key"
             formControlName="generate_key"
             [label]="'Generate Key' | translate"
           ></tn-checkbox>
@@ -78,7 +75,6 @@
 
     <tn-form-field>
       <tn-checkbox
-        testId="confirm"
         formControlName="confirm"
         [label]="'Confirm' | translate"
       ></tn-checkbox>

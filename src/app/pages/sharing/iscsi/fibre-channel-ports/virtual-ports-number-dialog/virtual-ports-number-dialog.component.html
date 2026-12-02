@@ -2,7 +2,6 @@
 <form class="ix-form-container" [formGroup]="form" (submit)="submit()">
   <tn-form-field [label]="'Virtual Ports' | translate">
     <tn-input
-      testId="virtual-ports"
       formControlName="virtualPorts"
       [inputType]="InputType.Number"
       [required]="true"

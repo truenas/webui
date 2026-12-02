@@ -5,7 +5,6 @@
   <p [innerHtml]="deleteAppHelpText()"></p>
   <tn-form-field>
     <tn-input
-      testId="confirm-app-name"
       formControlName="confirmAppName"
       [required]="true"
     ></tn-input>
@@ -14,7 +13,6 @@
   @if (data.showRemoveVolumes) {
     <tn-form-field>
       <tn-checkbox
-        testId="remove-volumes"
         formControlName="removeVolumes"
         [label]="'Remove iXVolumes' | translate"
       ></tn-checkbox>
@@ -23,7 +21,6 @@
 
   <tn-form-field>
     <tn-checkbox
-      testId="remove-images"
       formControlName="removeImages"
       [label]="'Remove Images' | translate"
     ></tn-checkbox>

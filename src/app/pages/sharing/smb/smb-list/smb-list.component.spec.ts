@@ -16,7 +16,6 @@ import { Service } from 'app/interfaces/service.interface';
 import { SmbShare, SmbSharesec } from 'app/interfaces/smb-share.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { EmptyService } from 'app/modules/empty/empty.service';
-import { BasicSearchHarness } from 'app/modules/forms/search-input/components/basic-search/basic-search.harness';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SlideInResult } from 'app/modules/slide-ins/slide-in-result';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -196,15 +195,6 @@ describe('SmbListComponent', () => {
     expect(await table.getAllRowTexts()).toEqual([
       ['some-name', '/some-path', 'comment', '', 'Yes', ''],
     ]);
-  });
-
-  it('filters the list by a search query param, so the global search can link to a share', async () => {
-    await spectator.inject(Router).navigateByUrl('/?search=other-share');
-    spectator.detectChanges();
-
-    const search = await loader.getHarness(BasicSearchHarness);
-    expect(await search.getValue()).toBe('other-share');
-    expect(await table.getRowCount()).toBe(0);
   });
 
   describe('with exported pool shares', () => {

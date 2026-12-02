@@ -10,7 +10,6 @@
       <tn-form-field [label]="'Storage' | translate" [tooltip]="helptext.layoutTooltip | translate">
         <tn-radio-group
           formControlName="layout"
-          testId="layout"
           [options]="layoutOptions"
           [inline]="true"
         ></tn-radio-group>
@@ -189,7 +188,6 @@
           [tooltip]="helptext.snapshotVersionsTooltip | translate"
         >
           <tn-chip-input
-            testId="snapshot-versions"
             formControlName="snapshot_versions"
             [allowCustomValue]="true"
             [addOnBlur]="true"

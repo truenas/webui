@@ -199,7 +199,7 @@ export const virtualMachinesLocators = {
     productId: '[data-test="input-product-id"]',
 
     /**
-     * A PCI passthrough device, `<tn-autocomplete testId="pptdev">`. Options come from
+     * A PCI passthrough device, `<tn-autocomplete formControlName="pptdev">`. Options come from
      * `vm.device.passthrough_device_choices`, labelled with a device's description, or its id
      * when it has none.
      */

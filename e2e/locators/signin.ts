@@ -1,10 +1,10 @@
 /**
  * Sign-in page locators. Values are emitted `data-test` attributes, type-prefixed by `@truenas/ui-components` as
- * `${type}-${base}`: `<tn-input [testId]="'username'">` emits `input-username` on the inner `<input>`. This
+ * `${type}-${base}`: `<tn-input formControlName="username">` emits `input-username` on the inner `<input>`. This
  * contradicts `truenas-ui-components/docs/test_ids.md`, which predates `tnTestIdType`; the code is authoritative.
  */
 export const signinLocators = {
-  /** `<tn-input [testId]="'username'">` in signin-form.component.html */
+  /** `<tn-input formControlName="username">` in signin-form.component.html */
   username: '[data-test="input-username"]',
   /** `<tn-input [testId]="'password'">` */
   password: '[data-test="input-password"]',

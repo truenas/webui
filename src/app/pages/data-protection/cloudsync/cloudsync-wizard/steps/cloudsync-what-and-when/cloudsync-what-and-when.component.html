@@ -8,7 +8,6 @@
           [required]="true"
         >
           <tn-select
-            testId="direction"
             formControlName="direction"
             [options]="(directionOptions$ | async) ?? []"
           ></tn-select>
@@ -21,7 +20,6 @@
           [required]="true"
         >
           <tn-select
-            testId="transfer-mode"
             formControlName="transfer_mode"
             [options]="(transferModeOptions$ | async) ?? []"
           ></tn-select>
@@ -37,7 +35,6 @@
         [tooltip]="bucketTooltip | translate"
       >
         <tn-select
-          testId="bucket"
           formControlName="bucket"
           [options]="(bucketOptions$ | async) ?? []"
         ></tn-select>
@@ -51,7 +48,6 @@
       >
         <tn-input
           name="bucket_input"
-          testId="bucket-input"
           formControlName="bucket_input"
           [required]="true"
         ></tn-input>
@@ -119,7 +115,6 @@
       <tn-form-field [label]="helptext.descriptionLabel | translate" [required]="true">
         <tn-input
           name="description"
-          testId="description"
           formControlName="description"
           [required]="true"
         ></tn-input>

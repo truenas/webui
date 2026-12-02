@@ -37,7 +37,6 @@
         [tooltip]="helptext.rsyncDirectionTooltip | translate"
       >
         <tn-select
-          testId="direction"
           [formField]="form.direction"
           [options]="directions"
         ></tn-select>
@@ -45,7 +44,6 @@
 
       <tn-form-field [label]="'Description' | translate">
         <tn-input
-          testId="desc"
           [formField]="form.desc"
         ></tn-input>
       </tn-form-field>
@@ -54,7 +52,6 @@
     <tn-form-section class="fieldset" [heading]="'Remote' | translate">
       <tn-form-field [label]="'Rsync Mode' | translate" [tooltip]="helptext.rsyncModeTooltip | translate">
         <tn-select
-          testId="mode"
           [formField]="form.mode"
           [options]="rsyncModes"
         ></tn-select>
@@ -66,7 +63,6 @@
           [tooltip]="helptext.rsyncRemotehostTooltip | translate"
         >
           <tn-input
-            testId="remotehost"
             [formField]="form.remotehost"
           ></tn-input>
         </tn-form-field>
@@ -75,7 +71,6 @@
           [tooltip]="helptext.rsyncRemotemoduleTooltip | translate"
         >
           <tn-input
-            testId="remotemodule"
             [formField]="form.remotemodule"
           ></tn-input>
         </tn-form-field>
@@ -85,7 +80,6 @@
           [tooltip]="helptext.rsyncSshConnectModeTooltip | translate"
         >
           <tn-select
-            testId="sshconnectmode"
             [formField]="form.sshconnectmode"
             [options]="sshConnectModes"
           ></tn-select>
@@ -97,7 +91,6 @@
             [tooltip]="helptext.rsyncRemotehostTooltip | translate"
           >
             <tn-input
-              testId="remotehost"
               [formField]="form.remotehost"
             ></tn-input>
           </tn-form-field>
@@ -114,7 +107,6 @@
             [tooltip]="helptext.rsyncRemoteportTooltip | translate"
           >
             <tn-input
-              testId="remoteport"
               [formField]="form.remoteport"
               [inputType]="InputType.Number"
             ></tn-input>
@@ -129,14 +121,12 @@
 
         <tn-form-field [label]="'Remote Path' | translate">
           <tn-input
-            testId="remotepath"
             [formField]="form.remotepath"
           ></tn-input>
         </tn-form-field>
 
         <tn-form-field [tooltip]="helptext.rsyncValidateRpathTooltip | translate">
           <tn-checkbox
-            testId="validate-rpath"
             [formField]="form.validate_rpath"
             [label]="'Validate Remote Path' | translate"
           ></tn-checkbox>
@@ -153,7 +143,6 @@
 
       <tn-form-field [tooltip]="helptext.rsyncRecursiveTooltip | translate">
         <tn-checkbox
-          testId="recursive"
           [formField]="form.recursive"
           [label]="'Recursive' | translate"
         ></tn-checkbox>
@@ -161,7 +150,6 @@
 
       <tn-form-field>
         <tn-checkbox
-          testId="enabled"
           [formField]="form.enabled"
           [label]="'Enabled' | translate"
         ></tn-checkbox>
@@ -171,7 +159,6 @@
     <tn-form-section class="fieldset" [heading]="'More Options' | translate">
       <tn-form-field [tooltip]="helptext.rsyncTimesTooltip | translate">
         <tn-checkbox
-          testId="times"
           [formField]="form.times"
           [label]="'Times' | translate"
         ></tn-checkbox>
@@ -179,7 +166,6 @@
 
       <tn-form-field [tooltip]="helptext.rsyncCompressTooltip | translate">
         <tn-checkbox
-          testId="compress"
           [formField]="form.compress"
           [label]="'Compress' | translate"
         ></tn-checkbox>
@@ -187,7 +173,6 @@
 
       <tn-form-field [tooltip]="helptext.rsyncArchiveTooltip | translate">
         <tn-checkbox
-          testId="archive"
           [formField]="form.archive"
           [label]="'Archive' | translate"
         ></tn-checkbox>
@@ -195,7 +180,6 @@
 
       <tn-form-field [tooltip]="helptext.rsyncDeleteTooltip | translate">
         <tn-checkbox
-          testId="delete"
           [formField]="form.delete"
           [label]="'Delete' | translate"
         ></tn-checkbox>
@@ -203,7 +187,6 @@
 
       <tn-form-field [tooltip]="helptext.rsyncQuietTooltip | translate">
         <tn-checkbox
-          testId="quiet"
           [formField]="form.quiet"
           [label]="'Quiet' | translate"
         ></tn-checkbox>
@@ -211,7 +194,6 @@
 
       <tn-form-field [tooltip]="helptext.rsyncPreservepermTooltip | translate">
         <tn-checkbox
-          testId="preserveperm"
           [formField]="form.preserveperm"
           [label]="'Preserve Permissions' | translate"
         ></tn-checkbox>
@@ -219,7 +201,6 @@
 
       <tn-form-field [tooltip]="helptext.rsyncPreserveattrTooltip | translate">
         <tn-checkbox
-          testId="preserveattr"
           [formField]="form.preserveattr"
           [label]="'Preserve Extended Attributes' | translate"
         ></tn-checkbox>
@@ -227,7 +208,6 @@
 
       <tn-form-field [tooltip]="helptext.rsyncDelayupdatesTooltip | translate">
         <tn-checkbox
-          testId="delayupdates"
           [formField]="form.delayupdates"
           [label]="'Delay Updates' | translate"
         ></tn-checkbox>
@@ -238,7 +218,6 @@
         [tooltip]="helptext.rsyncExtraTooltip | translate"
       >
         <tn-chip-input
-          testId="extra"
           [formField]="form.extra"
           [allowCustomValue]="true"
         ></tn-chip-input>

@@ -2,7 +2,6 @@
   <form [formGroup]="form" (submit)="onSubmit()">
     <tn-form-field [label]="enclosureLabel | translate">
       <tn-input
-        testId="label"
         formControlName="label"
         [required]="!form.value.resetToDefault"
       ></tn-input>
@@ -10,7 +9,6 @@
 
     <tn-form-field>
       <tn-checkbox
-        testId="reset-to-default"
         formControlName="resetToDefault"
         [label]="'Reset to default' | translate"
       ></tn-checkbox>

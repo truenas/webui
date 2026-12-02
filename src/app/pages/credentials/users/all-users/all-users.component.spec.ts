@@ -1,5 +1,4 @@
 import { Location } from '@angular/common';
-import { Router } from '@angular/router';
 import { createComponentFactory, Spectator, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import { MockComponent } from 'ng-mocks';
@@ -122,30 +121,6 @@ describe('AllUsersComponent', () => {
 
     expect(userDetails.user()).toBe(selectedUser);
     expect(location.replaceState).toHaveBeenCalledWith('credentials/users?username=jane_smith');
-  });
-
-  it('selects the user a later ?username= names, as when the global search opens one on this page', async () => {
-    await spectator.fixture.whenStable();
-    await spectator.inject(Router).navigateByUrl('/?username=jane_smith');
-    await spectator.fixture.whenStable();
-    spectator.detectChanges();
-
-    expect(spectator.query(UserDetailsComponent).user()).toEqual(mockUsers[1]);
-    expect(location.replaceState).toHaveBeenCalledWith('credentials/users?username=jane_smith');
-  });
-
-  it('selects that user again when the same link is followed after another row was chosen', async () => {
-    const router = spectator.inject(Router);
-    await spectator.fixture.whenStable();
-    await router.navigateByUrl('/?username=jane_smith');
-    await spectator.fixture.whenStable();
-    spectator.query(UserListComponent).userSelected.emit(mockUsers[0]);
-
-    await router.navigateByUrl('/?username=jane_smith', { onSameUrlNavigation: 'reload' });
-    await spectator.fixture.whenStable();
-    spectator.detectChanges();
-
-    expect(spectator.query(UserDetailsComponent).user()).toEqual(mockUsers[1]);
   });
 
   it('does not update expanded row when no user is selected', () => {

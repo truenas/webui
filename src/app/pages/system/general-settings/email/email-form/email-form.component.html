@@ -26,14 +26,14 @@
       [required]="isFromEmailRequired()"
       [tooltip]="helptext.fromemail.tooltip | translate"
     >
-      <tn-input testId="fromemail" [formField]="form.fromemail"></tn-input>
+      <tn-input [formField]="form.fromemail"></tn-input>
     </tn-form-field>
 
     <tn-form-field
       [label]="'From Name' | translate"
       [tooltip]="helptext.fromname.tooltip | translate"
     >
-      <tn-input testId="fromname" [formField]="form.fromname"></tn-input>
+      <tn-input [formField]="form.fromname"></tn-input>
     </tn-form-field>
 
     @if (isSmtp()) {
@@ -41,13 +41,12 @@
         [label]="'Outgoing Mail Server' | translate"
         [tooltip]="helptext.outgoingserver.tooltip | translate"
       >
-        <tn-input testId="outgoingserver" [formField]="form.outgoingserver"></tn-input>
+        <tn-input [formField]="form.outgoingserver"></tn-input>
       </tn-form-field>
 
       @if (showCertificateValidation()) {
         <tn-form-field [tooltip]="helptext.validateCertificate.tooltip | translate">
           <tn-checkbox
-            testId="validate-certificate"
             [formField]="form.validate_certificate"
             [class.unsafe]="isCertificateValidationDisabled()"
             [label]="helptext.validateCertificate.label | translate"
@@ -68,7 +67,6 @@
         [tooltip]="helptext.port.tooltip | translate"
       >
         <tn-input
-          testId="port"
           [formField]="form.port"
           [inputType]="InputType.Number"
         ></tn-input>
@@ -79,7 +77,6 @@
         [tooltip]="helptext.security.tooltip | translate"
       >
         <tn-select
-          testId="security"
           [formField]="form.security"
           [options]="securityOptions"
         ></tn-select>
@@ -87,7 +84,6 @@
 
       <tn-form-field [tooltip]="helptext.auth.smtp.tooltip | translate">
         <tn-checkbox
-          testId="smtp"
           [formField]="form.smtp"
           [label]="'SMTP Authentication' | translate"
         ></tn-checkbox>
@@ -99,7 +95,7 @@
           [required]="true"
           [tooltip]="helptext.user.tooltip | translate"
         >
-          <tn-input testId="user" [formField]="form.user"></tn-input>
+          <tn-input [formField]="form.user"></tn-input>
         </tn-form-field>
 
         <tn-form-field

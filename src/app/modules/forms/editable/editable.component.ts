@@ -348,7 +348,9 @@ export class EditableComponent implements AfterViewInit, OnDestroy {
 
   private setupReactiveErrorWatcher(): void {
     afterNextRender(() => {
-      const controls = this.controls();
+      // A signal forms `[formField]` control is an interop NgControl with no `statusChanges`. Its errors
+      // still keep the editable open (`canClose`), but it is not auto-opened when errors appear.
+      const controls = this.controls().filter((control) => control?.statusChanges);
       if (controls.length === 0) {
         return;
       }

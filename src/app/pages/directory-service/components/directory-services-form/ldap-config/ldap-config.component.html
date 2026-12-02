@@ -7,7 +7,6 @@
     >
       <tn-chip-input
         formControlName="server_urls"
-        testId="server_urls"
         [allowCustomValue]="true"
       ></tn-chip-input>
     </tn-form-field>
@@ -19,7 +18,6 @@
     >
       <tn-input
         name="basedn"
-        testId="basedn"
         formControlName="basedn"
         [required]="true"
       ></tn-input>
@@ -28,7 +26,6 @@
     <tn-form-field [tooltip]="helptext.sslTooltip | translate">
       <tn-checkbox
         formControlName="starttls"
-        testId="starttls"
         [label]="'Start TLS' | translate"
       ></tn-checkbox>
     </tn-form-field>
@@ -36,7 +33,6 @@
     <tn-form-field [tooltip]="helptext.validateCertificatesTooltip | translate">
       <tn-checkbox
         formControlName="validate_certificates"
-        testId="validate_certificates"
         [label]="'Validate Certificates' | translate"
       ></tn-checkbox>
     </tn-form-field>
@@ -47,7 +43,6 @@
       [required]="true"
     >
       <tn-select
-        testId="schema"
         formControlName="schema"
         [options]="(ldapSchemaOptions$ | async) ?? []"
       ></tn-select>
@@ -57,7 +52,6 @@
       <tn-form-field [tooltip]="helptext.useStandardAuxiliaryParametersTooltip | translate">
         <tn-checkbox
           formControlName="use_standard_auxiliary_parameters"
-          testId="use_standard_auxiliary_parameters"
           [label]="'Use Standard Auxiliary Parameters' | translate"
         ></tn-checkbox>
       </tn-form-field>
@@ -68,7 +62,6 @@
         >
           <tn-input
             name="auxiliary_parameters"
-            testId="auxiliary_parameters"
             formControlName="auxiliary_parameters"
             [multiline]="true"
           ></tn-input>
@@ -81,7 +74,6 @@
       <tn-form-field [tooltip]="helptext.useStandardSearchBasesTooltip | translate">
         <tn-checkbox
           formControlName="use_standard_search_bases"
-          testId="use_standard_search_bases"
           [label]="'Use Standard Search Bases' | translate"
         ></tn-checkbox>
       </tn-form-field>
@@ -93,7 +85,6 @@
           >
             <tn-input
               name="base_user"
-              testId="base_user"
               formControlName="base_user"
             ></tn-input>
           </tn-form-field>
@@ -104,7 +95,6 @@
           >
             <tn-input
               name="base_group"
-              testId="base_group"
               formControlName="base_group"
             ></tn-input>
           </tn-form-field>
@@ -115,7 +105,6 @@
           >
             <tn-input
               name="base_netgroup"
-              testId="base_netgroup"
               formControlName="base_netgroup"
             ></tn-input>
           </tn-form-field>
@@ -128,7 +117,6 @@
       <tn-form-field [tooltip]="helptext.useStandardAttributeMapsTooltip | translate">
         <tn-checkbox
           formControlName="use_standard_attribute_maps"
-          testId="use_standard_attribute_maps"
           [label]="'Use Standard Attribute Maps' | translate"
         ></tn-checkbox>
       </tn-form-field>
@@ -143,7 +131,6 @@
           >
             <tn-input
               name="user_object_class"
-              testId="user_object_class"
               formControlName="user_object_class"
             ></tn-input>
           </tn-form-field>
@@ -154,7 +141,6 @@
           >
             <tn-input
               name="user_name"
-              testId="user_name"
               formControlName="user_name"
             ></tn-input>
           </tn-form-field>
@@ -165,7 +151,6 @@
           >
             <tn-input
               name="user_uid"
-              testId="user_uid"
               formControlName="user_uid"
             ></tn-input>
           </tn-form-field>
@@ -176,7 +161,6 @@
           >
             <tn-input
               name="user_gid"
-              testId="user_gid"
               formControlName="user_gid"
             ></tn-input>
           </tn-form-field>
@@ -187,7 +171,6 @@
           >
             <tn-input
               name="user_gecos"
-              testId="user_gecos"
               formControlName="user_gecos"
             ></tn-input>
           </tn-form-field>
@@ -198,7 +181,6 @@
           >
             <tn-input
               name="user_home_directory"
-              testId="user_home_directory"
               formControlName="user_home_directory"
             ></tn-input>
           </tn-form-field>
@@ -209,7 +191,6 @@
           >
             <tn-input
               name="user_shell"
-              testId="user_shell"
               formControlName="user_shell"
             ></tn-input>
           </tn-form-field>
@@ -224,7 +205,6 @@
           >
             <tn-input
               name="shadow_last_change"
-              testId="shadow_last_change"
               formControlName="shadow_last_change"
             ></tn-input>
           </tn-form-field>
@@ -235,7 +215,6 @@
           >
             <tn-input
               name="shadow_min"
-              testId="shadow_min"
               formControlName="shadow_min"
             ></tn-input>
           </tn-form-field>
@@ -246,7 +225,6 @@
           >
             <tn-input
               name="shadow_max"
-              testId="shadow_max"
               formControlName="shadow_max"
             ></tn-input>
           </tn-form-field>
@@ -257,7 +235,6 @@
           >
             <tn-input
               name="shadow_warning"
-              testId="shadow_warning"
               formControlName="shadow_warning"
             ></tn-input>
           </tn-form-field>
@@ -268,7 +245,6 @@
           >
             <tn-input
               name="shadow_inactive"
-              testId="shadow_inactive"
               formControlName="shadow_inactive"
             ></tn-input>
           </tn-form-field>
@@ -279,7 +255,6 @@
           >
             <tn-input
               name="shadow_expire"
-              testId="shadow_expire"
               formControlName="shadow_expire"
             ></tn-input>
           </tn-form-field>
@@ -294,7 +269,6 @@
           >
             <tn-input
               name="group_object_class"
-              testId="group_object_class"
               formControlName="group_object_class"
             ></tn-input>
           </tn-form-field>
@@ -305,7 +279,6 @@
           >
             <tn-input
               name="group_gid"
-              testId="group_gid"
               formControlName="group_gid"
             ></tn-input>
           </tn-form-field>
@@ -316,7 +289,6 @@
           >
             <tn-input
               name="group_member"
-              testId="group_member"
               formControlName="group_member"
             ></tn-input>
           </tn-form-field>
@@ -331,7 +303,6 @@
           >
             <tn-input
               name="netgroup_object_class"
-              testId="netgroup_object_class"
               formControlName="netgroup_object_class"
             ></tn-input>
           </tn-form-field>
@@ -342,7 +313,6 @@
           >
             <tn-input
               name="netgroup_member"
-              testId="netgroup_member"
               formControlName="netgroup_member"
             ></tn-input>
           </tn-form-field>
@@ -353,7 +323,6 @@
           >
             <tn-input
               name="netgroup_triple"
-              testId="netgroup_triple"
               formControlName="netgroup_triple"
             ></tn-input>
           </tn-form-field>

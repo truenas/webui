@@ -11,7 +11,6 @@
         formControlName="username"
         name="username"
         autocomplete="username"
-        [testId]="'username'"
         [ariaLabel]="'Username' | translate"
         [prefixIcon]="tnIconMarker('account', 'mdi')"
       ></tn-input>
@@ -75,7 +74,6 @@
         formControlName="otp"
         name="otp"
         autocomplete="one-time-code"
-        [testId]="'otp'"
         [ariaLabel]="'Two-Factor Authentication Code' | translate"
         [required]="true"
         [prefixIcon]="tnIconMarker('cellphone-link', 'mdi')"

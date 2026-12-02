@@ -3,7 +3,6 @@
   <form [formGroup]="form">
     <tn-form-field [tooltip]="helptext.delete_dialog.zvolsTooltip | translate">
       <tn-checkbox
-        testId="zvols"
         formControlName="zvols"
         [label]="'Delete Virtual Machine Data?' | translate"
       ></tn-checkbox>
@@ -22,14 +21,12 @@
 
     <tn-form-field [tooltip]="helptext.delete_dialog.forceTooltip | translate">
       <tn-checkbox
-        testId="force"
         formControlName="force"
         [label]="'Force Delete?' | translate"
       ></tn-checkbox>
     </tn-form-field>
     <tn-form-field [label]="'Enter **{value}** below to confirm.' | translate: { value: vm.name }">
       <tn-input
-        testId="confirm-name"
         formControlName="confirmName"
         [required]="true"
       ></tn-input>

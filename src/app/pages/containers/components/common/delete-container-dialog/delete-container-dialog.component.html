@@ -16,7 +16,6 @@
 
     <tn-form-field [tooltip]="(isStopped ? helptext.forceTooltip : helptext.forceRequiredTooltip) | translate">
       <tn-checkbox
-        testId="force"
         formControlName="force"
         [label]="helptext.forceLabel | translate"
       ></tn-checkbox>
@@ -24,7 +23,6 @@
 
     <tn-form-field [tooltip]="helptext.recursiveTooltip | translate">
       <tn-checkbox
-        testId="recursive"
         formControlName="recursive"
         [label]="helptext.recursiveLabel | translate"
       ></tn-checkbox>
@@ -39,7 +37,6 @@
 
     <tn-form-field>
       <tn-checkbox
-        testId="confirm"
         formControlName="confirm"
         [label]="helptext.confirmLabel | translate"
       ></tn-checkbox>

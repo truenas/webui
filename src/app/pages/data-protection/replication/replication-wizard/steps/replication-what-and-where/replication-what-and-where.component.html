@@ -4,7 +4,6 @@
     [tooltip]="helptext.existReplicationTooltip | translate"
   >
     <tn-select
-      testId="exist-replication"
       formControlName="exist_replication"
       [options]="(existReplicationOptions$ | async) ?? []"
     ></tn-select>
@@ -18,7 +17,6 @@
         [required]="true"
       >
         <tn-select
-          testId="source-datasets-from"
           formControlName="source_datasets_from"
           [options]="(datasetFromOptions$ | async) ?? []"
         ></tn-select>
@@ -52,7 +50,6 @@
       @if (form.controls.recursive.enabled) {
         <tn-form-field [tooltip]="helptext.recursiveTooltip | translate">
           <tn-checkbox
-            testId="recursive"
             formControlName="recursive"
             [label]="helptext.recursiveLabel | translate"
           ></tn-checkbox>
@@ -69,7 +66,6 @@
       @if (form.controls.custom_snapshots.enabled) {
         <tn-form-field [tooltip]="helptext.customSnapshotsTooltip | translate">
           <tn-checkbox
-            testId="custom-snapshots"
             formControlName="custom_snapshots"
             [label]="helptext.customSnapshotsLabel | translate"
           ></tn-checkbox>
@@ -98,7 +94,6 @@
         >
           <tn-input
             name="naming_schema"
-            testId="naming-schema"
             formControlName="naming_schema"
             [required]="true"
           ></tn-input>
@@ -112,7 +107,6 @@
         >
           <tn-input
             name="name_regex"
-            testId="name-regex"
             formControlName="name_regex"
             [required]="true"
           ></tn-input>
@@ -126,7 +120,6 @@
         [required]="true"
       >
         <tn-select
-          testId="target-dataset-from"
           formControlName="target_dataset_from"
           [options]="(datasetFromOptions$ | async) ?? []"
         ></tn-select>
@@ -158,7 +151,6 @@
       @if (form.controls.encryption.enabled) {
         <tn-form-field [tooltip]="helptext.encryptionTooltip | translate">
           <tn-checkbox
-            testId="encryption"
             formControlName="encryption"
             [label]="helptext.encryptionLabel | translate"
           ></tn-checkbox>
@@ -167,7 +159,6 @@
       @if (form.controls.encryption.enabled && form.controls.encryption.value) {
         <tn-form-field [tooltip]="helptext.encryptionInheritTooltip | translate">
           <tn-checkbox
-            testId="encryption-inherit"
             formControlName="encryption_inherit"
             [label]="helptext.encryptionInheritLabel | translate"
           ></tn-checkbox>
@@ -180,7 +171,6 @@
           [required]="true"
         >
           <tn-select
-            testId="encryption-key-format"
             formControlName="encryption_key_format"
             [options]="(encryptionKeyFormatOptions$ | async) ?? []"
           ></tn-select>
@@ -189,7 +179,6 @@
       @if (form.controls.encryption_key_generate.enabled) {
         <tn-form-field [tooltip]="helptext.encryptionKeyGenerateTooltip | translate">
           <tn-checkbox
-            testId="encryption-key-generate"
             formControlName="encryption_key_generate"
             [label]="helptext.encryptionKeyGenerateLabel | translate"
           ></tn-checkbox>
@@ -203,7 +192,6 @@
         >
           <tn-input
             name="encryption_key_hex"
-            testId="encryption-key-hex"
             formControlName="encryption_key_hex"
             [required]="true"
           ></tn-input>
@@ -228,7 +216,6 @@
       @if (form.controls.encryption_key_location_truenasdb.enabled) {
         <tn-form-field [tooltip]="helptext.encryptionKeyLocationTruenasdbTooltip | translate">
           <tn-checkbox
-            testId="encryption-key-location-truenasdb"
             formControlName="encryption_key_location_truenasdb"
             [label]="helptext.encryptionKeyLocationTruenasdbLabel | translate"
           ></tn-checkbox>
@@ -242,7 +229,6 @@
         >
           <tn-input
             name="encryption_key_location"
-            testId="encryption-key-location"
             formControlName="encryption_key_location"
             [required]="true"
           ></tn-input>
@@ -271,7 +257,6 @@
   @if (form.controls.sudo.enabled) {
     <tn-form-field [tooltip]="helptext.sudoTooltip | translate">
       <tn-checkbox
-        testId="sudo"
         formControlName="sudo"
         [label]="'Use Sudo For ZFS Commands' | translate"
       ></tn-checkbox>
@@ -280,7 +265,6 @@
   <tn-form-field [label]="helptext.nameLabel | translate" [required]="true">
     <tn-input
       name="name"
-      testId="name"
       formControlName="name"
       [required]="true"
     ></tn-input>

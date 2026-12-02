@@ -14,7 +14,6 @@
       [required]="true"
     >
       <tn-select
-        testId="netcat-active-side"
         formControlName="netcat_active_side"
         [options]="(netcatActiveSides$ | async) ?? []"
       ></tn-select>
@@ -25,7 +24,6 @@
     >
       <tn-input
         name="netcat_active_side_listen_address"
-        testId="netcat-active-side-listen-address"
         formControlName="netcat_active_side_listen_address"
       ></tn-input>
     </tn-form-field>
@@ -35,7 +33,6 @@
     >
       <tn-input
         name="netcat_active_side_port_min"
-        testId="netcat-active-side-port-min"
         formControlName="netcat_active_side_port_min"
         [inputType]="InputType.Number"
       ></tn-input>
@@ -46,7 +43,6 @@
     >
       <tn-input
         name="netcat_active_side_port_max"
-        testId="netcat-active-side-port-max"
         formControlName="netcat_active_side_port_max"
         [inputType]="InputType.Number"
       ></tn-input>
@@ -57,7 +53,6 @@
     >
       <tn-input
         name="netcat_passive_side_connect_address"
-        testId="netcat-passive-side-connect-address"
         formControlName="netcat_passive_side_connect_address"
       ></tn-input>
     </tn-form-field>
@@ -69,7 +64,6 @@
       [required]="true"
     >
       <tn-select
-        testId="compression"
         formControlName="compression"
         [options]="(compressions$ | async) ?? []"
       ></tn-select>
@@ -80,7 +74,6 @@
     >
       <tn-input
         name="speed_limit"
-        testId="speed-limit"
         formControlName="speed_limit"
         [inputType]="InputType.Size"
       ></tn-input>
@@ -88,14 +81,12 @@
   }
   <tn-form-field [tooltip]="helptext.largeBlockTooltip | translate">
     <tn-checkbox
-      testId="large-block"
       formControlName="large_block"
       [label]="'Allow Blocks Larger than 128KB' | translate"
     ></tn-checkbox>
   </tn-form-field>
   <tn-form-field [tooltip]="helptext.compressedTooltip | translate">
     <tn-checkbox
-      testId="compressed"
       formControlName="compressed"
       [label]="'Allow Compressed WRITE Records' | translate"
     ></tn-checkbox>

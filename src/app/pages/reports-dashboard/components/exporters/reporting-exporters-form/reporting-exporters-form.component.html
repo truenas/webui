@@ -13,7 +13,6 @@
     >
       <tn-input
         name="name"
-        testId="name"
         formControlName="name"
         [required]="true"
       ></tn-input>
@@ -24,7 +23,6 @@
       [required]="true"
     >
       <tn-select
-        testId="type"
         formControlName="type"
         [options]="exporterTypeOptions()"
       ></tn-select>
@@ -34,7 +32,6 @@
       [tooltip]="helptext.enabled | translate"
     >
       <tn-checkbox
-        testId="enabled"
         formControlName="enabled"
         [label]="'Enable' | translate"
       ></tn-checkbox>

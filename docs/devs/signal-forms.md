@@ -157,7 +157,9 @@ tracked by index and stays behind when a row above is removed.
 - **`ix-form-renderer` and `ix-dynamic-form`** stay on Reactive Forms. Renderer forms already get conditional fields
   from `visibleWhen`/`enabledWhen`, so moving their internals gains nothing yet; `ix-dynamic-form` is
   NAS-145172.
-- **`ix-editable`** and `ValidationErrorCommunicationService` are Reactive only.
+- **`ix-editable`** takes a `[formField]` control (the NQN in `add-subsystem`): field errors keep it open, but it does
+  not open itself when errors appear, which it does for a Reactive control. `ValidationErrorCommunicationService` is
+  Reactive only.
 - **Composite controls** (the webui `ControlValueAccessor`s): see the table below before binding one with
   `[formField]`.
 

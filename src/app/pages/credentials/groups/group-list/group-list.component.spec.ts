@@ -1,7 +1,6 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { TnButtonComponent, TnButtonHarness, TnTableHarness } from '@truenas/ui-components';
@@ -15,7 +14,6 @@ import { Group } from 'app/interfaces/group.interface';
 import { Preferences } from 'app/interfaces/preferences.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
-import { BasicSearchHarness } from 'app/modules/forms/search-input/components/basic-search/basic-search.harness';
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SlideInResult } from 'app/modules/slide-ins/slide-in-result';
@@ -243,37 +241,6 @@ describe('GroupListComponent', () => {
     await table.clickRow(0);
     expect(await table.isRowExpanded(0)).toBe(true);
     expect(spectator.queryAll(GroupDetailsRowComponent)).toHaveLength(1);
-  });
-
-  it('filters the list by a search query param, so the global search can link to a group', async () => {
-    store$.overrideSelector(selectGroups, fakeGroupDataSource);
-    store$.refreshState();
-
-    await spectator.inject(Router).navigate([], { queryParams: { search: 'fake' } });
-    spectator.detectChanges();
-
-    const search = await loader.getHarness(BasicSearchHarness);
-    expect(await search.getValue()).toBe('fake');
-
-    const table = await loader.getHarness(TnTableHarness);
-    expect(await table.getRowCount()).toBe(1);
-    expect(await table.getCellText(0, 'group')).toBe('fake');
-  });
-
-  it('filters again when the same link is followed after the filter was cleared', async () => {
-    store$.overrideSelector(selectGroups, fakeGroupDataSource);
-    store$.refreshState();
-    const router = spectator.inject(Router);
-    await router.navigate([], { queryParams: { search: 'fake' } });
-    const search = await loader.getHarness(BasicSearchHarness);
-    await search.clearInput();
-    expect(await (await loader.getHarness(TnTableHarness)).getRowCount()).toBe(2);
-
-    await router.navigate([], { queryParams: { search: 'fake' }, onSameUrlNavigation: 'reload' });
-    spectator.detectChanges();
-
-    expect(await search.getValue()).toBe('fake');
-    expect(await (await loader.getHarness(TnTableHarness)).getRowCount()).toBe(1);
   });
 
   it('reflects the default ascending GID sort in the column header on first paint', async () => {

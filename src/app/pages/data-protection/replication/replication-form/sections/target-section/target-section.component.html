@@ -19,14 +19,12 @@
     [required]="true"
   >
     <tn-select
-      testId="readonly"
       formControlName="readonly"
       [options]="(readonlyModes$ | async) ?? []"
     ></tn-select>
   </tn-form-field>
   <tn-form-field [tooltip]="helptext.encryptionTooltip | translate">
     <tn-checkbox
-      testId="encryption"
       formControlName="encryption"
       [label]="'Encryption' | translate"
     ></tn-checkbox>
@@ -34,7 +32,6 @@
   @if (hasEncryption) {
     <tn-form-field [tooltip]="helptext.encryptionInheritTooltip | translate">
       <tn-checkbox
-        testId="encryption-inherit"
         formControlName="encryption_inherit"
         [label]="'Inherit Encryption' | translate"
       ></tn-checkbox>
@@ -48,7 +45,6 @@
       [required]="true"
     >
       <tn-select
-        testId="encryption-key-format"
         formControlName="encryption_key_format"
         [options]="(encryptionKeyFormats$ | async) ?? []"
       ></tn-select>
@@ -56,7 +52,6 @@
     @if (isHex) {
       <tn-form-field [tooltip]="helptext.encryptionKeyGenerateTooltip | translate">
         <tn-checkbox
-          testId="encryption-key-generate"
           formControlName="encryption_key_generate"
           [label]="'Generate Encryption Key' | translate"
         ></tn-checkbox>
@@ -66,7 +61,6 @@
       <tn-form-field [label]="'Encryption Key' | translate" [tooltip]="helptext.encryptionKeyHexTooltip | translate">
         <tn-input
           name="encryption_key_hex"
-          testId="encryption-key-hex"
           formControlName="encryption_key_hex"
         ></tn-input>
       </tn-form-field>
@@ -84,7 +78,6 @@
     }
     <tn-form-field [tooltip]="helptext.encryptionKeyLocationTruenasdbTooltip | translate">
       <tn-checkbox
-        testId="encryption-key-location-truenasdb"
         formControlName="encryption_key_location_truenasdb"
         [label]="'Store Encryption key in Sending TrueNAS database' | translate"
       ></tn-checkbox>
@@ -96,7 +89,6 @@
       >
         <tn-input
           name="encryption_key_location"
-          testId="encryption-key-location"
           formControlName="encryption_key_location"
         ></tn-input>
       </tn-form-field>
@@ -105,7 +97,6 @@
 
   <tn-form-field [tooltip]="helptext.allowFromScratchTooltip | translate">
     <tn-checkbox
-      testId="allow-from-scratch"
       formControlName="allow_from_scratch"
       [label]="'Replication from scratch' | translate"
     ></tn-checkbox>
@@ -116,7 +107,6 @@
     [required]="true"
   >
     <tn-select
-      testId="retention-policy"
       formControlName="retention_policy"
       [options]="(retentionPolicies$ | async) ?? []"
     ></tn-select>
@@ -130,7 +120,6 @@
       >
         <tn-input
           name="lifetime_value"
-          testId="lifetime-value"
           formControlName="lifetime_value"
           [inputType]="InputType.Number"
           [required]="true"
@@ -138,7 +127,6 @@
       </tn-form-field>
       <tn-form-field [label]="'Unit' | translate" [required]="true">
         <tn-select
-          testId="lifetime-unit"
           formControlName="lifetime_unit"
           [options]="(lifetimeUnits$ | async) ?? []"
         ></tn-select>

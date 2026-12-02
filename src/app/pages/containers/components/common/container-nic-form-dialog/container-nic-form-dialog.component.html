@@ -5,7 +5,6 @@
   <form [formGroup]="form">
     <tn-form-field [label]="'NIC Type' | translate" [required]="true">
       <tn-select
-        testId="type"
         formControlName="type"
         [options]="(nicTypeOptions | async) ?? []"
       ></tn-select>
@@ -14,7 +13,6 @@
     @if (!isEditMode()) {
       <tn-form-field>
         <tn-checkbox
-          testId="use-default"
           formControlName="use_default"
           [label]="'Use Default Mac Address' | translate"
         ></tn-checkbox>
@@ -27,7 +25,6 @@
         [tooltip]="macTooltip()"
       >
         <tn-input
-          testId="mac"
           formControlName="mac"
           [required]="!isEditMode()"
         ></tn-input>
@@ -37,7 +34,6 @@
     @if (isVirtio()) {
       <tn-form-field [tooltip]="'Whether to trust guest OS receive filter settings for better performance.' | translate">
         <tn-checkbox
-          testId="trust-guest-rx-filters"
           formControlName="trust_guest_rx_filters"
           [label]="'Trust Guest RX Filters' | translate"
         ></tn-checkbox>

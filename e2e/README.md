@@ -204,6 +204,7 @@ out what is emitted — components prefix by type, so
 | `<tn-input [testId]="'username'">` | `input-username` |
 | `<tn-button testId="save">` | `button-save` |
 | `<tn-checkbox formControlName="create_smb">` | `checkbox-create-smb` (falls back to the control name) |
+| `<tn-checkbox [formField]="form.create_smb">` | `checkbox-create-smb` (signal forms: the last path segment) |
 | `<tn-select [testId]="'role'">` | `select-role`, options `option-role-<value>` |
 
 Two gotchas. Option ids are kebab-cased, but a control declaring
