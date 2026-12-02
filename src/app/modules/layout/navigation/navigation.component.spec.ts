@@ -106,6 +106,15 @@ describe('NavigationComponent', () => {
       expect(spectator.query(byRole('link', { name: 'Dashboard' }))).toExist();
     });
 
+    it('names a link explicitly while the collapsed sidebar hides its text', () => {
+      const link = spectator.query(byRole('link', { name: 'Dashboard' }));
+      expect(link).not.toHaveAttribute('aria-label');
+
+      spectator.setInput('isSidenavCollapsed', true);
+
+      expect(link).toHaveAttribute('aria-label', 'Dashboard');
+    });
+
     it('hides every icon in the menu from screen readers', () => {
       const icons = spectator.queryAll('tn-icon');
       expect(icons.length).toBeGreaterThan(0);

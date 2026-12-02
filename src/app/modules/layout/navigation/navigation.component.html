@@ -18,6 +18,7 @@
               [tnTestId]="getItemName(item)"
               [routerLink]="getRouterLink(item.state)"
               [name]="getItemName(item)"
+              [attr.aria-label]="isSidenavCollapsed() ? (item.name | translate) : null"
               [tnTooltip]="(isSidenavCollapsed() && item.tooltip) ? (item.tooltip | translate) : null"
               (click)="closeMenu()"
             >
