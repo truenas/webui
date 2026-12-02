@@ -26,6 +26,8 @@ export class BasicSearchComponent implements AfterViewInit {
   readonly query = model<string>();
   readonly allowAdvanced = input(false);
   readonly placeholder = input<string>('');
+  /** Focuses the field on render. Turn off where the search is not the page's main control, such as on a card. */
+  readonly autoFocus = input(true);
 
   readonly switchToAdvanced = output();
   readonly runSearch = output();
@@ -33,7 +35,9 @@ export class BasicSearchComponent implements AfterViewInit {
   private readonly searchInput = viewChild(TnInputComponent);
 
   ngAfterViewInit(): void {
-    this.focusInput();
+    if (this.autoFocus()) {
+      this.focusInput();
+    }
   }
 
   protected resetInput(): void {

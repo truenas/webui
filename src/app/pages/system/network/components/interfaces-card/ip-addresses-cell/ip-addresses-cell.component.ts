@@ -1,9 +1,10 @@
 import {
   ChangeDetectionStrategy, Component, computed, input,
 } from '@angular/core';
-import { uniq } from 'lodash-es';
-import { NetworkInterfaceAliasType } from 'app/enums/network-interface.enum';
-import { NetworkInterface, NetworkInterfaceAlias } from 'app/interfaces/network-interface.interface';
+import { NetworkInterface } from 'app/interfaces/network-interface.interface';
+import {
+  extractInterfaceAddresses,
+} from 'app/pages/system/network/components/interfaces-card/ip-addresses-cell/extract-interface-addresses.utils';
 
 @Component({
   selector: 'ix-ip-addresses-cell',
@@ -14,30 +15,5 @@ import { NetworkInterface, NetworkInterfaceAlias } from 'app/interfaces/network-
 export class IpAddressesCellComponent {
   readonly row = input.required<NetworkInterface>();
 
-  protected readonly addresses = computed(() => this.extractAddresses(this.row()));
-
-  private extractAddresses(row: NetworkInterface): string[] {
-    const addresses = this.aliasesToAddress(row.aliases);
-
-    if (row.ipv4_dhcp || row.ipv6_auto) {
-      addresses.push(...this.aliasesToAddress(row.state.aliases));
-    }
-
-    if (row.hasOwnProperty('failover_aliases')) {
-      addresses.push(...this.aliasesToAddress(row.failover_aliases));
-    }
-
-    if (row.hasOwnProperty('failover_virtual_aliases')) {
-      const virtualAddresses = row.failover_virtual_aliases.map((alias) => `${alias.address}/${alias.netmask} (VIP)`);
-      addresses.push(...virtualAddresses);
-    }
-
-    return uniq(addresses);
-  }
-
-  private aliasesToAddress(aliases: NetworkInterfaceAlias[]): string[] {
-    return aliases
-      .filter((alias) => alias.type?.startsWith(NetworkInterfaceAliasType.Inet))
-      .map((alias) => `${alias.address}/${alias.netmask}`);
-  }
+  protected readonly addresses = computed(() => extractInterfaceAddresses(this.row()));
 }

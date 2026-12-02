@@ -37,6 +37,19 @@ describe('BasicSearchComponent', () => {
     expect(queryChange).toHaveBeenCalledWith('');
   });
 
+  describe('autoFocus', () => {
+    it('focuses the input after render by default', () => {
+      expect(document.activeElement).toBe(spectator.query('input'));
+    });
+
+    it('leaves focus where it is when [autoFocus] is false', () => {
+      (document.activeElement as HTMLElement).blur();
+      const unfocused = createComponent({ props: { autoFocus: false } });
+
+      expect(document.activeElement).not.toBe(unfocused.query('input'));
+    });
+  });
+
   describe('allowAdvanced', () => {
     it('shows a link to Switch To Advanced when [allowAdvanced] is true', async () => {
       expect(await searchHarness.getSwitchLink()).toBeNull();
