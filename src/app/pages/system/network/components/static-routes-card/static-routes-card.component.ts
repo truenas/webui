@@ -3,8 +3,8 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnCardComponent, TnCardFooterActionsDirective, TnCardHeaderDirective,
-  TnCellDefDirective, TnDialog, TnHeaderCellDefDirective, TnTableColumnDirective, TnTableComponent,
-  tnIconMarker, type TnSortEvent,
+  TnCellDefDirective, TnDialog, TnHeaderCellDefDirective, TnRowActionsDefDirective,
+  TnTableColumnDirective, TnTableComponent, tnIconMarker, type TnSortEvent,
 } from '@truenas/ui-components';
 import { filter, map } from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
@@ -49,6 +49,7 @@ import { staticRoutesCardElements } from 'app/pages/system/network/components/st
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TableActionsCellComponent,
     UiSearchDirective,
     RequiresRolesDirective,
@@ -76,7 +77,7 @@ export class StaticRoutesCardComponent implements OnInit {
   dataProvider = new AsyncDataProvider<StaticRoute>(this.staticRoutes$);
   protected readonly rows = dataProviderRows(this.dataProvider);
   protected readonly isLoading = dataProviderLoading(this.dataProvider);
-  protected readonly displayedColumns = ['destination', 'gateway', 'actions'];
+  protected readonly displayedColumns = ['destination', 'gateway'];
 
   private readonly emptyType = toSignal(this.dataProvider.emptyType$);
 

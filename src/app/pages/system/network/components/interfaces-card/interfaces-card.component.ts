@@ -12,6 +12,7 @@ import {
   TnCardHeaderDirective,
   TnCellDefDirective,
   TnHeaderCellDefDirective,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTestIdDirective,
@@ -75,6 +76,7 @@ import { networkInterfacesChanged } from 'app/store/network-interfaces/network-i
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TableActionsCellComponent,
     RequiresRolesDirective,
     UiSearchDirective,
@@ -148,7 +150,7 @@ export class InterfacesCardComponent implements OnInit {
     effect(() => this.dataProvider.setRows(this.filteredInterfaces()));
   }
 
-  protected readonly displayedColumns = ['state', 'name', 'ip_addresses', 'mac', 'actions'];
+  protected readonly displayedColumns = ['state', 'name', 'ip_addresses', 'mac'];
 
   protected readonly actions: IconActionConfig<NetworkInterface>[] = [
     {

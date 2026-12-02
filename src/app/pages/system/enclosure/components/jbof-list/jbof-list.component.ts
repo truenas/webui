@@ -6,6 +6,7 @@ import {
   TnButtonComponent,
   TnCellDefDirective,
   TnHeaderCellDefDirective,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTablePagerComponent,
@@ -51,6 +52,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TableActionsCellComponent,
     TableTextCellComponent,
     TnTablePagerComponent,
@@ -103,7 +105,6 @@ export class JbofListComponent implements OnInit {
       // derived from `list` — leaving it to inference makes the pair circular and both `any`.
       { name: 'ips', sortBy: (row: Jbof): string => this.ipsText(row) },
       'mgmt_username',
-      'actions',
     ],
   });
 

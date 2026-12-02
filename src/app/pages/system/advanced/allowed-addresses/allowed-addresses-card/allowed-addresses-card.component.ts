@@ -8,7 +8,7 @@ import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnCardComponent, TnCardFooterActionsDirective,
   TnCellDefDirective, TnEmptyComponent, TnHeaderCellDefDirective,
-  TnTableColumnDirective, TnTableComponent, tnIconMarker,
+  TnRowActionsDefDirective, TnTableColumnDirective, TnTableComponent, tnIconMarker,
 } from '@truenas/ui-components';
 import {
   filter, map, switchMap, tap, take,
@@ -56,6 +56,7 @@ interface AllowedAddressRow {
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnEmptyComponent,
     TableActionsCellComponent,
     TranslateModule,
@@ -80,7 +81,7 @@ export class AllowedAddressesCardComponent implements OnInit {
   protected isDeleting$ = toObservable(this.isDeleting);
   dataProvider: AsyncDataProvider<AllowedAddressRow>;
 
-  protected readonly displayedColumns = ['address', 'actions'];
+  protected readonly displayedColumns = ['address'];
 
   protected readonly actions: IconActionConfig<AllowedAddressRow>[] = [
     {

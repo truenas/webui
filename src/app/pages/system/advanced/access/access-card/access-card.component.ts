@@ -13,6 +13,7 @@ import {
   TnCellDefDirective,
   TnEmptyComponent,
   TnHeaderCellDefDirective,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTestIdDirective,
@@ -76,6 +77,7 @@ import { waitForAdvancedConfig, waitForGeneralConfig } from 'app/store/system-co
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnEmptyComponent,
     TableActionsCellComponent,
     IxDateComponent,
@@ -126,7 +128,7 @@ export class AccessCardComponent implements OnInit {
 
   dataProvider: AsyncDataProvider<AuthSession>;
 
-  protected readonly displayedColumns = ['username', 'created_at', 'actions'];
+  protected readonly displayedColumns = ['username', 'created_at'];
   protected readonly trackBy = (_: number, row: AuthSession): string => row.id;
 
   protected readonly actions: IconActionConfig<AuthSession>[] = [

@@ -2,7 +2,9 @@ import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnButtonHarness, TnMenuHarness, TnTableHarness } from '@truenas/ui-components';
+import {
+  TnButtonHarness, TnIconButtonHarness, TnMenuHarness, TnTableHarness,
+} from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -124,12 +126,24 @@ describe('InterfacesCardComponent', () => {
 
   it('shows table with network interfaces', async () => {
     const table = await loader.getHarness(TnTableHarness);
-    expect(await table.getHeaderTexts()).toEqual(['', 'Name', 'IP Addresses', 'MAC Address', '']);
+    expect(await table.getHeaderTexts()).toEqual(['', 'Name', 'IP Addresses', 'MAC Address']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['', 'eno1', '84.23.23.1/24', '', ''],
-      ['', 'eno2 (Main NIC)', '', 'ac:1f:6b:ca:32:24', ''],
-      ['', 'vlan1', '', '', ''],
+      ['', 'eno1', '84.23.23.1/24', ''],
+      ['', 'eno2 (Main NIC)', '', 'ac:1f:6b:ca:32:24'],
+      ['', 'vlan1', '', ''],
     ]);
+  });
+
+  it('renders row actions in the table\'s pinned row-actions cell, not in a data column', async () => {
+    const inActionsCell = await loader.getAllHarnesses(
+      TnIconButtonHarness.with({ name: 'dots-vertical', ancestor: 'tn-table .tn-table__actions-cell' }),
+    );
+    const inDataColumn = await loader.getAllHarnesses(
+      TnIconButtonHarness.with({ name: 'dots-vertical', ancestor: 'tn-table [data-column]' }),
+    );
+
+    expect(inActionsCell).toHaveLength(interfaces.length);
+    expect(inDataColumn).toHaveLength(0);
   });
 
   it('sorts interfaces by name when the Name header is clicked', async () => {
@@ -140,9 +154,9 @@ describe('InterfacesCardComponent', () => {
     await table.clickSortHeader('name'); // descending
 
     expect(await table.getAllRowTexts()).toEqual([
-      ['', 'vlan1', '', '', ''],
-      ['', 'eno2 (Main NIC)', '', 'ac:1f:6b:ca:32:24', ''],
-      ['', 'eno1', '84.23.23.1/24', '', ''],
+      ['', 'vlan1', '', ''],
+      ['', 'eno2 (Main NIC)', '', 'ac:1f:6b:ca:32:24'],
+      ['', 'eno1', '84.23.23.1/24', ''],
     ]);
   });
 

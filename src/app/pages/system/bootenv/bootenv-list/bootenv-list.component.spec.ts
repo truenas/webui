@@ -74,7 +74,7 @@ describe('BootEnvironmentListComponent', () => {
     expect(api.query).toHaveBeenCalledWith('boot.environment.query');
 
     expect(await table.getHeaderTexts()).toEqual([
-      'Name', 'Active', 'Date Created', 'Used Space', 'Keep', '',
+      'Name', 'Active', 'Date Created', 'Used Space', 'Keep',
     ]);
     expect(await table.getAllRowTexts()).toEqual([
       [
@@ -83,7 +83,6 @@ describe('BootEnvironmentListComponent', () => {
         '2024-11-06 14:05:36',
         '3.13 GiB',
         'No',
-        '',
       ],
       [
         '25.04.0-MASTER-20241031-104807',
@@ -91,7 +90,6 @@ describe('BootEnvironmentListComponent', () => {
         '2024-10-31 19:55:47',
         '3.05 GiB',
         'No',
-        '',
       ],
       [
         '25.04.0-MASTER-20241020-084512',
@@ -99,7 +97,6 @@ describe('BootEnvironmentListComponent', () => {
         '2024-10-20 11:05:12',
         '2.89 GiB',
         'Yes',
-        '',
       ],
     ]);
   });
