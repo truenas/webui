@@ -1,24 +1,19 @@
-@import 'scss-imports/cssvars';
+@import 'scss-imports/variables';
+@import 'mixins/layout';
+
+:host {
+  container: card-grid / inline-size;
+  display: block;
+}
 
 .cards {
-  display: grid;
-  gap: 8px;
-  grid-template-columns: 50% 50%;
+  // No tables here, so cards may be narrower than on the other card pages.
+  @include two-column-card-grid(480px);
 
-  @media #{$media-lt-lg} {
-    ix-support-card,
-    ix-ntp-servers-card {
-      grid-column-end: 3;
-      grid-column-start: 1;
-    }
-  }
-
-  @media #{$media-lt-md} {
-    grid-template-columns: 100%;
-
-    ix-support-card,
-    ix-ntp-servers-card {
-      grid-column-end: inherit;
+  // Two columns start at 968px; the support card spans both until there is room for two 640px cards.
+  @container card-grid (968px <= width < 1288px) {
+    ix-support-card {
+      grid-column: 1 / -1;
     }
   }
 

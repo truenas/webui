@@ -1,13 +1,14 @@
-@import 'scss-imports/cssvars';
+@import 'scss-imports/variables';
+@import 'mixins/layout';
+
+:host {
+  container: card-grid / inline-size;
+  display: block;
+}
 
 .cards {
-  display: grid;
-  gap: 8px;
-  grid-template-columns: 50% 50%;
-
-  @media #{$media-lt-md} {
-    grid-template-columns: 100%;
-  }
+  // 640px is tn-table's cardBreakpoint: a narrower card puts its table in scroll mode.
+  @include two-column-card-grid(640px);
 
   > * {
     display: flex;
