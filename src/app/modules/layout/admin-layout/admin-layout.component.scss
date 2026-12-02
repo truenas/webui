@@ -192,7 +192,21 @@ ix-jw-modal {
   display: block;
 }
 
+// The sidebar's only scroller. The menu grows to fill it, which keeps the footer at the bottom of a tall
+// window, but never shrinks below its entries, so in a short one the footer scrolls in after them.
+.sidenav-scroller {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+
+  &.has-more-below {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+  }
+}
+
 ix-navigation {
-  height: 100%;
-  overflow: auto;
+  flex: 1 0 auto;
 }
