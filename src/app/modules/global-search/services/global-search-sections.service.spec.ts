@@ -5,7 +5,6 @@ import { WINDOW } from 'app/helpers/window.helper';
 import { GlobalSearchSection } from 'app/modules/global-search/enums/global-search-section.enum';
 import { UiSearchableElement } from 'app/modules/global-search/interfaces/ui-searchable-element.interface';
 import { GlobalSearchSectionsProvider } from 'app/modules/global-search/services/global-search-sections.service';
-import { SystemObjectSearchProvider } from 'app/modules/global-search/services/system-object-search.service';
 import { UiSearchProvider } from 'app/modules/global-search/services/ui-search.service';
 
 class MockTranslateService {
@@ -35,7 +34,7 @@ describe('GlobalSearchSectionsProvider', () => {
   };
   const createService = createServiceFactory({
     service: GlobalSearchSectionsProvider,
-    mocks: [UiSearchProvider, SystemObjectSearchProvider],
+    mocks: [UiSearchProvider],
     providers: [
       { provide: TranslateService, useClass: MockTranslateService },
       {

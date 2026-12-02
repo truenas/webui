@@ -17,8 +17,6 @@ interface UiSearchableElementBase {
   synonyms?: string[];
   requiredRoles?: Role[];
   routerLink?: string[];
-  /** Query params to navigate with, e.g. the user an "On This System" result opens. */
-  queryParams?: Record<string, string>;
   targetHref?: string;
   elements?: Record<string, UiSearchableElement>;
   manualRenderElements?: Record<string, UiSearchableElement>;
