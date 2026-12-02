@@ -13,6 +13,7 @@ import {
 } from '@truenas/ui-components';
 import { filter, pairwise, startWith } from 'rxjs';
 import { exploreNasEnterpriseLink } from 'app/constants/explore-nas-enterprise-link.constant';
+import { OverflowHintDirective } from 'app/directives/overflow-hint/overflow-hint.directive';
 import { productTypeLabels } from 'app/enums/product-type.enum';
 import { hashMessage } from 'app/helpers/hash-message';
 import { SubMenuItem } from 'app/interfaces/menu-item.interface';
@@ -63,6 +64,7 @@ import {
     AsyncPipe,
     TranslateModule,
     TruenasLogoComponent,
+    OverflowHintDirective,
   ],
 })
 export class AdminLayoutComponent implements OnInit, AfterViewInit, OnDestroy {

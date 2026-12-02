@@ -20,11 +20,49 @@
     <div id="scroll-area" class="navigation-hold">
       <ix-truenas-logo [hideText]="isSidenavCollapsed"></ix-truenas-logo>
 
-      <ix-navigation
-        [isSidenavCollapsed]="isSidenavCollapsed"
-        (menuToggled)="toggleMenu($event)"
-        (menuClosed)="toggleMenu()"
-      ></ix-navigation>
+      <!--
+        The menu and the footer scroll together, so in a short window the footer is pushed below the
+        last entry rather than taking room from the menu. The secondary menu stays outside, so it
+        keeps covering the sidebar however far the menu has scrolled.
+      -->
+      <div class="sidenav-scroller" ixOverflowHint>
+        <ix-navigation
+          [isSidenavCollapsed]="isSidenavCollapsed"
+          (menuToggled)="toggleMenu($event)"
+          (menuClosed)="toggleMenu()"
+        ></ix-navigation>
+
+        @if (isSidenavCollapsed) {
+          <div
+            class="sidenav-copyright-icon"
+            tnTooltipPosition="right"
+            [tnTooltip]="copyrightText()"
+          >
+            <tn-icon name="copyright" library="mdi"></tn-icon>
+          </div>
+        } @else {
+          <div class="sidenav-copyright-txt">
+            <p class="product-type">
+              @if (isCommunityEdition()) {
+                <a
+                  tnTestIdType="link"
+                  target="_blank"
+                  [tnTestId]="'navigate-to-enterprise-marketing-link'"
+                  [href]="currentMessageHref()"
+                >
+                  {{ productTypeText }}
+                </a>
+              } @else {
+                <span tnTestId="product-type" tnTestIdType="text">
+                  {{ productTypeText }}
+                </span>
+              }
+            </p>
+
+            <ix-copyright-line class="copyright-line"></ix-copyright-line>
+          </div>
+        }
+      </div>
 
       <div class="slidein-nav slidein-nav-sm" [class.slidein-open]="isOpenSecondaryMenu">
         <ix-secondary-menu
@@ -33,37 +71,6 @@
           (toggleMenu)="toggleMenu()"
         ></ix-secondary-menu>
       </div>
-
-      @if (isSidenavCollapsed) {
-        <div
-          class="sidenav-copyright-icon"
-          tnTooltipPosition="right"
-          [tnTooltip]="copyrightText()"
-        >
-          <tn-icon name="copyright" library="mdi"></tn-icon>
-        </div>
-      } @else {
-        <div class="sidenav-copyright-txt">
-          <p class="product-type">
-            @if (isCommunityEdition()) {
-              <a
-                tnTestIdType="link"
-                target="_blank"
-                [tnTestId]="'navigate-to-enterprise-marketing-link'"
-                [href]="currentMessageHref()"
-              >
-                {{ productTypeText }}
-              </a>
-            } @else {
-              <span tnTestId="product-type" tnTestIdType="text">
-                {{ productTypeText }}
-              </span>
-            }
-          </p>
-
-          <ix-copyright-line class="copyright-line"></ix-copyright-line>
-        </div>
-      }
     </div>
   </tn-drawer>
 
