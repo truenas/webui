@@ -6,7 +6,7 @@ import { Store } from '@ngrx/store';
 import { TranslateModule } from '@ngx-translate/core';
 import { TnIconComponent, TnTestIdDirective } from '@truenas/ui-components';
 import {
-  debounceTime, filter, switchMap, tap,
+  combineLatest, debounceTime, filter, map, startWith, switchMap, tap,
 } from 'rxjs';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { GlobalSearchResultsComponent } from 'app/modules/global-search/components/global-search-results/global-search-results.component';
@@ -153,6 +153,12 @@ export class GlobalSearchComponent implements OnInit, AfterViewInit, OnDestroy {
     this.dialogService.closeAllDialogs();
   }
 
+  protected handleSystemObjectSelection(): void {
+    this.resetInput();
+    this.closeAllBackdrops();
+    this.detachOverlay();
+  }
+
   private listenForSearchChanges(): void {
     this.searchControl.valueChanges.pipe(
       tap((value) => {
@@ -163,7 +169,14 @@ export class GlobalSearchComponent implements OnInit, AfterViewInit, OnDestroy {
       }),
       debounceTime(searchDelayConst),
       filter(Boolean),
-      switchMap((term) => this.globalSearchSectionsProvider.getUiSectionResults(term)),
+      // UI results are shown as soon as they are ready and system objects added as they arrive.
+      // Inside `switchMap`, so a newer term cancels the queries of an older one.
+      switchMap((term) => combineLatest([
+        this.globalSearchSectionsProvider.getUiSectionResults(term),
+        this.globalSearchSectionsProvider.getSystemSectionResults(term).pipe(startWith([])),
+      ]).pipe(
+        map(([uiResults, systemResults]) => [...uiResults, ...systemResults]),
+      )),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((searchResults) => {
       this.searchResults = [

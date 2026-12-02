@@ -2,7 +2,7 @@ import {
   ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   tnIconMarker, TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective,
@@ -10,7 +10,7 @@ import {
   TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective, TnTooltipDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
-import { map, tap } from 'rxjs';
+import { filter, map, tap } from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
@@ -81,6 +81,7 @@ export class NfsListComponent implements OnInit {
   private formPanel = inject(FormSidePanelService);
   protected emptyService = inject(EmptyService);
   private destroyRef = inject(DestroyRef);
+  private activatedRoute = inject(ActivatedRoute);
   private poolStoreService = inject(poolStore);
   private tierService = inject(SharingTierService);
 
@@ -217,6 +218,7 @@ export class NfsListComponent implements OnInit {
 
   ngOnInit(): void {
     this.setDefaultSort();
+    this.filterBySearchParam();
     this.dataProvider.emptyType$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.onListFiltered(this.searchQuery());
     });
@@ -250,6 +252,15 @@ export class NfsListComponent implements OnInit {
       direction: SortDirection.Asc,
       propertyName: 'path',
     });
+  }
+
+  /** `?search=` seeds the filter, so the global search can link to a share. */
+  private filterBySearchParam(): void {
+    this.activatedRoute.queryParamMap.pipe(
+      map((params) => params.get('search')),
+      filter(Boolean),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((query) => this.onListFiltered(query));
   }
 
   protected doAdd(): void {

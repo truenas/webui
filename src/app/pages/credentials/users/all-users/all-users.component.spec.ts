@@ -1,4 +1,5 @@
 import { Location } from '@angular/common';
+import { Router } from '@angular/router';
 import { createComponentFactory, Spectator, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import { MockComponent } from 'ng-mocks';
@@ -120,6 +121,15 @@ describe('AllUsersComponent', () => {
     const userDetails = spectator.query(UserDetailsComponent);
 
     expect(userDetails.user()).toBe(selectedUser);
+    expect(location.replaceState).toHaveBeenCalledWith('credentials/users?username=jane_smith');
+  });
+
+  it('selects the user a later ?username= names, as when the global search opens one on this page', async () => {
+    await spectator.inject(Router).navigateByUrl('/?username=jane_smith');
+    await spectator.fixture.whenStable();
+    spectator.detectChanges();
+
+    expect(spectator.query(UserDetailsComponent).user()).toEqual(mockUsers[1]);
     expect(location.replaceState).toHaveBeenCalledWith('credentials/users?username=jane_smith');
   });
 

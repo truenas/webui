@@ -13,6 +13,7 @@ import { GlobalSearchSection } from 'app/modules/global-search/enums/global-sear
 import { processHierarchy } from 'app/modules/global-search/helpers/process-hierarchy';
 import { UiSearchableElement } from 'app/modules/global-search/interfaces/ui-searchable-element.interface';
 import { GlobalSearchSectionsProvider } from 'app/modules/global-search/services/global-search-sections.service';
+import { systemSearchMinimumTermLength } from 'app/modules/global-search/services/system-object-search.service';
 import { UiSearchProvider } from 'app/modules/global-search/services/ui-search.service';
 
 @Component({
@@ -39,6 +40,8 @@ export class GlobalSearchResultsComponent {
   readonly results = input<UiSearchableElement[]>([]);
 
   readonly recentSearchRemoved = output();
+  /** A system object was chosen. UI results close the search through `UiSearchProvider.select` instead. */
+  readonly systemObjectSelected = output();
 
   readonly GlobalSearchSection = GlobalSearchSection;
   readonly initialResultsLimit = this.globalSearchSectionsProvider.globalSearchInitialLimit;
@@ -67,6 +70,11 @@ export class GlobalSearchResultsComponent {
       uniqueSectionValues.add(GlobalSearchSection.Ui);
     }
 
+    // Listed for every term it searches, so an empty answer reads as "nothing here" rather than "not searched".
+    if (this.searchTerm()?.trim().length >= systemSearchMinimumTermLength) {
+      uniqueSectionValues.add(GlobalSearchSection.System);
+    }
+
     return this.globalSearchSectionsProvider.searchSections.filter(
       (sectionOption) => uniqueSectionValues.has(sectionOption.value),
     );
@@ -77,34 +85,47 @@ export class GlobalSearchResultsComponent {
   }
 
   selectElement(element: UiSearchableElement): void {
-    this.saveSearchResult(element);
-    this.searchProvider.select(element);
+    // A system object has no on-page element to highlight, and is kept out of Recent Searches
+    // because names change and objects get deleted.
+    const isSystemObject = element.section === GlobalSearchSection.System;
+    if (!isSystemObject) {
+      this.saveSearchResult(element);
+      this.searchProvider.select(element);
+    }
 
     const route = element.anchorRouterLink || element.routerLink;
     if (route?.length) {
       const hasWildcard = route[route.length - 1] === '*';
       const navigateTo = hasWildcard ? route.slice(0, -1) : route;
+      const { queryParams } = element;
 
       // Resolve through the router so the target serialises in the same absolute form as
       // `router.url`, keeping the comparisons below exact. Without `relativeTo` it resolves from root,
       // even if a non-absolute route sneaks in.
-      const targetPath = stripQueryAndFragment(
-        this.router.serializeUrl(this.router.createUrlTree(navigateTo)),
-      );
+      const targetUrl = this.router.serializeUrl(this.router.createUrlTree(navigateTo, { queryParams }));
+      const targetPath = stripQueryAndFragment(targetUrl);
 
       // Skip navigation when already on the target: a same-URL `router.navigate` still fires
       // `NavigationSkipped`, which master-detail views read as a page change. Prefix matching needs a
       // trailing `*` opt-in, or a sibling like `/credentials/users/api-keys` would count as on `/credentials/users`.
+      // A target with query params is only reached when the query matches too.
       const currentPath = stripQueryAndFragment(this.router.url);
-      const onTargetPath = currentPath === targetPath
-        || (hasWildcard && currentPath.startsWith(`${targetPath}/`));
-      if (!onTargetPath) {
+      const onTarget = queryParams
+        ? this.router.url === targetUrl
+        : currentPath === targetPath || (hasWildcard && currentPath.startsWith(`${targetPath}/`));
+      if (!onTarget && queryParams) {
+        this.router.navigate(navigateTo, { queryParams });
+      } else if (!onTarget) {
         this.router.navigate(navigateTo);
       }
     }
 
     if (element.targetHref) {
       this.window.open(element.targetHref, '_blank');
+    }
+
+    if (isSystemObject) {
+      this.systemObjectSelected.emit();
     }
   }
 

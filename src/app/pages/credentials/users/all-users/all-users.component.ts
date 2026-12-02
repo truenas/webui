@@ -4,7 +4,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { filter, startWith, tap } from 'rxjs';
+import {
+  filter, map, skip, startWith, tap,
+} from 'rxjs';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { toUser, User } from 'app/interfaces/user.interface';
 import { MasterDetailViewComponent } from 'app/modules/master-detail-view/master-detail-view.component';
@@ -59,17 +61,21 @@ export class AllUsersComponent implements OnInit, OnDestroy {
   // The form closes the panel with only a boolean, so the created record is read from the event.
   private expandNextAddedUser = false;
 
+  /** The user the URL asked for, selected once the list has loaded unless another row is selected by then. */
+  private urlUsername: string | null = null;
+
   protected readonly searchableElements = allUsersElements;
   protected readonly masterDetailView = viewChild.required(MasterDetailViewComponent);
 
   ngOnInit(): void {
     this.store$.dispatch(userPageEntered());
     this.setupDataProvider();
+    this.listenForUsernameInUrl();
     this.subscribeToUserChanges();
   }
 
   private setupDataProvider(): void {
-    const urlUsername = this.activatedRoute.snapshot.queryParamMap.get('username') ?? null;
+    this.urlUsername = this.activatedRoute.snapshot.queryParamMap.get('username') ?? null;
     this.dataProvider.paginationStrategy = new PaginationServerSide();
     this.dataProvider.sortingStrategy = new SortingServerSide();
     this.dataProvider.setSorting({
@@ -78,15 +84,15 @@ export class AllUsersComponent implements OnInit, OnDestroy {
       active: 0,
     });
 
-    if (urlUsername) {
-      this.dataProvider.shouldLoadUser(urlUsername);
+    if (this.urlUsername) {
+      this.dataProvider.shouldLoadUser(this.urlUsername);
     }
 
     this.dataProvider.currentPage$.pipe(
       filter(Boolean),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((users) => {
-      const name = (this.dataProvider.expandedRow?.username || urlUsername) ?? null;
+      const name = (this.dataProvider.expandedRow?.username || this.urlUsername) ?? null;
 
       let selectedUser: User = this.dataProvider.expandedRow || null;
 
@@ -100,6 +106,24 @@ export class AllUsersComponent implements OnInit, OnDestroy {
       setUsernameInUrl(this.location, selectedUser?.username);
     });
     this.dataProvider.load();
+  }
+
+  /**
+   * The router reuses this page when only `?username=` changes, as when the global search opens
+   * another user while the page is shown, so a later username is selected here rather than on init.
+   */
+  private listenForUsernameInUrl(): void {
+    this.activatedRoute.queryParamMap.pipe(
+      skip(1),
+      map((params) => params.get('username')),
+      filter((username) => Boolean(username) && username !== this.dataProvider.expandedRow?.username),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((username) => {
+      this.urlUsername = username;
+      this.dataProvider.expandedRow = null;
+      this.dataProvider.shouldLoadUser(username);
+      this.dataProvider.load();
+    });
   }
 
   ngOnDestroy(): void {

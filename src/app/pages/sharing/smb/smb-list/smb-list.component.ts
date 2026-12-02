@@ -2,7 +2,7 @@ import {
   ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, computed, inject, signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
@@ -11,7 +11,9 @@ import {
   TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective, TnTooltipDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
-import { map, of, tap } from 'rxjs';
+import {
+  filter, map, of, tap,
+} from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
@@ -92,6 +94,7 @@ export class SmbListComponent implements OnInit {
   private cdr = inject(ChangeDetectorRef);
   protected emptyService = inject(EmptyService);
   private router = inject(Router);
+  private activatedRoute = inject(ActivatedRoute);
   private destroyRef = inject(DestroyRef);
   private store$ = inject<Store<ServicesState>>(Store);
   private poolStoreService = inject(poolStore);
@@ -234,6 +237,7 @@ export class SmbListComponent implements OnInit {
 
   ngOnInit(): void {
     this.setDefaultSort();
+    this.filterBySearchParam();
     this.dataProvider.emptyType$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.onListFiltered(this.searchQuery());
     });
@@ -267,6 +271,15 @@ export class SmbListComponent implements OnInit {
       direction: SortDirection.Asc,
       propertyName: 'name',
     });
+  }
+
+  /** `?search=` seeds the filter, so the global search can link to a share. */
+  private filterBySearchParam(): void {
+    this.activatedRoute.queryParamMap.pipe(
+      map((params) => params.get('search')),
+      filter(Boolean),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((query) => this.onListFiltered(query));
   }
 
   protected doAdd(): void {

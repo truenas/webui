@@ -2,6 +2,7 @@ import {
   Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, computed, DestroyRef, inject, signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { select, Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
@@ -11,7 +12,7 @@ import {
 import {
   Observable, combineLatest, of,
 } from 'rxjs';
-import { map, switchMap } from 'rxjs/operators';
+import { filter, map, switchMap } from 'rxjs/operators';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
@@ -66,6 +67,7 @@ export class GroupListComponent implements OnInit {
   private formPanel = inject(FormSidePanelService);
   private api = inject(ApiService);
   private authService = inject(AuthService);
+  private activatedRoute = inject(ActivatedRoute);
 
   protected readonly requiredRoles = [Role.AccountWrite];
   protected readonly searchableElements = groupListElements;
@@ -156,6 +158,7 @@ export class GroupListComponent implements OnInit {
     this.getPreferences();
     this.getGroups();
     this.setDefaultSort();
+    this.filterBySearchParam();
   }
 
   protected toggleBuiltins(): void {
@@ -217,5 +220,14 @@ export class GroupListComponent implements OnInit {
 
   private setDefaultSort(): void {
     this.dataProvider.setSorting(mapTnSortToTableSort(this.defaultSort, this.displayedColumns));
+  }
+
+  /** `?search=` seeds the filter, so the global search can link to a group. */
+  private filterBySearchParam(): void {
+    this.activatedRoute.queryParamMap.pipe(
+      map((params) => params.get('search')),
+      filter(Boolean),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((query) => this.onListFiltered(query));
   }
 }
