@@ -58,7 +58,8 @@ describe('WidgetSysInfoActiveComponent', () => {
         refreshInterval$,
       }),
       mockProvider(LocaleService, {
-        getDateAndTime: () => ['2024-03-15', '10:34:11'],
+        timezone: 'America/Los_Angeles',
+        getShortTimeFormat: () => 'hh:mm aa',
         getDateFromString: (date: string) => new Date(date),
         getPreferredDateFormat: () => 'yyyy-MM-dd',
       }),
@@ -94,12 +95,18 @@ describe('WidgetSysInfoActiveComponent', () => {
   });
 
   beforeEach(() => {
+    // 15:56:33 in Los Angeles.
+    jest.useFakeTimers().setSystemTime(new Date('2024-03-15T22:56:33Z'));
     spectator = createComponent({
       props: {
         size: SlotSize.Full,
       },
     });
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it('checks title', () => {
@@ -116,7 +123,7 @@ describe('WidgetSysInfoActiveComponent', () => {
       'Version: 25.10.0-MASTER-20250126-184805',
       'Support License: Gold Contract Expires on 2025-01-01',
       'System Serial: AA-00001',
-      'Uptime: 23 hours 12 minutes as of 10:34',
+      'Uptime: 23 hours 12 minutes as of 03:56 PM (America/Los_Angeles)',
     ]);
   });
 
@@ -132,8 +139,6 @@ describe('WidgetSysInfoActiveComponent', () => {
   });
 
   it('checks Uptime changed over time', () => {
-    jest.useFakeTimers();
-
     const initialUptime = spectator.component.uptime();
     const initialDatetime = spectator.component.datetime();
 
@@ -147,8 +152,6 @@ describe('WidgetSysInfoActiveComponent', () => {
 
     expect(updatedUptime).toBeGreaterThan(initialUptime);
     expect(updatedDatetime).toBe(initialDatetime);
-
-    jest.useRealTimers();
   });
 
   it('checks update button text', async () => {

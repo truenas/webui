@@ -11,9 +11,19 @@ import { WidgetSystemUptimeComponent } from 'app/pages/dashboard/widgets/system/
 describe('WidgetSystemUptimeComponent', () => {
   let spectator: Spectator<WidgetSystemUptimeComponent>;
   const refreshInterval$ = new BehaviorSubject<number>(0);
+  // 15:56:33 in Los Angeles.
+  const now = new Date('2024-03-15T22:56:33Z');
 
   const createComponent = createComponentFactory({
     component: WidgetSystemUptimeComponent,
+  });
+
+  beforeEach(() => {
+    jest.useFakeTimers().setSystemTime(now);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   describe('has successful response', () => {
@@ -24,8 +34,8 @@ describe('WidgetSystemUptimeComponent', () => {
         },
         providers: [
           mockProvider(LocaleService, {
-            getDateAndTime: () => ['2024-03-15', '10:34:11'],
-            getDateFromString: (date: string) => new Date(date),
+            timezone: 'America/Los_Angeles',
+            getShortTimeFormat: () => 'hh:mm aa',
           }),
           mockProvider(WidgetResourcesService, {
             dashboardSystemInfo$: of({
@@ -44,16 +54,14 @@ describe('WidgetSystemUptimeComponent', () => {
       });
     });
 
-    it('renders System Uptime for the current system', () => {
+    it('renders System Uptime for the current system, as of the NAS time with its zone', () => {
       const widget = spectator.query(WidgetDatapointComponent)!;
       expect(widget).toBeTruthy();
-      expect(widget.text()).toBe('23 hours 12 minutes as of 10:34');
+      expect(widget.text()).toBe('23 hours 12 minutes as of 03:56 PM (America/Los_Angeles)');
       expect(widget.label()).toBe('System Uptime');
     });
 
     it('checks uptime and datetime changed over time', () => {
-      jest.useFakeTimers();
-
       const initialUptime = spectator.component.uptime();
       const initialDatetime = spectator.component.datetime();
 
@@ -67,8 +75,6 @@ describe('WidgetSystemUptimeComponent', () => {
 
       expect(updatedUptime).toBeGreaterThan(initialUptime);
       expect(updatedDatetime).toBe(initialDatetime);
-
-      jest.useRealTimers();
     });
   });
 
@@ -77,8 +83,8 @@ describe('WidgetSystemUptimeComponent', () => {
       spectator = createComponent({
         providers: [
           mockProvider(LocaleService, {
-            getDateAndTime: () => ['2024-03-15', '10:34:11'],
-            getDateFromString: (date: string) => new Date(date),
+            timezone: 'America/Los_Angeles',
+            getShortTimeFormat: () => 'hh:mm aa',
           }),
           mockProvider(WidgetResourcesService, {
             dashboardSystemInfo$: of({

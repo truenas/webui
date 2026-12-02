@@ -1,12 +1,14 @@
 import { Spectator, createComponentFactory } from '@ngneat/spectator/jest';
-import { FakeFormatDateTimePipe } from 'app/core/testing/classes/fake-format-datetime.pipe';
+import { MockComponent } from 'ng-mocks';
+import { BackupTile } from 'app/interfaces/cloud-backup.interface';
+import { IxDateComponent } from 'app/modules/dates/pipes/ix-date/ix-date.component';
 import { BackupTaskTileComponent } from './backup-task-tile.component';
 
 describe('BackupTaskTileComponent', () => {
   let spectator: Spectator<BackupTaskTileComponent>;
   const createComponent = createComponentFactory({
     component: BackupTaskTileComponent,
-    declarations: [FakeFormatDateTimePipe],
+    imports: [MockComponent(IxDateComponent)],
   });
 
   beforeEach(() => {
@@ -35,7 +37,18 @@ describe('BackupTaskTileComponent', () => {
       expect(spectator.queryAll('.label')[2]).toHaveText('Total failed: 1');
       expect(spectator.queryAll('.label')[3]).toHaveText('2 sent tasks this week');
       expect(spectator.queryAll('.label')[4]).toHaveText('1 received task this week');
-      expect(spectator.queryAll('.label')[5]).toHaveText('Last successful: Never');
+      expect(spectator.queryAll('.label')[5].textContent!.replace(/\s+/g, ' ').trim()).toBe('Last successful: Never');
+    });
+
+    it('shows the last successful task date through ix-date', () => {
+      spectator.setInput('tile', {
+        title: 'Backup Summary',
+        lastSuccessfulTask: { $date: 1710491651000 },
+      } as BackupTile);
+      spectator.detectChanges();
+
+      expect(spectator.queryAll('.label')[5]).toHaveText('Last successful:');
+      expect(spectator.query(IxDateComponent)!.date).toBe(1710491651000);
     });
 
     it('should not display tile content if tile is not provided', () => {

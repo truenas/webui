@@ -7,7 +7,9 @@ import { BaseChartDirective } from 'ng2-charts';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
 import { map, tap } from 'rxjs';
 import { oneMinuteMillis } from 'app/constants/time.constant';
-import { LocaleService } from 'app/modules/language/locale.service';
+import {
+  formatMachineTime, formatMachineTimeWithZone, LocaleService,
+} from 'app/modules/language/locale.service';
 import { ThemeService } from 'app/modules/theme/theme.service';
 import { WidgetResourcesService } from 'app/pages/dashboard/services/widget-resources.service';
 import { WidgetComponent } from 'app/pages/dashboard/types/widget-component.interface';
@@ -102,6 +104,11 @@ export class WidgetCpuUsageRecentComponent implements WidgetComponent {
         },
         tooltip: {
           callbacks: {
+            title: (items) => formatMachineTimeWithZone(
+              Number(items[0]?.parsed.x),
+              `${this.localeService.dateFormat} ${this.localeService.timeFormat}`,
+              this.localeService.timezone,
+            ),
             label: (item) => `${item.parsed.y.toFixed(1)}%`,
           },
         },
@@ -121,14 +128,15 @@ export class WidgetCpuUsageRecentComponent implements WidgetComponent {
           type: 'time',
           time: {
             unit: 'second',
-            displayFormats: {
-              second: 'HH:mm:ss',
-            },
-            tooltipFormat: `${this.localeService.dateFormat} ${this.localeService.timeFormat}`,
           },
           ticks: {
             maxTicksLimit: 3,
             maxRotation: 0,
+            callback: (value) => formatMachineTime(
+              Number(value),
+              this.localeService.timeFormat,
+              this.localeService.timezone,
+            ),
           },
         },
         y: {
