@@ -809,11 +809,6 @@
       "count": 1
     }
   },
-  "src/app/pages/sharing/nvme-of/add-subsystem/add-subsystem.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/sharing/nvme-of/hosts/host-form/host-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1

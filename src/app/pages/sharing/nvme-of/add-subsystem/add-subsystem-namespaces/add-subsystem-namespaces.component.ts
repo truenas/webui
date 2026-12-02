@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject, input } from '@angular/core';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input,
+} from '@angular/core';
+import { FieldTree } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TnButtonComponent, TnIconButtonComponent, TnTooltipDirective } from '@truenas/ui-components';
 import { uniqBy } from 'lodash-es';
@@ -19,7 +21,6 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslateModule,
-    ReactiveFormsModule,
     TnButtonComponent,
     TnIconButtonComponent,
     TnTooltipDirective,
@@ -29,29 +30,28 @@ import {
 export class AddSubsystemNamespacesComponent {
   private formPanel = inject(FormSidePanelService);
   private translate = inject(TranslateService);
-  private cdr = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
 
-  namespacesControl = input.required<FormControl<NamespaceChanges[]>>();
+  readonly namespacesField = input.required<FieldTree<NamespaceChanges[]>>();
 
-  protected get namespaces(): NamespaceChanges[] {
-    return this.namespacesControl()?.value || [];
-  }
+  protected readonly namespaces = computed(() => this.namespacesField()().value());
 
   protected onAddNamespace(): void {
     this.formPanel.open(AddSubsystemNamespaceComponent, {
       title: this.translate.instant('Add Namespace'),
     })
       .onSuccess((response) => {
-        const newNamespaces = [...this.namespaces, response];
-        this.namespacesControl().setValue(uniqBy(newNamespaces, 'device_path'));
-
-        this.cdr.markForCheck();
+        this.setNamespaces(uniqBy([...this.namespaces(), response], 'device_path'));
       }, this.destroyRef);
   }
 
   protected onDeleteNamespace(indexToRemove: number): void {
-    const currentNamespaces = this.namespacesControl().value.filter((_, i) => i !== indexToRemove);
-    this.namespacesControl().setValue(currentNamespaces);
+    this.setNamespaces(this.namespaces().filter((_, i) => i !== indexToRemove));
+  }
+
+  private setNamespaces(namespaces: NamespaceChanges[]): void {
+    const field = this.namespacesField()();
+    field.value.set(namespaces);
+    field.markAsDirty();
   }
 }

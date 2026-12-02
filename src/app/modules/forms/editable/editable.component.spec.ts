@@ -1,11 +1,16 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { createHostFactory, SpectatorHost } from '@ngneat/spectator/jest';
+import { form, required } from '@angular/forms/signals';
+import {
+  createComponentFactory, createHostFactory, Spectator, SpectatorHost,
+} from '@ngneat/spectator/jest';
 import { TranslateModule } from '@ngx-translate/core';
 import { TnIconHarness, TnInputComponent, TnInputHarness } from '@truenas/ui-components';
 import { EditableComponent } from 'app/modules/forms/editable/editable.component';
 import { EditableHarness } from 'app/modules/forms/editable/editable.harness';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { ValidationErrorCommunicationService } from 'app/modules/forms/validation-error-communication.service';
 
 describe('EditableComponent', () => {
@@ -644,5 +649,61 @@ describe('EditableComponent', () => {
       const unrelatedControl = new FormControl('unrelated');
       expect(spectator.component.hasControl(unrelatedControl)).toBe(false);
     });
+  });
+});
+
+@Component({
+  selector: 'ix-signal-editable-host',
+  template: `<ix-editable>
+    <div view>{{ nameForm.name().value() }}</div><div edit><tn-input [formField]="nameForm.name"></tn-input></div>
+  </ix-editable>`,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [EditableComponent, signalFormImports, TnInputComponent],
+})
+class SignalEditableHostComponent {
+  readonly nameForm = form(signal({ name: 'Robert' }), (path) => {
+    required(path.name);
+  });
+}
+
+describe('EditableComponent with a signal forms [formField] control', () => {
+  let spectator: Spectator<SignalEditableHostComponent>;
+  let loader: HarnessLoader;
+  let editable: EditableHarness;
+
+  const createComponent = createComponentFactory({
+    component: SignalEditableHostComponent,
+    imports: [TranslateModule.forRoot()],
+  });
+
+  beforeAll(() => {
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      value: jest.fn(),
+      writable: true,
+    });
+  });
+
+  beforeEach(async () => {
+    spectator = createComponent();
+    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    editable = await loader.getHarness(EditableHarness);
+  });
+
+  it('renders without a Reactive control to watch', async () => {
+    expect(await editable.getShownValue()).toBe('Robert');
+  });
+
+  it('stays open while the field has errors and closes once they are fixed', async () => {
+    await editable.open();
+    const input = await loader.getHarness(TnInputHarness);
+
+    // TnInputHarness cannot type an empty string, so clear the field through its model.
+    spectator.component.nameForm.name().value.set('');
+    await editable.tryToClose();
+    expect(await editable.isOpen()).toBe(true);
+
+    await input.setValue('Bob');
+    await editable.tryToClose();
+    expect(await editable.isOpen()).toBe(false);
   });
 });
