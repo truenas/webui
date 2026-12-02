@@ -2,7 +2,7 @@ import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Router } from '@angular/router';
 import { Spectator } from '@ngneat/spectator';
-import { createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
+import { byRole, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
   TnButtonHarness,
@@ -138,6 +138,10 @@ describe('SmbCardComponent', () => {
       ]);
     });
 
+    it('gives the table a floor below which it scrolls inside the card', () => {
+      expect(spectator.query<HTMLElement>('table')!.style.minWidth).toBe('calc(110px * 6)');
+    });
+
     it('opens the SMB form when the projected Add button is clicked', async () => {
       const addButton = await loader.getHarness(TnButtonHarness.with({ label: 'Add' }));
       await addButton.click();
@@ -157,6 +161,11 @@ describe('SmbCardComponent', () => {
       await toggle.toggle();
 
       expect(toggleState).toHaveBeenCalledWith(expect.objectContaining({ service: ServiceName.Cifs }));
+    });
+
+    it('names the title link after its text alone; the tooltip says where it goes', () => {
+      expect(spectator.query(byRole('link', { name: 'Windows (SMB) Shares' }))).toExist();
+      expect(spectator.query('.title-icon')).toHaveAttribute('aria-hidden', 'true');
     });
 
     it('shows form to edit an existing SMB Share when Edit button is pressed', async () => {
@@ -335,6 +344,35 @@ describe('SmbCardComponent', () => {
       expect(await table.getAllRowTexts()).toEqual([
         ['smb123', '/mnt/APPS/smb1', '—', '', 'Yes', ''],
       ]);
+    });
+  });
+
+  describe('with tiering enabled', () => {
+    const createTieringComponent = createComponentFactory({
+      component: SmbCardComponent,
+      imports: commonImports,
+      providers: [
+        ...commonProviders,
+        mockApi([
+          mockQuery('pool.query', [{ path: '/mnt/APPS' }] as WebUiQueryEntity<'pool.query'>[]),
+          mockQuery('sharing.smb.query', smbShares),
+        ]),
+        mockSharingTierService({ enabled: true }),
+      ],
+    });
+
+    beforeEach(async () => {
+      spectator = createTieringComponent();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+      table = await loader.getHarness(TnTableHarness);
+    });
+
+    it('gives Storage Tier a width and raises the floor for its column', async () => {
+      expect(await table.getHeaderTexts()).toEqual([
+        'Name', 'Path', 'Description', 'Enabled', 'Audit Logging', 'Storage Tier', '',
+      ]);
+      expect(spectator.query<HTMLElement>('th[data-column="tier"]')!.style.width).toBe('140px');
+      expect(spectator.query<HTMLElement>('table')!.style.minWidth).toBe('calc(110px * 7)');
     });
   });
 

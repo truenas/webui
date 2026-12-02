@@ -67,7 +67,11 @@
         <li>
           <span class="label" tnTestIdType="text" [tnTestId]="['backup-tasks', tile.type, 'last-successful']">
             {{ 'Last successful' | translate }}:
-            {{ tile.lastSuccessfulTask ? (tile.lastSuccessfulTask.$date | formatDateTime) : ('Never' | translate) }}
+            @if (tile.lastSuccessfulTask) {
+              <ix-date [date]="tile.lastSuccessfulTask.$date"></ix-date>
+            } @else {
+              {{ 'Never' | translate }}
+            }
           </span>
         </li>
       </ul>

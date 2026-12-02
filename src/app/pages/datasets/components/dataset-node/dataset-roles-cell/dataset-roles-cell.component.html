@@ -4,6 +4,7 @@
     library="mdi"
     name="flash"
     [tnTooltip]="'Performance tier' | translate"
+    [ariaLabel]="'Performance tier' | translate"
   ></tn-icon>
 }
 
@@ -11,6 +12,7 @@
   <tn-icon
     name="tn-truenas-logo-mark"
     [tnTooltip]="'This dataset is used by the system' | translate"
+    [ariaLabel]="'This dataset is used by the system' | translate"
   ></tn-icon>
 }
 
@@ -19,11 +21,13 @@
     <tn-icon
       name="apps"
       [tnTooltip]="'This dataset is used to store apps config and other container-related data' | translate"
+      [ariaLabel]="'This dataset is used to store apps config and other container-related data' | translate"
     ></tn-icon>
   } @else {
     <tn-icon
       name="apps"
       [tnTooltip]="'This dataset is used by: {apps}' | translate: { apps: appNames() }"
+      [ariaLabel]="'This dataset is used by: {apps}' | translate: { apps: appNames() }"
     ></tn-icon>
   }
 }
@@ -32,6 +36,7 @@
   <tn-icon
     name="mdi-laptop"
     [tnTooltip]="'This dataset is used by: {vms}' | translate: { vms: vmNames() }"
+    [ariaLabel]="'This dataset is used by: {vms}' | translate: { vms: vmNames() }"
   ></tn-icon>
 }
 
@@ -39,6 +44,7 @@
   <tn-icon
     name="mdi-package-variant-closed"
     [tnTooltip]="'This dataset is used by: {containers}' | translate: { containers: containerNames() }"
+    [ariaLabel]="'This dataset is used by: {containers}' | translate: { containers: containerNames() }"
   ></tn-icon>
 }
 
@@ -46,6 +52,7 @@
   <tn-icon
     name="share"
     [tnTooltip]="'This dataset has children with shares' | translate"
+    [ariaLabel]="'This dataset has children with shares' | translate"
   ></tn-icon>
 }
 
@@ -53,6 +60,7 @@
   <tn-icon
     name="tn-smb-share"
     [tnTooltip]="'Dataset is shared via SMB' | translate"
+    [ariaLabel]="'Dataset is shared via SMB' | translate"
   ></tn-icon>
 }
 
@@ -60,6 +68,7 @@
   <tn-icon
     name="tn-nfs-share"
     [tnTooltip]="'Dataset is shared via NFS' | translate"
+    [ariaLabel]="'Dataset is shared via NFS' | translate"
   ></tn-icon>
 }
 
@@ -67,6 +76,7 @@
   <tn-icon
     name="tn-iscsi-share"
     [tnTooltip]="'Dataset is shared via iSCSI' | translate"
+    [ariaLabel]="'Dataset is shared via iSCSI' | translate"
   ></tn-icon>
 }
 
@@ -74,6 +84,7 @@
   <tn-icon
     name="tn-nvme-share"
     [tnTooltip]="'Dataset is shared via NVMe-oF' | translate"
+    [ariaLabel]="'Dataset is shared via NVMe-oF' | translate"
   ></tn-icon>
 }
 
@@ -81,5 +92,6 @@
   <tn-icon
     name="tn-webshare"
     [tnTooltip]="'Dataset is shared via WebShare' | translate"
+    [ariaLabel]="'Dataset is shared via WebShare' | translate"
   ></tn-icon>
 }

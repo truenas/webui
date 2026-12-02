@@ -4,6 +4,12 @@
   }
 }
 
+// Leaves the card title its room in the header.
+.interfaces-search {
+  max-width: 250px;
+  width: 100%;
+}
+
 :host tn-card {
   height: auto;
 }

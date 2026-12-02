@@ -1,12 +1,46 @@
-import { AuditEntry } from 'app/interfaces/audit/audit.interface';
-import { checkAuditUrlOptions } from 'app/pages/audit/utils/audit-url-options.utils';
-import { AuditUrlOptions } from 'app/services/url-options.service';
+import { AuditService } from 'app/enums/audit.enum';
+import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
+import {
+  AuditUrlOptions, checkAuditUrlOptions, CheckedAuditUrlOptions, parseLegacyAuditSegment,
+} from 'app/pages/audit/utils/audit-url-options.utils';
 
 function checkFilters(filters: unknown): ReturnType<typeof checkAuditUrlOptions>['searchQuery'] {
   return checkAuditUrlOptions({
     searchQuery: { isBasicQuery: false, filters },
-  } as AuditUrlOptions<AuditEntry>).searchQuery;
+  } as AuditUrlOptions).searchQuery;
 }
+
+const noOptions: CheckedAuditUrlOptions = {
+  pageSize: null, pageNumber: null, sorting: null, searchQuery: null, service: null,
+};
+
+describe('parseLegacyAuditSegment', () => {
+  it('reads every field of a well-formed segment', () => {
+    const segment = JSON.stringify({
+      service: 'SMB',
+      sorting: { propertyName: 'username', direction: 'asc', active: 4 },
+      pagination: { pageNumber: 3, pageSize: 20 },
+      searchQuery: { isBasicQuery: true, query: 'bob' },
+    });
+
+    expect(parseLegacyAuditSegment(segment)).toEqual({
+      service: AuditService.Smb,
+      // The index comes from the table's columns, not from the link.
+      sorting: { propertyName: 'username', direction: SortDirection.Asc, active: 1 },
+      pageNumber: 3,
+      pageSize: 20,
+      searchQuery: { isBasicQuery: true, query: 'bob' },
+    });
+  });
+
+  it('reads a truncated segment as no options', () => {
+    expect(parseLegacyAuditSegment('{"pagination":{"pageNumber":3,"pageSi')).toEqual(noOptions);
+  });
+
+  it.each(['null', '[]', '"x"', '1'])('reads a segment that is not an object as no options: %s', (segment) => {
+    expect(parseLegacyAuditSegment(segment)).toEqual(noOptions);
+  });
+});
 
 describe('checkAuditUrlOptions', () => {
   describe('advanced search filters', () => {

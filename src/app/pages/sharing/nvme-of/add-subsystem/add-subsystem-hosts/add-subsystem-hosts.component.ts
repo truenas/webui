@@ -1,9 +1,12 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { FormControl } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, computed, input,
+} from '@angular/core';
+import { FieldTree } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import { TnIconButtonComponent, TnIconComponent, TnTooltipDirective } from '@truenas/ui-components';
 import { helptextNvmeOf } from 'app/helptext/sharing/nvme-of/nvme-of';
 import { NvmeOfHost } from 'app/interfaces/nvme-of.interface';
+import { toFormModel } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { AddHostMenuComponent } from 'app/pages/sharing/nvme-of/hosts/add-host-menu/add-host-menu.component';
 
 @Component({
@@ -20,21 +23,24 @@ import { AddHostMenuComponent } from 'app/pages/sharing/nvme-of/hosts/add-host-m
   ],
 })
 export class AddSubsystemHostsComponent {
-  hostsControl = input.required<FormControl<NvmeOfHost[]>>();
+  readonly hostsField = input.required<FieldTree<NvmeOfHost[]>>();
+
+  protected readonly hosts = computed(() => this.hostsField()().value());
 
   protected readonly helptext = helptextNvmeOf;
 
   protected onHostAdded(host: NvmeOfHost): void {
-    const hosts = this.hostsControl().value;
-
-    this.hostsControl().setValue([...hosts, host]);
+    // Hosts come from the NVMe-oF store, whose state is frozen in dev mode; the form tags its rows.
+    this.setHosts([...this.hosts(), toFormModel(host)]);
   }
 
   protected onRemoveHost(hostToRemove: NvmeOfHost): void {
-    const hosts = this.hostsControl().value;
+    this.setHosts(this.hosts().filter((host) => host.id !== hostToRemove.id));
+  }
 
-    this.hostsControl().setValue(
-      hosts.filter((host) => host.id !== hostToRemove.id),
-    );
+  private setHosts(hosts: NvmeOfHost[]): void {
+    const field = this.hostsField()();
+    field.value.set(hosts);
+    field.markAsDirty();
   }
 }

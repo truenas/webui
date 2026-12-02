@@ -7,13 +7,13 @@
   ></tn-button>
 </div>
 
-@if (!namespaces.length) {
+@if (!namespaces().length) {
   <div class="empty-state">
     {{ 'Select files or zvols to expose.' | translate }}
   </div>
 } @else {
   <div class="namespaces-list">
-    @for (namespace of namespaces; track namespace; let i = $index) {
+    @for (namespace of namespaces(); track namespace; let i = $index) {
       <div class="namespace">
         <ix-namespace-description [namespace]="namespace"></ix-namespace-description>
 

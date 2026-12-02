@@ -6,23 +6,38 @@
   @include line-clamp(2);
 }
 
+// Event tokens and usernames have no spaces to wrap at, so a two-line clamp splits them
+// mid-word. Keep them on one line and cut them with an ellipsis; a tooltip shows them whole.
+.cell-ellipsis {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .user-avatar,
 .event-data {
   align-items: center;
   display: flex;
+}
 
-  // The line-clamp mixin wraps text in -webkit-inline-box, whose bottom edge
-  // sits ~3px below the text baseline. With `align-items: center` the clamped
-  // span ends up nudged down relative to the leading icon/avatar; the negative
-  // bottom margin re-centers it. Switching to baseline alignment offsets the
-  // icon instead, so this targeted offset is the lowest-blast-radius fix.
-  .cell-clamp {
-    margin: 0 0 -3px;
+.user-avatar {
+  .cell-ellipsis {
+    min-width: 0;
   }
 }
 
 .event-data {
   gap: 8px;
+
+  // The line-clamp mixin wraps text in -webkit-inline-box, whose bottom edge
+  // sits ~3px below the text baseline. With `align-items: center` the clamped
+  // span ends up nudged down relative to the leading icon; the negative
+  // bottom margin re-centers it. Switching to baseline alignment offsets the
+  // icon instead, so this targeted offset is the lowest-blast-radius fix.
+  .cell-clamp {
+    margin: 0 0 -3px;
+  }
 
   .status-icon {
     height: 15px;

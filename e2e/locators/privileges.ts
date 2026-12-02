@@ -39,7 +39,7 @@ export const privilegeLocators = {
     name: '[data-test="input-name"]',
 
     /**
-     * `<tn-select formControlName="roles" [multiple]="true" [testId]="'roles'">`. Options
+     * `<tn-select formControlName="roles" [multiple]="true">`. Options
      * come from `privilege.roles` and are keyed by their label, so Readonly Admin is
      * `option-roles-readonly-admin`.
      */

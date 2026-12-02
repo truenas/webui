@@ -5,7 +5,7 @@
       [tooltip]="helptext.targetServerTooltip | translate"
       [required]="true"
     >
-      <tn-input name="target_server" testId="target_server" formControlName="target_server" [required]="true"></tn-input>
+      <tn-input name="target_server" formControlName="target_server" [required]="true"></tn-input>
     </tn-form-field>
 
     <tn-form-field
@@ -13,7 +13,7 @@
       [tooltip]="helptext.hostnameTooltip | translate"
       [required]="true"
     >
-      <tn-input name="hostname" testId="hostname" formControlName="hostname" [required]="true"></tn-input>
+      <tn-input name="hostname" formControlName="hostname" [required]="true"></tn-input>
     </tn-form-field>
 
     <tn-form-field
@@ -21,7 +21,7 @@
       [tooltip]="helptext.domainTooltip | translate"
       [required]="true"
     >
-      <tn-input name="domain" testId="domain" formControlName="domain" [required]="true"></tn-input>
+      <tn-input name="domain" formControlName="domain" [required]="true"></tn-input>
     </tn-form-field>
 
     <tn-form-field
@@ -29,13 +29,12 @@
       [tooltip]="helptext.basednTooltip | translate"
       [required]="true"
     >
-      <tn-input name="basedn" testId="basedn" formControlName="basedn" [required]="true"></tn-input>
+      <tn-input name="basedn" formControlName="basedn" [required]="true"></tn-input>
     </tn-form-field>
 
     <tn-form-field [tooltip]="helptext.validateCertificatesTooltip | translate">
       <tn-checkbox
         formControlName="validate_certificates"
-        testId="validate_certificates"
         [label]="'Validate Certificates' | translate"
       ></tn-checkbox>
     </tn-form-field>
@@ -45,7 +44,6 @@
     <tn-form-field [tooltip]="helptext.useDefaultSmbDomainTooltip | translate">
       <tn-checkbox
         formControlName="use_default_smb_domain"
-        testId="use_default_smb_domain"
         [label]="'Use Default SMB Domain Configuration' | translate"
       ></tn-checkbox>
     </tn-form-field>
@@ -55,7 +53,7 @@
         [label]="'Name' | translate"
         [tooltip]="helptext.smbDomainNameTooltip | translate"
       >
-        <tn-input name="smb_domain_name" testId="smb_domain_name" formControlName="smb_domain_name"></tn-input>
+        <tn-input name="smb_domain_name" formControlName="smb_domain_name"></tn-input>
       </tn-form-field>
 
       <tn-form-field
@@ -64,7 +62,6 @@
       >
         <tn-input
           name="smb_domain_domain_name"
-          testId="smb_domain_domain_name"
           formControlName="smb_domain_domain_name"
         ></tn-input>
       </tn-form-field>
@@ -76,7 +73,6 @@
       >
         <tn-input
           name="smb_domain_range_low"
-          testId="smb_domain_range_low"
           formControlName="smb_domain_range_low"
           [inputType]="InputType.Number"
           [required]="true"
@@ -90,7 +86,6 @@
       >
         <tn-input
           name="smb_domain_range_high"
-          testId="smb_domain_range_high"
           formControlName="smb_domain_range_high"
           [inputType]="InputType.Number"
           [required]="true"
@@ -103,7 +98,6 @@
       >
         <tn-input
           name="smb_domain_domain_sid"
-          testId="smb_domain_domain_sid"
           formControlName="smb_domain_domain_sid"
         ></tn-input>
       </tn-form-field>

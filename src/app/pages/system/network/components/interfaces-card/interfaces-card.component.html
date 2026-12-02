@@ -1,6 +1,16 @@
 <tn-card padding="small">
   <h3 tnCardHeader class="tn-card__title">{{ 'Interfaces' | translate }}</h3>
 
+  <ng-template tnCardHeaderActions>
+    <ix-basic-search
+      class="interfaces-search"
+      [query]="searchQuery()"
+      [placeholder]="'Search interfaces' | translate"
+      [autoFocus]="false"
+      (queryChange)="searchQuery.set($event ?? '')"
+    ></ix-basic-search>
+  </ng-template>
+
   <ng-template tnCardFooterActions>
     <tn-button
       *ixRequiresRoles="requiredRoles"
@@ -69,16 +79,13 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'actions'" [width]="'80px'">
-      <ng-template tnHeaderCellDef></ng-template>
-      <ng-template let-row tnCellDef>
-        <ix-table-actions-cell
-          [actions]="actions"
-          [row]="row"
-          [uniqueRowTag]="uniqueRowTag(row)"
-          [ariaLabel]="ariaLabel(row)"
-        ></ix-table-actions-cell>
-      </ng-template>
-    </ng-container>
+    <ng-template let-row tnRowActionsDef>
+      <ix-table-actions-cell
+        [actions]="actions"
+        [row]="row"
+        [uniqueRowTag]="uniqueRowTag(row)"
+        [ariaLabel]="ariaLabel(row)"
+      ></ix-table-actions-cell>
+    </ng-template>
   </tn-table>
 </tn-card>

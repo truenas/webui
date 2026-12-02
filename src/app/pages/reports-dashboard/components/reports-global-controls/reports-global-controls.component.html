@@ -3,7 +3,6 @@
     @if (activeTab?.value === ReportType.Disk) {
       <tn-select
         formControlName="devices"
-        testId="devices"
         [ariaLabel]="'Devices' | translate"
         [placeholder]="'Devices' | translate"
         [options]="diskDevices()"
@@ -12,7 +11,6 @@
 
       <tn-select
         formControlName="metrics"
-        testId="metrics"
         [ariaLabel]="'Metrics' | translate"
         [placeholder]="'Metrics' | translate"
         [options]="diskMetrics()"
@@ -23,7 +21,6 @@
     <tn-slide-toggle
       formControlName="autoRefresh"
       color="primary"
-      testId="auto-refresh"
       [label]="'Auto Refresh' | translate"
     ></tn-slide-toggle>
 

@@ -10,6 +10,7 @@ import {
   TnCellDefDirective,
   TnEmptyComponent,
   TnHeaderCellDefDirective,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTablePagerComponent,
@@ -54,6 +55,7 @@ import { initShudownListElements } from 'app/pages/system/advanced/init-shutdown
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnEmptyComponent,
     TnTablePagerComponent,
     TableActionsCellComponent,
@@ -75,7 +77,7 @@ export class InitShutdownListComponent implements OnInit {
 
   dataProvider: AsyncDataProvider<InitShutdownScript>;
 
-  protected readonly displayedColumns = ['type', 'comment', 'when', 'script', 'enabled', 'actions'];
+  protected readonly displayedColumns = ['type', 'comment', 'when', 'script', 'enabled'];
 
   protected readonly trackByScriptId = (_: number, row: InitShutdownScript): number => row.id;
 

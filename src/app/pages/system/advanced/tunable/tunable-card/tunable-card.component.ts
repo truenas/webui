@@ -15,6 +15,7 @@ import {
   TnEmptyComponent,
   TnHeaderCellDefDirective,
   TnIconComponent,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTestIdDirective,
@@ -59,6 +60,7 @@ import { FirstTimeWarningService } from 'app/services/first-time-warning.service
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnEmptyComponent,
     TableActionsCellComponent,
     TranslateModule,
@@ -80,7 +82,7 @@ export class TunableCardComponent implements OnInit {
 
   dataProvider: AsyncDataProvider<Tunable>;
 
-  protected readonly displayedColumns = ['var', 'value', 'enabled', 'comment', 'actions'];
+  protected readonly displayedColumns = ['var', 'value', 'enabled', 'comment'];
 
   protected readonly trackByVar = (_: number, row: Tunable): string => `${row.var}-${row.value}`;
 

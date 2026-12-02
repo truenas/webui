@@ -3,12 +3,23 @@ import { AuditEntry } from 'app/interfaces/audit/audit.interface';
 import { QueryFilters } from 'app/interfaces/query-api.interface';
 import { SearchQuery } from 'app/modules/forms/search-input/types/search-query.interface';
 import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
+import { TablePagination } from 'app/modules/tn-table/interfaces/table-pagination.interface';
 import { TableSort } from 'app/modules/tn-table/interfaces/table-sort.interface';
-import { AuditUrlOptions } from 'app/services/url-options.service';
+import { auditDisplayedColumns, sortableAuditColumns } from 'app/pages/audit/utils/audit-columns';
 
-const sortableAuditColumns: (keyof AuditEntry)[] = ['service', 'username', 'message_timestamp', 'event'];
 // The search properties `AuditSearchComponent` declares with `dateProperty()`.
 const dateAuditColumns: (keyof AuditEntry)[] = ['message_timestamp'];
+
+/**
+ * The audit options as a link carried them before they moved to query parameters: one JSON path
+ * segment, `/system/audit/{"service":"SMB",...}`. Nothing here is checked yet.
+ */
+export interface AuditUrlOptions {
+  service?: AuditService;
+  sorting?: Pick<TableSort<AuditEntry>, 'propertyName' | 'direction'>;
+  pagination?: TablePagination;
+  searchQuery?: SearchQuery<AuditEntry>;
+}
 
 export interface CheckedAuditUrlOptions {
   pageSize: number | null;
@@ -25,7 +36,7 @@ export interface CheckedAuditUrlOptions {
  * needs to display them: their shape, literal values, and Unix seconds on a date column. Middleware
  * rejects any other bad value and the table shows that error.
  */
-export function checkAuditUrlOptions(options: AuditUrlOptions<AuditEntry>): CheckedAuditUrlOptions {
+export function checkAuditUrlOptions(options: AuditUrlOptions): CheckedAuditUrlOptions {
   return {
     pageSize: readPositiveInteger(options.pagination?.pageSize),
     pageNumber: readPositiveInteger(options.pagination?.pageNumber),
@@ -33,6 +44,19 @@ export function checkAuditUrlOptions(options: AuditUrlOptions<AuditEntry>): Chec
     searchQuery: readSearchQuery(options.searchQuery),
     service: readService(options.service),
   };
+}
+
+/** Reads the JSON path segment of a legacy link. Anything that is not a JSON object reads as no options. */
+export function parseLegacyAuditSegment(segment: string): CheckedAuditUrlOptions {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(segment);
+  } catch {
+    parsed = null;
+  }
+
+  const isObject = Boolean(parsed) && typeof parsed === 'object' && !Array.isArray(parsed);
+  return checkAuditUrlOptions((isObject ? parsed : {}) as AuditUrlOptions);
 }
 
 function readService(value: unknown): AuditService | null {
@@ -44,16 +68,15 @@ function readPositiveInteger(value: unknown): number | null {
 }
 
 function readSorting(value: unknown): TableSort<AuditEntry> | null {
-  const sorting = value as { propertyName?: unknown; direction?: unknown; active?: unknown } | null | undefined;
+  const sorting = value as { propertyName?: unknown; direction?: unknown } | null | undefined;
   const propertyName = sorting?.propertyName as keyof AuditEntry;
   const direction = sorting?.direction as SortDirection;
   if (!sortableAuditColumns.includes(propertyName) || !Object.values(SortDirection).includes(direction)) {
     return null;
   }
 
-  // Nothing on the audit page reads `active`; it is kept so a valid link round-trips unchanged.
-  const active = Number.isInteger(sorting?.active) ? sorting?.active as number : null;
-  return { propertyName, direction, active };
+  // A link names the column; its index is the table's own and is not read from the link.
+  return { propertyName, direction, active: auditDisplayedColumns.indexOf(propertyName) };
 }
 
 function readSearchQuery(value: unknown): SearchQuery<AuditEntry> | null {

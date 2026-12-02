@@ -7,6 +7,7 @@
           library="mdi"
           class="initial"
           [tnTooltip]="item().message || 'Pending' | translate"
+          [ariaLabel]="item().message || 'Pending' | translate"
         ></tn-icon>
       }
       @case (State.Running) {
@@ -24,6 +25,7 @@
           library="mdi"
           class="success"
           [tnTooltip]="item().message || 'Success' | translate"
+          [ariaLabel]="item().message || 'Success' | translate"
         ></tn-icon>
       }
       @case (State.Error) {
@@ -32,6 +34,7 @@
           library="mdi"
           class="error"
           [tnTooltip]="item().message || 'Error' | translate"
+          [ariaLabel]="item().message || 'Error' | translate"
         ></tn-icon>
       }
     }

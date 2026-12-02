@@ -2,7 +2,6 @@
 <form class="ix-form-container" [formGroup]="form" (submit)="submit()">
   <tn-form-field [label]="'Quota' | translate" [required]="true">
     <tn-select
-      testId="quota-type"
       formControlName="quotaType"
       [options]="(quotaTypeOptions$ | async) ?? []"
     ></tn-select>
@@ -11,7 +10,6 @@
   @if (hasCustomQuota) {
     <tn-form-field [label]="'Custom Quota' | translate">
       <tn-input
-        testId="quota-value"
         formControlName="quotaValue"
         [inputType]="InputType.Size"
         [required]="true"

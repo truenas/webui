@@ -4,7 +4,7 @@ import { oneDayMillis } from 'app/constants/time.constant';
 import { ProductEnclosure } from 'app/enums/product-enclosure.enum';
 import { ApiDate } from 'app/interfaces/api-date.interface';
 import { License } from 'app/interfaces/system-info.interface';
-import { LocaleService } from 'app/modules/language/locale.service';
+import { formatMachineTimeWithZone, LocaleService } from 'app/modules/language/locale.service';
 
 export function getServerProduct(systemProduct: string): string | undefined {
   return serverSeries.find((series) => systemProduct?.includes(series));
@@ -27,6 +27,14 @@ export function getProductImageSrc(systemProduct: string): string | null {
     return null;
   }
   return 'assets/images' + (imgName.startsWith('/') ? imgName : ('/' + imgName));
+}
+
+/**
+ * The time for the Uptime "as of" text: now on the NAS clock, in the short form of the
+ * preferred time format, followed by the NAS time zone when it is known.
+ */
+export function getUptimeAsOfTime(localeService: LocaleService): string {
+  return formatMachineTimeWithZone(Date.now(), localeService.getShortTimeFormat(), localeService.timezone);
 }
 
 /**

@@ -12,7 +12,6 @@
     <tn-form-field [label]="labels.hostname | translate" [tooltip]="tooltips.hostname | translate" [required]="true">
       <tn-input
         name="hostname"
-        testId="hostname"
         formControlName="hostname"
         [required]="true"
       ></tn-input>
@@ -21,7 +20,6 @@
     <tn-form-field [label]="labels.username | translate" [tooltip]="tooltips.username | translate" [required]="true">
       <tn-input
         name="username"
-        testId="username"
         formControlName="username"
         [required]="true"
       ></tn-input>
@@ -49,7 +47,6 @@
     <tn-form-field [label]="labels.datastore | translate" [tooltip]="tooltips.datastore | translate" [required]="true">
       <tn-select
         name="datastore"
-        testId="datastore"
         formControlName="datastore"
         [options]="(datastoreOptions$ | async) ?? []"
       ></tn-select>
@@ -58,7 +55,6 @@
     <tn-form-field [label]="labels.filesystem | translate" [tooltip]="tooltips.filesystem | translate" [required]="true">
       <tn-select
         name="filesystem"
-        testId="filesystem"
         formControlName="filesystem"
         [options]="(filesystemOptions$ | async) ?? []"
       ></tn-select>

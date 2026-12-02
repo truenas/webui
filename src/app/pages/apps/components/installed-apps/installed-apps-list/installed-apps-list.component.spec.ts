@@ -4,7 +4,9 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Location } from '@angular/common';
 import { signal, WritableSignal } from '@angular/core';
 import { Router } from '@angular/router';
-import { createRoutingFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
+import {
+  byRole, createRoutingFactory, mockProvider, Spectator,
+} from '@ngneat/spectator/jest';
 import { TnDialog, TnIconButtonHarness, TnTableHarness } from '@truenas/ui-components';
 import { MockDeclaration } from 'ng-mocks';
 import { ImgFallbackDirective } from 'ngx-img-fallback';
@@ -298,6 +300,16 @@ describe('InstalledAppsListComponent', () => {
     const restartButton = await loader.getHarness(TnIconButtonHarness.with({ name: 'restart' }));
     await restartButton.click();
     expect(applicationsService.restartApplication).toHaveBeenCalledWith('test-app-1');
+  });
+
+  it('names each row button after its app', () => {
+    expect(spectator.query(byRole('button', { name: 'Restart test-app-1' }))).toExist();
+    expect(spectator.query(byRole('button', { name: 'Stop test-app-1' }))).toExist();
+    expect(spectator.query(byRole('button', { name: 'Start test-app-2' }))).toExist();
+  });
+
+  it('keeps the icon out of the Updates column header name', () => {
+    expect(spectator.query('.has-updates-icon')).toHaveAttribute('aria-hidden', 'true');
   });
 
   describe('bulk start and stop', () => {

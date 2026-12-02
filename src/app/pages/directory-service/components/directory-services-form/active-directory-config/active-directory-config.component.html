@@ -7,7 +7,6 @@
     >
       <tn-input
         name="hostname"
-        testId="hostname"
         formControlName="hostname"
         [required]="true"
       ></tn-input>
@@ -20,7 +19,6 @@
     >
       <tn-input
         name="domain"
-        testId="domain"
         formControlName="domain"
         [required]="true"
       ></tn-input>
@@ -32,7 +30,6 @@
     >
       <tn-input
         name="site"
-        testId="site"
         formControlName="site"
       ></tn-input>
     </tn-form-field>
@@ -43,7 +40,6 @@
     >
       <tn-input
         name="computer_account_ou"
-        testId="computer_account_ou"
         formControlName="computer_account_ou"
       ></tn-input>
     </tn-form-field>
@@ -51,7 +47,6 @@
     <tn-form-field [tooltip]="helptext.defaultDomainsTooltip | translate">
       <tn-checkbox
         formControlName="use_default_domain"
-        testId="use_default_domain"
         [label]="'Use Default Domain' | translate"
       ></tn-checkbox>
     </tn-form-field>

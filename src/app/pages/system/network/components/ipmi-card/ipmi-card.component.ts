@@ -9,6 +9,7 @@ import {
   TnCellDefDirective,
   TnDialog,
   TnHeaderCellDefDirective,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTestIdDirective,
@@ -50,6 +51,7 @@ import { IpmiFormComponent } from 'app/pages/system/network/components/ipmi-card
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TableActionsCellComponent,
     UiSearchDirective,
     TranslateModule,
@@ -74,7 +76,7 @@ export class IpmiCardComponent implements OnInit {
   protected dataProvider = new AsyncDataProvider<Ipmi>(this.ipmi$);
   protected readonly rows = dataProviderRows(this.dataProvider);
   protected readonly isLoading = dataProviderLoading(this.dataProvider);
-  protected readonly displayedColumns = ['channel', 'actions'];
+  protected readonly displayedColumns = ['channel'];
 
   private readonly emptyType = toSignal(this.dataProvider.emptyType$);
 

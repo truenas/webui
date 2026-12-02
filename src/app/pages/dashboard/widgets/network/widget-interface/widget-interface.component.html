@@ -59,11 +59,23 @@
               <div class="info-list-item state">
                 @if (isLinkStateUp()) {
                   <span class="icon-wrapper up">
-                    <tn-icon name="check-circle" library="mdi" size="sm" [tnTooltip]="linkStateLabel()"></tn-icon>
+                    <tn-icon
+                      name="check-circle"
+                      library="mdi"
+                      size="sm"
+                      [tnTooltip]="linkStateLabel()"
+                      [ariaLabel]="linkStateLabel()"
+                    ></tn-icon>
                   </span>
                 } @else {
                   <span class="icon-wrapper down">
-                    <tn-icon name="close" library="mdi" size="sm" [tnTooltip]="linkStateLabel()"></tn-icon>
+                    <tn-icon
+                      name="close"
+                      library="mdi"
+                      size="sm"
+                      [tnTooltip]="linkStateLabel()"
+                      [ariaLabel]="linkStateLabel()"
+                    ></tn-icon>
                   </span>
                 }
                 <span

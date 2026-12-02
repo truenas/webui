@@ -18,18 +18,14 @@ import { MasterDetailViewComponent } from 'app/modules/master-detail-view/master
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { PaginationServerSide } from 'app/modules/tn-table/classes/api-data-provider/pagination-server-side.class';
 import { SortingServerSide } from 'app/modules/tn-table/classes/api-data-provider/sorting-server-side.class';
-import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { auditElements } from 'app/pages/audit/audit.elements';
-import { auditDisplayedColumns, AuditListComponent } from 'app/pages/audit/components/audit-list/audit-list.component';
+import { AuditListComponent } from 'app/pages/audit/components/audit-list/audit-list.component';
 import { LogDetailsPanelComponent } from 'app/pages/audit/components/log-details-panel/log-details-panel.component';
 import { AuditApiDataProvider } from 'app/pages/audit/utils/audit-api-data-provider';
+import { defaultAuditSorting } from 'app/pages/audit/utils/audit-query-params.utils';
 import { AppState } from 'app/store';
 import { selectIsHaLicensed } from 'app/store/ha-info/ha-info.selectors';
-
-// Cache once at module scope — `auditDisplayedColumns` is a frozen module constant,
-// so this index can never go stale.
-const messageTimestampColumnIndex = auditDisplayedColumns.indexOf('message_timestamp');
 
 @Component({
   selector: 'ix-audit',
@@ -89,11 +85,7 @@ export class AuditComponent implements OnInit, OnDestroy {
     this.dataProvider = new AuditApiDataProvider(this.api);
     this.dataProvider.paginationStrategy = new PaginationServerSide();
     this.dataProvider.sortingStrategy = new SortingServerSide();
-    this.dataProvider.setSorting({
-      propertyName: 'message_timestamp',
-      direction: SortDirection.Desc,
-      active: messageTimestampColumnIndex,
-    }, true);
+    this.dataProvider.setSorting({ ...defaultAuditSorting }, true);
     this.dataProvider.currentPage$
       .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
       .subscribe((auditEntries) => {

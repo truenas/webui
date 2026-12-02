@@ -49,7 +49,8 @@ describe('WidgetSysInfoPassiveComponent', () => {
       mockProvider(DialogService),
       mockProvider(Router),
       mockProvider(LocaleService, {
-        getDateAndTime: () => ['2024-03-15', '10:34:11'],
+        timezone: 'America/Los_Angeles',
+        getShortTimeFormat: () => 'hh:mm aa',
         getDateFromString: (date: string) => new Date(date),
         getPreferredDateFormat: () => 'yyyy-MM-dd',
       }),
@@ -88,6 +89,15 @@ describe('WidgetSysInfoPassiveComponent', () => {
     ],
   });
 
+  beforeEach(() => {
+    // 15:56:33 in Los Angeles.
+    jest.useFakeTimers().setSystemTime(new Date('2024-03-15T22:56:33Z'));
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   describe('system info remote_info is loaded', () => {
     beforeEach(() => {
       spectator = createComponent({
@@ -123,13 +133,11 @@ describe('WidgetSysInfoPassiveComponent', () => {
         'Version: 25.10.0-MASTER-20250126-184805',
         'Support License: Gold Contract Expires on 2025-01-01',
         'System Serial: AA-00002',
-        'Uptime: 1 minute 17 seconds as of 10:34',
+        'Uptime: 1 minute 17 seconds as of 03:56 PM (America/Los_Angeles)',
       ]);
     });
 
     it('checks Uptime changed over time', () => {
-      jest.useFakeTimers();
-
       const initialUptime = spectator.component.uptime();
       const initialDatetime = spectator.component.datetime();
 
@@ -143,8 +151,6 @@ describe('WidgetSysInfoPassiveComponent', () => {
 
       expect(updatedUptime).toBeGreaterThan(initialUptime);
       expect(updatedDatetime).toBe(initialDatetime);
-
-      jest.useRealTimers();
     });
 
     it('checks unlicensed HA system', () => {

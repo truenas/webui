@@ -7,6 +7,7 @@
       library="mdi"
       customSize="14px"
       [tnTooltip]="updateTooltip()"
+      [ariaLabel]="updateTooltip()"
     ></tn-icon>
   } @else {
     <tn-icon
@@ -16,6 +17,7 @@
       library="mdi"
       customSize="14px"
       [tnTooltip]="'Up to date' | translate"
+      [ariaLabel]="'Up to date' | translate"
     ></tn-icon>
   }
 }

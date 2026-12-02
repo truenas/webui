@@ -92,10 +92,10 @@ describe('JbofListComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Description', 'IPs', 'Username', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Description', 'IPs', 'Username']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['description 1', '11.11.11.11, 12.12.12.12', 'admin', ''],
-      ['description 2', '13.13.13.13', 'user', ''],
+      ['description 1', '11.11.11.11, 12.12.12.12', 'admin'],
+      ['description 2', '13.13.13.13', 'user'],
     ]);
   });
 

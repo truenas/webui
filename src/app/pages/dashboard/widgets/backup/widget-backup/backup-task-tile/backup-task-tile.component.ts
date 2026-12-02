@@ -5,7 +5,7 @@ import {
 import { TranslateModule } from '@ngx-translate/core';
 import { TnIconComponent, TnTestIdDirective } from '@truenas/ui-components';
 import { BackupTile } from 'app/interfaces/cloud-backup.interface';
-import { FormatDateTimePipe } from 'app/modules/dates/pipes/format-date-time/format-datetime.pipe';
+import { IxDateComponent } from 'app/modules/dates/pipes/ix-date/ix-date.component';
 import { BackupTaskActionsComponent } from 'app/pages/dashboard/widgets/backup/widget-backup/backup-task-actions/backup-task-actions.component';
 
 @Component({
@@ -16,7 +16,7 @@ import { BackupTaskActionsComponent } from 'app/pages/dashboard/widgets/backup/w
   imports: [
     TnIconComponent,
     TranslateModule,
-    FormatDateTimePipe,
+    IxDateComponent,
     NgTemplateOutlet,
     TnTestIdDirective,
   ],

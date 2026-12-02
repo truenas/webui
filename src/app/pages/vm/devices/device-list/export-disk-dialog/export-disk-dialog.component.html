@@ -34,7 +34,6 @@
         [tooltip]="'Enter the name for the exported image file. The appropriate extension will be added automatically based on the selected format.' | translate"
       >
         <tn-input
-          testId="image-name"
           formControlName="imageName"
         ></tn-input>
       </tn-form-field>
@@ -45,7 +44,6 @@
         [required]="true"
       >
         <tn-select
-          testId="format"
           formControlName="format"
           [options]="(formatOptions$ | async) ?? []"
         ></tn-select>

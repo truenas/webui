@@ -3,14 +3,12 @@
     <tn-form-section [heading]="'Filters' | translate">
       <tn-form-field [label]="'Search Images' | translate">
         <tn-input
-          testId="search-query"
           formControlName="searchQuery"
         ></tn-input>
       </tn-form-field>
 
       <tn-form-field [label]="'OS' | translate">
         <tn-select
-          testId="os"
           formControlName="os"
           [options]="(osOptions$ | async) ?? []"
         ></tn-select>
@@ -18,7 +16,6 @@
 
       <tn-form-field [label]="'Variant' | translate">
         <tn-select
-          testId="variant"
           formControlName="variant"
           [options]="(variantOptions$ | async) ?? []"
         ></tn-select>
@@ -26,7 +23,6 @@
 
       <tn-form-field [label]="'Release' | translate">
         <tn-select
-          testId="release"
           formControlName="release"
           [options]="(releaseOptions$ | async) ?? []"
         ></tn-select>

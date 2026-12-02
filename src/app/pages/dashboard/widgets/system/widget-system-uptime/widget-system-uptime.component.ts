@@ -11,6 +11,7 @@ import {
 } from 'app/pages/dashboard/types/widget.interface';
 import { WidgetDatapointComponent } from 'app/pages/dashboard/widgets/common/widget-datapoint/widget-datapoint.component';
 import { UptimePipe } from 'app/pages/dashboard/widgets/system/common/uptime.pipe';
+import { getUptimeAsOfTime } from 'app/pages/dashboard/widgets/system/common/widget-sys-info.utils';
 import { systemUptimeWidget } from 'app/pages/dashboard/widgets/system/widget-system-uptime/widget-system-uptime.definition';
 
 @Component({
@@ -53,7 +54,6 @@ export class WidgetSystemUptimeComponent implements WidgetComponent {
 
   datetime = computed(() => {
     this.realElapsedSeconds();
-    const [, timeValue] = this.localeService.getDateAndTime();
-    return `${timeValue.split(':')[0]}:${timeValue.split(':')[1]}`;
+    return getUptimeAsOfTime(this.localeService);
   });
 }

@@ -34,7 +34,6 @@
   @if (!isJobCompleted) {
     <tn-form-field>
       <tn-checkbox
-        testId="confirm"
         formControlName="confirm"
         [label]="'Confirm' | translate"
         [required]="true"
@@ -42,7 +41,6 @@
     </tn-form-field>
     <tn-form-field [tooltip]="forceCheckboxTooltip | translate">
       <tn-checkbox
-        testId="force"
         formControlName="force"
         [label]="'Force' | translate"
       ></tn-checkbox>

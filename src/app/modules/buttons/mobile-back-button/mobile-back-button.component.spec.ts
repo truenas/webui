@@ -1,4 +1,4 @@
-import { Spectator, createComponentFactory } from '@ngneat/spectator/jest';
+import { byRole, Spectator, createComponentFactory } from '@ngneat/spectator/jest';
 import { MobileBackButtonComponent } from './mobile-back-button.component';
 
 describe('MobileBackButtonComponent', () => {
@@ -15,7 +15,10 @@ describe('MobileBackButtonComponent', () => {
     const button = spectator.query('#mobile-back-button');
     expect(button).toBeTruthy();
     expect(button).toHaveAttribute('tabindex', '0');
-    expect(button).toHaveAttribute('aria-label', 'Back');
+  });
+
+  it('names the inner button Back, not after its icon', () => {
+    expect(spectator.query(byRole('button', { name: 'Back' }))).toExist();
   });
 
   it('should emit closed when the button is clicked', () => {

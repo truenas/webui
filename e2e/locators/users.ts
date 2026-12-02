@@ -110,6 +110,13 @@ export const usersLocators = {
   /** The Access card's SSH line: which SSH logins the user has, or "No SSH Access". */
   sshAccess: (username: string): string => `[data-test="text-ssh-access-${kebabTestSegment(username)}"]`,
 
+  /**
+   * "See Logs" beside the Access card's Last Action, which opens Audit filtered to the user.
+   * `tnTestIdType="link"` with `normalizeTestIdParts(['search-logs', username])`: the username is
+   * kebabed with lodash first, so this takes the legacy normalizer (`link-search-logs-admin-2`).
+   */
+  seeLogs: (username: string): string => `[data-test="link-search-logs-${legacyKebabTestSegment(username)}"]`,
+
   /** "Download Public Key" on the Access card, rendered only while the user has an `sshpubkey`. */
   downloadPublicKey: (username: string): string => `[data-test="link-download-keys-${kebabTestSegment(username)}"]`,
 
@@ -149,7 +156,7 @@ export const usersLocators = {
   },
 
   form: {
-    /** `<tn-input [testId]="'username'">` in user-form.component.html */
+    /** `<tn-input formControlName="username">` in user-form.component.html */
     username: '[data-test="input-username"]',
     /**
      * Full Name is an inline editable in Additional Details: the view,
@@ -169,13 +176,13 @@ export const usersLocators = {
      * opens the primary group picker and {@link groups} together.
      */
     primaryGroupValue: '[data-test="text-primary-group"]',
-    /** Auxiliary Groups, `<tn-chip-input [testId]="'groups'">`, offering existing groups only. */
+    /** Auxiliary Groups, `<tn-chip-input formControlName="groups">`, offering existing groups only. */
     groups: '[data-test="chip-input-groups"]',
     /** A suggestion under {@link groups}. Keyed by its label, which is the group name. */
     groupsOption: (group: string): string => `[data-test="option-groups-${kebabTestSegment(group)}"]`,
     /** The Home Directory editable's readout. */
     homeValue: '[data-test="text-home-directory"]',
-    /** `<tn-checkbox formControlName="home_create" [testId]="'home-create'">`. */
+    /** `<tn-checkbox formControlName="home_create">`. */
     homeCreate: '[data-test="checkbox-home-create"]',
     /** `tn-file-picker formControlName="home"`: its typable input takes the control name. */
     home: '[data-test="input-home"]',
@@ -189,7 +196,7 @@ export const usersLocators = {
     homeErrors: '[data-test="form-field-home"] [role="alert"]',
     /** The Shell editable's readout. The row is rendered only while Shell Access is ticked. */
     shellValue: '[data-test="text-shell"]',
-    /** `<tn-select [testId]="'shell'">`. */
+    /** `<tn-select formControlName="shell">`. */
     shell: '[data-test="select-shell"]',
     /** Keyed by label, which `user.shell_choices` gives as the binary's name: `bash`, `zsh`. */
     shellOption: (label: string): string => `[data-test="option-shell-${kebabTestSegment(label)}"]`,
@@ -200,10 +207,10 @@ export const usersLocators = {
      * password. It is a form-group error, so it holds Save disabled as well.
      */
     smbAccessError: '[data-test="text-smb-access-error"]',
-    /** `<tn-checkbox formControlName="truenas_access" testId="truenas-access">` */
+    /** `<tn-checkbox formControlName="truenas_access">` */
     truenasAccess: '[data-test="checkbox-truenas-access"]',
     /**
-     * `<tn-select [testId]="'role'">`. Revealed only once TrueNAS access is
+     * `<tn-select formControlName="role">`. Revealed only once TrueNAS access is
      * checked — the control sits behind `showAccessRoleControl()`.
      */
     role: '[data-test="select-role"]',

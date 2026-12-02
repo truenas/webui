@@ -11,6 +11,7 @@ import {
   TnCellDefDirective,
   TnEmptyComponent,
   TnHeaderCellDefDirective,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTablePagerComponent,
@@ -55,6 +56,7 @@ import { tunableListElements } from 'app/pages/system/advanced/tunable/tunable-l
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnEmptyComponent,
     TableActionsCellComponent,
     TnTablePagerComponent,
@@ -79,7 +81,7 @@ export class TunableListComponent implements OnInit {
   searchQuery = signal('');
   tunables: Tunable[] = [];
 
-  protected readonly displayedColumns = ['var', 'value', 'type', 'comment', 'enabled', 'actions'];
+  protected readonly displayedColumns = ['var', 'value', 'type', 'comment', 'enabled'];
 
   protected readonly trackByTunableId = (_: number, row: Tunable): number => row.id;
 

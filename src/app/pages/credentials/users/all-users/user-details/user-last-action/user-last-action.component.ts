@@ -12,8 +12,8 @@ import { AuditEntry, toAuditEntries } from 'app/interfaces/audit/audit.interface
 import { IxDateComponent } from 'app/modules/dates/pipes/ix-date/ix-date.component';
 import { normalizeTestIdParts } from 'app/modules/test-id/normalize-test-id.utils';
 import { ApiService } from 'app/modules/websocket/api.service';
+import { auditLink } from 'app/pages/audit/utils/audit-query-params.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
-import { UrlOptionsService } from 'app/services/url-options.service';
 
 @Component({
   selector: 'ix-user-last-action',
@@ -30,7 +30,6 @@ import { UrlOptionsService } from 'app/services/url-options.service';
 })
 export class UserLastActionComponent {
   private api = inject(ApiService);
-  private urlOptions = inject(UrlOptionsService);
   private errorHandler = inject(ErrorHandlerService);
   private destroyRef = inject(DestroyRef);
 
@@ -47,7 +46,7 @@ export class UserLastActionComponent {
   protected testId = computed(() => normalizeTestIdParts(['search-logs', this.username()]));
 
   protected auditLink = computed(() => {
-    return this.urlOptions.buildUrl('/system/audit', {
+    return auditLink({
       searchQuery: {
         isBasicQuery: false,
         filters: [['username', '=', this.username()]],

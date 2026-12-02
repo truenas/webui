@@ -184,15 +184,15 @@ describe('AccessCardComponent', () => {
 
   it('should show table rows', async () => {
     const expectedRows = [
-      ['user-0', '2023-08-24 03:00:27', ''],
-      ['user-1', '2023-08-24 03:00:27', ''],
-      ['user-2', '2023-08-24 03:00:27', ''],
-      ['user-3', '2023-08-24 03:00:27', ''],
-      ['user-4', '2023-08-24 03:00:27', ''],
+      ['user-0', '2023-08-24 03:00:27'],
+      ['user-1', '2023-08-24 03:00:27'],
+      ['user-2', '2023-08-24 03:00:27'],
+      ['user-3', '2023-08-24 03:00:27'],
+      ['user-4', '2023-08-24 03:00:27'],
     ];
 
     const table = await loader.getHarness(TnTableHarness);
-    expect(await table.getHeaderTexts()).toEqual(['Username', 'Start session time', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Username', 'Start session time']);
     expect(await table.getAllRowTexts()).toEqual(expectedRows);
   });
 });

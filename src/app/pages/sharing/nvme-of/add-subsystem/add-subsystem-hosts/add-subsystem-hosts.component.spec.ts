@@ -1,6 +1,8 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { FormControl } from '@angular/forms';
+import { Injector, runInInjectionContext, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FieldTree, form } from '@angular/forms/signals';
 import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
 import { TnIconHarness } from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
@@ -13,8 +15,6 @@ describe('AddSubsystemHostsComponent', () => {
   let spectator: Spectator<AddSubsystemHostsComponent>;
   let loader: HarnessLoader;
 
-  const hostsControl = new FormControl<NvmeOfHost[]>([]);
-
   const createComponent = createComponentFactory({
     component: AddSubsystemHostsComponent,
     imports: [
@@ -22,11 +22,19 @@ describe('AddSubsystemHostsComponent', () => {
     ],
   });
 
+  let hostsField: FieldTree<NvmeOfHost[]>;
+
+  function setHosts(hosts: NvmeOfHost[]): void {
+    hostsField().value.set(hosts);
+    spectator.detectComponentChanges();
+  }
+
   beforeEach(() => {
-    hostsControl.setValue([]);
+    const model = signal({ hosts: [] as NvmeOfHost[] });
+    hostsField = runInInjectionContext(TestBed.inject(Injector), () => form(model)).hosts;
     spectator = createComponent({
       props: {
-        hostsControl,
+        hostsField,
       },
     });
 
@@ -44,8 +52,7 @@ describe('AddSubsystemHostsComponent', () => {
       { id: 1, hostnqn: 'nqn.2014-01.org' },
       { id: 2, hostnqn: 'nqn.2014-02.org', dhchap_key: 'key' },
     ] as NvmeOfHost[];
-    hostsControl.setValue(hosts);
-    spectator.detectComponentChanges();
+    setHosts(hosts);
 
     const hostItems = spectator.queryAll('.host-list li');
     expect(hostItems).toHaveLength(2);
@@ -55,12 +62,14 @@ describe('AddSubsystemHostsComponent', () => {
   });
 
   it('adds a host when host is added via the menu is called', () => {
-    const newHost = { id: 1, hostnqn: 'nqn.2014-01.org' } as NvmeOfHost;
+    // Hosts come from the store, which freezes them in dev mode.
+    const newHost = Object.freeze({ id: 1, hostnqn: 'nqn.2014-01.org' }) as NvmeOfHost;
     const addHostMenu = spectator.query(AddHostMenuComponent);
     addHostMenu.hostSelected.emit(newHost);
     spectator.detectComponentChanges();
 
-    expect(hostsControl.value).toEqual([newHost]);
+    expect(JSON.parse(JSON.stringify(hostsField().value()))).toEqual([newHost]);
+    expect(hostsField().dirty()).toBe(true);
 
     const hostItems = spectator.queryAll('.host-list li');
 
@@ -73,13 +82,13 @@ describe('AddSubsystemHostsComponent', () => {
       { id: 1, hostnqn: 'nqn.2014-01.org' },
       { id: 2, hostnqn: 'nqn.2014-02.org' },
     ] as NvmeOfHost[];
-    hostsControl.setValue(hosts);
-    spectator.detectComponentChanges();
+    setHosts(hosts);
 
     const removeButton = await loader.getHarness(TnIconHarness.with({ name: 'close' }));
     await removeButton.click();
 
-    expect(hostsControl.value).toEqual([hosts[1]]);
+    expect(hostsField().value()).toEqual([hosts[1]]);
+    expect(hostsField().dirty()).toBe(true);
 
     const hostItems = spectator.queryAll('.host-list li');
     expect(hostItems).toHaveLength(1);

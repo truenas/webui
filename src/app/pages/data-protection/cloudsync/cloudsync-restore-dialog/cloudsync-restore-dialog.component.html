@@ -2,7 +2,6 @@
 <form class="ix-form-container" [formGroup]="form" (submit)="onSubmit()">
   <tn-form-field [label]="'Description' | translate">
     <tn-input
-      testId="description"
       formControlName="description"
       [required]="true"
     ></tn-input>
@@ -10,7 +9,6 @@
 
   <tn-form-field [label]="'Transfer Mode' | translate" [required]="true">
     <tn-select
-      testId="transfer-mode"
       formControlName="transfer_mode"
       [options]="(transferModes$ | async) ?? []"
     ></tn-select>

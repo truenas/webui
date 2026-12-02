@@ -4,7 +4,6 @@
     <tn-form-section>
       <tn-form-field [label]="'LUN ID' | translate" [tooltip]="tooltips.lunid | translate">
         <tn-input
-          testId="lunid"
           formControlName="lunid"
           [inputType]="InputType.Number"
         ></tn-input>
@@ -12,7 +11,6 @@
 
       <tn-form-field [label]="'Extent' | translate" [tooltip]="tooltips.extent | translate" [required]="true">
         <tn-select
-          testId="extent"
           formControlName="extent"
           [options]="(extents$ | async) ?? []"
         ></tn-select>

@@ -73,10 +73,10 @@ describe('InitShutdownListComponent', () => {
   });
 
   it('shows table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Type', 'Description', 'When', 'Command/Script', 'Enabled', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Type', 'Description', 'When', 'Command/Script', 'Enabled']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['Script', 'Remove Bob files', 'Post Init', '/mnt/bob/rm.sh', 'Yes', ''],
-      ['Command', 'Remove Peter files', 'Shutdown', 'rm -rf /mnt/peter/*', 'No', ''],
+      ['Script', 'Remove Bob files', 'Post Init', '/mnt/bob/rm.sh', 'Yes'],
+      ['Command', 'Remove Peter files', 'Shutdown', 'rm -rf /mnt/peter/*', 'No'],
     ]);
   });
 

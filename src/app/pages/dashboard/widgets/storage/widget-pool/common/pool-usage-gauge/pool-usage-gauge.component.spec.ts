@@ -3,13 +3,13 @@ import { createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { MockComponent } from 'ng-mocks';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
 import { of } from 'rxjs';
-import { FakeFormatDateTimePipe } from 'app/core/testing/classes/fake-format-datetime.pipe';
 import { PoolStatus } from 'app/enums/pool-status.enum';
 import { TopologyItemType } from 'app/enums/v-dev-type.enum';
 import { Disk } from 'app/interfaces/disk.interface';
 import { Pool } from 'app/interfaces/pool.interface';
 import { VDevItem } from 'app/interfaces/storage.interface';
 import { GaugeChartComponent } from 'app/modules/charts/gauge-chart/gauge-chart.component';
+import { IxDateComponent } from 'app/modules/dates/pipes/ix-date/ix-date.component';
 import { FileSizePipe } from 'app/modules/pipes/file-size/file-size.pipe';
 import { ThemeService } from 'app/modules/theme/theme.service';
 import { WidgetResourcesService } from 'app/pages/dashboard/services/widget-resources.service';
@@ -62,9 +62,7 @@ describe('PoolUsageGaugeComponent', () => {
       NgxSkeletonLoaderModule,
       FileSizePipe,
       MockComponent(GaugeChartComponent),
-    ],
-    declarations: [
-      FakeFormatDateTimePipe,
+      MockComponent(IxDateComponent),
     ],
     providers: [
       mockProvider(ThemeService, {
@@ -119,9 +117,13 @@ describe('PoolUsageGaugeComponent', () => {
       { label: 'Pool Usage:', value: '80.2%' },
       { label: 'Data Topology:', value: '2 x DISK | 1 wide | 5 GiB' },
       { label: 'Usable Capacity:', value: '2.63 GiB' },
-      { label: 'Last Scrub Date:', value: '2024-06-09 10:00:20' },
+      { label: 'Last Scrub Date:', value: '' },
       { label: 'Last Scan Duration:', value: '1 minute 40 seconds' },
     ]);
+  });
+
+  it('shows the last scrub date through ix-date', () => {
+    expect(spectator.query(IxDateComponent)!.date).toBe(1717916420000);
   });
 
   it('should display gauge chart when dataset is loaded', () => {

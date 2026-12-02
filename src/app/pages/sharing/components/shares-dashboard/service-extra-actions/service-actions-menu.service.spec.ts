@@ -32,7 +32,6 @@ import {
   NvmeOfConfigurationComponent,
 } from 'app/pages/sharing/nvme-of/nvme-of-configuration/nvme-of-configuration.component';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
-import { UrlOptionsService } from 'app/services/url-options.service';
 
 class MockTranslateService {
   // Mirrors ngx-translate's interpolation so menu labels match production output.
@@ -68,7 +67,6 @@ describe('ServiceActionsMenuService', () => {
       mockProvider(SnackbarService),
       mockProvider(Router),
       mockProvider(FormSidePanelService),
-      mockProvider(UrlOptionsService),
       mockProvider(LoaderService, {
         withLoader: jest.fn(() => <T>(source$: T): T => source$),
       }),
@@ -339,15 +337,13 @@ describe('ServiceActionsMenuService', () => {
   });
 
   describe('viewLogs', () => {
-    it('navigates to the SMB audit log url', () => {
-      const urlOptions = spectator.inject(UrlOptionsService);
-      const router = spectator.inject(Router);
-      jest.spyOn(urlOptions, 'buildUrl').mockReturnValue('/system/audit/{"service":"SMB"}');
-
+    it('navigates to the SMB audit log', () => {
       spectator.service.buildLogsItem(service({ service: ServiceName.Cifs }))?.action?.();
 
-      expect(urlOptions.buildUrl).toHaveBeenCalledWith('/system/audit', { service: AuditService.Smb });
-      expect(router.navigateByUrl).toHaveBeenCalledWith('/system/audit/{"service":"SMB"}');
+      expect(spectator.inject(Router).navigate).toHaveBeenCalledWith(
+        ['/system/audit'],
+        { queryParams: { service: AuditService.Smb } },
+      );
     });
   });
 

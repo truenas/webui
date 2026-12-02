@@ -3,7 +3,7 @@ import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { format } from 'date-fns-tz';
 import { of } from 'rxjs';
-import { LocaleService, SupportedTimeFormat } from 'app/modules/language/locale.service';
+import { formatMachineTimeWithZone, LocaleService, SupportedTimeFormat } from 'app/modules/language/locale.service';
 import { TranslatedString } from 'app/modules/translate/translate.helper';
 import { waitForPreferences } from 'app/store/preferences/preferences.selectors';
 import { selectTimezone } from 'app/store/system-config/system-config.selectors';
@@ -138,6 +138,27 @@ describe('LocaleService', () => {
       const machine = service.toMachineTime(input);
 
       expect(format(machine, 'yyyy-MM-dd HH:mm:ss')).toBe('2024-08-14 23:14:27');
+    });
+  });
+
+  describe('formatMachineTime', () => {
+    it('formats an instant as the machine timezone wall-clock, AM/PM included', () => {
+      // 22:56:33 UTC is 01:56:33 in Kiev (browser, see jest.config.cjs) and 15:56:33 in Los Angeles.
+      service.timezone = 'America/Los_Angeles';
+
+      expect(service.formatMachineTime(new Date('2024-03-15T22:56:33Z').getTime(), 'hh:mm aa')).toBe('03:56 PM');
+    });
+  });
+
+  describe('formatMachineTimeWithZone', () => {
+    const instant = new Date('2024-03-15T22:56:33Z').getTime();
+
+    it('follows the machine time with the machine timezone name', () => {
+      expect(formatMachineTimeWithZone(instant, 'HH:mm', 'America/Los_Angeles')).toBe('15:56 (America/Los_Angeles)');
+    });
+
+    it('shows the browser time with no name when the machine timezone is unknown', () => {
+      expect(formatMachineTimeWithZone(instant, 'HH:mm', undefined)).toBe('00:56');
     });
   });
 

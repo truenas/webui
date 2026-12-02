@@ -17,7 +17,6 @@
       <tn-form-field>
         <tn-checkbox
           formControlName="delete_extents"
-          testId="delete-extents"
           [label]="'Delete {n} associated {n, plural, one {extent} other {extents}}' | translate: { n: targetExtents().length }"
         ></tn-checkbox>
       </tn-form-field>
@@ -25,7 +24,6 @@
     <tn-form-field>
       <tn-checkbox
         formControlName="force"
-        testId="force"
         [label]="'Force Delete' | translate"
       ></tn-checkbox>
     </tn-form-field>

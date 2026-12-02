@@ -12,6 +12,7 @@ import {
   TnCellDefDirective,
   TnEmptyComponent,
   TnHeaderCellDefDirective,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTablePagerComponent,
@@ -58,6 +59,7 @@ import { alertServiceListElements } from 'app/pages/system/alert-service/alert-s
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnEmptyComponent,
     TableActionsCellComponent,
     TnTablePagerComponent,
@@ -82,7 +84,7 @@ export class AlertServiceListComponent implements OnInit {
   protected dataProvider: AsyncDataProvider<AlertService>;
   protected searchQuery = signal('');
 
-  protected readonly displayedColumns = ['name', 'type', 'level', 'enabled', 'actions'];
+  protected readonly displayedColumns = ['name', 'type', 'level', 'enabled'];
 
   protected readonly trackByServiceId = (_: number, row: AlertService): number => row.id;
 

@@ -119,10 +119,10 @@ describe('CronCardComponent', () => {
 
   it('should show table rows', async () => {
     expect(await table.getHeaderTexts()).toEqual([
-      'Users', 'Command', 'Description', 'Schedule', 'Enabled', 'Next Run', '',
+      'Users', 'Command', 'Description', 'Schedule', 'Enabled', 'Next Run',
     ]);
     expect(await table.getAllRowTexts()).toEqual([
-      ['root', "echo 'Hello World'", 'test', 'At 00:00, every day', 'Yes', 'Invalid Date', ''],
+      ['root', "echo 'Hello World'", 'test', 'At 00:00, every day', 'Yes', 'Invalid Date'],
     ]);
   });
 

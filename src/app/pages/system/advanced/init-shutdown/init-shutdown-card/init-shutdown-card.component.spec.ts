@@ -82,10 +82,10 @@ describe('InitShutdownCardComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Command / Script', 'Description', 'When', 'Enabled', 'Timeout', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Command / Script', 'Description', 'When', 'Enabled', 'Timeout']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['/mnt/tank/script.sh', 'Prepare system', 'POSTINIT', 'Yes', '10', ''],
-      ['echo "Hello World"', 'Greeting', 'POSTINIT', 'Yes', '20', ''],
+      ['/mnt/tank/script.sh', 'Prepare system', 'POSTINIT', 'Yes', '10'],
+      ['echo "Hello World"', 'Greeting', 'POSTINIT', 'Yes', '20'],
     ]);
   });
 

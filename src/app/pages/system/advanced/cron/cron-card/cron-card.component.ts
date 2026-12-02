@@ -16,6 +16,7 @@ import {
   TnEmptyComponent,
   TnHeaderCellDefDirective,
   TnIconComponent,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTestIdDirective,
@@ -71,6 +72,7 @@ import { TaskService } from 'app/services/task.service';
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnEmptyComponent,
     TableActionsCellComponent,
     TranslateModule,
@@ -98,7 +100,7 @@ export class CronCardComponent implements OnInit {
   cronjobs: CronjobRow[] = [];
   dataProvider: AsyncDataProvider<CronjobRow>;
 
-  protected readonly displayedColumns = ['user', 'command', 'description', 'schedule', 'enabled', 'next_run', 'actions'];
+  protected readonly displayedColumns = ['user', 'command', 'description', 'schedule', 'enabled', 'next_run'];
 
   protected readonly trackBy = (_: number, row: CronjobRow): number => row.id;
 

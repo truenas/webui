@@ -1,6 +1,6 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
+import { byRole, createComponentFactory, Spectator } from '@ngneat/spectator/jest';
 import { TnButtonHarness, TnSelectHarness, TnSlideToggleHarness } from '@truenas/ui-components';
 import { BehaviorSubject } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
@@ -537,6 +537,20 @@ describe('UsersSearchComponent', () => {
         [['local', '=', true]],
         {},
       ]);
+    });
+
+    it('names the switch after its visible label', async () => {
+      const toggleHarness = await loader.getHarness(TnSlideToggleHarness.with({ label: 'Show Built-in Users' }));
+      expect(toggleHarness).toBeTruthy();
+      expect(spectator.query('tn-slide-toggle input')).not.toHaveAttribute('aria-label');
+      expect(spectator.query(byRole('checkbox', { name: 'Show Built-in Users' }))).toExist();
+    });
+
+    it('keeps the switch name when it is disabled', async () => {
+      const selectHarness = await loader.getHarness(TnSelectHarness);
+      await setUserTypes(selectHarness, ['Directory Services']);
+
+      expect(spectator.query(byRole('checkbox', { name: 'Show Built-in Users' }))).toBeDisabled();
     });
 
     it('disables built-in toggle when Local is not selected', async () => {

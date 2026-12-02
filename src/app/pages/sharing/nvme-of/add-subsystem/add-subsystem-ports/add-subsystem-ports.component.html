@@ -2,19 +2,19 @@
   <h5>{{ 'Ports' | translate }}</h5>
 
   <ix-add-port-menu
-    [subsystemPorts]="portsControl().value"
+    [subsystemPorts]="ports()"
     (portSelected)="onPortAdded($event)"
   ></ix-add-port-menu>
 </div>
 
-@if (!portsControl().value.length) {
+@if (!ports().length) {
   <div class="no-ports">
     {{ helptext.addPort | translate }}
   </div>
 }
 @else {
   <ul class="port-list">
-    @for (port of portsControl().value; track port.id) {
+    @for (port of ports(); track port.id) {
       <li>
         <span class="port">
           <ix-port-description [port]="port"></ix-port-description>
