@@ -1,6 +1,16 @@
 <tn-card padding="small">
   <h3 tnCardHeader class="tn-card__title">{{ 'Interfaces' | translate }}</h3>
 
+  <ng-template tnCardHeaderActions>
+    <ix-basic-search
+      class="interfaces-search"
+      [query]="searchQuery()"
+      [placeholder]="'Search interfaces' | translate"
+      [autoFocus]="false"
+      (queryChange)="searchQuery.set($event ?? '')"
+    ></ix-basic-search>
+  </ng-template>
+
   <ng-template tnCardFooterActions>
     <tn-button
       *ixRequiresRoles="requiredRoles"

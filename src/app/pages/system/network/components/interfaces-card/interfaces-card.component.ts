@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, effect, inject, linkedSignal, output,
+  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, linkedSignal, output, signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
@@ -8,6 +8,7 @@ import {
   TnButtonComponent,
   TnCardComponent,
   TnCardFooterActionsDirective,
+  TnCardHeaderActionsDirective,
   TnCardHeaderDirective,
   TnCellDefDirective,
   TnHeaderCellDefDirective,
@@ -30,6 +31,7 @@ import { helptextInterfaces } from 'app/helptext/network/interfaces/interfaces-l
 import { NetworkInterface } from 'app/interfaces/network-interface.interface';
 import { AllNetworkInterfacesUpdate } from 'app/interfaces/reporting.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
+import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
 import { InterfaceStatusIconComponent } from 'app/modules/interface-status-icon/interface-status-icon.component';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
@@ -43,6 +45,9 @@ import { TableTextCellComponent } from 'app/modules/tn-table-cells/text-cell/tab
 import { ApiService } from 'app/modules/websocket/api.service';
 import { InterfaceFormComponent } from 'app/pages/system/network/components/interface-form/interface-form.component';
 import { interfacesCardElements } from 'app/pages/system/network/components/interfaces-card/interfaces-card.elements';
+import {
+  extractInterfaceAddresses,
+} from 'app/pages/system/network/components/interfaces-card/ip-addresses-cell/extract-interface-addresses.utils';
 import {
   IpAddressesCellComponent,
 } from 'app/pages/system/network/components/interfaces-card/ip-addresses-cell/ip-addresses-cell.component';
@@ -62,6 +67,7 @@ import { networkInterfacesChanged } from 'app/store/network-interfaces/network-i
     TableTextCellComponent,
     TnCardComponent,
     TnCardHeaderDirective,
+    TnCardHeaderActionsDirective,
     TnCardFooterActionsDirective,
     TnButtonComponent,
     TnTooltipDirective,
@@ -74,6 +80,7 @@ import { networkInterfacesChanged } from 'app/store/network-interfaces/network-i
     UiSearchDirective,
     InterfaceStatusIconComponent,
     IpAddressesCellComponent,
+    BasicSearchComponent,
     TranslateModule,
   ],
 })
@@ -95,6 +102,25 @@ export class InterfacesCardComponent implements OnInit {
 
   protected readonly requiredRoles = [Role.NetworkInterfaceWrite];
   protected readonly interfaces = this.interfacesStore.interfaces;
+  protected readonly searchQuery = signal('');
+
+  /** Matches the query against what each row shows: name, description, IP addresses and MAC address. */
+  protected readonly filteredInterfaces = computed(() => {
+    const query = this.searchQuery().trim().toLowerCase();
+    if (!query) {
+      return this.interfaces();
+    }
+
+    return this.interfaces().filter((nic) => {
+      const fields = [
+        nic.name,
+        nic.description,
+        nic.state?.permanent_link_address,
+        ...extractInterfaceAddresses(nic),
+      ];
+      return fields.some((field) => field?.toLowerCase().includes(query));
+    });
+  });
 
   // Kept as a subject because IconActionConfig hidden/disabled/dynamicTooltip callbacks expect Observables.
   protected readonly isHaEnabled$ = new BehaviorSubject<boolean>(false);
@@ -119,7 +145,7 @@ export class InterfacesCardComponent implements OnInit {
   });
 
   constructor() {
-    effect(() => this.dataProvider.setRows(this.interfaces()));
+    effect(() => this.dataProvider.setRows(this.filteredInterfaces()));
   }
 
   protected readonly displayedColumns = ['state', 'name', 'ip_addresses', 'mac', 'actions'];

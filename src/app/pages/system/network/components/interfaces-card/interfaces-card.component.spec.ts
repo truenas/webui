@@ -11,6 +11,7 @@ import { LinkState, NetworkInterfaceAliasType, NetworkInterfaceType } from 'app/
 import { helptextInterfaces } from 'app/helptext/network/interfaces/interfaces-list';
 import { AllNetworkInterfacesUpdate, NetworkInterfaceReport } from 'app/interfaces/reporting.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
+import { BasicSearchHarness } from 'app/modules/forms/search-input/components/basic-search/basic-search.harness';
 import {
   InterfaceStatusIconComponent,
 } from 'app/modules/interface-status-icon/interface-status-icon.component';
@@ -111,6 +112,7 @@ describe('InterfacesCardComponent', () => {
   }
 
   beforeEach(() => {
+    storeInterfaces.set(interfaces);
     spectator = createComponent();
     jest.spyOn(spectator.component.interfacesUpdated, 'emit');
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
@@ -225,6 +227,78 @@ describe('InterfacesCardComponent', () => {
     const statusIcons = spectator.queryAll(InterfaceStatusIconComponent);
     expect(statusIcons).toHaveLength(3);
     expect(statusIcons[0].update).toEqual(someUpdate);
+  });
+
+  describe('search', () => {
+    async function search(query: string): Promise<string[]> {
+      const searchInput = await loader.getHarness(BasicSearchHarness);
+      await searchInput.setValue(query);
+      return rowNames();
+    }
+
+    async function rowNames(): Promise<string[]> {
+      const table = await loader.getHarness(TnTableHarness);
+      return (await table.getAllRowTexts()).map((row) => row[1]);
+    }
+
+    it('filters rows by part of the name or description, ignoring case', async () => {
+      expect(await search('VLAN')).toEqual(['vlan1']);
+      expect(await search('main nic')).toEqual(['eno2 (Main NIC)']);
+    });
+
+    it('filters rows by part of an IP address, including one assigned by DHCP', async () => {
+      storeInterfaces.set([
+        ...interfaces,
+        {
+          id: 'eno3',
+          name: 'eno3',
+          type: NetworkInterfaceType.Physical,
+          ipv4_dhcp: true,
+          aliases: [],
+          state: {
+            link_state: LinkState.Up,
+            aliases: [{ address: '10.20.30.40', netmask: 24, type: NetworkInterfaceAliasType.Inet }],
+          },
+        },
+      ] as typeof interfaces);
+
+      expect(await search('84.23')).toEqual(['eno1']);
+      expect(await search('10.20.30')).toEqual(['eno3']);
+    });
+
+    it('filters rows by part of the MAC address', async () => {
+      expect(await search('CA:32')).toEqual(['eno2 (Main NIC)']);
+    });
+
+    it('shows every row again when the search is cleared', async () => {
+      await search('vlan');
+
+      const searchInput = await loader.getHarness(BasicSearchHarness);
+      await searchInput.clearInput();
+
+      expect(await rowNames()).toEqual(['eno1', 'eno2 (Main NIC)', 'vlan1']);
+    });
+
+    it('keeps the filter applied when the interface list reloads', async () => {
+      await search('eno');
+
+      storeInterfaces.set([
+        ...interfaces,
+        {
+          id: 'vlan2',
+          name: 'vlan2',
+          type: NetworkInterfaceType.Vlan,
+          aliases: [],
+          state: { link_state: LinkState.Up },
+        },
+      ]);
+
+      expect(await rowNames()).toEqual(['eno1', 'eno2 (Main NIC)']);
+    });
+
+    it('does not take focus when the card renders', () => {
+      expect(document.activeElement).not.toBe(spectator.query('ix-basic-search input'));
+    });
   });
 
   it('subscribes to traffic updates once, however often the interface list reloads', () => {
