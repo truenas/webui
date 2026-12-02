@@ -36,6 +36,7 @@ import { dateProperty, searchProperties, textProperty } from 'app/modules/forms/
 import { FakeProgressBarComponent } from 'app/modules/loader/components/fake-progress-bar/fake-progress-bar.component';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { AuditApiDataProvider } from 'app/pages/audit/utils/audit-api-data-provider';
+import { checkAuditUrlOptions } from 'app/pages/audit/utils/audit-url-options.utils';
 import { AuditUrlOptions, UrlOptionsService } from 'app/services/url-options.service';
 
 // Cap user-supplied search input length to mitigate catastrophic regex
@@ -230,13 +231,13 @@ export class AuditSearchComponent implements OnInit, AfterViewInit {
   }
 
   private applyInitialUrlOptions(rawOptions: string): void {
-    const options = this.urlOptionsService.parseUrlOptions<AuditEntry>(
-      rawOptions,
-    ) as AuditUrlOptions<AuditEntry>;
+    const options = checkAuditUrlOptions(
+      this.urlOptionsService.parseUrlOptions<AuditEntry>(rawOptions) as AuditUrlOptions<AuditEntry>,
+    );
 
     this.dataProvider().setPagination({
-      pageSize: options.pagination?.pageSize || defaultAuditPageSize,
-      pageNumber: options.pagination?.pageNumber || defaultAuditPageNumber,
+      pageSize: options.pageSize ?? defaultAuditPageSize,
+      pageNumber: options.pageNumber ?? defaultAuditPageNumber,
     }, true);
 
     if (options.sorting) {
@@ -244,7 +245,7 @@ export class AuditSearchComponent implements OnInit, AfterViewInit {
     }
 
     if (options.searchQuery) {
-      this.searchQuery.set(options.searchQuery as SearchQuery<AuditEntry>);
+      this.searchQuery.set(options.searchQuery);
     }
 
     if (options.service) {

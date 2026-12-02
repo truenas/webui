@@ -49,7 +49,21 @@ export class UrlOptionsService {
     return `${url}/${JSON.stringify(options)}`;
   }
 
+  /**
+   * The segment comes from the address bar, so it may be cut off or edited by hand. Anything that
+   * does not parse to a plain object reads as no options; callers still check each field's shape.
+   */
   parseUrlOptions<T>(options?: string): UrlOptions<T> {
-    return JSON.parse(options || '{}');
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(options || '{}');
+    } catch {
+      return {};
+    }
+
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {};
+    }
+    return parsed as UrlOptions<T>;
   }
 }
