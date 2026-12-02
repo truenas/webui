@@ -14,6 +14,7 @@ import { helptextGroups } from 'app/helptext/account/groups';
 import { Group, toGroup } from 'app/interfaces/group.interface';
 import { Privilege, PrivilegeUpdate, toPrivilege } from 'app/interfaces/privilege.interface';
 import { FormDefinition } from 'app/modules/forms/ix-forms/components/ix-form-renderer/form-definition.interface';
+import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
 import { forbiddenValues } from 'app/modules/forms/ix-forms/validators/forbidden-values-validation/forbidden-values-validation';
 import { ignoreTranslation } from 'app/modules/translate/translate.helper';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -42,6 +43,7 @@ export interface GroupFormValue {
 export function getGroupFormConfig(
   api: ApiService,
   translate: TranslateService,
+  validators: IxValidatorsService,
   store$: Store<AppState>,
   editingGroup: Group | undefined,
 ): FormDefinition<GroupFormValue> {
@@ -95,7 +97,10 @@ export function getGroupFormConfig(
           tooltip: helptextGroups.nameTooltip,
           required: true,
           value: editingGroup?.group ?? '',
-          validators: [Validators.pattern(UserService.namePattern)],
+          validators: [validators.withMessage(
+            Validators.pattern(UserService.namePattern),
+            translate.instant(UserService.nameInvalidMessage),
+          )],
           asyncValidators: [groupNameInUseValidator(existingNames$, editingGroup?.group)],
         },
         {

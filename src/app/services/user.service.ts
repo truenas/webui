@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { escapeRegExp } from 'lodash-es';
 import { Observable } from 'rxjs';
 import { finalize, map, shareReplay, tap } from 'rxjs/operators';
@@ -15,6 +16,8 @@ export class UserService {
   protected api = inject(ApiService);
 
   static readonly namePattern = /^[a-zA-Z0-9_][a-zA-Z0-9_.-]*[$]?$/;
+  /** What a user or group name failing {@link namePattern} is told, instead of "Invalid format or character". */
+  static readonly nameInvalidMessage = T('Use only letters (a–z, A–Z), digits, and _ . -. The name cannot start with . or -, and $ is allowed only as the last character.');
   protected queryOptions = { limit: 50 };
 
   // Cache of usernames and group names from recent autocomplete queries.

@@ -5,6 +5,7 @@ import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectat
 import {
   TnFormFieldHarness, TnInputHarness, TnSelectHarness,
 } from '@truenas/ui-components';
+import { provideTnFormFieldErrors } from 'app/core/providers/tn-form-field-errors.provider';
 import { DatasetCaseSensitivity, DatasetPreset } from 'app/enums/dataset.enum';
 import { ZfsPropertySource } from 'app/enums/zfs-property-source.enum';
 import { Dataset } from 'app/interfaces/dataset.interface';
@@ -36,6 +37,7 @@ describe('NameAndOptionsSectionComponent', () => {
     ],
     providers: [
       mockProvider(SmbValidationService),
+      provideTnFormFieldErrors(),
     ],
   });
 
@@ -136,6 +138,19 @@ describe('NameAndOptionsSectionComponent', () => {
 
       const nameField = await loader.getHarness(TnFormFieldHarness.with({ label: 'Name' }));
       expect(await nameField.getErrorMessage()).not.toBeNull();
+    });
+
+    it('says which characters a name cannot contain', async () => {
+      spectator.setInput({
+        parent: parentDataset,
+      });
+
+      await (await getNameInput()).setValue('my data');
+
+      const nameField = await loader.getHarness(TnFormFieldHarness.with({ label: 'Name' }));
+      expect(await nameField.getErrorMessage()).toBe(
+        'Name cannot contain spaces or any of these characters: / * \' " ? @ ! # $ % ^ & ( ) + = ~ < > ; ` \\',
+      );
     });
 
     it('emits invalid state when name is empty on form initialization', () => {

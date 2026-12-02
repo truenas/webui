@@ -7,10 +7,9 @@ export const helptextGroups = {
  an ID that matches the default port number used by the\
  service.'),
 
-  nameTooltip: T('Group name cannot begin with a hyphen\
- (<i>-</i>) or contain a space, tab, or these characters:\
- <i>, : + & # % ^ ( ) ! @ ~ * ? < > =</i>. <i>$</i> can only be used\
- as the last character of the group name.'),
+  nameTooltip: T('Use only letters (a–z, A–Z), digits, and <i>_ . -</i>.\
+ The name cannot start with <i>.</i> or <i>-</i>, and <i>$</i> is allowed\
+ only as the last character.'),
 
   privilegesTooltip: T('Attaches privileges to the group. Only needed if users in this group need access\
  to the TrueNAS API or WebUI.'),

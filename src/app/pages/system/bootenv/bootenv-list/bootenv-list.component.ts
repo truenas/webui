@@ -27,6 +27,7 @@ import { BootEnvironment, toBootEnvironment } from 'app/interfaces/boot-environm
 import { FormatDateTimePipe } from 'app/modules/dates/pipes/format-date-time/format-datetime.pipe';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { EmptyService } from 'app/modules/empty/empty.service';
+import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
@@ -79,6 +80,7 @@ export class BootEnvironmentListComponent implements OnInit {
   private api = inject(ApiService);
   private tnDialog = inject(TnDialog);
   private translate = inject(TranslateService);
+  private validators = inject(IxValidatorsService);
   private formPanel = inject(FormSidePanelService);
   private loader = inject(LoaderService);
   private dialogService = inject(DialogService);
@@ -201,7 +203,8 @@ export class BootEnvironmentListComponent implements OnInit {
   }
 
   protected doClone(bootenv: BootEnvironment): void {
-    const result$ = this.formPanel.openForm(getBootenvFormConfig(this.api, this.translate, bootenv.id), {
+    const config = getBootenvFormConfig(this.api, this.translate, this.validators, bootenv.id);
+    const result$ = this.formPanel.openForm(config, {
       title: this.translate.instant('Clone Boot Environment'),
     });
     this.handleSlideInClosed(result$);

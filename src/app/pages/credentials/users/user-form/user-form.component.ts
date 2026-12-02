@@ -18,11 +18,13 @@ import { Role } from 'app/enums/role.enum';
 import {
   hasShellAccess, hasSshAccess, hasTrueNasAccess, isEmptyHomeDirectory,
 } from 'app/helpers/user.helper';
+import { helptextUsers } from 'app/helptext/account/user-form';
 import { User, UserFormPreset, UserUpdate } from 'app/interfaces/user.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
 import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
+import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
 import { forbiddenValues } from 'app/modules/forms/ix-forms/validators/forbidden-values-validation/forbidden-values-validation';
 import { TranslatedString } from 'app/modules/translate/translate.helper';
 import { selectUsers } from 'app/pages/credentials/users/store/user.selectors';
@@ -62,6 +64,7 @@ export class UserFormComponent extends IxFormHostForm<User> implements OnInit {
   private store$ = inject<Store<AppState>>(Store);
   private dialog = inject(DialogService);
   private translate = inject(TranslateService);
+  private validators = inject(IxValidatorsService);
   private destroyRef = inject(DestroyRef);
   private injector = inject(Injector);
 
@@ -97,12 +100,16 @@ export class UserFormComponent extends IxFormHostForm<User> implements OnInit {
   protected passwordDisabled = signal<boolean>(false);
 
   protected readonly Role = Role;
+  protected readonly helptext = helptextUsers;
   protected readonly requiredRoles = [Role.AccountWrite];
 
   protected readonly form = this.formBuilder.group({
     username: ['', [
       Validators.required,
-      Validators.pattern(UserService.namePattern),
+      this.validators.withMessage(
+        Validators.pattern(UserService.namePattern),
+        this.translate.instant(UserService.nameInvalidMessage),
+      ),
       Validators.maxLength(32),
     ]],
   });

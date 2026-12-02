@@ -10,7 +10,7 @@ import {
 import {
   delay, merge, of,
 } from 'rxjs';
-import { nameValidatorRegex } from 'app/constants/name-validator.constant';
+import { nameValidatorInvalidMessage, nameValidatorRegex } from 'app/constants/name-validator.constant';
 import {
   DatasetCaseSensitivity, DatasetPreset, datasetPresetLabels,
 } from 'app/enums/dataset.enum';
@@ -19,6 +19,7 @@ import { helptextDatasetForm } from 'app/helptext/storage/volumes/datasets/datas
 import { Dataset, DatasetCreate, DatasetUpdate } from 'app/interfaces/dataset.interface';
 import { DetailsItemComponent } from 'app/modules/details-table/details-item/details-item.component';
 import { DetailsTableComponent } from 'app/modules/details-table/details-table.component';
+import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
 import {
   forbiddenValues,
 } from 'app/modules/forms/ix-forms/validators/forbidden-values-validation/forbidden-values-validation';
@@ -47,6 +48,7 @@ import { SmbValidationService } from 'app/pages/sharing/smb/smb-form/smb-validat
 export class NameAndOptionsSectionComponent implements OnInit, OnChanges {
   private formBuilder = inject(NonNullableFormBuilder);
   private translate = inject(TranslateService);
+  private validators = inject(IxValidatorsService);
   private smbValidationService = inject(SmbValidationService);
   private cdr = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
@@ -62,7 +64,10 @@ export class NameAndOptionsSectionComponent implements OnInit, OnChanges {
     parent: [''],
     name: ['', [
       Validators.required,
-      Validators.pattern(nameValidatorRegex),
+      this.validators.withMessage(
+        Validators.pattern(nameValidatorRegex),
+        this.translate.instant(nameValidatorInvalidMessage),
+      ),
     ]],
     share_type: [DatasetPreset.Generic],
   });
