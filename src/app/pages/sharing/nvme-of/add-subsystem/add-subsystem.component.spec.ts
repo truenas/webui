@@ -1,8 +1,8 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { FieldTree } from '@angular/forms/signals';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnButtonHarness, TnCheckboxHarness, TnInputHarness } from '@truenas/ui-components';
+import { TnButtonHarness, TnInputHarness } from '@truenas/ui-components';
 import { MockComponents } from 'ng-mocks';
 import { of } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
@@ -11,13 +11,13 @@ import { NvmeOfNamespaceType } from 'app/enums/nvme-of.enum';
 import { NvmeOfHost, NvmeOfPort, NvmeOfSubsystem } from 'app/interfaces/nvme-of.interface';
 import { DetailsTableHarness } from 'app/modules/details-table/details-table.harness';
 import { EditableHarness } from 'app/modules/forms/editable/editable.harness';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import {
   AddSubsystemHostsComponent,
 } from 'app/pages/sharing/nvme-of/add-subsystem/add-subsystem-hosts/add-subsystem-hosts.component';
 import {
   AddSubsystemNamespacesComponent,
-
 } from 'app/pages/sharing/nvme-of/add-subsystem/add-subsystem-namespaces/add-subsystem-namespaces.component';
 import {
   AddSubsystemPortsComponent,
@@ -33,7 +33,6 @@ describe('AddSubsystemComponent', () => {
   const createComponent = createComponentFactory({
     component: AddSubsystemComponent,
     imports: [
-      ReactiveFormsModule,
       MockComponents(
         AddSubsystemHostsComponent,
         AddSubsystemNamespacesComponent,
@@ -53,6 +52,27 @@ describe('AddSubsystemComponent', () => {
     ],
   });
 
+  // The child lists are mocked, so their field inputs are read straight off the mock and written the way the
+  // real children write them.
+  function setListField<T>(field: unknown, value: T[]): void {
+    (field as FieldTree<T[]>)().value.set(value);
+    spectator.detectChanges();
+  }
+
+  function asJson(value: unknown): unknown {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  async function setName(name: string): Promise<void> {
+    const nameField = await loader.getHarness(TnFormControlHarness.with({ label: 'Subsystem Name' }));
+    await nameField.setValue(name);
+  }
+
+  async function goToAccessStep(): Promise<void> {
+    const nextButton = await loader.getHarness(TnButtonHarness.with({ label: 'Next' }));
+    await nextButton.click();
+  }
+
   beforeEach(() => {
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
@@ -64,20 +84,15 @@ describe('AddSubsystemComponent', () => {
 
     // tn-stepper renders only the active step's content, so harnesses resolve
     // straight from the document-root loader.
-    const name = await loader.getHarness(TnInputHarness.with({ selector: '[formControlName="name"]' }));
-    await name.setValue('subsystem1');
-    await spectator.fixture.whenStable();
-    await spectator.fixture.whenRenderingDone();
+    await setName('subsystem1');
 
     const details = await loader.getHarness(DetailsTableHarness);
     const nqnEditable = await details.getHarnessForItem('NQN', EditableHarness);
     await nqnEditable.open();
-    const nqnInput = await loader.getHarness(TnInputHarness.with({ name: 'subnqn' }));
+    const nqnInput = await loader.getHarness(TnInputHarness.with({ selector: '.nqn-input' }));
     await nqnInput.setValue('my-nqn');
     await nqnEditable.tryToClose();
 
-    // Namespaces
-    const addNamespaces = spectator.query(AddSubsystemNamespacesComponent);
     const namespaces = [
       {
         device_path: '/dev/zvol/pool/zvol1',
@@ -88,26 +103,16 @@ describe('AddSubsystemComponent', () => {
         device_type: NvmeOfNamespaceType.File,
       },
     ] as NamespaceChanges[];
-    (addNamespaces.namespacesControl as unknown as FormControl).setValue(namespaces);
+    setListField(spectator.query(AddSubsystemNamespacesComponent).namespacesField, namespaces);
 
-    const nextButton = await loader.getHarness(TnButtonHarness.with({ label: 'Next' }));
-    await nextButton.click();
+    await goToAccessStep();
 
-    // Ports, hosts
-    const addPorts = spectator.query(AddSubsystemPortsComponent);
-    (addPorts.portsControl as unknown as FormControl).setValue([
-      { id: 100 } as NvmeOfPort,
-    ]);
+    setListField(spectator.query(AddSubsystemPortsComponent).portsField, [{ id: 100 } as NvmeOfPort]);
 
-    const allowAnyHost = await loader.getHarness(
-      TnCheckboxHarness.with({ selector: '[formControlName="allowAnyHost"]' }),
-    );
-    await allowAnyHost.uncheck();
+    const allowAnyHost = await loader.getHarness(TnFormControlHarness.with({ label: 'Allow any host to connect' }));
+    await allowAnyHost.setValue(false);
 
-    const addHosts = spectator.query(AddSubsystemHostsComponent);
-    (addHosts.hostsControl as unknown as FormControl).setValue([
-      { id: 200 } as NvmeOfHost,
-    ]);
+    setListField(spectator.query(AddSubsystemHostsComponent).hostsField, [{ id: 200 } as NvmeOfHost]);
 
     const saveButton = await loader.getHarness(TnButtonHarness.with({ label: 'Save' }));
     await saveButton.click();
@@ -119,8 +124,12 @@ describe('AddSubsystemComponent', () => {
         allow_any_host: false,
       },
     ]);
-    expect(spectator.inject(NvmeOfService).associatePorts).toHaveBeenCalledWith(newSubsystem, [{ id: 100 }]);
-    expect(spectator.inject(NvmeOfService).associateHosts).toHaveBeenCalledWith(newSubsystem, [{ id: 200 }]);
+    // Compared as JSON: the form tags each row with an enumerable symbol that never goes over the wire.
+    const nvmeOfService = spectator.inject(NvmeOfService);
+    expect(nvmeOfService.associatePorts).toHaveBeenCalledWith(newSubsystem, expect.anything());
+    expect(asJson(jest.mocked(nvmeOfService.associatePorts).mock.calls[0][1])).toEqual([{ id: 100 }]);
+    expect(nvmeOfService.associateHosts).toHaveBeenCalledWith(newSubsystem, expect.anything());
+    expect(asJson(jest.mocked(nvmeOfService.associateHosts).mock.calls[0][1])).toEqual([{ id: 200 }]);
 
     expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('nvmet.namespace.create', [{
       subsys_id: 7,
@@ -135,5 +144,42 @@ describe('AddSubsystemComponent', () => {
     }]);
 
     expect(closedSpy).toHaveBeenCalledWith(newSubsystem);
+  });
+
+  it('keeps Next disabled until a name is entered', async () => {
+    const nextButton = await loader.getHarness(TnButtonHarness.with({ label: 'Next' }));
+    expect(await nextButton.isDisabled()).toBe(true);
+
+    await setName('subsystem1');
+
+    expect(await nextButton.isDisabled()).toBe(false);
+  });
+
+  it('lets any host connect by default, without the hosts list', async () => {
+    await setName('subsystem1');
+    await goToAccessStep();
+
+    expect(spectator.query(AddSubsystemHostsComponent)).not.toExist();
+
+    const saveButton = await loader.getHarness(TnButtonHarness.with({ label: 'Save' }));
+    await saveButton.click();
+
+    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('nvmet.subsys.create', [
+      {
+        name: 'subsystem1',
+        subnqn: null,
+        allow_any_host: true,
+      },
+    ]);
+    expect(spectator.inject(NvmeOfService).associateHosts).not.toHaveBeenCalled();
+    expect(spectator.inject(ApiService).call).not.toHaveBeenCalledWith('nvmet.namespace.create', expect.anything());
+  });
+
+  it('reports unsaved changes once the user edits the form', async () => {
+    expect(spectator.component.hasUnsavedChanges()).toBe(false);
+
+    await setName('subsystem1');
+
+    expect(spectator.component.hasUnsavedChanges()).toBe(true);
   });
 });

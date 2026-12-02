@@ -1,6 +1,8 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { FormControl } from '@angular/forms';
+import { Injector, runInInjectionContext, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FieldTree, form } from '@angular/forms/signals';
 import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
 import { TnIconHarness } from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
@@ -15,7 +17,7 @@ describe('AddSubsystemPortsComponent', () => {
   let spectator: Spectator<AddSubsystemPortsComponent>;
   let loader: HarnessLoader;
 
-  const portsControl = new FormControl<NvmeOfPort[]>([]);
+  let portsField: FieldTree<NvmeOfPort[]>;
 
   const createComponent = createComponentFactory({
     component: AddSubsystemPortsComponent,
@@ -26,10 +28,11 @@ describe('AddSubsystemPortsComponent', () => {
   });
 
   beforeEach(() => {
-    portsControl.setValue([]);
+    const model = signal({ ports: [] as NvmeOfPort[] });
+    portsField = runInInjectionContext(TestBed.inject(Injector), () => form(model)).ports;
     spectator = createComponent({
       props: {
-        portsControl,
+        portsField,
       },
     });
 
@@ -58,7 +61,7 @@ describe('AddSubsystemPortsComponent', () => {
       },
     ] as NvmeOfPort[];
 
-    portsControl.setValue(ports);
+    portsField().value.set(ports);
     spectator.detectComponentChanges();
 
     const portItems = spectator.queryAll('.port-list li');
@@ -68,18 +71,20 @@ describe('AddSubsystemPortsComponent', () => {
   });
 
   it('adds a port when port is added via the menu', () => {
-    const newPort = {
+    // Ports come from the store, which freezes them in dev mode.
+    const newPort = Object.freeze({
       id: 10,
       addr_trsvcid: 7000,
       addr_trtype: NvmeOfTransportType.Tcp,
       addr_traddr: '10.23.23.12',
-    } as NvmeOfPort;
+    }) as NvmeOfPort;
 
     const addPortMenu = spectator.query(AddPortMenuComponent);
     addPortMenu.portSelected.emit(newPort);
     spectator.detectComponentChanges();
 
-    expect(portsControl.value).toEqual([newPort]);
+    expect(JSON.parse(JSON.stringify(portsField().value()))).toEqual([newPort]);
+    expect(portsField().dirty()).toBe(true);
 
     const portItems = spectator.queryAll('.port-list li');
     expect(portItems).toHaveLength(1);
@@ -102,13 +107,13 @@ describe('AddSubsystemPortsComponent', () => {
       },
     ] as NvmeOfPort[];
 
-    portsControl.setValue(ports);
+    portsField().value.set(ports);
     spectator.detectComponentChanges();
 
     const removeButton = await loader.getHarness(TnIconHarness.with({ name: 'close' }));
     await removeButton.click();
 
-    expect(portsControl.value).toEqual([ports[1]]);
+    expect(portsField().value()).toEqual([ports[1]]);
 
     const portItems = spectator.queryAll('.port-list li');
     expect(portItems).toHaveLength(1);

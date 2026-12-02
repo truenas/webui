@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, computed, DestroyRef, inject, output, signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { form, required } from '@angular/forms/signals';
 import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
@@ -15,7 +17,6 @@ import {
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { Role } from 'app/enums/role.enum';
 import { ServiceName } from 'app/enums/service-name.enum';
-import { stepCompletedSignal } from 'app/helpers/step-completed-signal.helper';
 import { helptextNvmeOf } from 'app/helptext/sharing/nvme-of/nvme-of';
 import {
   CreateNvmeOfNamespace, NvmeOfHost, NvmeOfPort, NvmeOfSubsystem, toNvmeOfSubsystem,
@@ -24,6 +25,7 @@ import { DetailsItemComponent } from 'app/modules/details-table/details-item/det
 import { DetailsTableComponent } from 'app/modules/details-table/details-table.component';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { EditableComponent } from 'app/modules/forms/editable/editable.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { SidePanelHostCloseable } from 'app/modules/slide-ins/side-panel-form.directive';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -43,6 +45,15 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { AppState } from 'app/store';
 import { checkIfServiceIsEnabled } from 'app/store/services/services.actions';
 
+interface AddSubsystemModel {
+  name: string;
+  subnqn: string;
+  namespaces: NamespaceChanges[];
+  allowAnyHost: boolean;
+  allowedHosts: NvmeOfHost[];
+  ports: NvmeOfPort[];
+}
+
 @Component({
   selector: 'ix-add-subsystem',
   styleUrls: ['./add-subsystem.component.scss'],
@@ -50,7 +61,7 @@ import { checkIfServiceIsEnabled } from 'app/store/services/services.actions';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslateModule,
-    ReactiveFormsModule,
+    signalFormImports,
     TnStepperComponent,
     TnStepComponent,
     TnButtonComponent,
@@ -70,7 +81,6 @@ import { checkIfServiceIsEnabled } from 'app/store/services/services.actions';
   ],
 })
 export class AddSubsystemComponent implements SidePanelHostCloseable<NvmeOfSubsystem> {
-  private formBuilder = inject(FormBuilder);
   private api = inject(ApiService);
   private snackbar = inject(SnackbarService);
   private translate = inject(TranslateService);
@@ -88,7 +98,7 @@ export class AddSubsystemComponent implements SidePanelHostCloseable<NvmeOfSubsy
 
   /** Host hook (tn-side-panel closeGuard) to confirm before discarding unsaved edits. */
   hasUnsavedChanges(): boolean {
-    return this.form.dirty;
+    return this.form().dirty();
   }
 
   /** The footerless `<tn-side-panel>` host shows its progress bar while this is true. */
@@ -96,21 +106,23 @@ export class AddSubsystemComponent implements SidePanelHostCloseable<NvmeOfSubsy
     return this.isLoading();
   }
 
-  protected form = this.formBuilder.group({
-    name: ['', Validators.required],
-    subnqn: [''],
-    namespaces: [[] as NamespaceChanges[]],
+  private readonly model = signal<AddSubsystemModel>({
+    name: '',
+    subnqn: '',
+    namespaces: [],
+    allowAnyHost: true,
+    allowedHosts: [],
+    ports: [],
+  });
 
-    allowAnyHost: [true],
-    allowedHosts: [[] as NvmeOfHost[]],
-
-    ports: [[] as NvmeOfPort[]],
+  protected readonly form = form(this.model, (path) => {
+    required(path.name);
   });
 
   protected readonly helptext = helptextNvmeOf;
 
-  // Drives the stepper's "finished step" pencil icon (replaces mat's [stepControl]).
-  protected readonly whatToShareCompleted = stepCompletedSignal(this.form.controls.name);
+  // Drives the stepper's "finished step" pencil icon.
+  protected readonly whatToShareCompleted = computed(() => this.form.name().valid());
 
   protected onSubmit(): void {
     this.isLoading.set(true);
@@ -151,18 +163,19 @@ export class AddSubsystemComponent implements SidePanelHostCloseable<NvmeOfSubsy
       );
     };
 
+    const values = this.model();
     const operations: Observable<unknown>[] = [
-      withErrorHandling(this.nvmeOfService.associatePorts(subsystem, this.form.value.ports), this.translate.instant('Ports')),
+      withErrorHandling(this.nvmeOfService.associatePorts(subsystem, values.ports), this.translate.instant('Ports')),
     ];
 
-    if (!this.form.value.allowAnyHost) {
+    if (!values.allowAnyHost) {
       operations.push(
-        withErrorHandling(this.nvmeOfService.associateHosts(subsystem, this.form.value.allowedHosts), this.translate.instant('Hosts')),
+        withErrorHandling(this.nvmeOfService.associateHosts(subsystem, values.allowedHosts), this.translate.instant('Hosts')),
       );
     }
 
-    if (this.form.value.namespaces?.length) {
-      const namespaceOps = this.createNamespaces(subsystem, this.form.value.namespaces)
+    if (values.namespaces.length) {
+      const namespaceOps = this.createNamespaces(subsystem, values.namespaces)
         .map((ns$) => withErrorHandling(ns$, 'Namespaces'));
       operations.push(...namespaceOps);
     }
@@ -173,7 +186,7 @@ export class AddSubsystemComponent implements SidePanelHostCloseable<NvmeOfSubsy
   }
 
   private createSubsystem(): Observable<NvmeOfSubsystem> {
-    const values = this.form.value;
+    const values = this.model();
     const payload = {
       name: values.name,
       subnqn: values.subnqn || null,

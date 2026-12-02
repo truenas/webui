@@ -1,6 +1,8 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { FormControl } from '@angular/forms';
+import { Injector, runInInjectionContext, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FieldTree, form } from '@angular/forms/signals';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { TnButtonHarness, TnIconHarness } from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
@@ -21,7 +23,7 @@ import {
 describe('AddSubsystemNamespacesComponent', () => {
   let spectator: Spectator<AddSubsystemNamespacesComponent>;
   let loader: HarnessLoader;
-  let formControl: FormControl<NamespaceChanges[]>;
+  let namespacesField: FieldTree<NamespaceChanges[]>;
 
   const newNamespace = {
     device_path: '/mnt/tank/file1',
@@ -42,11 +44,12 @@ describe('AddSubsystemNamespacesComponent', () => {
   });
 
   beforeEach(() => {
-    formControl = new FormControl<NamespaceChanges[]>([]);
+    const model = signal({ namespaces: [] as NamespaceChanges[] });
+    namespacesField = runInInjectionContext(TestBed.inject(Injector), () => form(model)).namespaces;
 
     spectator = createComponent({
       props: {
-        namespacesControl: formControl,
+        namespacesField,
       },
     });
 
@@ -67,8 +70,7 @@ describe('AddSubsystemNamespacesComponent', () => {
       },
     ];
 
-    formControl.setValue(namespaces);
-    spectator.setInput('namespacesControl', formControl);
+    namespacesField().value.set(namespaces);
     spectator.detectChanges();
 
     expect(spectator.query('.empty-state')).not.toExist();
@@ -86,7 +88,8 @@ describe('AddSubsystemNamespacesComponent', () => {
       { title: 'Add Namespace' },
     );
 
-    expect(formControl.value).toEqual([newNamespace]);
+    expect(namespacesField().value()).toEqual([newNamespace]);
+    expect(namespacesField().dirty()).toBe(true);
     expect(spectator.query('.empty-state')).not.toExist();
     expect(spectator.query('.namespaces-list')).toExist();
   });
@@ -105,8 +108,7 @@ describe('AddSubsystemNamespacesComponent', () => {
       },
     ];
 
-    formControl.setValue(namespaces);
-    spectator.setInput('namespacesControl', formControl);
+    namespacesField().value.set(namespaces);
     spectator.detectChanges();
 
     const deleteButtons = await loader.getAllHarnesses(TnIconHarness.with({ name: 'close' }));
@@ -114,7 +116,7 @@ describe('AddSubsystemNamespacesComponent', () => {
 
     await deleteButtons[0].click();
 
-    expect(formControl.value).toEqual([namespaces[1]]);
+    expect(namespacesField().value()).toEqual([namespaces[1]]);
   });
 
   it('prevents duplicate namespaces from being added', async () => {
@@ -126,6 +128,6 @@ describe('AddSubsystemNamespacesComponent', () => {
     await addButton.click();
     spectator.detectChanges();
 
-    expect(formControl.value).toEqual([newNamespace]);
+    expect(namespacesField().value()).toEqual([newNamespace]);
   });
 });
