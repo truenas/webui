@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [title]="'Email Options' | translate"
   [requiredRoles]="requiredRoles"
   [extraDisabled]="extraDisabled()"
@@ -8,8 +8,8 @@
 >
   <tn-form-section>
     <tn-form-field [label]="'Send Mail Method' | translate">
-      <tn-radio-group [formControl]="sendMethodControl">
-        @for (option of (sendMethodOptions$ | async) ?? []; track option.value) {
+      <tn-radio-group [formField]="form.send_method">
+        @for (option of sendMethodOptions; track option.value) {
           <!-- `radio-button` in the base is absorbed by composeTestId's idempotent guard, keeping the
                legacy `radio-button-*` option ids that the legacy radio group produced. -->
           <tn-radio
@@ -23,17 +23,17 @@
 
     <tn-form-field
       [label]="'From Email' | translate"
-      [required]="isFromEmailRequired"
+      [required]="isFromEmailRequired()"
       [tooltip]="helptext.fromemail.tooltip | translate"
     >
-      <tn-input testId="fromemail" formControlName="fromemail"></tn-input>
+      <tn-input testId="fromemail" [formField]="form.fromemail"></tn-input>
     </tn-form-field>
 
     <tn-form-field
       [label]="'From Name' | translate"
       [tooltip]="helptext.fromname.tooltip | translate"
     >
-      <tn-input testId="fromname" formControlName="fromname"></tn-input>
+      <tn-input testId="fromname" [formField]="form.fromname"></tn-input>
     </tn-form-field>
 
     @if (isSmtp()) {
@@ -41,14 +41,14 @@
         [label]="'Outgoing Mail Server' | translate"
         [tooltip]="helptext.outgoingserver.tooltip | translate"
       >
-        <tn-input testId="outgoingserver" formControlName="outgoingserver"></tn-input>
+        <tn-input testId="outgoingserver" [formField]="form.outgoingserver"></tn-input>
       </tn-form-field>
 
       @if (showCertificateValidation()) {
         <tn-form-field [tooltip]="helptext.validateCertificate.tooltip | translate">
           <tn-checkbox
             testId="validate-certificate"
-            formControlName="validate_certificate"
+            [formField]="form.validate_certificate"
             [class.unsafe]="isCertificateValidationDisabled()"
             [label]="helptext.validateCertificate.label | translate"
           ></tn-checkbox>
@@ -69,7 +69,7 @@
       >
         <tn-input
           testId="port"
-          formControlName="port"
+          [formField]="form.port"
           [inputType]="InputType.Number"
         ></tn-input>
       </tn-form-field>
@@ -80,26 +80,26 @@
       >
         <tn-select
           testId="security"
-          formControlName="security"
-          [options]="(securityOptions$ | async) ?? []"
+          [formField]="form.security"
+          [options]="securityOptions"
         ></tn-select>
       </tn-form-field>
 
       <tn-form-field [tooltip]="helptext.auth.smtp.tooltip | translate">
         <tn-checkbox
           testId="smtp"
-          formControlName="smtp"
+          [formField]="form.smtp"
           [label]="'SMTP Authentication' | translate"
         ></tn-checkbox>
       </tn-form-field>
 
-      @if (hasSmtpAuthentication) {
+      @if (hasSmtpAuthentication()) {
         <tn-form-field
           [label]="'Username' | translate"
           [required]="true"
           [tooltip]="helptext.user.tooltip | translate"
         >
-          <tn-input testId="user" formControlName="user"></tn-input>
+          <tn-input testId="user" [formField]="form.user"></tn-input>
         </tn-form-field>
 
         <tn-form-field
@@ -108,7 +108,7 @@
         >
           <tn-input
             testId="pass"
-            formControlName="pass"
+            [formField]="form.pass"
             [inputType]="InputType.Password"
             [showPasswordToggle]="true"
           ></tn-input>

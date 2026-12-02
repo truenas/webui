@@ -1,15 +1,15 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="true"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
   (closed)="closed.emit($event)"
 >
-  @if (remoteControllerOptions) {
+  @if (remoteControllerOptions(); as controllerOptions) {
     <tn-form-section [heading]="helptext.ipmiRemoteController | translate">
       <tn-form-field [label]="helptext.ipmiRemoteController | translate">
-        <tn-radio-group formControlName="apply_remote">
-          @for (option of (remoteControllerOptions | async) ?? []; track option.value) {
+        <tn-radio-group [formField]="form.apply_remote" (change)="onRemoteControllerChanged($event)">
+          @for (option of controllerOptions; track option.value) {
             <!-- `radio-button` in the base is absorbed by composeTestId's idempotent guard, keeping the
                  legacy `radio-button-*` option ids that the legacy radio group produced. -->
             <tn-radio
@@ -26,7 +26,7 @@
   <tn-form-section [heading]="helptext.ipmiConfiguration | translate">
     <tn-form-field [tooltip]="helptext.dhcpTooltip | translate">
       <tn-checkbox
-        formControlName="dhcp"
+        [formField]="form.dhcp"
         [label]="'DHCP' | translate"
       ></tn-checkbox>
     </tn-form-field>
@@ -35,23 +35,23 @@
       [label]="'IPv4 Address' | translate"
       [tooltip]="helptext.ipAddressTooltip | translate"
     >
-      <tn-input name="ipaddress" formControlName="ipaddress"></tn-input>
+      <tn-input [formField]="form.ipaddress"></tn-input>
     </tn-form-field>
 
     <tn-form-field
       [label]="'IPv4 Netmask' | translate"
       [tooltip]="helptext.netmaskTooltip | translate"
     >
-      <tn-input name="netmask" formControlName="netmask"></tn-input>
+      <tn-input [formField]="form.netmask"></tn-input>
     </tn-form-field>
 
     <tn-form-field [label]="'IPv4 Default Gateway' | translate">
-      <tn-input name="gateway" formControlName="gateway"></tn-input>
+      <tn-input [formField]="form.gateway"></tn-input>
     </tn-form-field>
 
     <tn-form-field>
       <tn-checkbox
-        formControlName="vlan_id_enable"
+        [formField]="form.vlan_id_enable"
         [label]="'Enable VLAN' | translate"
       ></tn-checkbox>
     </tn-form-field>
@@ -61,11 +61,9 @@
         [tooltip]="helptext.vlanTooltip | translate"
       >
         <tn-input
-          name="vlan_id"
-          formControlName="vlan_id"
+          [formField]="form.vlan_id"
           [inputType]="InputType.Number"
           [allowDecimals]="false"
-          [required]="true"
         ></tn-input>
       </tn-form-field>
     }
@@ -77,8 +75,7 @@
       [tooltip]="helptext.passwordTooltip | translate"
     >
       <tn-input
-        name="password"
-        formControlName="password"
+        [formField]="form.password"
         [inputType]="InputType.Password"
       ></tn-input>
     </tn-form-field>

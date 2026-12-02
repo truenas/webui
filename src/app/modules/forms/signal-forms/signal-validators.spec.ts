@@ -3,13 +3,16 @@ import { TestBed } from '@angular/core/testing';
 import { FieldTree, form } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import {
-  requiredList, validateIpAddress, validateRange,
+  requiredList, validateEmail, validateIpAddress, validateRange,
 } from 'app/modules/forms/signal-forms/signal-validators';
 
 interface Model {
   tag: number | null;
   ip: string;
   cidr: string;
+  v4: string;
+  v6: string;
+  email: string;
   ports: string[];
 }
 
@@ -21,12 +24,15 @@ describe('signal validators', () => {
 
   function build(value: Partial<Model>): FieldTree<Model> {
     const model = signal<Model>({
-      tag: null, ip: '', cidr: '', ports: [], ...value,
+      tag: null, ip: '', cidr: '', v4: '', v6: '', email: '', ports: [], ...value,
     });
     return form(model, (path) => {
       validateRange(path.tag, 1, 4094);
       validateIpAddress(path.ip);
       validateIpAddress(path.cidr, { cidr: true });
+      validateIpAddress(path.v4, { version: 4 });
+      validateIpAddress(path.v6, { version: 6 });
+      validateEmail(path.email);
       requiredList(path.ports);
     });
   }
@@ -70,6 +76,25 @@ describe('signal validators', () => {
     tree.cidr().value.set('fe80::1/64');
     expect(kinds(tree.ip)).toEqual([]);
     expect(kinds(tree.cidr)).toEqual([]);
+  });
+
+  it('checks one IP family when a version is given', () => {
+    const tree = createForm({ v4: 'fe80::1', v6: '10.0.0.1' });
+    expect(kinds(tree.v4)).toEqual(['ip2']);
+    expect(kinds(tree.v6)).toEqual(['ip2']);
+
+    tree.v4().value.set('10.0.0.1');
+    tree.v6().value.set('fe80::1');
+    expect(kinds(tree.v4)).toEqual([]);
+    expect(kinds(tree.v6)).toEqual([]);
+  });
+
+  it('checks an email address the way middleware does', () => {
+    const tree = createForm({ email: 'root@localhost' });
+    expect(kinds(tree.email)).toEqual(['email']);
+
+    tree.email().value.set("o'brien+nas@example.com");
+    expect(kinds(tree.email)).toEqual([]);
   });
 
   it('accepts a list with an item', () => {

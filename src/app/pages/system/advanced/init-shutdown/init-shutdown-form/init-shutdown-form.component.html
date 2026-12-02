@@ -1,6 +1,6 @@
 <ix-form
-  [formGroup]="form"
-  [editData]="editScript()"
+  [fieldTree]="form"
+  [editData]="editData()"
   [addTitle]="'Add Init/Shutdown Script' | translate"
   [editTitle]="'Edit Init/Shutdown Script' | translate"
   [requiredRoles]="requiredRoles"
@@ -9,7 +9,7 @@
 >
   <tn-form-section>
     <tn-form-field [label]="'Description' | translate">
-      <tn-input formControlName="comment"></tn-input>
+      <tn-input [formField]="form.comment"></tn-input>
     </tn-form-field>
 
     <tn-form-field
@@ -17,28 +17,26 @@
       [required]="true"
       [tooltip]="tooltips.type | translate"
     >
-      <tn-select formControlName="type" [options]="(typeOptions$ | async) ?? []"></tn-select>
+      <tn-select [formField]="form.type" [options]="typeOptions"></tn-select>
     </tn-form-field>
 
-    @if (isCommand$ | async) {
+    @if (isCommand()) {
       <tn-form-field
         [label]="'Command' | translate"
-        [required]="true"
         [tooltip]="tooltips.command | translate"
       >
-        <tn-input formControlName="command"></tn-input>
+        <tn-input [formField]="form.command"></tn-input>
       </tn-form-field>
     } @else {
       <tn-form-field
         [label]="'Script' | translate"
         [tooltip]="tooltips.script | translate"
-        [required]="true"
       >
         @let scriptSource = treeNodeProvider | filePickerSource;
         <tn-file-picker
-          formControlName="script"
+          [formField]="form.script"
           [source]="scriptSource"
-          [createActions]="isNew ? [scriptSource | createDatasetAction] : []"
+          [createActions]="isNew() ? [scriptSource | createDatasetAction] : []"
           [openOnClick]="true"
           [allowFreeText]="true"
         ></tn-file-picker>
@@ -47,18 +45,17 @@
 
     <tn-form-field
       [label]="'When' | translate"
-      [required]="true"
       [tooltip]="tooltips.when | translate"
     >
-      <tn-select formControlName="when" [options]="(whenOptions$ | async) ?? []"></tn-select>
+      <tn-select [formField]="form.when" [options]="whenOptions"></tn-select>
     </tn-form-field>
 
     <tn-form-field>
-      <tn-checkbox formControlName="enabled" [label]="'Enabled' | translate"></tn-checkbox>
+      <tn-checkbox [formField]="form.enabled" [label]="'Enabled' | translate"></tn-checkbox>
     </tn-form-field>
 
     <tn-form-field [label]="'Timeout' | translate">
-      <tn-input formControlName="timeout" [inputType]="InputType.Number"></tn-input>
+      <tn-input [formField]="form.timeout" [inputType]="InputType.Number"></tn-input>
     </tn-form-field>
   </tn-form-section>
 </ix-form>
