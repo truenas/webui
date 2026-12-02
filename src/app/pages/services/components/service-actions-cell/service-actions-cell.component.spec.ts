@@ -14,7 +14,6 @@ import { SlideInResult } from 'app/modules/slide-ins/slide-in-result';
 import { ServiceActionsCellComponent } from 'app/pages/services/components/service-actions-cell/service-actions-cell.component';
 import { GlobalTargetConfigurationComponent } from 'app/pages/sharing/iscsi/global-target-configuration/global-target-configuration.component';
 import { NvmeOfConfigurationComponent } from 'app/pages/sharing/nvme-of/nvme-of-configuration/nvme-of-configuration.component';
-import { UrlOptionsService } from 'app/services/url-options.service';
 
 describe('ServiceActionsCellComponent', () => {
   let spectator: SpectatorHost<ServiceActionsCellComponent>;
@@ -31,7 +30,6 @@ describe('ServiceActionsCellComponent', () => {
         confirm: jest.fn(() => of(true)),
       }),
       mockProvider(Router),
-      mockProvider(UrlOptionsService),
     ],
     shallow: false,
   });
@@ -68,18 +66,13 @@ describe('ServiceActionsCellComponent', () => {
   it('navigates to audit logs with correct service parameter for CIFS', () => {
     setup({ service: ServiceName.Cifs, state: ServiceStatus.Running });
 
-    const urlOptionsService = spectator.inject(UrlOptionsService);
     const router = spectator.inject(Router);
-    jest.spyOn(urlOptionsService, 'buildUrl').mockReturnValue('/system/audit/{"service":"SMB"}');
 
     const viewLogsLink = spectator.queryAll('a').find((el) => el.textContent?.includes('View Logs')) as HTMLElement;
     expect(viewLogsLink).toBeTruthy();
     spectator.click(viewLogsLink);
 
-    expect(urlOptionsService.buildUrl).toHaveBeenCalledWith('/system/audit', {
-      service: AuditService.Smb,
-    });
-    expect(router.navigate).toHaveBeenCalledWith(['/system/audit/{"service":"SMB"}']);
+    expect(router.navigate).toHaveBeenCalledWith(['/system/audit'], { queryParams: { service: AuditService.Smb } });
   });
 
   it('navigates to SMB sessions when "View Sessions" is clicked for CIFS', () => {

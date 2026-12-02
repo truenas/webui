@@ -7,10 +7,10 @@ import { AuditService } from 'app/enums/audit.enum';
 import { ServiceName } from 'app/enums/service-name.enum';
 import { Service } from 'app/interfaces/service.interface';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
+import { auditLink } from 'app/pages/audit/utils/audit-query-params.utils';
 import { GlobalTargetConfigurationComponent } from 'app/pages/sharing/iscsi/global-target-configuration/global-target-configuration.component';
 import { NvmeOfConfigurationComponent } from 'app/pages/sharing/nvme-of/nvme-of-configuration/nvme-of-configuration.component';
 import { ServicesService } from 'app/services/services.service';
-import { AuditUrlOptions, UrlOptionsService } from 'app/services/url-options.service';
 
 @Component({
   selector: 'ix-service-actions-cell',
@@ -25,7 +25,6 @@ import { AuditUrlOptions, UrlOptionsService } from 'app/services/url-options.ser
   ],
 })
 export class ServiceActionsCellComponent {
-  private urlOptions = inject(UrlOptionsService);
   private router = inject(Router);
   private servicesService = inject(ServicesService);
   private formPanel = inject(FormSidePanelService);
@@ -53,7 +52,8 @@ export class ServiceActionsCellComponent {
   });
 
   navigateToAuditLogs(): void {
-    this.router.navigate([this.auditLogsUrl()]);
+    const { commands, queryParams } = auditLink({ service: AuditService.Smb });
+    this.router.navigate(commands, { queryParams });
   }
 
   navigateToSessions(): void {
@@ -77,12 +77,6 @@ export class ServiceActionsCellComponent {
         this.configure.emit(this.service());
         break;
     }
-  }
-
-  private auditLogsUrl(): string {
-    return this.urlOptions.buildUrl('/system/audit', {
-      service: AuditService.Smb,
-    } as AuditUrlOptions);
   }
 
   private sessionsUrl(): string[] {

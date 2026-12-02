@@ -2,7 +2,7 @@ import { AsyncPipe } from '@angular/common';
 import { AfterViewInit, Component, OnInit, ChangeDetectionStrategy, DestroyRef, input, computed, signal, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule, FormControl } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Params, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnButtonComponent,
@@ -36,8 +36,9 @@ import { dateProperty, searchProperties, textProperty } from 'app/modules/forms/
 import { FakeProgressBarComponent } from 'app/modules/loader/components/fake-progress-bar/fake-progress-bar.component';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { AuditApiDataProvider } from 'app/pages/audit/utils/audit-api-data-provider';
-import { checkAuditUrlOptions } from 'app/pages/audit/utils/audit-url-options.utils';
-import { AuditUrlOptions, UrlOptionsService } from 'app/services/url-options.service';
+import {
+  auditQueryParams, defaultAuditPageNumber, defaultAuditPageSize, readAuditQueryParams,
+} from 'app/pages/audit/utils/audit-query-params.utils';
 
 // Cap user-supplied search input length to mitigate catastrophic regex
 // backtracking from patterns like "a*a*a*…". Input beyond this is silently
@@ -53,11 +54,6 @@ const minBasicEventSearchLength = 3;
 // Cap the number of matched events to keep the resulting OR filter bounded.
 // Above this we fall back to a username search instead.
 const maxBasicEventSearchMatches = 5;
-
-// Mirrors tn-table-pager's own default page size; used only as the fallback
-// when the URL carries no pagination of its own.
-const defaultAuditPageSize = 50;
-const defaultAuditPageNumber = 1;
 
 // Anything that exposes a `username` we can turn into a typeahead suggestion —
 // both `User` from `user.query` and `AuditEntry` from the current page qualify.
@@ -88,7 +84,7 @@ interface UsernameSource {
 export class AuditSearchComponent implements OnInit, AfterViewInit {
   private api = inject(ApiService);
   private activatedRoute = inject(ActivatedRoute);
-  private urlOptionsService = inject(UrlOptionsService);
+  private router = inject(Router);
   private translate = inject(TranslateService);
   private destroyRef = inject(DestroyRef);
 
@@ -204,18 +200,18 @@ export class AuditSearchComponent implements OnInit, AfterViewInit {
         this.setSearchProperties(auditEntries ?? []);
       });
 
-    // Wait for both URL params (resolved once) and view initialization (child
+    // Wait for both the query params (read once) and view initialization (child
     // components ready), then apply the initial state and start reacting to
     // subsequent service changes. `viewInitialized$` is a ReplaySubject(1) that
     // emits once from `ngAfterViewInit`, so this subscription fires regardless
     // of subscription timing. skip(1) drops the current service value —
     // `applyInitialUrlOptions` already triggered the initial search.
     combineLatest([
-      this.activatedRoute.params.pipe(take(1)),
+      this.activatedRoute.queryParams.pipe(take(1)),
       this.viewInitialized$,
     ]).pipe(
-      switchMap(([params]) => {
-        this.applyInitialUrlOptions(params.options as string);
+      switchMap(([queryParams]) => {
+        this.applyInitialUrlOptions(queryParams);
         return this.serviceControl.valueChanges.pipe(
           startWith(this.serviceControl.value),
           distinctUntilChanged(),
@@ -230,19 +226,18 @@ export class AuditSearchComponent implements OnInit, AfterViewInit {
     });
   }
 
-  private applyInitialUrlOptions(rawOptions: string): void {
-    const options = checkAuditUrlOptions(
-      this.urlOptionsService.parseUrlOptions<AuditEntry>(rawOptions) as AuditUrlOptions<AuditEntry>,
-    );
+  private applyInitialUrlOptions(queryParams: Params): void {
+    const options = readAuditQueryParams(queryParams);
+
+    // Sorting first: setting it returns the table to page 1.
+    if (options.sorting) {
+      this.dataProvider().setSorting(options.sorting, true);
+    }
 
     this.dataProvider().setPagination({
       pageSize: options.pageSize ?? defaultAuditPageSize,
       pageNumber: options.pageNumber ?? defaultAuditPageNumber,
     }, true);
-
-    if (options.sorting) {
-      this.dataProvider().setSorting(options.sorting, true);
-    }
 
     if (options.searchQuery) {
       this.searchQuery.set(options.searchQuery);
@@ -257,12 +252,18 @@ export class AuditSearchComponent implements OnInit, AfterViewInit {
   }
 
   private updateUrlOptions(): void {
-    this.urlOptionsService.setUrlOptions('/system/audit', {
-      searchQuery: this.searchQuery(),
-      sorting: this.dataProvider().sorting,
-      pagination: this.dataProvider().pagination,
-      service: this.serviceControl.value,
-    } as AuditUrlOptions<AuditEntry>);
+    const { sorting, pagination } = this.dataProvider();
+    this.router.navigate([], {
+      relativeTo: this.activatedRoute,
+      queryParams: auditQueryParams({
+        service: this.serviceControl.value,
+        sorting,
+        pageNumber: pagination.pageNumber,
+        pageSize: pagination.pageSize,
+        searchQuery: this.searchQuery(),
+      }),
+      replaceUrl: true,
+    });
   }
 
   protected runSearchFromInput(searchInput: SearchInputComponent<AuditEntry>): void {

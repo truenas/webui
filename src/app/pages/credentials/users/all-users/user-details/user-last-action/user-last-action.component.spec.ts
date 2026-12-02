@@ -1,3 +1,4 @@
+import { PRIMARY_OUTLET, RouterLink } from '@angular/router';
 import { byText } from '@ngneat/spectator';
 import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
@@ -75,11 +76,10 @@ describe('UserLastActionComponent', () => {
     await jest.runAllTimersAsync();
     spectator.detectChanges();
 
-    const link = spectator.query(byText('See Logs'));
+    expect(spectator.query(byText('See Logs'))).toExist();
+    const urlTree = spectator.query(RouterLink)!.urlTree!;
 
-    expect(link).toHaveAttribute(
-      'href',
-      '/system/audit/%7B%22searchQuery%22:%7B%22isBasicQuery%22:false,%22filters%22:%5B%5B%22username%22,%22%3D%22,%22john%22%5D%5D%7D%7D',
-    );
+    expect(urlTree.root.children[PRIMARY_OUTLET].segments.map((segment) => segment.path)).toEqual(['system', 'audit']);
+    expect(urlTree.queryParams).toEqual({ filters: '[["username","=","john"]]' });
   });
 });

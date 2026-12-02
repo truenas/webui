@@ -1,8 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { Location } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, NavigationExtras, Params, Router } from '@angular/router';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import { CallParams, CallResponse } from '@truenas/api-client';
@@ -14,6 +13,7 @@ import {
   TnSelectHarness,
   TnTableHarness,
 } from '@truenas/ui-components';
+import { isEmpty } from 'lodash-es';
 import { MockComponents } from 'ng-mocks';
 import { defer, of } from 'rxjs';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
@@ -32,7 +32,6 @@ import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-cli
 import { AuditComponent } from 'app/pages/audit/audit.component';
 import { LogDetailsPanelComponent } from 'app/pages/audit/components/log-details-panel/log-details-panel.component';
 import { auditEntries } from 'app/pages/audit/testing/mock-audit-api-data-provider';
-import { UrlOptionsService } from 'app/services/url-options.service';
 import { selectIsHaLicensed } from 'app/store/ha-info/ha-info.selectors';
 import { selectAdvancedConfig } from 'app/store/system-config/system-config.selectors';
 
@@ -45,14 +44,20 @@ describe('AuditComponent', () => {
   let spectator: Spectator<AuditComponent>;
   let loader: HarnessLoader;
   let api: MockApiService;
-  // The route's `options` segment. A describe that needs another one sets it in `beforeAll`,
-  // which runs before the `beforeEach` below creates the component.
-  let urlSegment = '';
+  // The route's query params and the record count `audit.query` answers. A describe that needs
+  // others sets them in `beforeAll`, which runs before the `beforeEach` below creates the component.
+  let queryParams: Params = {};
+  let recordCount = 2;
 
   function getAuditQueryParams(): AuditQueryParams[] {
     return api.call.mock.calls
       .filter(([method]) => method === 'audit.query')
       .map(([, params]) => (params as [AuditQueryParams])[0]);
+  }
+
+  function getUrlQueryParams(): Params[] {
+    return (spectator.inject(Router).navigate as jest.Mock).mock.calls
+      .map(([, extras]) => (extras as NavigationExtras).queryParams as Params);
   }
 
   const createComponent = createComponentFactory({
@@ -81,13 +86,11 @@ describe('AuditComponent', () => {
         timezone: 'America/Los_Angeles',
       }),
       mockProvider(ActivatedRoute, {
-        params: defer(() => of({ options: urlSegment })),
+        queryParams: defer(() => of(queryParams)),
       }),
-      UrlOptionsService,
-      mockProvider(Location),
       mockApi([
         mockQuery('user.query', []),
-        mockCall('audit.query', ([params]) => (params?.['query-options']?.count ? 2 : auditEntryRows)),
+        mockCall('audit.query', ([params]) => (params?.['query-options']?.count ? recordCount : auditEntryRows)),
       ]),
       provideMockStore({
         selectors: [
@@ -111,7 +114,10 @@ describe('AuditComponent', () => {
   });
 
   beforeEach(async () => {
-    spectator = createComponent();
+    spectator = createComponent({ detectChanges: false });
+    // The page writes its state to the URL from its first change detection on.
+    jest.spyOn(spectator.inject(Router), 'navigate').mockResolvedValue(true);
+    spectator.detectChanges();
     api = spectator.inject(MockApiService);
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     // The typed double answers on a microtask. Detect changes automatically, so the fake progress
@@ -269,10 +275,7 @@ describe('AuditComponent', () => {
       );
     });
 
-    it('persists service selection in URL when changed', async () => {
-      const urlOptionsService = spectator.inject(UrlOptionsService);
-      const setUrlOptionsSpy = jest.spyOn(urlOptionsService, 'setUrlOptions');
-
+    it('writes the selected service to the URL', async () => {
       jest.clearAllMocks();
 
       const serviceSelect = await loader.getHarness(TnSelectHarness);
@@ -280,22 +283,33 @@ describe('AuditComponent', () => {
 
       spectator.detectChanges();
 
-      expect(setUrlOptionsSpy).toHaveBeenCalledWith(
-        '/system/audit',
-        expect.objectContaining({
-          service: AuditService.Smb,
-        }),
-      );
+      expect(spectator.inject(Router).navigate).toHaveBeenLastCalledWith([], {
+        relativeTo: spectator.inject(ActivatedRoute),
+        queryParams: { service: AuditService.Smb },
+        replaceUrl: true,
+      });
+    });
+
+    it('writes an advanced query\'s filters to the URL', async () => {
+      const search = spectator.query<SearchInputComponent<AuditEntry>>(SearchInputComponent)!;
+      search.query.set({ isBasicQuery: false, filters: [['username', '=', 'a/b']] });
+
+      search.runSearch.emit();
+      await spectator.fixture.whenStable();
+
+      expect(getUrlQueryParams().at(-1)).toEqual({ filters: '[["username","=","a/b"]]' });
     });
   });
 
-  describe('URL segment that cannot be read', () => {
-    function useUrlSegment(segment: string): void {
+  describe('query params', () => {
+    function useQueryParams(params: Params, count = 2): void {
       beforeAll(() => {
-        urlSegment = segment;
+        queryParams = params;
+        recordCount = count;
       });
       afterAll(() => {
-        urlSegment = '';
+        queryParams = {};
+        recordCount = 2;
       });
     }
 
@@ -303,67 +317,73 @@ describe('AuditComponent', () => {
       return getAuditQueryParams().findLast((params) => !params['query-options']?.count);
     }
 
-    describe('truncated', () => {
-      useUrlSegment('{"sorting":{"propertyName":"username","direction":"asc"},"pagination":{"pageSi');
-
+    describe('none', () => {
       it('loads the table with the defaults', () => {
         expect(getLastDataCall()).toEqual(expect.objectContaining({
+          'query-filters': [],
           'query-options': { limit: 50, offset: 0, order_by: ['-message_timestamp'] },
           services: ['MIDDLEWARE'],
         }));
       });
+
+      it('writes no state to the URL', () => {
+        expect(getUrlQueryParams().every((params) => isEmpty(params))).toBe(true);
+      });
     });
 
-    describe('with every field invalid', () => {
-      useUrlSegment(JSON.stringify({
-        service: 'BOGUS',
-        pagination: { pageSize: -5 },
-        sorting: { propertyName: 'nope', direction: 'up' },
-      }));
+    describe('with service, sort, page and size', () => {
+      useQueryParams({
+        service: 'SMB', sort: 'username', page: '2', size: '100',
+      }, 500);
+
+      it('loads that page', () => {
+        expect(getLastDataCall()).toEqual(expect.objectContaining({
+          'query-options': { limit: 100, offset: 100, order_by: ['username'] },
+          services: ['SMB'],
+        }));
+      });
+
+      it('keeps them in the URL', () => {
+        expect(getUrlQueryParams().at(-1)).toEqual({
+          service: 'SMB', sort: 'username', page: '2', size: '100',
+        });
+      });
+    });
+
+    describe('with filters holding a value with a slash', () => {
+      useQueryParams({ filters: '[["event_data.file.path","=","/mnt/tank/share"]]' });
+
+      it('restores the advanced query', () => {
+        expect(getLastDataCall()).toEqual(expect.objectContaining({
+          'query-filters': [['event_data.file.path', '=', '/mnt/tank/share']],
+        }));
+        expect(spectator.query(SearchInputComponent)!.query()).toEqual({
+          isBasicQuery: false,
+          filters: [['event_data.file.path', '=', '/mnt/tank/share']],
+        });
+      });
+    });
+
+    describe('with every value invalid', () => {
+      useQueryParams({
+        service: 'BOGUS', sort: 'nope', page: '-5', size: 'x', filters: '[1]',
+      });
 
       it('loads the table with the defaults', () => {
         expect(getLastDataCall()).toEqual(expect.objectContaining({
+          'query-filters': [],
           'query-options': { limit: 50, offset: 0, order_by: ['-message_timestamp'] },
           services: ['MIDDLEWARE'],
         }));
       });
 
       it('rewrites the URL to what is shown', () => {
-        const lastUrl = (spectator.inject(Location).replaceState as jest.Mock).mock.lastCall![0] as string;
-        expect(JSON.parse(lastUrl.replace('/system/audit/', ''))).toEqual({
-          sorting: { propertyName: 'message_timestamp', direction: 'desc', active: 2 },
-          pagination: { pageSize: 50, pageNumber: 1 },
-          service: 'MIDDLEWARE',
-        });
-      });
-    });
-
-    describe('with valid sorting and pagination', () => {
-      useUrlSegment(JSON.stringify({
-        sorting: { propertyName: 'username', direction: 'asc', active: 1 },
-        pagination: { pageNumber: 1, pageSize: 20 },
-      }));
-
-      it('keeps them', () => {
-        expect(getLastDataCall()).toEqual(expect.objectContaining({
-          'query-options': { limit: 20, offset: 0, order_by: ['username'] },
-        }));
-      });
-    });
-
-    describe('with malformed advanced search filters', () => {
-      useUrlSegment(JSON.stringify({ service: 'SMB', searchQuery: { isBasicQuery: false, filters: [1] } }));
-
-      it('drops the search and keeps the service', () => {
-        expect(getLastDataCall()).toEqual(expect.objectContaining({
-          'query-filters': [],
-          services: ['SMB'],
-        }));
+        expect(getUrlQueryParams().at(-1)).toEqual({});
       });
     });
 
     describe('with a valid service and invalid pagination', () => {
-      useUrlSegment(JSON.stringify({ service: 'SMB', pagination: 'x' }));
+      useQueryParams({ service: 'SMB', size: 'x' });
 
       it('keeps the service and uses the default page size', () => {
         expect(getLastDataCall()).toEqual(expect.objectContaining({

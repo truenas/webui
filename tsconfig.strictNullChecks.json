@@ -520,7 +520,6 @@
     "./src/app/services/route-parts/route-parts.service.ts",
     "./src/app/services/shell.service.ts",
     "./src/app/modules/theme/theme.constants.ts",
-    "./src/app/services/url-options.service.ts",
     "./src/app/modules/forms/ix-forms/validators/url-validation.service.ts",
     "./src/app/store/admin-panel/admin.actions.ts",
     "./src/app/store/ha-info/ha-info.actions.ts",
