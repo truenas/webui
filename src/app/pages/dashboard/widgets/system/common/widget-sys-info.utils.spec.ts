@@ -1,7 +1,46 @@
 import { ApiDate } from 'app/interfaces/api-date.interface';
+import { LocaleService } from 'app/modules/language/locale.service';
 import {
-  getDaysUntilLicenseExpiration, getProductEnclosure, getProductImageSrc, getServerProduct,
+  getDaysUntilLicenseExpiration, getProductEnclosure, getProductImageSrc, getServerProduct, getUptimeAsOfTime,
 } from 'app/pages/dashboard/widgets/system/common/widget-sys-info.utils';
+
+describe('getUptimeAsOfTime', () => {
+  beforeEach(() => {
+    // 15:56:33 in Los Angeles, 00:56:33 the next day in Kiev (the browser, see jest.config.cjs).
+    jest.useFakeTimers().setSystemTime(new Date('2024-03-15T22:56:33Z'));
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('shows the NAS time in the short 12-hour format, with the NAS time zone', () => {
+    const localeService = {
+      timezone: 'America/Los_Angeles',
+      getShortTimeFormat: () => 'hh:mm aa',
+    } as LocaleService;
+
+    expect(getUptimeAsOfTime(localeService)).toBe('03:56 PM (America/Los_Angeles)');
+  });
+
+  it('shows the NAS time in the short 24-hour format, with the NAS time zone', () => {
+    const localeService = {
+      timezone: 'America/Los_Angeles',
+      getShortTimeFormat: () => 'HH:mm',
+    } as LocaleService;
+
+    expect(getUptimeAsOfTime(localeService)).toBe('15:56 (America/Los_Angeles)');
+  });
+
+  it('shows the time with no zone when the NAS time zone is unknown', () => {
+    const localeService = {
+      timezone: undefined,
+      getShortTimeFormat: () => 'HH:mm',
+    } as LocaleService;
+
+    expect(getUptimeAsOfTime(localeService)).toBe('00:56');
+  });
+});
 
 describe('getServerProduct', () => {
   it('should return the correct image path for provided product', () => {

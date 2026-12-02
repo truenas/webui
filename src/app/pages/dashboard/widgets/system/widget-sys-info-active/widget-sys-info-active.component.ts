@@ -23,6 +23,7 @@ import { UptimePipe } from 'app/pages/dashboard/widgets/system/common/uptime.pip
 import {
   formatLicenseExpiration,
   getLicenseExpiration,
+  getUptimeAsOfTime,
 } from 'app/pages/dashboard/widgets/system/common/widget-sys-info.utils';
 import { AppState } from 'app/store';
 import { selectIsHaLicensed } from 'app/store/ha-info/ha-info.selectors';
@@ -89,8 +90,7 @@ export class WidgetSysInfoActiveComponent {
   uptime = computed(() => this.systemInfo().uptime_seconds + this.realElapsedSeconds());
   datetime = computed(() => {
     this.realElapsedSeconds();
-    const [, timeValue] = this.localeService.getDateAndTime();
-    return `${timeValue.split(':')[0]}:${timeValue.split(':')[1]}`;
+    return getUptimeAsOfTime(this.localeService);
   });
 
   licenseExpirationDate = computed(

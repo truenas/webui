@@ -55,7 +55,7 @@
           <span class="label">{{ 'Last Scrub Date' | translate }}:</span>
           @if (!isDatasetLoading()) {
             <span class="value" tnTestIdType="text" [tnTestId]="[pool()?.name, 'last-scrub-date']">
-              {{ pool().scan.end_time.$date | formatDateTime }}
+              <ix-date [date]="pool().scan.end_time.$date"></ix-date>
             </span>
           } @else {
             <ngx-skeleton-loader class="skeleton"></ngx-skeleton-loader>
