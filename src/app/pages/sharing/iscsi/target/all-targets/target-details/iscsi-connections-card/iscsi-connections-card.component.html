@@ -1,5 +1,5 @@
-<ix-card-expand-collapse>
-  <tn-card class="card" padding="small" [title]="'iSCSI Connections' | translate">
+<tn-card class="card" padding="small" [title]="'iSCSI Connections' | translate">
+  <ix-card-expand-collapse>
     @if (isLoading()) {
       <ngx-skeleton-loader></ngx-skeleton-loader>
     } @else {
@@ -13,5 +13,5 @@
         <p>{{ 'No connections.' | translate }}</p>
       }
     }
-  </tn-card>
-</ix-card-expand-collapse>
+  </ix-card-expand-collapse>
+</tn-card>

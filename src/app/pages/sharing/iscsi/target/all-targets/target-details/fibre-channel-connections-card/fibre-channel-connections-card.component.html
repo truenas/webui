@@ -1,5 +1,5 @@
-<ix-card-expand-collapse>
-  <tn-card class="card" padding="small" [title]="'Fibre Channel Connections' | translate">
+<tn-card class="card" padding="small" [title]="'Fibre Channel Connections' | translate">
+  <ix-card-expand-collapse>
     @for(connection of connections(); track connection) {
       @if (connection?.A?.wwpn && connection?.A?.sessions?.length) {
         <p
@@ -19,5 +19,5 @@
     @if (showEmptyMessage()) {
       <p>{{ 'No connections.' | translate }}</p>
     }
-  </tn-card>
-</ix-card-expand-collapse>
+  </ix-card-expand-collapse>
+</tn-card>
