@@ -2,7 +2,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import {
-  createComponentFactory, mockProvider, Spectator,
+  byRole, createComponentFactory, mockProvider, Spectator,
 } from '@ngneat/spectator/jest';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { TnIconHarness } from '@truenas/ui-components';
@@ -121,6 +121,13 @@ describe('TruenasLogoComponent', () => {
     expect(icons).toHaveLength(2);
     expect(await mark.getName()).toBe('app-truenas-logo-mark');
     expect(await text.getName()).toBe('app-truenas-logo-type');
+  });
+
+  it('names the link TrueNAS and hides its icons from screen readers', () => {
+    expect(spectator.query(byRole('link', { name: 'TrueNAS' }))).toExist();
+    spectator.queryAll('tn-icon').forEach((icon) => {
+      expect(icon).toHaveAttribute('aria-hidden', 'true');
+    });
   });
 
   it('checks when logo text is hidden', async () => {

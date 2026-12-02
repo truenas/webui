@@ -1,6 +1,9 @@
 import { signal } from '@angular/core';
 import { provideRouter, Router } from '@angular/router';
-import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
+import {
+  byRole, createComponentFactory, mockProvider, Spectator,
+} from '@ngneat/spectator/jest';
+import { TranslateService } from '@ngx-translate/core';
 import { TnIconComponent, TnSpriteLoaderService } from '@truenas/ui-components';
 import { MenuItemType } from 'app/interfaces/menu-item.interface';
 import { AlertNavBadgeService } from 'app/modules/alerts/services/alert-nav-badge.service';
@@ -95,6 +98,29 @@ describe('NavigationComponent', () => {
       spectator.detectChanges();
 
       expect(isNavItemHighlighted('Credentials')).toBe(false);
+    });
+  });
+
+  describe('accessible names', () => {
+    it('names a link after its menu item alone', () => {
+      expect(spectator.query(byRole('link', { name: 'Dashboard' }))).toExist();
+    });
+
+    it('hides every icon in the menu from screen readers', () => {
+      const icons = spectator.queryAll('tn-icon');
+      expect(icons.length).toBeGreaterThan(0);
+      icons.forEach((icon) => {
+        expect(icon).toHaveAttribute('aria-hidden', 'true');
+      });
+    });
+
+    it('translates the whole name of a submenu entry', () => {
+      const translate = spectator.inject(TranslateService);
+      translate.setTranslation('en', { '{name} submenu': 'Untermenü {name}' }, true);
+      translate.use('en');
+      spectator.detectChanges();
+
+      expect(spectator.query(byRole('button', { name: 'Untermenü Credentials' }))).toExist();
     });
   });
 

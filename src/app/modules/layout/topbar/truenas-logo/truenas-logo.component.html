@@ -2,11 +2,13 @@
   tnTestId="main-logo"
   tnTestIdType="link"
   class="app-link"
+  aria-label="TrueNAS"
   [routerLink]="['/dashboard']"
 >
   @if(fullSize()) {
     <tn-icon
       class="app-fullsize-logo"
+      aria-hidden="true"
       [fullSize]="true"
       [name]="fullSizeIcon()"
     ></tn-icon>
@@ -14,6 +16,7 @@
     <div class="logo" [class.text-hidden]="hideText()">
       <tn-icon
         class="app-logo"
+        aria-hidden="true"
         [fullSize]="true"
         [name]="logoMarkIcon()"
       ></tn-icon>
@@ -23,6 +26,7 @@
       <div class="logo-text">
         <tn-icon
           class="app-logo-text"
+          aria-hidden="true"
           [name]="logoTypeIcon()"
         ></tn-icon>
       </div>

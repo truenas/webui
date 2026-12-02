@@ -2,7 +2,7 @@ import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Router } from '@angular/router';
 import { Spectator } from '@ngneat/spectator';
-import { createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
+import { byRole, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
   TnButtonHarness,
@@ -157,6 +157,11 @@ describe('SmbCardComponent', () => {
       await toggle.toggle();
 
       expect(toggleState).toHaveBeenCalledWith(expect.objectContaining({ service: ServiceName.Cifs }));
+    });
+
+    it('names the title link after its text alone; the tooltip says where it goes', () => {
+      expect(spectator.query(byRole('link', { name: 'Windows (SMB) Shares' }))).toExist();
+      expect(spectator.query('.title-icon')).toHaveAttribute('aria-hidden', 'true');
     });
 
     it('shows form to edit an existing SMB Share when Edit button is pressed', async () => {
