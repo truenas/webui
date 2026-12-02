@@ -7,7 +7,7 @@ import {
  * that the content goes on, e.g. with a bottom fade. Overlay scrollbars stay hidden until the user scrolls,
  * so without a cue a cut-off list looks complete.
  *
- * Re-evaluated on scroll and whenever the host or one of its children changes size.
+ * Re-evaluated on scroll and whenever the host, or a child it had when first rendered, changes size.
  */
 @Directive({
   selector: '[ixOverflowHint]',
