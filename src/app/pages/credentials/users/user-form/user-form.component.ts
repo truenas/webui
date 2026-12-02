@@ -107,8 +107,8 @@ export class UserFormComponent extends IxFormHostForm<User> implements OnInit {
     username: ['', [
       Validators.required,
       this.validators.withMessage(
-        Validators.pattern(UserService.namePattern),
-        this.translate.instant(UserService.nameInvalidMessage),
+        Validators.pattern(UserService.usernamePattern),
+        this.translate.instant(UserService.usernameInvalidMessage),
       ),
       Validators.maxLength(32),
     ]],

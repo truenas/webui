@@ -2,9 +2,8 @@ import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 
 export const helptextUsers = {
   usernameTooltip: T('Usernames can be up to 32 characters long.\
- Use only letters (a–z, A–Z), digits, and <i>_ . -</i>.\
- The name cannot start with <i>.</i> or <i>-</i>, and <i>$</i> is allowed\
- only as the last character.'),
+ Use only letters (a–z, A–Z), digits, and <i>_ . -</i>\
+ The name must start with a letter or <i>_</i>.'),
   passwordTooltip: T('Longer passwords are more secure. Try using a phrase or a mix of words and numbers.'),
   passwordConfirmTooltip: T('Confirm the password by typing it again.'),
   uidTooltip: T('User accounts have an ID greater than 1000 and\

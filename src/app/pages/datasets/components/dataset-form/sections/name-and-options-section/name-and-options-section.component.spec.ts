@@ -140,16 +140,16 @@ describe('NameAndOptionsSectionComponent', () => {
       expect(await nameField.getErrorMessage()).not.toBeNull();
     });
 
-    it('says which characters a name cannot contain', async () => {
+    it.each(['my data', 'a,b', '.'])('says which characters a name may use for %s', async (name) => {
       spectator.setInput({
         parent: parentDataset,
       });
 
-      await (await getNameInput()).setValue('my data');
+      await (await getNameInput()).setValue(name);
 
       const nameField = await loader.getHarness(TnFormFieldHarness.with({ label: 'Name' }));
       expect(await nameField.getErrorMessage()).toBe(
-        'Name cannot contain spaces or any of these characters: / * \' " ? @ ! # $ % ^ & ( ) + = ~ < > ; ` \\',
+        'Use only letters (a–z, A–Z), digits, and _ . : - The name cannot be . or ..',
       );
     });
 

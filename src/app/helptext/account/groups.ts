@@ -7,9 +7,8 @@ export const helptextGroups = {
  an ID that matches the default port number used by the\
  service.'),
 
-  nameTooltip: T('Use only letters (a–z, A–Z), digits, and <i>_ . -</i>.\
- The name cannot start with <i>.</i> or <i>-</i>, and <i>$</i> is allowed\
- only as the last character.'),
+  nameTooltip: T('Use only letters (a–z, A–Z), digits, and <i>_ . -</i>\
+ The name cannot start with <i>-</i>.'),
 
   privilegesTooltip: T('Attaches privileges to the group. Only needed if users in this group need access\
  to the TrueNAS API or WebUI.'),

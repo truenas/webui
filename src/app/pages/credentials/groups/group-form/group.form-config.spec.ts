@@ -79,10 +79,13 @@ describe('group form config', () => {
       const definition = getGroupFormConfig(makeApi(), translate, validators, store$, undefined);
       const validate = fieldByName(definition, 'name')?.validators?.[0];
 
-      expect(validate({ value: 'my group' } as AbstractControl)).toEqual({
-        pattern: { message: UserService.nameInvalidMessage },
+      ['my group', 'staff$', '-staff'].forEach((value) => {
+        expect(validate({ value } as AbstractControl)).toEqual({
+          pattern: { message: UserService.groupNameInvalidMessage },
+        });
       });
       expect(validate({ value: 'my_group' } as AbstractControl)).toBeNull();
+      expect(validate({ value: '.hidden' } as AbstractControl)).toBeNull();
     });
   });
 

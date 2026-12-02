@@ -34,13 +34,16 @@ describe('getBootenvFormConfig', () => {
     ]);
   });
 
-  it('says which characters a boot environment name cannot contain', () => {
+  it('says which characters a boot environment name may use', () => {
     const definition = getBootenvFormConfig(api, translate, validators, 'original');
     const validate = definition.sections?.[0].fields.find((field) => field.name === 'target')?.validators?.[0];
 
-    expect(validate({ value: 'my be' } as AbstractControl)).toEqual({
-      pattern: { message: nameValidatorInvalidMessage },
+    ['my be', 'a,b', 'a[1]', 'é', '.', '..'].forEach((value) => {
+      expect(validate({ value } as AbstractControl)).toEqual({
+        pattern: { message: nameValidatorInvalidMessage },
+      });
     });
     expect(validate({ value: 'my-be' } as AbstractControl)).toBeNull();
+    expect(validate({ value: 'be:1.x' } as AbstractControl)).toBeNull();
   });
 });

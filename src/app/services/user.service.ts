@@ -15,9 +15,14 @@ type UserFilter = TypedQueryFilter<WebUiQueryEntity<'user.query'>>;
 export class UserService {
   protected api = inject(ApiService);
 
-  static readonly namePattern = /^[a-zA-Z0-9_][a-zA-Z0-9_.-]*[$]?$/;
-  /** What a user or group name failing {@link namePattern} is told, instead of "Invalid format or character". */
-  static readonly nameInvalidMessage = T('Use only letters (a–z, A–Z), digits, and _ . -. The name cannot start with . or -, and $ is allowed only as the last character.');
+  /** Middleware's `LocalUsername`: ASCII letters, digits and `_ . -`, starting with a letter or `_`. */
+  static readonly usernamePattern = /^[a-zA-Z_][a-zA-Z0-9_.-]*$/;
+  /** What a username failing {@link usernamePattern} is told, instead of "Invalid format or character". */
+  static readonly usernameInvalidMessage = T('Use only letters (a–z, A–Z), digits, and _ . - The name must start with a letter or _.');
+  /** Middleware's `GroupName`: the username characters, and it may also start with a digit or `.`. */
+  static readonly groupNamePattern = /^[a-zA-Z0-9_.][a-zA-Z0-9_.-]*$/;
+  /** What a group name failing {@link groupNamePattern} is told, instead of "Invalid format or character". */
+  static readonly groupNameInvalidMessage = T('Use only letters (a–z, A–Z), digits, and _ . - The name cannot start with -.');
   protected queryOptions = { limit: 50 };
 
   // Cache of usernames and group names from recent autocomplete queries.

@@ -327,10 +327,10 @@ describe('UserFormComponent', () => {
       expect(await usernameField.getErrorMessage()).toBe('Field is required');
     });
 
-    it('should show error for invalid username pattern', async () => {
-      const usernameField = await setUsername('invalid@user');
+    it.each(['invalid@user', 'bob$', '1bob'])('should show the username rule for %s', async (username) => {
+      const usernameField = await setUsername(username);
       expect(await usernameField.getErrorMessage()).toBe(
-        'Use only letters (a–z, A–Z), digits, and _ . -. The name cannot start with . or -, and $ is allowed only as the last character.',
+        'Use only letters (a–z, A–Z), digits, and _ . - The name must start with a letter or _.',
       );
     });
 

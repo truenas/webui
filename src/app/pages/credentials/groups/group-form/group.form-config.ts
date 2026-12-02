@@ -98,8 +98,8 @@ export function getGroupFormConfig(
           required: true,
           value: editingGroup?.group ?? '',
           validators: [validators.withMessage(
-            Validators.pattern(UserService.namePattern),
-            translate.instant(UserService.nameInvalidMessage),
+            Validators.pattern(UserService.groupNamePattern),
+            translate.instant(UserService.groupNameInvalidMessage),
           )],
           asyncValidators: [groupNameInUseValidator(existingNames$, editingGroup?.group)],
         },
