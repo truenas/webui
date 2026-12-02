@@ -1,6 +1,6 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { EventEmitter } from '@angular/core';
+import { ErrorHandler, EventEmitter } from '@angular/core';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
@@ -10,7 +10,7 @@ import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectat
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { TnIconHarness } from '@truenas/ui-components';
 import { MockComponent, ngMocks } from 'ng-mocks';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { fakeSuccessfulJob } from 'app/core/testing/utils/fake-job.utils';
 import { mockApi, mockCall, mockJob } from 'app/core/testing/utils/mock-api.utils';
@@ -424,6 +424,41 @@ describe('UpdateComponent', () => {
         close: jest.fn(),
         afterClosed: () => of(true),
       } as unknown as MatDialogRef<SaveConfigDialog>);
+    });
+
+    it('links the generic guide until system info answers, then the versioned one', () => {
+      const sysInfo$ = new Subject<SystemInfo>();
+      jest.spyOn(spectator.inject(ApiService), 'call').mockImplementation((method) => {
+        if (method === 'webui.main.dashboard.sys_info') {
+          return sysInfo$;
+        }
+        if (method === 'update.profile_choices') {
+          return of(profileChoices);
+        }
+        if (method === 'update.status') {
+          return of({ code: UpdateCode.Normal, status: null, error: null } as UpdateStatus);
+        }
+        if (method === 'update.config') {
+          return of(updateConfig);
+        }
+        return throwError(() => new Error(`Unmocked call: ${method}`));
+      });
+      const consoleError = jest.spyOn(console, 'error').mockImplementation();
+      const handleError = jest.spyOn(spectator.inject(ErrorHandler), 'handleError');
+
+      const pending = createComponent();
+
+      expect(pending.query('.manual-update a').getAttribute('href'))
+        .toBe('https://www.truenas.com/docs/scale/systemsettings/update/update/#manually-updating');
+      expect(consoleError).not.toHaveBeenCalled();
+      expect(handleError).not.toHaveBeenCalled();
+
+      sysInfo$.next({ version: '22.12.3' } as SystemInfo);
+      pending.detectChanges();
+
+      expect(pending.query('.manual-update a').getAttribute('href'))
+        .toBe('https://www.truenas.com/docs/scale/22/systemsettings/update/update/#manually-updating');
+      consoleError.mockRestore();
     });
   });
 
