@@ -1,0 +1,21 @@
+@if (display(); as display) {
+  <span
+    class="truesearch-status"
+    tabindex="0"
+    tnTestIdType="text"
+    [tnTestId]="[uniqueRowTag(), 'truesearch-status']"
+    [tnTooltip]="tooltip()"
+    [attr.aria-label]="compact() ? tooltip() : label() + '. ' + tooltip()"
+  >
+    <tn-icon
+      size="sm"
+      aria-hidden="true"
+      [class.spinning]="display.spinning"
+      [name]="display.icon"
+      [color]="display.color"
+    />
+    @if (!compact()) {
+      <span class="label">{{ label() }}</span>
+    }
+  </span>
+}

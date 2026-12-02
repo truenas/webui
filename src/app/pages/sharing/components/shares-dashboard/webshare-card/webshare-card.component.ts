@@ -54,6 +54,8 @@ import { ServiceWebshareComponent } from 'app/pages/services/components/service-
 import {
   ServiceActionsMenuService,
 } from 'app/pages/sharing/components/shares-dashboard/service-extra-actions/service-actions-menu.service';
+import { TruesearchStatusComponent } from 'app/pages/sharing/components/truesearch-status/truesearch-status.component';
+import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
 import { WebShareOpenButtonComponent } from 'app/pages/sharing/webshare/webshare-open-button/webshare-open-button.component';
 import { WebShareSharesFormComponent } from 'app/pages/sharing/webshare/webshare-shares-form/webshare-shares-form.component';
 import { WebShareTableRow } from 'app/pages/sharing/webshare/webshare-table-row.interface';
@@ -91,6 +93,7 @@ import { selectService } from 'app/store/services/services.selectors';
     CardAlertBadgeComponent,
     TableActionsCellComponent,
     WebShareOpenButtonComponent,
+    TruesearchStatusComponent,
   ],
 })
 export class WebShareCardComponent implements OnInit {
@@ -106,9 +109,13 @@ export class WebShareCardComponent implements OnInit {
   private store$ = inject(Store<AppState>);
   private destroyRef = inject(DestroyRef);
   private webShareService = inject(WebShareService);
+  private truesearchService = inject(TruesearchStatusService);
   private truenasConnectService = inject(TruenasConnectService);
   private authService = inject(AuthService);
   protected actionsMenu = inject(ServiceActionsMenuService);
+
+  /** Live TrueSearch indexing status, shown as an icon beside the name of each indexed share. */
+  protected readonly truesearchStatus = toSignal(this.truesearchService.status$, { initialValue: null });
 
   service$ = this.store$.select(selectService(ServiceName.WebShare));
   protected service = toSignal(this.service$);

@@ -1,0 +1,187 @@
+import {
+  ChangeDetectionStrategy, Component, computed, inject, input,
+} from '@angular/core';
+import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
+import { TranslateService } from '@ngx-translate/core';
+import {
+  TnIconComponent, tnIconMarker, TnTestIdDirective, TnTooltipDirective,
+} from '@truenas/ui-components';
+import { TruesearchPassType, TruesearchState } from 'app/enums/truesearch.enum';
+import { translated } from 'app/helpers/translated.helper';
+import { TruesearchDatasetStatus, TruesearchStatus } from 'app/interfaces/truesearch.interface';
+import { FormatDateTimePipe } from 'app/modules/dates/pipes/format-date-time/format-datetime.pipe';
+import {
+  findDatasetIndexes, findShareIndexes, summarizeIndexes, TruesearchSummaryKind,
+} from 'app/pages/sharing/components/truesearch-status/truesearch-status.utils';
+
+interface SummaryDisplay {
+  icon: string;
+  color: string;
+  spinning: boolean;
+  label: string;
+}
+
+const summaryDisplays: Record<TruesearchSummaryKind, SummaryDisplay> = {
+  [TruesearchSummaryKind.Indexing]: {
+    icon: tnIconMarker('sync', 'mdi'), color: 'orange', spinning: true, label: T('Indexing'),
+  },
+  [TruesearchSummaryKind.Unavailable]: {
+    icon: tnIconMarker('alert-circle', 'mdi'), color: 'red', spinning: false, label: T('Unavailable'),
+  },
+  [TruesearchSummaryKind.Stopped]: {
+    icon: tnIconMarker('stop-circle', 'mdi'), color: 'grey', spinning: false, label: T('Stopped'),
+  },
+  [TruesearchSummaryKind.Warning]: {
+    icon: tnIconMarker('alert', 'mdi'), color: 'orange', spinning: false, label: T('Ready'),
+  },
+  [TruesearchSummaryKind.Ready]: {
+    icon: tnIconMarker('check-circle', 'mdi'), color: 'green', spinning: false, label: T('Ready'),
+  },
+};
+
+const passLabels: Record<TruesearchPassType, string> = {
+  [TruesearchPassType.Build]: T('Building the index'),
+  [TruesearchPassType.Rebuild]: T('Rebuilding the index'),
+  [TruesearchPassType.Full]: T('Updating the index from all files'),
+  [TruesearchPassType.Directory]: T('Updating the index from all directories'),
+};
+
+const passHints: Partial<Record<TruesearchPassType, string>> = {
+  [TruesearchPassType.Build]: T('Searches find nothing here until it ends.'),
+  [TruesearchPassType.Rebuild]: T('Searches use the old index until it ends.'),
+};
+
+/**
+ * TrueSearch indexing state of a share or a dataset: an icon and a word, with the details of each index in the
+ * tooltip. Renders nothing when no index covers it.
+ *
+ * Takes the status rather than subscribing itself, because it renders once per row and the host already reads
+ * `TruesearchStatusService.status$` to decide whether to show the column at all.
+ */
+@Component({
+  selector: 'ix-truesearch-status',
+  templateUrl: './truesearch-status.component.html',
+  styleUrls: ['./truesearch-status.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [TnIconComponent, TnTooltipDirective, TnTestIdDirective],
+  providers: [FormatDateTimePipe],
+})
+export class TruesearchStatusComponent {
+  private translate = inject(TranslateService);
+  private formatDateTime = inject(FormatDateTimePipe);
+
+  readonly status = input<TruesearchStatus | null>(null);
+  /** The share's directory. Its dataset's index and those of the datasets beneath it are shown. */
+  readonly path = input<string>();
+  /** A dataset name, for a single dataset's index. Used when `path` is not set. */
+  readonly dataset = input<string>();
+  /** Shows the icon alone, with the state in the tooltip, for narrow columns such as the dashboard cards'. */
+  readonly compact = input(false);
+  /** Scopes the test id to a table row; empty where the badge renders once. */
+  readonly uniqueRowTag = input('');
+
+  protected readonly indexes = computed(() => {
+    const path = this.path();
+    return path
+      ? findShareIndexes(this.status(), path)
+      : findDatasetIndexes(this.status(), this.dataset() ?? '');
+  });
+
+  protected readonly summary = computed(() => summarizeIndexes(this.indexes()));
+
+  protected readonly display = computed(() => {
+    const summary = this.summary();
+    return summary ? summaryDisplays[summary.kind] : null;
+  });
+
+  protected readonly label = translated((translate) => {
+    const summary = this.summary();
+    if (!summary) {
+      return '';
+    }
+    if (summary.kind === TruesearchSummaryKind.Indexing && summary.percent !== null) {
+      return translate.instant(T('Indexing {percent}%'), { percent: summary.percent });
+    }
+    return translate.instant(summaryDisplays[summary.kind].label);
+  });
+
+  protected readonly tooltip = translated(() => {
+    this.formatDateTime.formatChanged();
+    const lines = this.indexes().map((row) => `${row.dataset}: ${this.describe(row)}`);
+    if (lines.length && this.compact()) {
+      lines.unshift(this.label());
+    }
+    if (lines.length && this.status()?.space_low) {
+      lines.push(this.translate.instant('The TrueSearch index is running out of space.'));
+    }
+    return lines.join('\n');
+  });
+
+  private describe(row: TruesearchDatasetStatus): string {
+    const sentences: string[] = [];
+    const progress = row.progress;
+
+    if (progress) {
+      const counts = progress.total
+        ? this.translate.instant('{entries} of {total} entries ({percent}%).', {
+            entries: progress.entries.toLocaleString(),
+            total: progress.total.toLocaleString(),
+            percent: progress.percent ?? 0,
+          })
+        : this.translate.instant('{entries} entries read.', { entries: progress.entries.toLocaleString() });
+      sentences.push(`${this.translate.instant(passLabels[progress.type])}: ${counts}`);
+      const hint = passHints[progress.type];
+      if (hint) {
+        sentences.push(this.translate.instant(hint));
+      }
+      return sentences.join(' ');
+    }
+
+    switch (row.state) {
+      case TruesearchState.Indexing:
+        sentences.push(this.translate.instant('Indexing.'));
+        break;
+      case TruesearchState.Unavailable:
+        sentences.push(row.reason
+          ? this.translate.instant('Unavailable: {reason}', { reason: row.reason })
+          : this.translate.instant('Unavailable.'));
+        break;
+      case TruesearchState.Stopped:
+        sentences.push(row.reason
+          ? this.translate.instant('Stopped: {reason}', { reason: row.reason })
+          : this.translate.instant('Stopped.'));
+        break;
+      default:
+        sentences.push(row.entries === null
+          ? this.translate.instant('Ready.')
+          : this.translate.instant('{entries} entries indexed.', { entries: row.entries.toLocaleString() }));
+    }
+
+    sentences.push(...this.describeLastPass(row));
+    return sentences.join(' ');
+  }
+
+  private describeLastPass(row: TruesearchDatasetStatus): string[] {
+    const lastPass = row.last_pass;
+    if (!lastPass) {
+      return [];
+    }
+
+    const sentences: string[] = [];
+    if (!lastPass.finished) {
+      sentences.push(lastPass.error
+        ? this.translate.instant('Last pass failed: {error}', { error: lastPass.error })
+        : this.translate.instant('Last pass stopped before the end.'));
+    } else {
+      sentences.push(this.translate.instant('Last pass ended {time}.', {
+        time: this.formatDateTime.transform(lastPass.ended.$date),
+      }));
+    }
+    if (lastPass.errors > 0) {
+      sentences.push(this.translate.instant('{count} entries could not be read.', {
+        count: lastPass.errors.toLocaleString(),
+      }));
+    }
+    return sentences;
+  }
+}

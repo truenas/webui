@@ -36,6 +36,8 @@ import { TableActionsCellComponent } from 'app/modules/tn-table-cells/actions-ce
 import { TruenasConnectService } from 'app/modules/truenas-connect/services/truenas-connect.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ServiceStateButtonComponent } from 'app/pages/sharing/components/shares-dashboard/service-state-button/service-state-button.component';
+import { TruesearchStatusComponent } from 'app/pages/sharing/components/truesearch-status/truesearch-status.component';
+import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
 import { webshareListElements } from 'app/pages/sharing/webshare/webshare-list/webshare-list.elements';
 import { WebShareOpenButtonComponent } from 'app/pages/sharing/webshare/webshare-open-button/webshare-open-button.component';
 import { WebShareSharesFormComponent } from 'app/pages/sharing/webshare/webshare-shares-form/webshare-shares-form.component';
@@ -73,6 +75,7 @@ import { selectService } from 'app/store/services/services.selectors';
     TnTooltipDirective,
     TranslateModule,
     WebShareOpenButtonComponent,
+    TruesearchStatusComponent,
   ],
 })
 export class WebShareListComponent implements OnInit {
@@ -88,6 +91,11 @@ export class WebShareListComponent implements OnInit {
   private store$ = inject(Store<AppState>);
   private destroyRef = inject(DestroyRef);
   private webShareService = inject(WebShareService);
+  private truesearchService = inject(TruesearchStatusService);
+
+  /** Live TrueSearch indexing status. The column shows while any share's dataset is indexed. */
+  protected readonly truesearchStatus = toSignal(this.truesearchService.status$, { initialValue: null });
+  private readonly hasTruesearchIndexes = computed(() => Boolean(this.truesearchStatus()?.datasets.length));
   private truenasConnectService = inject(TruenasConnectService);
   private router = inject(Router);
 
@@ -151,7 +159,14 @@ export class WebShareListComponent implements OnInit {
     actionsColumn(),
   ]));
 
-  protected readonly displayedColumns = computed(() => toDisplayedColumns(this.columns()));
+  protected readonly displayedColumns = computed(() => {
+    const columns = toDisplayedColumns(this.columns());
+    if (this.hasTruesearchIndexes()) {
+      const actionsIndex = columns.indexOf('actions');
+      columns.splice(actionsIndex >= 0 ? actionsIndex : columns.length, 0, 'truesearch');
+    }
+    return columns;
+  });
 
   protected readonly trackByWebShareId = (_index: number, row: WebShareTableRow): number => row.id;
 

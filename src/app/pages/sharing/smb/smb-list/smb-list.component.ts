@@ -41,6 +41,8 @@ import { ApiService } from 'app/modules/websocket/api.service';
 import { ServiceStateButtonComponent } from 'app/pages/sharing/components/shares-dashboard/service-state-button/service-state-button.component';
 import { SharingTierService } from 'app/pages/sharing/components/sharing-tier.service';
 import { TierStatusComponent } from 'app/pages/sharing/components/tier-status/tier-status.component';
+import { TruesearchStatusComponent } from 'app/pages/sharing/components/truesearch-status/truesearch-status.component';
+import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
 import { SmbAclComponent } from 'app/pages/sharing/smb/smb-acl/smb-acl.component';
 import { SmbFormComponent } from 'app/pages/sharing/smb/smb-form/smb-form.component';
 import { smbListElements } from 'app/pages/sharing/smb/smb-list/smb-list.elements';
@@ -76,6 +78,7 @@ import { selectService } from 'app/store/services/services.selectors';
     TableToggleCellComponent,
     TableActionsCellComponent,
     TierStatusComponent,
+    TruesearchStatusComponent,
     TnTablePagerComponent,
     TnTooltipDirective,
     TranslateModule,
@@ -96,6 +99,7 @@ export class SmbListComponent implements OnInit {
   private store$ = inject<Store<ServicesState>>(Store);
   private poolStoreService = inject(poolStore);
   private tierService = inject(SharingTierService);
+  private truesearchService = inject(TruesearchStatusService);
 
   protected readonly requiredRoles = [Role.SharingSmbWrite, Role.SharingWrite];
   protected readonly searchableElements = smbListElements;
@@ -200,13 +204,18 @@ export class SmbListComponent implements OnInit {
     actionsColumn(),
   ]));
 
+  /** Live TrueSearch indexing status. The column shows while any share's dataset is indexed. */
+  protected readonly truesearchStatus = toSignal(this.truesearchService.status$, { initialValue: null });
+  private readonly hasTruesearchIndexes = computed(() => Boolean(this.truesearchStatus()?.datasets.length));
+
   protected readonly displayedColumns = computed<string[]>(() => {
     const columns = toDisplayedColumns(this.columns());
-    if (this.tierService.tierEnabled()) {
-      const actionsIndex = columns.indexOf('actions');
-      const insertAt = actionsIndex >= 0 ? actionsIndex : columns.length;
-      columns.splice(insertAt, 0, 'tier');
-    }
+    const reactive = [
+      ...(this.tierService.tierEnabled() ? ['tier'] : []),
+      ...(this.hasTruesearchIndexes() ? ['truesearch'] : []),
+    ];
+    const actionsIndex = columns.indexOf('actions');
+    columns.splice(actionsIndex >= 0 ? actionsIndex : columns.length, 0, ...reactive);
     return columns;
   });
 
