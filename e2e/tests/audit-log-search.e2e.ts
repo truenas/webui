@@ -1,10 +1,10 @@
 /**
  * Stories: on System > Audit an admin switches the Service selector, searches by username and by an advanced
- * query, mistypes a query, opens a record's details, and exports CSV and JSON. Expected records come from
- * `audit.query`; most tests sign in a throwaway admin and look for its newest record. Every filter assertion first
- * checks the unfiltered list shows something the filter must remove, so it cannot pass on an already-narrow list.
- * Export checks the downloaded tar names the record's audit id. The throwaway account is deleted before and after
- * every test; its records stay, since the audit log cannot be edited.
+ * query (kept over a reload), mistypes a query, opens a record's details, exports CSV and JSON, and arrives from a
+ * user's See Logs. Expected records come from `audit.query`; most tests sign in a throwaway admin and look for its
+ * newest record. Every filter assertion first checks the unfiltered list shows something the filter must remove,
+ * so it cannot pass on an already-narrow list. Export checks the downloaded tar names the record's audit id. The
+ * throwaway account is deleted before and after every test; its records stay, since the audit log cannot be edited.
  */
 import { readFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
@@ -17,7 +17,9 @@ import {
   chooseAuditService, exportAuditLog, runBasicAuditSearch, typeAdvancedAuditQuery,
 } from '../flows/audit';
 import { goToAudit } from '../flows/navigation';
+import { openUserDetails } from '../flows/users';
 import { auditLocators, type AuditRowKey } from '../locators/audit';
+import { usersLocators } from '../locators/users';
 import { connectAndLogin, type E2eApiClient } from '../support/api/client';
 import { tarMembers } from '../support/archive';
 import { leavingTestData, runCleanupSteps } from '../support/cleanup';
@@ -177,6 +179,35 @@ test('a malformed advanced query shows the query error', async ({ page }) => {
   await typeAdvancedAuditQuery(page, 'Event =');
 
   await expect(page.locator(auditLocators.search.queryError)).toContainText('Syntax error');
+});
+
+test('an advanced query survives a reload', async ({ page }) => {
+  await goToAudit(page);
+
+  // A slash ends a path segment, so this value broke the page when its state lived in the path.
+  await typeAdvancedAuditQuery(page, 'User = "e2e/none"');
+  await expect(page.locator(auditLocators.search.queryError)).toBeHidden();
+  await page.locator(auditLocators.search.run).click();
+  // The page writes the query to the URL once it runs; reloading before that would test nothing.
+  await expect(page).toHaveURL(/[?&]filters=/);
+
+  await page.reload();
+
+  await expect(page.locator(auditLocators.search.service)).toBeVisible({ timeout: listLoadTimeoutMs });
+  await expect(page.locator(auditLocators.search.advanced)).toContainText('e2e/none');
+});
+
+test('See Logs on a user\'s details lists only that user\'s records', async ({ page, api, config }) => {
+  const record = await recordThrowawaySignIn(api, config);
+
+  await openUserDetails(page, auditUser.username);
+  await page.locator(usersLocators.seeLogs(auditUser.username)).click();
+
+  await expect(page.locator(auditLocators.list.row(record))).toBeVisible({ timeout: listLoadTimeoutMs });
+  await expect.poll(
+    () => shownValues(page, auditLocators.list.anyUser),
+    { message: `every listed record should be "${auditUser.username}"'s`, timeout: listLoadTimeoutMs },
+  ).toEqual([auditUser.username]);
 });
 
 test('clicking a record opens its details', async ({ page, api, config }) => {

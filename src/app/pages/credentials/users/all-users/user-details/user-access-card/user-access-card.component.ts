@@ -28,7 +28,6 @@ import {
 } from 'app/pages/credentials/users/user-api-keys/components/api-key-form/api-key-form.component';
 import { DownloadService } from 'app/services/download.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
-import { UrlOptionsService } from 'app/services/url-options.service';
 
 @Component({
   selector: 'ix-user-access-card',
@@ -58,7 +57,6 @@ export class UserAccessCardComponent {
   private snackbar = inject(SnackbarService);
   private formPanel = inject(FormSidePanelService);
   private downloadService = inject(DownloadService);
-  private urlOptions = inject(UrlOptionsService);
   private authService = inject(AuthService);
   private destroyRef = inject(DestroyRef);
 
@@ -128,15 +126,6 @@ export class UserAccessCardComponent {
   protected readonly directoryServiceTooltip = computed(() => {
     return getDirectoryServiceTooltip(this.user(), this.translate);
   });
-
-  protected get auditLink(): string {
-    return this.urlOptions.buildUrl('/system/audit', {
-      searchQuery: {
-        isBasicQuery: false,
-        filters: [['username', '=', this.user().username]],
-      },
-    });
-  }
 
   protected toggleLockStatus(): void {
     if (!this.user().local) return;

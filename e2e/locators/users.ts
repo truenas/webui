@@ -110,6 +110,13 @@ export const usersLocators = {
   /** The Access card's SSH line: which SSH logins the user has, or "No SSH Access". */
   sshAccess: (username: string): string => `[data-test="text-ssh-access-${kebabTestSegment(username)}"]`,
 
+  /**
+   * "See Logs" beside the Access card's Last Action, which opens Audit filtered to the user.
+   * `tnTestIdType="link"` with `normalizeTestIdParts(['search-logs', username])`: the username is
+   * kebabed with lodash first, so this takes the legacy normalizer (`link-search-logs-admin-2`).
+   */
+  seeLogs: (username: string): string => `[data-test="link-search-logs-${legacyKebabTestSegment(username)}"]`,
+
   /** "Download Public Key" on the Access card, rendered only while the user has an `sshpubkey`. */
   downloadPublicKey: (username: string): string => `[data-test="link-download-keys-${kebabTestSegment(username)}"]`,
 

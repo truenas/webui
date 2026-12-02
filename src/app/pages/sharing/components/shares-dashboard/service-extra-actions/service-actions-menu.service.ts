@@ -14,6 +14,7 @@ import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { normalizeTestIdParts, normalizeTestIdString } from 'app/modules/test-id/normalize-test-id.utils';
 import { ApiService } from 'app/modules/websocket/api.service';
+import { auditLink } from 'app/pages/audit/utils/audit-query-params.utils';
 import { ServiceNfsComponent } from 'app/pages/services/components/service-nfs/service-nfs.component';
 import { ServiceS3Component } from 'app/pages/services/components/service-s3/service-s3.component';
 import { ServiceSmbComponent } from 'app/pages/services/components/service-smb/service-smb.component';
@@ -26,7 +27,6 @@ import {
 } from 'app/pages/sharing/nvme-of/nvme-of-configuration/nvme-of-configuration.component';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { ServiceStopConfirmationService } from 'app/services/service-stop-confirmation.service';
-import { AuditUrlOptions, UrlOptionsService } from 'app/services/url-options.service';
 
 @Injectable({ providedIn: 'root' })
 export class ServiceActionsMenuService {
@@ -34,7 +34,6 @@ export class ServiceActionsMenuService {
   private api = inject(ApiService);
   private router = inject(Router);
   private formPanel = inject(FormSidePanelService);
-  private urlOptions = inject(UrlOptionsService);
   private errorHandler = inject(ErrorHandlerService);
   private loader = inject(LoaderService);
   private snackbar = inject(SnackbarService);
@@ -265,10 +264,8 @@ export class ServiceActionsMenuService {
   }
 
   private viewLogs(): void {
-    const url = this.urlOptions.buildUrl('/system/audit', {
-      service: AuditService.Smb,
-    } as AuditUrlOptions);
-    this.router.navigateByUrl(url);
+    const { commands, queryParams } = auditLink({ service: AuditService.Smb });
+    this.router.navigate(commands, { queryParams });
   }
 
   private startService(service: Service): void {

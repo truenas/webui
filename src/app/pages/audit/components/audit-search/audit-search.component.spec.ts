@@ -1,6 +1,6 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import { TnIconButtonComponent, TnIconButtonHarness, TnMenuHarness, TnSelectHarness } from '@truenas/ui-components';
@@ -16,7 +16,6 @@ import { ApiService } from 'app/modules/websocket/api.service';
 import { AuditSearchComponent } from 'app/pages/audit/components/audit-search/audit-search.component';
 import { mockAuditApiDataProvider } from 'app/pages/audit/testing/mock-audit-api-data-provider';
 import { AuditApiDataProvider } from 'app/pages/audit/utils/audit-api-data-provider';
-import { UrlOptionsService } from 'app/services/url-options.service';
 import { selectIsHaLicensed } from 'app/store/ha-info/ha-info.selectors';
 
 describe('AuditSearchComponent', () => {
@@ -35,12 +34,11 @@ describe('AuditSearchComponent', () => {
       mockApi([
         mockQuery('user.query', []),
       ]),
-      mockProvider(UrlOptionsService, {
-        setUrlOptions: jest.fn(),
-        parseUrlOptions: jest.fn(() => ({})),
+      mockProvider(Router, {
+        navigate: jest.fn(() => Promise.resolve(true)),
       }),
       mockProvider(ActivatedRoute, {
-        params: of({}),
+        queryParams: of({}),
       }),
       provideMockStore({
         selectors: [
@@ -427,8 +425,7 @@ describe('AuditSearchComponent', () => {
       expect(mockAuditApiDataProvider.load).toHaveBeenCalled();
     });
 
-    it('should update URL options on search', () => {
-      const urlOptionsService = spectator.inject(UrlOptionsService);
+    it('writes the search, sorting and page size to the URL on search', () => {
       const searchInput = spectator.query(SearchInputComponent);
 
       searchInput.query.set({
@@ -437,14 +434,12 @@ describe('AuditSearchComponent', () => {
       });
       searchInput.runSearch.emit();
 
-      expect(urlOptionsService.setUrlOptions).toHaveBeenCalledWith(
-        '/system/audit',
-        expect.objectContaining({
-          searchQuery: { query: 'test', isBasicQuery: true },
-          sorting: mockAuditApiDataProvider.sorting,
-          pagination: mockAuditApiDataProvider.pagination,
-        }),
-      );
+      // The mock provider sorts by the default column and shows 10 rows a page.
+      expect(spectator.inject(Router).navigate).toHaveBeenLastCalledWith([], {
+        relativeTo: spectator.inject(ActivatedRoute),
+        queryParams: { search: 'test', size: '10' },
+        replaceUrl: true,
+      });
     });
   });
 

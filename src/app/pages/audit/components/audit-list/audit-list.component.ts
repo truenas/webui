@@ -23,15 +23,10 @@ import { mapTnSortToTableSort, memoizedRowTag } from 'app/modules/tn-table/utils
 import { auditElements } from 'app/pages/audit/audit.elements';
 import { AuditSearchComponent } from 'app/pages/audit/components/audit-search/audit-search.component';
 import { AuditApiDataProvider } from 'app/pages/audit/utils/audit-api-data-provider';
+import { auditDisplayedColumns } from 'app/pages/audit/utils/audit-columns';
 import { AuditServiceLabelPipe } from 'app/pages/audit/utils/audit-service-label.pipe';
 import { GetLogImportantDataPipe } from 'app/pages/audit/utils/get-log-important-data.pipe';
 import { UserAvatarPipe } from 'app/pages/audit/utils/user-avatar.pipe';
-
-// Frozen so the module-scope index cached in audit.component.ts stays valid — the
-// declared `string[]` type is kept for tn-table's `displayedColumns` input.
-export const auditDisplayedColumns: string[] = Object.freeze([
-  'service', 'username', 'message_timestamp', 'event', 'event_data',
-]) as string[];
 
 /**
  * The only page-specific half of an empty state: its icon. Audit's glyphs deliberately differ from
