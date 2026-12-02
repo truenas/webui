@@ -1,6 +1,5 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { Router } from '@angular/router';
 import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
@@ -17,7 +16,6 @@ import { NfsShare } from 'app/interfaces/nfs-share.interface';
 import { ZfsTierRewriteJobEntry } from 'app/interfaces/zfs-tier.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { EmptyService } from 'app/modules/empty/empty.service';
-import { BasicSearchHarness } from 'app/modules/forms/search-input/components/basic-search/basic-search.harness';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SlideInResult } from 'app/modules/slide-ins/slide-in-result';
 import { WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
@@ -147,15 +145,6 @@ describe('NfsListComponent', () => {
     expect(await table.getAllRowTexts()).toEqual([
       ['some-path', 'comment', 'network1, network2', 'host1, host2', '', 'No', ''],
     ]);
-  });
-
-  it('filters the list by a search query param, so the global search can link to a share', async () => {
-    await spectator.inject(Router).navigateByUrl('/?search=other-path');
-    spectator.detectChanges();
-
-    const search = await loader.getHarness(BasicSearchHarness);
-    expect(await search.getValue()).toBe('other-path');
-    expect(await table.getRowCount()).toBe(0);
   });
 
   describe('with exported pool shares', () => {

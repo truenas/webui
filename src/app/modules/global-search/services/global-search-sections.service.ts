@@ -5,7 +5,6 @@ import { Observable } from 'rxjs';
 import { WINDOW } from 'app/helpers/window.helper';
 import { GlobalSearchSection } from 'app/modules/global-search/enums/global-search-section.enum';
 import { UiSearchableElement } from 'app/modules/global-search/interfaces/ui-searchable-element.interface';
-import { SystemObjectSearchProvider } from 'app/modules/global-search/services/system-object-search.service';
 import { UiSearchProvider } from 'app/modules/global-search/services/ui-search.service';
 
 @Injectable({
@@ -14,27 +13,20 @@ import { UiSearchProvider } from 'app/modules/global-search/services/ui-search.s
 export class GlobalSearchSectionsProvider {
   private translate = inject(TranslateService);
   private searchProvider = inject(UiSearchProvider);
-  private systemObjectSearchProvider = inject(SystemObjectSearchProvider);
   private window = inject<Window>(WINDOW);
 
   readonly recentSearchesMaximumToSave = 15;
   readonly globalSearchInitialLimit = 6;
   readonly globalSearchMaximumLimit = 25;
-  readonly systemSearchLimitPerType = 5;
 
   searchSections = [
     { label: this.translate.instant('UI'), value: GlobalSearchSection.Ui },
-    { label: this.translate.instant('On This System'), value: GlobalSearchSection.System },
     { label: this.translate.instant('Help'), value: GlobalSearchSection.Help },
     { label: this.translate.instant('Recent Searches'), value: GlobalSearchSection.RecentSearches },
   ];
 
   getUiSectionResults(searchTerm: string): Observable<UiSearchableElement[]> {
     return this.searchProvider.search(searchTerm, this.globalSearchMaximumLimit);
-  }
-
-  getSystemSectionResults(searchTerm: string): Observable<UiSearchableElement[]> {
-    return this.systemObjectSearchProvider.search(searchTerm, this.systemSearchLimitPerType);
   }
 
   getHelpSectionResults(searchTerm: string, appVersion?: string): UiSearchableElement[] {
