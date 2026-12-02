@@ -35,6 +35,27 @@ export function getMachineTime(date: number | Date, machineTimezone: string | un
   return toZonedTime(instant, machineTimezone ?? browserTimezone);
 }
 
+// Formats an instant as the machine timezone's wall-clock. Like `getMachineTime`, it takes the
+// timezone as a parameter so components can pass the mockable `LocaleService.timezone`.
+export function formatMachineTime(
+  instant: number | Date,
+  dateFnsFormat: string,
+  machineTimezone: string | undefined,
+): string {
+  return format(getMachineTime(instant, machineTimezone), dateFnsFormat);
+}
+
+// As `formatMachineTime`, followed by the machine timezone's name when it is known,
+// for a time that stands on its own, e.g. `03:56 PM (America/Los_Angeles)`.
+export function formatMachineTimeWithZone(
+  instant: number | Date,
+  dateFnsFormat: string,
+  machineTimezone: string | undefined,
+): string {
+  const time = formatMachineTime(instant, dateFnsFormat, machineTimezone);
+  return machineTimezone ? `${time} (${machineTimezone})` : time;
+}
+
 export type SupportedTimeFormat = 'hh:mm:ss aa' | "hh:mm:ss aaaaa'm'" | 'HH:mm:ss';
 
 @Injectable({ providedIn: 'root' })
@@ -143,6 +164,10 @@ export class LocaleService {
   // `<ix-date>` calls `getMachineTime` directly. See `getMachineTime` above.
   toMachineTime(date: number | Date): Date {
     return getMachineTime(date, this.timezone);
+  }
+
+  formatMachineTime(instant: number | Date, dateFnsFormat: string): string {
+    return formatMachineTime(instant, dateFnsFormat, this.timezone);
   }
 
   getShortTimeFormat(): string {

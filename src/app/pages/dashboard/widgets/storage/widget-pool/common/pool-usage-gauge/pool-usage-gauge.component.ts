@@ -15,7 +15,7 @@ import { buildNormalizedFileSize } from 'app/helpers/file-size.utils';
 import { secondsToDuration } from 'app/helpers/time.helpers';
 import { Pool } from 'app/interfaces/pool.interface';
 import { GaugeChartComponent } from 'app/modules/charts/gauge-chart/gauge-chart.component';
-import { FormatDateTimePipe } from 'app/modules/dates/pipes/format-date-time/format-datetime.pipe';
+import { IxDateComponent } from 'app/modules/dates/pipes/ix-date/ix-date.component';
 import { FileSizePipe } from 'app/modules/pipes/file-size/file-size.pipe';
 import { ThemeService } from 'app/modules/theme/theme.service';
 import { WidgetStaleDataNoticeComponent } from 'app/pages/dashboard/components/widget-stale-data-notice/widget-stale-data-notice.component';
@@ -32,7 +32,7 @@ import { StorageService } from 'app/services/storage.service';
     NgxSkeletonLoaderModule,
     GaugeChartComponent,
     TranslateModule,
-    FormatDateTimePipe,
+    IxDateComponent,
     FileSizePipe,
     PercentPipe,
     WidgetStaleDataNoticeComponent,

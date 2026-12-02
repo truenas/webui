@@ -2,7 +2,9 @@ import { Component, ChangeDetectionStrategy, input, computed, inject } from '@an
 import { TranslateService } from '@ngx-translate/core';
 import { ChartData, ChartOptions } from 'chart.js';
 import { ViewChartAreaComponent } from 'app/modules/charts/view-chart-area/view-chart-area.component';
-import { LocaleService } from 'app/modules/language/locale.service';
+import {
+  formatMachineTime, formatMachineTimeWithZone, LocaleService,
+} from 'app/modules/language/locale.service';
 import { FileSizePipe } from 'app/modules/pipes/file-size/file-size.pipe';
 import { NetworkSpeedPipe } from 'app/modules/pipes/network-speed/network-speed.pipe';
 import { fullSizeNetworkWidgetAspectRatio } from 'app/pages/dashboard/widgets/network/widget-interface/widget-interface.const';
@@ -77,6 +79,11 @@ export class RateChartComponent {
         },
         tooltip: {
           callbacks: {
+            title: (items) => formatMachineTimeWithZone(
+              Number(items[0]?.parsed.x),
+              `${this.localeService.dateFormat} ${this.localeService.timeFormat}`,
+              this.localeService.timezone,
+            ),
             label: (tooltipItem) => {
               let label = tooltipItem.dataset.label || '';
               if (label) {
@@ -93,14 +100,15 @@ export class RateChartComponent {
           type: 'time',
           time: {
             unit: 'minute',
-            displayFormats: {
-              minute: 'HH:mm',
-            },
-            tooltipFormat: `${this.localeService.dateFormat} ${this.localeService.timeFormat}`,
           },
           ticks: {
             maxTicksLimit: 3,
             maxRotation: 0,
+            callback: (value) => formatMachineTime(
+              Number(value),
+              this.localeService.getShortTimeFormat(),
+              this.localeService.timezone,
+            ),
           },
         },
         y: {

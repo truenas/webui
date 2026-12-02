@@ -1,5 +1,5 @@
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { ChartData } from 'chart.js';
+import { ChartData, ChartOptions, TooltipItem } from 'chart.js';
 import { MockDirective } from 'ng-mocks';
 import { BaseChartDirective } from 'ng2-charts';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
@@ -42,9 +42,15 @@ describe('WidgetCpuUsageRecentComponent', () => {
           orange: 'orange',
         })),
       }),
-      mockProvider(LocaleService),
+      mockProvider(LocaleService, {
+        timezone: 'America/Los_Angeles',
+        dateFormat: 'yyyy-MM-dd',
+        timeFormat: 'hh:mm:ss aa',
+      }),
     ],
   });
+  // 15:56:33 in Los Angeles.
+  const instant = new Date('2024-03-15T22:56:33Z').getTime();
 
   beforeEach(() => {
     spectator = createComponent({
@@ -77,5 +83,20 @@ describe('WidgetCpuUsageRecentComponent', () => {
         },
       ],
     });
+  });
+
+  it('labels the time axis on the NAS clock in the preferred time format', () => {
+    const options = spectator.query(BaseChartDirective)!.options as ChartOptions<'line'>;
+    const callback = options.scales!.x!.ticks!.callback as (value: number) => string;
+
+    expect(callback(instant)).toBe('03:56:33 PM');
+  });
+
+  it('titles the tooltip with the NAS date and time and the NAS time zone', () => {
+    const options = spectator.query(BaseChartDirective)!.options as ChartOptions<'line'>;
+    const title = options.plugins!.tooltip!.callbacks!.title as (items: TooltipItem<'line'>[]) => string;
+
+    expect(title([{ parsed: { x: instant } } as TooltipItem<'line'>]))
+      .toBe('2024-03-15 03:56:33 PM (America/Los_Angeles)');
   });
 });

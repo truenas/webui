@@ -12,6 +12,7 @@ import { CloudBackup } from 'app/interfaces/cloud-backup.interface';
 import { CloudSyncTask } from 'app/interfaces/cloud-sync-task.interface';
 import { ReplicationTask } from 'app/interfaces/replication-task.interface';
 import { RsyncTask } from 'app/interfaces/rsync-task.interface';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { WidgetResourcesService } from 'app/pages/dashboard/services/widget-resources.service';
 import { SlotSize } from 'app/pages/dashboard/types/widget.interface';
 import { BackupTaskActionsComponent } from 'app/pages/dashboard/widgets/backup/widget-backup/backup-task-actions/backup-task-actions.component';
@@ -155,6 +156,7 @@ describe('WidgetBackupComponent', () => {
     ],
     providers: [
       mockAuth(),
+      mockProvider(LocaleService),
     ],
   });
 

@@ -35,8 +35,10 @@ describe('RateChartComponent', () => {
     ],
     providers: [
       mockProvider(LocaleService, {
-        timeFormat: 'HH:mm',
-        dateFormat: 'MM-DD',
+        timezone: 'America/Los_Angeles',
+        timeFormat: 'hh:mm:ss aa',
+        dateFormat: 'yyyy-MM-dd',
+        getShortTimeFormat: () => 'hh:mm aa',
       }),
       NetworkSpeedPipe,
       FileSizePipe,
@@ -124,6 +126,28 @@ describe('RateChartComponent', () => {
       dataset: { label: 'Read' },
     } as TooltipItem<'line'>;
     expect(tooltipCallback(mockTooltipItem)).toBe('Read: 1 MiB');
+  });
+
+  it('labels the time axis on the NAS clock in the short preferred time format', () => {
+    spectator.setInput('data', { datasets: [], labels: [] });
+    spectator.detectChanges();
+
+    const options = spectator.query(ViewChartAreaMockComponent)!.options() as ChartOptions<'line'>;
+    const xAxisCallback = options.scales!.x!.ticks!.callback as (value: number) => string;
+
+    // 15:56:33 in Los Angeles.
+    expect(xAxisCallback(new Date('2024-03-15T22:56:33Z').getTime())).toBe('03:56 PM');
+  });
+
+  it('titles the tooltip with the NAS date and time and the NAS time zone', () => {
+    spectator.setInput('data', { datasets: [], labels: [] });
+    spectator.detectChanges();
+
+    const options = spectator.query(ViewChartAreaMockComponent)!.options() as ChartOptions<'line'>;
+    const title = options.plugins!.tooltip!.callbacks!.title as (items: TooltipItem<'line'>[]) => string;
+    const item = { parsed: { x: new Date('2024-03-15T22:56:33Z').getTime() } } as TooltipItem<'line'>;
+
+    expect(title([item])).toBe('2024-03-15 03:56:33 PM (America/Los_Angeles)');
   });
 
   it('handles zero values correctly with rate suffix for bits', () => {

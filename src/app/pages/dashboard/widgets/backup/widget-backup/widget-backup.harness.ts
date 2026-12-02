@@ -35,13 +35,16 @@ export class WidgetBackupHarness extends ComponentHarness {
     const titles = await this.locatorForAll('.tile .title')();
     const label = await this.locatorForAll('.tile .label')();
 
+    // Collapses whitespace as the browser does, e.g. around the `<ix-date>` in "Last successful".
+    const labelText = async (index: number): Promise<string> => (await label[index].text()).replace(/\s+/g, ' ');
+
     const tileTexts: Record<string, { firstColumn: string[]; secondColumn: string[] }> = {};
     for (let i = 0; i < tiles.length; i++) {
       const labelsOnOneCard = 6;
       const delta = labelsOnOneCard * i;
       tileTexts[await titles[i].text()] = {
-        firstColumn: [await label[delta + 0].text(), await label[delta + 1].text(), await label[delta + 2].text()],
-        secondColumn: [await label[delta + 3].text(), await label[delta + 4].text(), await label[delta + 5].text()],
+        firstColumn: [await labelText(delta + 0), await labelText(delta + 1), await labelText(delta + 2)],
+        secondColumn: [await labelText(delta + 3), await labelText(delta + 4), await labelText(delta + 5)],
       };
     }
     return tileTexts;
