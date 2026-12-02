@@ -260,6 +260,22 @@ describe('GroupListComponent', () => {
     expect(await table.getCellText(0, 'group')).toBe('fake');
   });
 
+  it('filters again when the same link is followed after the filter was cleared', async () => {
+    store$.overrideSelector(selectGroups, fakeGroupDataSource);
+    store$.refreshState();
+    const router = spectator.inject(Router);
+    await router.navigate([], { queryParams: { search: 'fake' } });
+    const search = await loader.getHarness(BasicSearchHarness);
+    await search.clearInput();
+    expect(await (await loader.getHarness(TnTableHarness)).getRowCount()).toBe(2);
+
+    await router.navigate([], { queryParams: { search: 'fake' }, onSameUrlNavigation: 'reload' });
+    spectator.detectChanges();
+
+    expect(await search.getValue()).toBe('fake');
+    expect(await (await loader.getHarness(TnTableHarness)).getRowCount()).toBe(1);
+  });
+
   it('reflects the default ascending GID sort in the column header on first paint', async () => {
     store$.overrideSelector(selectGroups, fakeGroupDataSource);
     store$.refreshState();

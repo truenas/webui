@@ -12,13 +12,14 @@ import {
   type TnSortEvent,
 } from '@truenas/ui-components';
 import {
-  filter, map, of, tap,
+  filter, map, of, startWith, tap,
 } from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
 import { Role } from 'app/enums/role.enum';
 import { ServiceName } from 'app/enums/service-name.enum';
+import { queryParamOnEachNavigation } from 'app/helpers/query-param-on-each-navigation';
 import { shared } from 'app/helptext/sharing';
 import {
   SmbSharePurpose, SmbShare, ExternalSmbShareOptions, toSmbShare,
@@ -275,8 +276,8 @@ export class SmbListComponent implements OnInit {
 
   /** `?search=` seeds the filter, so the global search can link to a share. */
   private filterBySearchParam(): void {
-    this.activatedRoute.queryParamMap.pipe(
-      map((params) => params.get('search')),
+    queryParamOnEachNavigation(this.router, this.activatedRoute, 'search').pipe(
+      startWith(this.activatedRoute.snapshot.queryParamMap.get('search')),
       filter(Boolean),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((query) => this.onListFiltered(query));

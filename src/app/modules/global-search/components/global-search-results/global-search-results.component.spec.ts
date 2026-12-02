@@ -278,16 +278,22 @@ describe('GlobalSearchResultsComponent', () => {
 
       spectator.click('.search-result');
 
-      expect(navigateSpy).toHaveBeenCalledWith(['/credentials', 'users'], { queryParams: { username: 'alex' } });
+      expect(navigateSpy).toHaveBeenCalledWith(
+        ['/credentials', 'users'],
+        { queryParams: { username: 'alex' }, onSameUrlNavigation: 'reload' },
+      );
     });
 
-    it('does not navigate when the user is already the one in the URL', () => {
+    it('still navigates when the router holds that URL, since the page may since show another user', () => {
       stubRouterUrl('/credentials/users?username=alex');
       const navigateSpy = jest.spyOn(router, 'navigate').mockResolvedValue(true);
 
       spectator.click('.search-result');
 
-      expect(navigateSpy).not.toHaveBeenCalled();
+      expect(navigateSpy).toHaveBeenCalledWith(
+        ['/credentials', 'users'],
+        { queryParams: { username: 'alex' }, onSameUrlNavigation: 'reload' },
+      );
     });
 
     it('closes the search without highlighting anything or saving a recent search', () => {

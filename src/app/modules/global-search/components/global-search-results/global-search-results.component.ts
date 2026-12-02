@@ -94,30 +94,13 @@ export class GlobalSearchResultsComponent {
     }
 
     const route = element.anchorRouterLink || element.routerLink;
-    if (route?.length) {
-      const hasWildcard = route[route.length - 1] === '*';
-      const navigateTo = hasWildcard ? route.slice(0, -1) : route;
-      const { queryParams } = element;
-
-      // Resolve through the router so the target serialises in the same absolute form as
-      // `router.url`, keeping the comparisons below exact. Without `relativeTo` it resolves from root,
-      // even if a non-absolute route sneaks in.
-      const targetUrl = this.router.serializeUrl(this.router.createUrlTree(navigateTo, { queryParams }));
-      const targetPath = stripQueryAndFragment(targetUrl);
-
-      // Skip navigation when already on the target: a same-URL `router.navigate` still fires
-      // `NavigationSkipped`, which master-detail views read as a page change. Prefix matching needs a
-      // trailing `*` opt-in, or a sibling like `/credentials/users/api-keys` would count as on `/credentials/users`.
-      // A target with query params is only reached when the query matches too.
-      const currentPath = stripQueryAndFragment(this.router.url);
-      const onTarget = queryParams
-        ? this.router.url === targetUrl
-        : currentPath === targetPath || (hasWildcard && currentPath.startsWith(`${targetPath}/`));
-      if (!onTarget && queryParams) {
-        this.router.navigate(navigateTo, { queryParams });
-      } else if (!onTarget) {
-        this.router.navigate(navigateTo);
-      }
+    if (route?.length && element.queryParams) {
+      // `router.url` cannot tell whether the page already shows this target: the Users page writes
+      // `?username=` with `Location.replaceState`, and a list's filter can be changed after a link seeded it.
+      // So always navigate, as a reload, which still runs when the router's URL is unchanged.
+      this.router.navigate(route, { queryParams: element.queryParams, onSameUrlNavigation: 'reload' });
+    } else if (route?.length) {
+      this.navigateUnlessOnTarget(route);
     }
 
     if (element.targetHref) {
@@ -126,6 +109,28 @@ export class GlobalSearchResultsComponent {
 
     if (isSystemObject) {
       this.systemObjectSelected.emit();
+    }
+  }
+
+  private navigateUnlessOnTarget(route: string[]): void {
+    const hasWildcard = route[route.length - 1] === '*';
+    const navigateTo = hasWildcard ? route.slice(0, -1) : route;
+
+    // Resolve through the router so the target serialises in the same absolute form as
+    // `router.url`, keeping the comparisons below exact. Without `relativeTo` it resolves from root,
+    // even if a non-absolute route sneaks in.
+    const targetPath = stripQueryAndFragment(
+      this.router.serializeUrl(this.router.createUrlTree(navigateTo)),
+    );
+
+    // Skip navigation when already on the target: a same-URL `router.navigate` still fires
+    // `NavigationSkipped`, which master-detail views read as a page change. Prefix matching needs a
+    // trailing `*` opt-in, or a sibling like `/credentials/users/api-keys` would count as on `/credentials/users`.
+    const currentPath = stripQueryAndFragment(this.router.url);
+    const onTargetPath = currentPath === targetPath
+      || (hasWildcard && currentPath.startsWith(`${targetPath}/`));
+    if (!onTargetPath) {
+      this.router.navigate(navigateTo);
     }
   }
 

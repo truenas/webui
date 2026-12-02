@@ -2,7 +2,7 @@ import {
   Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, computed, DestroyRef, inject, signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { select, Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
@@ -12,11 +12,14 @@ import {
 import {
   Observable, combineLatest, of,
 } from 'rxjs';
-import { filter, map, switchMap } from 'rxjs/operators';
+import {
+  filter, map, startWith, switchMap,
+} from 'rxjs/operators';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
 import { formatRoleNames, Role } from 'app/enums/role.enum';
+import { queryParamOnEachNavigation } from 'app/helpers/query-param-on-each-navigation';
 import { Group } from 'app/interfaces/group.interface';
 import { AuthService } from 'app/modules/auth/auth.service';
 import { EmptyService } from 'app/modules/empty/empty.service';
@@ -68,6 +71,7 @@ export class GroupListComponent implements OnInit {
   private api = inject(ApiService);
   private authService = inject(AuthService);
   private activatedRoute = inject(ActivatedRoute);
+  private router = inject(Router);
 
   protected readonly requiredRoles = [Role.AccountWrite];
   protected readonly searchableElements = groupListElements;
@@ -224,8 +228,8 @@ export class GroupListComponent implements OnInit {
 
   /** `?search=` seeds the filter, so the global search can link to a group. */
   private filterBySearchParam(): void {
-    this.activatedRoute.queryParamMap.pipe(
-      map((params) => params.get('search')),
+    queryParamOnEachNavigation(this.router, this.activatedRoute, 'search').pipe(
+      startWith(this.activatedRoute.snapshot.queryParamMap.get('search')),
       filter(Boolean),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((query) => this.onListFiltered(query));

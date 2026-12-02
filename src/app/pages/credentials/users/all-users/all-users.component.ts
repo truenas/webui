@@ -1,13 +1,12 @@
 import { Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, viewChild, OnDestroy, ChangeDetectorRef, inject, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import {
-  filter, map, skip, startWith, tap,
-} from 'rxjs';
+import { filter, startWith, tap } from 'rxjs';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
+import { queryParamOnEachNavigation } from 'app/helpers/query-param-on-each-navigation';
 import { toUser, User } from 'app/interfaces/user.interface';
 import { MasterDetailViewComponent } from 'app/modules/master-detail-view/master-detail-view.component';
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
@@ -48,6 +47,7 @@ import { AppState } from 'app/store';
 export class AllUsersComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private activatedRoute = inject(ActivatedRoute);
+  private router = inject(Router);
   private location = inject(Location);
   private cdr = inject(ChangeDetectorRef);
   private store$ = inject<Store<AppState>>(Store);
@@ -109,14 +109,12 @@ export class AllUsersComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * The router reuses this page when only `?username=` changes, as when the global search opens
-   * another user while the page is shown, so a later username is selected here rather than on init.
+   * The router reuses this page when the global search opens a user while the page is shown, so that
+   * `?username=` is selected here. Every navigation also clears the selection (`mobileDetailsClosed`).
    */
   private listenForUsernameInUrl(): void {
-    this.activatedRoute.queryParamMap.pipe(
-      skip(1),
-      map((params) => params.get('username')),
-      filter((username) => Boolean(username) && username !== this.dataProvider.expandedRow?.username),
+    queryParamOnEachNavigation(this.router, this.activatedRoute, 'username').pipe(
+      filter(Boolean),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((username) => {
       this.urlUsername = username;
