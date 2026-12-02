@@ -14,6 +14,7 @@
           library="mdi"
           class="failed"
           [tnTooltip]="job().error"
+          [ariaLabel]="job().error"
         ></tn-icon>
       }
       @case (JobState.Running) {

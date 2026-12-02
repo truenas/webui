@@ -173,6 +173,7 @@
               name="alert-circle"
               library="mdi"
               customSize="14px"
+              aria-hidden="true"
               [tnTooltip]="'Updates available' | translate"
             ></tn-icon>
           }
@@ -200,7 +201,7 @@
               tooltipPosition="above"
               [dense]="true"
               [testId]="[row.name, 'start']"
-              [ariaLabel]="'Start' | translate"
+              [ariaLabel]="'Start {app}' | translate: { app: row.name }"
               [tooltip]="'Start' | translate"
               [disabled]="inProgress(row)"
               (onClick)="start(row.name); $event.stopPropagation()"
@@ -213,7 +214,7 @@
               tooltipPosition="above"
               [dense]="true"
               [testId]="[row.name, 'restart']"
-              [ariaLabel]="'Restart App' | translate"
+              [ariaLabel]="'Restart {app}' | translate: { app: row.name }"
               [tooltip]="'Restart App' | translate"
               (onClick)="restart(row.name); $event.stopPropagation()"
             ></tn-icon-button>
@@ -225,7 +226,7 @@
               tooltipPosition="above"
               [dense]="true"
               [testId]="[row.name, 'stop']"
-              [ariaLabel]="'Stop' | translate"
+              [ariaLabel]="'Stop {app}' | translate: { app: row.name }"
               [tooltip]="'Stop' | translate"
               (onClick)="stop(row.name); $event.stopPropagation()"
             ></tn-icon-button>

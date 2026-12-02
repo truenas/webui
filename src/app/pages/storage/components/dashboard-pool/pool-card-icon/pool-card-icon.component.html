@@ -5,6 +5,7 @@
       library="mdi"
       class="pool-icon icon-online"
       [tooltip]="tooltip()"
+      [ariaLabel]="tooltip()"
     ></tn-icon>
   }
   @case (poolCardIconType.Warn) {
@@ -13,6 +14,7 @@
       library="mdi"
       class="pool-icon icon-warning"
       [tooltip]="tooltip()"
+      [ariaLabel]="tooltip()"
     ></tn-icon>
   }
   @case (poolCardIconType.Faulted) {
@@ -21,6 +23,7 @@
       library="mdi"
       class="pool-icon icon-faulted"
       [tooltip]="tooltip()"
+      [ariaLabel]="tooltip()"
     ></tn-icon>
   }
   @case (poolCardIconType.Error) {
@@ -29,6 +32,7 @@
       library="mdi"
       class="pool-icon icon-error"
       [tooltip]="tooltip()"
+      [ariaLabel]="tooltip()"
     ></tn-icon>
   }
   @default {
@@ -37,6 +41,7 @@
       library="mdi"
       class="pool-icon icon-error"
       [tooltip]="tooltip()"
+      [ariaLabel]="tooltip()"
     ></tn-icon>
   }
 }
