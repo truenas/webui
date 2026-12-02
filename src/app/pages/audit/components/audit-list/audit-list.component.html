@@ -17,6 +17,8 @@
   [emptyMessage]="emptyService.titleForType(emptyType)"
   [emptyDescription]="emptyService.descriptionForType(emptyType)"
   [emptyIcon]="emptyIconFor(emptyType)"
+  [(sortColumn)]="sortColumn"
+  [(sortDirection)]="sortDirection"
   (sortChange)="onSortChange($event)"
   (rowClick)="onRowClick($event)"
 >
