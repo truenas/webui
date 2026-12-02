@@ -90,29 +90,32 @@
       class="fieldset"
       [heading]="helptext.remoteTitle | translate"
     >
-      <a
-        tnTestIdType="link"
-        [tnTestId]="'manage-credentials'"
-        [tnTooltip]="'Open Backup Credentials in full page' | translate"
-        (click)="goToManageCredentials()"
-      >
-        <div class="link">
-          {{ 'Manage Credentials' | translate }}<tn-icon
-            name="open-in-new"
-            library="mdi"
-            customSize="13px"
-            [attr.aria-label]="'Open Backup Credentials in full page' | translate"
-          ></tn-icon>
-        </div>
-      </a>
-      @if (form.controls.credentials.enabled) {
-        <ix-cloud-credentials-select
-          formControlName="credentials"
-          [label]="helptext.credentialLabel | translate"
-          [tooltip]="helptext.credentialsTooltip | translate"
-          [required]="true"
-        ></ix-cloud-credentials-select>
-      }
+      <div class="credentials-field">
+        <a
+          class="manage-credentials-link"
+          tnTestIdType="link"
+          [tnTestId]="'manage-credentials'"
+          [tnTooltip]="'Open Backup Credentials in full page' | translate"
+          [routerLink]="['/', 'credentials', 'backup-credentials']"
+        >
+          <div class="link">
+            {{ 'Manage Credentials' | translate }}<tn-icon
+              name="open-in-new"
+              library="mdi"
+              customSize="13px"
+              [attr.aria-label]="'Open Backup Credentials in full page' | translate"
+            ></tn-icon>
+          </div>
+        </a>
+        @if (form.controls.credentials.enabled) {
+          <ix-cloud-credentials-select
+            formControlName="credentials"
+            [label]="helptext.credentialLabel | translate"
+            [tooltip]="helptext.credentialsTooltip | translate"
+            [required]="true"
+          ></ix-cloud-credentials-select>
+        }
+      </div>
       @if (form.controls.bucket.enabled) {
         <tn-form-field
           [label]="bucketPlaceholder | translate"
