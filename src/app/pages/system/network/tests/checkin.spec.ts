@@ -12,6 +12,7 @@ import {
   TnCellDefDirective,
   TnHeaderCellDefDirective,
   TnInputComponent,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
 } from '@truenas/ui-components';
@@ -85,6 +86,7 @@ describe('NetworkComponent', () => {
       TnTableColumnDirective,
       TnHeaderCellDefDirective,
       TnCellDefDirective,
+      TnRowActionsDefDirective,
       TableActionsCellComponent,
       IxIpInputWithNetmaskComponent,
     ],

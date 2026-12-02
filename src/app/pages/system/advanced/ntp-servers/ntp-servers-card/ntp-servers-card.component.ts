@@ -10,6 +10,7 @@ import {
   TnCellDefDirective,
   TnEmptyComponent,
   TnHeaderCellDefDirective,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
 } from '@truenas/ui-components';
@@ -47,6 +48,7 @@ import { getNtpServersFormConfig } from 'app/pages/system/advanced/ntp-servers/n
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnEmptyComponent,
     TableActionsCellComponent,
     TranslateModule,
@@ -67,7 +69,7 @@ export class NtpServersCardComponent implements OnInit {
 
   dataProvider: AsyncDataProvider<NtpServer>;
 
-  protected readonly displayedColumns = ['address', 'nts', 'burst', 'iburst', 'prefer', 'minpoll', 'maxpoll', 'actions'];
+  protected readonly displayedColumns = ['address', 'nts', 'burst', 'iburst', 'prefer', 'minpoll', 'maxpoll'];
 
   protected readonly trackByNtpId = (_: number, row: NtpServer): number => row.id;
 

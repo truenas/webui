@@ -12,6 +12,7 @@ import {
   TnEmptyComponent,
   TnHeaderCellDefDirective,
   TnSortEvent,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTablePagerComponent,
@@ -65,6 +66,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnEmptyComponent,
     TnTablePagerComponent,
     TableActionsCellComponent,
@@ -92,7 +94,7 @@ export class BootEnvironmentListComponent implements OnInit {
   protected dataProvider: AsyncDataProvider<BootEnvironment>;
   protected readonly searchQuery = signal('');
 
-  protected readonly displayedColumns = ['id', 'active', 'created', 'used_bytes', 'keep', 'actions'];
+  protected readonly displayedColumns = ['id', 'active', 'created', 'used_bytes', 'keep'];
 
   /** `created` renders a formatted date, so it has to sort by the underlying timestamp. */
   private readonly sortByCreated = (row: BootEnvironment): number => row.created.$date;

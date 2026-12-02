@@ -15,6 +15,7 @@ import {
   TnEmptyComponent,
   TnHeaderCellDefDirective,
   TnIconComponent,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTestIdDirective,
@@ -62,6 +63,7 @@ import { FirstTimeWarningService } from 'app/services/first-time-warning.service
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnEmptyComponent,
     TableActionsCellComponent,
     TranslateModule,
@@ -83,7 +85,7 @@ export class InitShutdownCardComponent implements OnInit {
 
   dataProvider: AsyncDataProvider<InitShutdownScript>;
 
-  protected readonly displayedColumns = ['command', 'comment', 'when', 'enabled', 'timeout', 'actions'];
+  protected readonly displayedColumns = ['command', 'comment', 'when', 'enabled', 'timeout'];
 
   protected readonly trackBy = (_: number, row: InitShutdownScript): number => row.id;
 

@@ -72,9 +72,9 @@ describe('AlertServiceListComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Service Name', 'Type', 'Level', 'Enabled', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Service Name', 'Type', 'Level', 'Enabled']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['SNMP Trap', 'SNMP Trap', 'Warning', 'Yes', ''],
+      ['SNMP Trap', 'SNMP Trap', 'Warning', 'Yes'],
     ]);
   });
 

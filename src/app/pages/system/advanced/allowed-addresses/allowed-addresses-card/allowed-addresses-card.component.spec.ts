@@ -64,9 +64,9 @@ describe('AllowedAddressesCardComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Address', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Address']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['192.168.1.1/32', ''],
+      ['192.168.1.1/32'],
     ]);
   });
 

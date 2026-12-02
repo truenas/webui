@@ -79,10 +79,10 @@ describe('TunableCardComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Var', 'Value', 'Enabled', 'Description', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Var', 'Value', 'Enabled', 'Description']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['zfs_arc_max', '1073741824', 'Yes', 'Max ZFS ARC size', ''],
-      ['vfs.zfs.arc_min', '10000000', 'Yes', 'Min ZFS ARC size', ''],
+      ['zfs_arc_max', '1073741824', 'Yes', 'Max ZFS ARC size'],
+      ['vfs.zfs.arc_min', '10000000', 'Yes', 'Min ZFS ARC size'],
     ]);
   });
 
