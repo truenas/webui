@@ -5,7 +5,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, Validators, ReactiveFormsModule, FormBuilder } from '@angular/forms';
-import { NavigationExtras, Router } from '@angular/router';
+import { NavigationExtras, Router, RouterLink } from '@angular/router';
 import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
@@ -103,6 +103,7 @@ type FormValue = CloudSyncFormComponent['form']['value'];
     TnTestIdDirective,
     TnIconComponent,
     TnTooltipDirective,
+    RouterLink,
     CloudCredentialsSelectComponent,
     SchedulerComponent,
     TranslateModule,
@@ -861,11 +862,6 @@ export class CloudSyncFormComponent implements OnInit {
       wide: true,
       footerless: true,
     });
-  }
-
-  goToManageCredentials(): void {
-    this.router.navigate(['/', 'credentials', 'backup-credentials']);
-    this.closed.emit(false);
   }
 
   private getInitialData(): void {

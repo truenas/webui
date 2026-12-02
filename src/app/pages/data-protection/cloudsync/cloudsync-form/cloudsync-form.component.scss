@@ -3,18 +3,16 @@
 
 @include tn-form-fieldsets-columns();
 
-// Anchor the absolutely-positioned "Manage Credentials" link to the two-column body so it sits at
-// the top-right (aligned with the Remote section heading) instead of escaping to the panel's
-// top-right corner. Without a positioned ancestor the link's containing block was the panel itself.
-.fieldsets {
-  position: relative;
-}
-
 .advanced-title {
   margin-top: 40px;
 }
 
-a {
+// The link sits at the right of the Credential label, which is the first row of the field.
+.credentials-field {
+  position: relative;
+}
+
+.manage-credentials-link {
   color: var(--primary);
   cursor: pointer;
   font-size: x-small;

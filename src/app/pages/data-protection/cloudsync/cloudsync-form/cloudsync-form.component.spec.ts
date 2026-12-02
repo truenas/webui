@@ -2,7 +2,9 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ReactiveFormsModule } from '@angular/forms';
-import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
+import {
+  byRole, createComponentFactory, mockProvider, Spectator,
+} from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
 import { TnFilePickerHarness, TnInputHarness, TnSelectHarness } from '@truenas/ui-components';
 import { of } from 'rxjs';
@@ -334,6 +336,16 @@ describe('CloudSyncFormComponent', () => {
           attributes: { folder: '/' },
         }),
       ]);
+    });
+
+    it('shows a Manage Credentials link to Backup Credentials beside the Credential field', () => {
+      const link = spectator.query(byRole('link', { name: /Manage Credentials/ }));
+
+      expect(link).toHaveAttribute('href', '/credentials/backup-credentials');
+
+      const field = spectator.query('.credentials-field');
+      expect(field.contains(link)).toBe(true);
+      expect(field.contains(spectator.query('ix-cloud-credentials-select'))).toBe(true);
     });
   });
 
