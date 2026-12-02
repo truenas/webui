@@ -101,7 +101,7 @@ ix-dataset-details-panel {
 
     .tier-subtitle {
       color: var(--fg2);
-      font-size: 11px;
+      font-size: var(--font-size-small);
       font-weight: normal;
       opacity: 0.8;
     }

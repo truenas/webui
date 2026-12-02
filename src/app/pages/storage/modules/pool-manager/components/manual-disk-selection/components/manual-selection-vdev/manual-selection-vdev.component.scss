@@ -60,7 +60,7 @@ p {
 }
 
 .drag-hint {
-  font-size: x-small;
+  font-size: var(--font-size-small);
   line-height: 24px;
   margin: 0 0 1px;
   text-align: center;

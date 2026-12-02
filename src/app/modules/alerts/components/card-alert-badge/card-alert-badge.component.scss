@@ -10,12 +10,12 @@
   border-radius: 10px;
   color: var(--primary-txt);
   display: inline-flex;
-  font-size: 0.7rem;
+  font-size: var(--font-size-small);
   font-weight: 600;
   gap: 3px;
-  height: 18px;
   justify-content: center;
   line-height: 1;
+  min-height: 18px;
   min-width: 18px;
   padding: 0 5px;
   vertical-align: middle;

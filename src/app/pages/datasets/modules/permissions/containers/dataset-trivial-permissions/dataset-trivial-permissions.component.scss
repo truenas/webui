@@ -63,7 +63,7 @@ ix-form.form {
   border-collapse: collapse;
 
   &__header {
-    font-size: x-small;
+    font-size: var(--font-size-small);
     font-weight: 500;
     padding: 5px 10px;
   }
