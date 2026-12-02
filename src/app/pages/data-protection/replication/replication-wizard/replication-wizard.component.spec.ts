@@ -16,6 +16,7 @@ import { ReadOnlyMode } from 'app/enums/readonly-mode.enum';
 import { RetentionPolicy } from 'app/enums/retention-policy.enum';
 import { ScheduleMethod } from 'app/enums/schedule-method.enum';
 import { TransportMode } from 'app/enums/transport-mode.enum';
+import { KeychainCredential } from 'app/interfaces/keychain-credential.interface';
 import { PeriodicSnapshotTask } from 'app/interfaces/periodic-snapshot-task.interface';
 import { ReplicationTask } from 'app/interfaces/replication-task.interface';
 import { IxInputHarness } from 'app/modules/forms/ix-forms/components/ix-input/ix-input.harness';
@@ -91,7 +92,9 @@ describe('ReplicationWizardComponent', () => {
       mockAuth(),
       mockApi([
         mockCall('replication.query', []),
-        mockCall('keychaincredential.query', []),
+        mockCall('keychaincredential.query', [
+          { id: 7, name: 'root-ssh-connection', attributes: { username: 'root' } },
+        ] as KeychainCredential[]),
         mockCall('replication.count_eligible_manual_snapshots', { total: 0, eligible: 0 }),
         mockCall('replication.target_unmatched_snapshots', {}),
         mockCall('pool.snapshottask.query', []),
@@ -250,5 +253,32 @@ describe('ReplicationWizardComponent', () => {
         dom: '*', dow: '*', hour: '0', minute: '0', month: '*',
       },
     }]);
+  });
+
+  it('sends a naming schema with a space unsplit when a pull task is submitted', async () => {
+    const spacedSchema = 'media weekly-%Y-%m-%d_%H-%M';
+    await form!.fillForm({
+      'Source Location': 'On a Different System',
+      'SSH Connection': 'root-ssh-connection',
+    });
+    await form!.fillForm({
+      'Include snapshots with the name': 'Naming Schema',
+      'Naming Schema': spacedSchema,
+      Source: ['remote/source'],
+      Destination: 'pool3/',
+    });
+
+    await goToNextStep();
+
+    const api = spectator.inject(ApiService);
+    jest.mocked(api.call).mockClear();
+    await (await loader.getHarness(MatButtonHarness.with({ text: 'Save' }))).click();
+
+    expect(api.call).toHaveBeenCalledWith('replication.count_eligible_manual_snapshots', [
+      expect.objectContaining({ naming_schema: [spacedSchema] }),
+    ]);
+    expect(api.call).toHaveBeenCalledWith('replication.create', [
+      expect.objectContaining({ direction: Direction.Pull, naming_schema: [spacedSchema] }),
+    ]);
   });
 });
