@@ -77,6 +77,11 @@ describe('AuditListComponent', () => {
     ]);
   });
 
+  it('gives Event a width that fits its tokens, and a floor below which the table scrolls', () => {
+    expect(spectator.query<HTMLElement>('th[data-column="event"]')!.style.width).toBe('160px');
+    expect(spectator.query<HTMLElement>('table')!.style.minWidth).toBe('calc(120px * 5)');
+  });
+
   it('tags every cell with the row it belongs to, so a row is addressable in e2e', () => {
     const testIds = Array.from(spectator.queryAll('tbody tr:first-child [data-test]'))
       .map((element) => element.getAttribute('data-test'));

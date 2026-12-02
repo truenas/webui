@@ -64,12 +64,13 @@
       [displayedColumns]="displayedColumns()"
       [trackBy]="trackBySmbId"
       [fixedLayout]="true"
+      [minColumnWidth]="'110px'"
       [loading]="!!(dataProvider.isLoading$ | async)"
       [(sortColumn)]="sortColumn"
       [(sortDirection)]="sortDirection"
       (sortChange)="onSortChange($event)"
     >
-      <ng-container [tnColumnDef]="'name'" [sortable]="true" [width]="'20%'">
+      <ng-container [tnColumnDef]="'name'" [sortable]="true">
         <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
         <ng-template let-row tnCellDef>
           <span
@@ -80,7 +81,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'path'" [sortable]="true" [width]="'25%'">
+      <ng-container [tnColumnDef]="'path'" [sortable]="true">
         <ng-template tnHeaderCellDef>{{ 'Path' | translate }}</ng-template>
         <ng-template let-row tnCellDef>
           @let path = getPathValue(row);
@@ -92,7 +93,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'comment'" [sortable]="true" [width]="'22%'">
+      <ng-container [tnColumnDef]="'comment'" [sortable]="true">
         <ng-template tnHeaderCellDef>{{ 'Description' | translate }}</ng-template>
         <ng-template let-row tnCellDef>
           <span
@@ -132,7 +133,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'tier'">
+      <ng-container [tnColumnDef]="'tier'" [width]="'140px'">
         <ng-template tnHeaderCellDef>{{ 'Storage Tier' | translate }}</ng-template>
         <ng-template let-row tnCellDef>
           <ix-tier-status [tier]="row.tier" [uniqueRowTag]="uniqueRowTag(row)" />
