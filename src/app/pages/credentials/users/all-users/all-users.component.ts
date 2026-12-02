@@ -1,11 +1,12 @@
 import { Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, viewChild, OnDestroy, ChangeDetectorRef, inject, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { filter, startWith, tap } from 'rxjs';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
+import { queryParamOnEachNavigation } from 'app/helpers/query-param-on-each-navigation';
 import { toUser, User } from 'app/interfaces/user.interface';
 import { MasterDetailViewComponent } from 'app/modules/master-detail-view/master-detail-view.component';
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
@@ -46,6 +47,7 @@ import { AppState } from 'app/store';
 export class AllUsersComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private activatedRoute = inject(ActivatedRoute);
+  private router = inject(Router);
   private location = inject(Location);
   private cdr = inject(ChangeDetectorRef);
   private store$ = inject<Store<AppState>>(Store);
@@ -59,17 +61,21 @@ export class AllUsersComponent implements OnInit, OnDestroy {
   // The form closes the panel with only a boolean, so the created record is read from the event.
   private expandNextAddedUser = false;
 
+  /** The user the URL asked for, selected once the list has loaded unless another row is selected by then. */
+  private urlUsername: string | null = null;
+
   protected readonly searchableElements = allUsersElements;
   protected readonly masterDetailView = viewChild.required(MasterDetailViewComponent);
 
   ngOnInit(): void {
     this.store$.dispatch(userPageEntered());
     this.setupDataProvider();
+    this.listenForUsernameInUrl();
     this.subscribeToUserChanges();
   }
 
   private setupDataProvider(): void {
-    const urlUsername = this.activatedRoute.snapshot.queryParamMap.get('username') ?? null;
+    this.urlUsername = this.activatedRoute.snapshot.queryParamMap.get('username') ?? null;
     this.dataProvider.paginationStrategy = new PaginationServerSide();
     this.dataProvider.sortingStrategy = new SortingServerSide();
     this.dataProvider.setSorting({
@@ -78,15 +84,15 @@ export class AllUsersComponent implements OnInit, OnDestroy {
       active: 0,
     });
 
-    if (urlUsername) {
-      this.dataProvider.shouldLoadUser(urlUsername);
+    if (this.urlUsername) {
+      this.dataProvider.shouldLoadUser(this.urlUsername);
     }
 
     this.dataProvider.currentPage$.pipe(
       filter(Boolean),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((users) => {
-      const name = (this.dataProvider.expandedRow?.username || urlUsername) ?? null;
+      const name = (this.dataProvider.expandedRow?.username || this.urlUsername) ?? null;
 
       let selectedUser: User = this.dataProvider.expandedRow || null;
 
@@ -100,6 +106,22 @@ export class AllUsersComponent implements OnInit, OnDestroy {
       setUsernameInUrl(this.location, selectedUser?.username);
     });
     this.dataProvider.load();
+  }
+
+  /**
+   * The router reuses this page when the global search opens a user while the page is shown, so that
+   * `?username=` is selected here. Every navigation also clears the selection (`mobileDetailsClosed`).
+   */
+  private listenForUsernameInUrl(): void {
+    queryParamOnEachNavigation(this.router, this.activatedRoute, 'username').pipe(
+      filter(Boolean),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((username) => {
+      this.urlUsername = username;
+      this.dataProvider.expandedRow = null;
+      this.dataProvider.shouldLoadUser(username);
+      this.dataProvider.load();
+    });
   }
 
   ngOnDestroy(): void {

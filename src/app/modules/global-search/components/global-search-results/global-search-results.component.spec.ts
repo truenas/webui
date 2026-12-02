@@ -170,10 +170,19 @@ describe('GlobalSearchResultsComponent', () => {
     spectator.detectChanges();
 
     const sectionHeaders = spectator.queryAll('.section');
-    expect(sectionHeaders).toHaveLength(2);
+    expect(sectionHeaders).toHaveLength(3);
 
     expect(sectionHeaders[0].textContent).toBe(' UI ');
-    expect(sectionHeaders[1].textContent).toBe(' Help ');
+    expect(sectionHeaders[1].textContent).toBe(' On This System ');
+    expect(sectionHeaders[2].textContent).toBe(' Help ');
+  });
+
+  it('does not list "On This System" for a term too short to search it', () => {
+    spectator.setInput('results', [mockedUiElement, mockedHelpElement]);
+    spectator.setInput('searchTerm', 'I');
+    spectator.detectChanges();
+
+    expect(spectator.queryAll('.section').map((header) => header.textContent!.trim())).toEqual(['UI', 'Help']);
   });
 
   it('should display UI section as empty and show Help Section with an option', () => {
@@ -184,13 +193,15 @@ describe('GlobalSearchResultsComponent', () => {
     spectator.detectChanges();
 
     const sectionHeaders = spectator.queryAll('.section');
-    expect(sectionHeaders).toHaveLength(2);
+    expect(sectionHeaders).toHaveLength(3);
 
     expect(sectionHeaders[0].textContent).toBe(' UI ');
-    expect(sectionHeaders[1].textContent).toBe(' Help ');
+    expect(sectionHeaders[1].textContent).toBe(' On This System ');
+    expect(sectionHeaders[2].textContent).toBe(' Help ');
 
-    const emptyContent = spectator.query('h4.no-results')!;
-    expect(emptyContent.textContent).toBe('No results found in {section}');
+    const emptyContent = spectator.queryAll('h4.no-results');
+    expect(emptyContent).toHaveLength(2);
+    expect(emptyContent[0].textContent).toBe('No results found in {section}');
 
     const sectionContent = spectator.queryAll('.section-content');
     expect(sectionContent).toHaveLength(1);
@@ -238,6 +249,65 @@ describe('GlobalSearchResultsComponent', () => {
     const sectionHeaders = spectator.queryAll('.section');
     expect(sectionHeaders).toHaveLength(1);
     expect(sectionHeaders[0].textContent).toBe(' Recent Searches ');
+  });
+
+  describe('system objects', () => {
+    const userResult: UiSearchableElement = {
+      hierarchy: ['Users', 'alex'],
+      anchor: 'system-user-5',
+      routerLink: ['/credentials', 'users'],
+      queryParams: { username: 'alex' },
+      section: GlobalSearchSection.System,
+    };
+
+    beforeEach(() => {
+      spectator.setInput('results', [userResult]);
+      spectator.setInput('searchTerm', 'alex');
+      spectator.detectChanges();
+    });
+
+    it('lists them under "On This System"', () => {
+      const sectionHeaders = spectator.queryAll('.section');
+      expect(sectionHeaders.map((header) => header.textContent!.trim())).toEqual(['UI', 'On This System']);
+      expect(spectator.query('.search-result')).toHaveText('Users → alex');
+    });
+
+    it('navigates to the user with its query params when another user is selected on the Users page', () => {
+      stubRouterUrl('/credentials/users?username=bob');
+      const navigateSpy = jest.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      spectator.click('.search-result');
+
+      expect(navigateSpy).toHaveBeenCalledWith(
+        ['/credentials', 'users'],
+        { queryParams: { username: 'alex' }, onSameUrlNavigation: 'reload' },
+      );
+    });
+
+    it('still navigates when the router holds that URL, since the page may since show another user', () => {
+      stubRouterUrl('/credentials/users?username=alex');
+      const navigateSpy = jest.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      spectator.click('.search-result');
+
+      expect(navigateSpy).toHaveBeenCalledWith(
+        ['/credentials', 'users'],
+        { queryParams: { username: 'alex' }, onSameUrlNavigation: 'reload' },
+      );
+    });
+
+    it('closes the search without highlighting anything or saving a recent search', () => {
+      jest.spyOn(router, 'navigate').mockResolvedValue(true);
+      const selectedSpy = jest.spyOn(spectator.component.systemObjectSelected, 'emit');
+      const window = spectator.inject<Window>(WINDOW);
+      (window.localStorage.setItem as jest.Mock).mockClear();
+
+      spectator.click('.search-result');
+
+      expect(selectedSpy).toHaveBeenCalled();
+      expect(spectator.inject(UiSearchProvider).select).not.toHaveBeenCalled();
+      expect(window.localStorage.setItem).not.toHaveBeenCalled();
+    });
   });
 
   it('should remove element from recent searches and update local storage', () => {

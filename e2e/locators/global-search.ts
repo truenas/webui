@@ -13,6 +13,8 @@ export const globalSearchLocators = {
   /** A section heading, `[tnTestId]="['search-section', section.value]"`. Rendered only while the section is listed. */
   section: {
     ui: '[data-test="text-search-section-ui"]',
+    /** "On This System": users, groups and shares found by name. Listed for any term of 2+ characters. */
+    system: '[data-test="text-search-section-system"]',
     help: '[data-test="text-search-section-help"]',
     recentSearches: '[data-test="text-search-section-recent-searches"]',
   },
@@ -20,6 +22,10 @@ export const globalSearchLocators = {
   /** The result whose breadcrumb is `hierarchy`. Choosing it navigates, or opens a link for a Help result. */
   result: (hierarchy: readonly string[]): string => (
     `[data-test="text-search-result-${kebabTestSegment(hierarchy.join('-'))}"]`
+  ),
+  /** The "On This System" result for a user, whose breadcrumb is `Users › <username>`. */
+  userResult: (username: string): string => (
+    `[data-test="text-search-result-${kebabTestSegment(['Users', username].join('-'))}"]`
   ),
   /** Every result in every section. */
   anyResult: '[data-test^="text-search-result-"]',

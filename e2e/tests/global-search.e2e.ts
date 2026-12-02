@@ -1,11 +1,14 @@
 /**
  * Story: an admin finds pages and settings through the topbar's global search, returns to them via Recent
  * Searches, and is offered documentation for an unknown term. Search reads a static index filtered by role, and
- * every test runs as the full admin. Its only state is Recent Searches in `localStorage` (`recentSearches`), which
- * each test resets. The shortcut is Ctrl+/ (⌘/ on macOS); a bare `/` is unbound and not tested.
+ * queries users, groups and shares by name for "On This System"; every test runs as the full admin. Its only state
+ * is Recent Searches in `localStorage` (`recentSearches`), which each test resets. The shortcut is Ctrl+/ (⌘/ on
+ * macOS); a bare `/` is unbound and not tested.
  */
+import { ensureGroupAbsent } from '../fixtures/groups';
 import { readTimezone } from '../fixtures/localization';
 import { readSystemIdentity } from '../fixtures/system-info';
+import { ensureUserAbsent, ensureUserPresent } from '../fixtures/users';
 import {
   expectGlobalSearchClosed, expectGlobalSearchOpen, openGlobalSearch, searchFor,
 } from '../flows/global-search';
@@ -14,6 +17,7 @@ import { globalSearchLocators } from '../locators/global-search';
 import { localizationLocators } from '../locators/localization';
 import { servicesLocators } from '../locators/services';
 import { terminalLocators } from '../locators/terminal';
+import { usersLocators } from '../locators/users';
 import { expect, test } from '../support/fixtures';
 
 /** A page, and the term that finds it. Its index entry has no required role. */
@@ -144,6 +148,42 @@ test('a chosen result is under Recent Searches the next time search opens, until
   expect(JSON.parse(stored ?? '[]')).toEqual([]);
 });
 
+test.describe('On This System', () => {
+  /**
+   * A throwaway local account. `ensureUserPresent` also makes a primary group of the same name, which the search
+   * finds under Groups too, so teardown removes both.
+   */
+  const username = 'e2e_global_search_user';
+
+  test.beforeEach(async ({ api }) => {
+    await ensureUserAbsent(api, username);
+    await ensureGroupAbsent(api, username);
+  });
+
+  test.afterEach(async ({ api }) => {
+    await ensureUserAbsent(api, username);
+    await ensureGroupAbsent(api, username);
+  });
+
+  test('typing a user\'s name lists it under On This System, and choosing it opens that user', async ({ page, api }) => {
+    const { section, userResult } = globalSearchLocators;
+    await ensureUserPresent(api, username);
+
+    await openGlobalSearch(page);
+    await searchFor(page, username);
+
+    await expect(page.locator(userResult(username))).toBeVisible({ timeout: resultsTimeoutMs });
+    await expect(page.locator(section.system)).toBeVisible();
+
+    await page.locator(userResult(username)).click();
+
+    await expect(page).toHaveURL(/\/credentials\/users\?username=/, { timeout: landingTimeoutMs });
+    // Delete is keyed on the selected user, so it shows that this user's details are open.
+    await expect(page.locator(usersLocators.deleteUser(username))).toBeVisible({ timeout: landingTimeoutMs });
+    await expectGlobalSearchClosed(page);
+  });
+});
+
 test('a term matching nothing shows an empty UI section and offers a documentation search', async ({ page, api }) => {
   const { section, result, anyResult } = globalSearchLocators;
   const { version } = await readSystemIdentity(api);
@@ -164,8 +204,9 @@ test('a term matching nothing shows an empty UI section and offers a documentati
   const help = page.locator(result(searchDocumentationFor(unmatchedTerm)));
   await expect(help).toBeVisible({ timeout: resultsTimeoutMs });
   await expect(page.locator(section.help)).toBeVisible();
-  // UI is still listed, with nothing under it: the Help entry is the only result.
+  // UI and On This System are still listed, with nothing under them: the Help entry is the only result.
   await expect(page.locator(section.ui)).toBeVisible();
+  await expect(page.locator(section.system)).toBeVisible();
   await expect(page.locator(anyResult)).toHaveCount(1);
 
   const opened = page.waitForEvent('popup');
