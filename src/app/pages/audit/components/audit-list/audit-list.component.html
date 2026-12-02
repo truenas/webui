@@ -10,6 +10,7 @@
   [trackBy]="trackByAuditId"
   [clickable]="true"
   [fixedLayout]="true"
+  [minColumnWidth]="'120px'"
   [activeRow]="dataProvider().expandedRow"
   [loading]="(dataProvider().isLoading$ | async) ?? false"
   [loadingMessage]="emptyService.loadingMessage()"
@@ -37,7 +38,7 @@
         <!-- Decorative identicon; the username is shown as text alongside it. -->
         <div aria-hidden="true" [innerHTML]="row.username | userAvatar"></div>
         <span
-          class="cell-clamp"
+          class="cell-ellipsis"
           tnTestIdType="text"
           [tnTestId]="['User', uniqueRowTag(row), 'row-text']"
         >{{ row.username || '-' }}</span>
@@ -58,7 +59,7 @@
     </ng-template>
   </ng-container>
 
-  <ng-container [tnColumnDef]="'event'" [sortable]="true">
+  <ng-container [tnColumnDef]="'event'" [sortable]="true" [width]="'160px'">
     <ng-template tnHeaderCellDef>{{ 'Event' | translate }}</ng-template>
     <ng-template let-row tnCellDef>
       <!--
@@ -67,9 +68,10 @@
         syslog, so users see the same string here that they search for remotely.
       -->
       <span
-        class="cell-clamp"
+        class="cell-ellipsis"
         tnTestIdType="text"
         [tnTestId]="['Event', uniqueRowTag(row), 'row-text']"
+        [tnTooltip]="row.event"
       >{{ row.event || '-' }}</span>
     </ng-template>
   </ng-container>
