@@ -17,7 +17,6 @@
   @if (!form.value.replicate) {
     <tn-form-field [tooltip]="helptext.recursiveTooltip | translate">
       <tn-checkbox
-        testId="recursive"
         formControlName="recursive"
         [label]="'Recursive' | translate"
       ></tn-checkbox>
@@ -25,7 +24,6 @@
     @if (form.value.recursive) {
       <tn-form-field [label]="'Exclude Child Datasets' | translate" [tooltip]="helptext.excludeTooltip | translate">
         <tn-chip-input
-          testId="exclude"
           formControlName="exclude"
           [allowCustomValue]="true"
         ></tn-chip-input>
@@ -33,7 +31,6 @@
     }
     <tn-form-field [tooltip]="helptext.propertiesTooltip | translate">
       <tn-checkbox
-        testId="properties"
         formControlName="properties"
         [label]="'Include Dataset Properties' | translate"
       ></tn-checkbox>
@@ -41,7 +38,6 @@
   }
   <tn-form-field [tooltip]="helptext.replicateTooltip | translate">
     <tn-checkbox
-      testId="replicate"
       formControlName="replicate"
       [label]="'Full Filesystem Replication' | translate"
     ></tn-checkbox>
@@ -52,7 +48,6 @@
       [tooltip]="helptext.propertiesOverrideTooltip | translate"
     >
       <tn-chip-input
-        testId="properties-override"
         formControlName="properties_override"
         [allowCustomValue]="true"
       ></tn-chip-input>
@@ -64,7 +59,6 @@
       [tooltip]="helptext.propertiesExcludeTooltip | translate"
     >
       <tn-chip-input
-        testId="properties-exclude"
         formControlName="properties_exclude"
         [allowCustomValue]="true"
       ></tn-chip-input>
@@ -76,7 +70,6 @@
       [tooltip]="helptext.periodicSnapshotTasksTooltip | translate"
     >
       <tn-select
-        testId="periodic-snapshot-tasks"
         formControlName="periodic_snapshot_tasks"
         [options]="(periodicSnapshotTasks$ | async) ?? []"
         [multiple]="true"
@@ -85,7 +78,6 @@
   }
   <tn-form-field [tooltip]="helptext.restrictScheduleTooltip | translate">
     <tn-checkbox
-      testId="restrict-schedule"
       formControlName="restrict_schedule"
       [label]="'Replicate Specific Snapshots' | translate"
     ></tn-checkbox>
@@ -101,7 +93,6 @@
     @if (form.value.restrict_schedule_picker === CronPresetValue.Hourly) {
       <tn-form-field [label]="'Begin' | translate" [tooltip]="helptext.restrictScheduleBeginTooltip | translate">
         <tn-select
-          testId="restrict-schedule-begin"
           formControlName="restrict_schedule_begin"
           [options]="(timeOptions$ | async) ?? []"
         ></tn-select>
@@ -110,7 +101,6 @@
     @if (form.value.restrict_schedule_picker === CronPresetValue.Hourly) {
       <tn-form-field [label]="'End' | translate" [tooltip]="helptext.restrictScheduleEndTooltip | translate">
         <tn-select
-          testId="restrict-schedule-end"
           formControlName="restrict_schedule_end"
           [options]="(timeOptions$ | async) ?? []"
         ></tn-select>
@@ -133,7 +123,6 @@
   @if (usesNamingSchema && !isPush()) {
     <tn-form-field [label]="'Matching naming schema' | translate" [tooltip]="helptext.namingSchemaTooltip | translate">
       <tn-chip-input
-        testId="naming-schema"
         formControlName="naming_schema"
         [allowCustomValue]="true"
       ></tn-chip-input>
@@ -145,7 +134,6 @@
       [tooltip]="helptext.alsoIncludeNamingSchemaTooltip | translate"
     >
       <tn-chip-input
-        testId="also-include-naming-schema"
         formControlName="also_include_naming_schema"
         [allowCustomValue]="true"
       ></tn-chip-input>
@@ -155,14 +143,12 @@
     <tn-form-field [label]="'Matching regular expression' | translate" [tooltip]="helptext.nameRegexTooltip | translate">
       <tn-input
         name="name_regex"
-        testId="name-regex"
         formControlName="name_regex"
       ></tn-input>
     </tn-form-field>
   }
   <tn-form-field [tooltip]="helptext.holdPendingSnapshotsTooltip | translate">
     <tn-checkbox
-      testId="hold-pending-snapshots"
       formControlName="hold_pending_snapshots"
       [label]="'Save Pending Snapshots' | translate"
     ></tn-checkbox>

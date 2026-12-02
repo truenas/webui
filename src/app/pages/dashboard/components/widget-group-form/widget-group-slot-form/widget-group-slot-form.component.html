@@ -6,7 +6,6 @@
       <tn-form-field class="half-width" [label]="'Card Category' | translate" [required]="true">
         <tn-select
           formControlName="category"
-          [testId]="'category'"
           [ariaLabel]="'Card Category' | translate"
           [options]="widgetCategoriesOptions()"
         ></tn-select>
@@ -15,7 +14,6 @@
         <tn-form-field class="half-width" [label]="'Card Type' | translate" [required]="true">
           <tn-select
             formControlName="type"
-            [testId]="'type'"
             [ariaLabel]="'Card Type' | translate"
             [options]="widgetTypesOptions()"
           ></tn-select>

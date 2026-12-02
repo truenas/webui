@@ -157,7 +157,7 @@ export const directoryServicesLocators = {
     },
 
     ldap: {
-      /** `tn-chip-input testId="server_urls"`: the typable field; Enter commits the text as a chip. */
+      /** `<tn-chip-input formControlName="server_urls">`: the typable field; Enter commits the text as a chip. */
       serverUrls: '[data-test="chip-input-server-urls"]',
       /**
        * One committed URL. The library scopes each chip's id by its value under
@@ -239,7 +239,7 @@ export const directoryServicesLocators = {
   realmForm: {
     realm: '[data-test="input-realm"]',
     primaryKdc: '[data-test="input-primary-kdc"]',
-    /** `tn-chip-input testId="kdc"`: the typable field; Enter commits the text as a chip. */
+    /** `<tn-chip-input formControlName="kdc">`: the typable field; Enter commits the text as a chip. */
     kdc: '[data-test="chip-input-kdc"]',
     /** Same shape as {@link kdc}. */
     adminServer: '[data-test="chip-input-admin-server"]',

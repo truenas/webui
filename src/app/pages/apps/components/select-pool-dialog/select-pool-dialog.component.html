@@ -2,7 +2,6 @@
 <form class="ix-form-container" [formGroup]="form" (submit)="onSubmit()">
   <tn-form-field [label]="'Pool' | translate" [required]="true">
     <tn-select
-      testId="pool"
       formControlName="pool"
       [options]="(pools$ | async) ?? []"
     ></tn-select>
@@ -11,7 +10,6 @@
   @if (showMigrateCheckbox) {
     <tn-form-field>
       <tn-checkbox
-        testId="migrate-applications"
         formControlName="migrateApplications"
         [label]="'Migrate existing applications' | translate"
       ></tn-checkbox>

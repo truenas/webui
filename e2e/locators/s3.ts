@@ -71,7 +71,7 @@ export const s3BucketLocators = {
   form: {
     /**
      * The Storage radios at the top of a new bucket's form, "New Dataset" or "Existing Dataset (Read-only)"
-     * (`s3BucketLayoutLabels`). `<tn-radio-group testId="layout">` scopes each option's id by its label, and
+     * (`s3BucketLayoutLabels`). `<tn-radio-group formControlName="layout">` scopes each option's id by its label, and
      * the id lands on the option's `<label>`, so clicking it picks the option.
      */
     layoutOption: (label: string) => `[data-test="radio-button-layout-${kebabTestSegment(label)}"]`,
@@ -141,8 +141,8 @@ export const s3BucketLocators = {
      */
     forceDisableVersioning: '[data-test="button-force-disable-versioning"]',
     /**
-     * `tn-chip-input testId="snapshot-versions"`: the typable field is
-     * `chip-input-<testId>`; Enter commits the typed text as a chip
+     * `<tn-chip-input formControlName="snapshot_versions">`: the typable field is
+     * `chip-input-snapshot-versions`; Enter commits the typed text as a chip
      * (`allowCustomValue`). Rendered only while versioning is not Off.
      */
     snapshotVersions: '[data-test="chip-input-snapshot-versions"]',
@@ -164,7 +164,7 @@ export const s3BucketLocators = {
       principalTypeOption: (label: string) => (
         `[data-test="option-principal-type-${kebabTestSegment(label)}"]`
       ),
-      /** `tn-autocomplete` with `testId="xid"`, like the owner picker; options are keyed by label. */
+      /** `<tn-autocomplete [formField]="row.xid">`, like the owner picker; options are keyed by label. */
       principal: '[data-test="autocomplete-xid"]',
       principalOption: (label: string) => `[data-test="option-xid-${kebabTestSegment(label)}"]`,
       access: '[data-test="select-access"]',

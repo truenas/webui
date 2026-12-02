@@ -17,7 +17,6 @@
       @let providers = providersFor(row);
       <tn-form-field [label]="'Principal' | translate" [required]="true">
         <tn-select
-          testId="principal-type"
           [formField]="row.principal_type"
           [options]="principalTypeOptions"
           (selectionChange)="onPrincipalTypeChanged(row)"
@@ -28,7 +27,6 @@
         @case (S3PrincipalType.User) {
           <tn-form-field [label]="'User' | translate" [required]="true">
             <tn-autocomplete
-              testId="xid"
               [formField]="row.xid"
               [dataSource]="providers.user"
               [options]="providers.seed"
@@ -40,7 +38,6 @@
         @case (S3PrincipalType.Group) {
           <tn-form-field [label]="'Group' | translate" [required]="true">
             <tn-autocomplete
-              testId="xid"
               [formField]="row.xid"
               [dataSource]="providers.group"
               [options]="providers.seed"

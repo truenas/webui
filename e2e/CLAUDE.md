@@ -78,7 +78,13 @@ actually emitted — **components prefix the value with their element type**:
 Four things that will catch you out:
 
 1. **An unset `testId` falls back to the bound control name.** `<tn-input
-   formControlName="name">` emits `input-name` with nothing in the template.
+   formControlName="name">` emits `input-name` with nothing in the template, and
+   so does a signal form's `<tn-input [formField]="form.name">` (the last path
+   segment). Two exceptions keep an explicit `testId`: a password `tn-input`,
+   whose show/hide button reads only the explicit value
+   (`button-toggle-password-<testId>`), and `tn-button-toggle-group`,
+   `tn-slider`, `tn-file-input` and the date/time inputs, which derive nothing.
+   `yarn check-test-ids` enforces the second.
 2. **Two kebab-casers are in play and they disagree.** The library's
    `kebabTestSegment` turns `RAIDZ2` into `raidz2`; a control declaring
    `[optionTestIdKey]="optionTestIdByKebabLabel"` runs lodash `kebabCase` first,
@@ -201,8 +207,8 @@ Two components can share one template, and then both of them owe the import.
 The `tn-*` rule is the newest and the least obvious. A library component emits an
 id only where one is passed: an unset `[testId]` is an *absent* attribute, not a
 derived one. The single exception is a form control, which falls back to its
-`formControlName` — so a control bound anonymously through `[ngModel]` or
-`[formControl]` has nothing to fall back to and needs `[testId]` spelled out.
+`formControlName` or `[formField]` name — so a control bound anonymously
+through `[ngModel]` or `[formControl]` has nothing to fall back to and needs `[testId]` spelled out.
 Until that rule existed nothing looked at `tn-*` tags at all, which is how a
 clickable `tn-banner`, five `tn-nested-tree-node` rows, five `tn-tab`s and an
 anonymous `tn-slide-toggle` all ended up unreachable at once.

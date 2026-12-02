@@ -49,7 +49,6 @@
       @if (isExistingMode) {
         <tn-form-field [label]="'Existing Pool' | translate" [required]="true">
           <tn-select
-            testId="pool"
             formControlName="pool"
             [options]="(poolOptions$ | async) ?? []"
           ></tn-select>

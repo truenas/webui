@@ -25,7 +25,6 @@
     @if (form.value.usePreset) {
       <tn-form-field [label]="'Preset' | translate">
         <tn-select
-          testId="preset-name"
           formControlName="presetName"
           [ariaLabel]="'Preset' | translate"
           [options]="presetOptions()"

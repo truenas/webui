@@ -7,7 +7,6 @@
       [required]="true"
     >
       <tn-select
-        testId="app-version"
         formControlName="app_version"
         [options]="(versionOptions$ | async) ?? []"
       ></tn-select>
@@ -15,7 +14,6 @@
 
     <tn-form-field [tooltip]="'Roll back snapshots of ix_volumes' | translate">
       <tn-checkbox
-        testId="rollback-snapshot"
         formControlName="rollback_snapshot"
         [label]="'Roll back snapshots' | translate"
       ></tn-checkbox>

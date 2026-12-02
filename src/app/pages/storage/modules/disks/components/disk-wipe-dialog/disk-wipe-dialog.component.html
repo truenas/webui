@@ -7,7 +7,6 @@
 <form class="ix-form-container" [formGroup]="form" (submit)="onSubmit()">
   <tn-form-field [label]="'Method' | translate" [tooltip]="tooltips.wipe_method | translate">
     <tn-select
-      testId="wipe-method"
       formControlName="wipe_method"
       [options]="(wipeMethods$ | async) ?? []"
     ></tn-select>
