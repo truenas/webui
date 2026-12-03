@@ -12,6 +12,7 @@ import {
   TnCellDefDirective,
   TnHeaderCellDefDirective,
   TnIconComponent,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTablePagerComponent,
@@ -65,6 +66,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TableActionsCellComponent,
     TnTablePagerComponent,
     TranslateModule,
@@ -94,7 +96,7 @@ export class KerberosKeytabsListComponent implements OnInit {
   searchQuery = signal('');
   dataProvider: AsyncDataProvider<KerberosKeytab>;
 
-  protected readonly displayedColumns = ['name', 'actions'];
+  protected readonly displayedColumns = ['name'];
   protected readonly trackByKeytabId = (_index: number, row: KerberosKeytab): number => row.id;
 
   protected readonly actions: IconActionConfig<KerberosKeytab>[] = [

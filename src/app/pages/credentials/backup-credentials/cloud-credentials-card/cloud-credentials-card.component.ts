@@ -9,6 +9,7 @@ import {
   TnEmptyComponent,
   TnHeaderCellDefDirective,
   tnIconMarker,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTestIdDirective,
@@ -53,6 +54,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnTestIdDirective,
     TnTooltipDirective,
     TableActionsCellComponent,
@@ -99,7 +101,7 @@ export class CloudCredentialsCardComponent implements OnInit {
 
   private providers = new Map<string, string>();
 
-  protected readonly displayedColumns = ['name', 'provider', 'actions'];
+  protected readonly displayedColumns = ['name', 'provider'];
 
   protected readonly trackById = (_index: number, row: CloudSyncCredential): number => row.id;
 

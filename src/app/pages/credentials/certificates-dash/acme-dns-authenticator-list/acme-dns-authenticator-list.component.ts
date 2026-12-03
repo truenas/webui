@@ -11,6 +11,7 @@ import {
   TnEmptyComponent,
   TnHeaderCellDefDirective,
   type TnSortEvent,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
 } from '@truenas/ui-components';
@@ -51,6 +52,7 @@ import { AcmednsFormComponent } from 'app/pages/credentials/certificates-dash/ac
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnEmptyComponent,
     TableActionsCellComponent,
     TablePagerShowMoreComponent,
@@ -72,7 +74,7 @@ export class AcmeDnsAuthenticatorListComponent implements OnInit {
   protected dataProvider: AsyncDataProvider<DnsAuthenticator>;
   private authenticators: DnsAuthenticator[] = [];
 
-  protected readonly displayedColumns = ['name', 'authenticator', 'actions'];
+  protected readonly displayedColumns = ['name', 'authenticator'];
 
   protected readonly trackBy = (_: number, row: DnsAuthenticator): number => row.id;
 

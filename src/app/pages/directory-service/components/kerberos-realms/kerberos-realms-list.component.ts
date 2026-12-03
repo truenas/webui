@@ -12,6 +12,7 @@ import {
   TnCellDefDirective,
   TnHeaderCellDefDirective,
   TnIconComponent,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTablePagerComponent,
@@ -62,6 +63,7 @@ import { KerberosRealmsFormComponent } from 'app/pages/directory-service/compone
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TableActionsCellComponent,
     TnTablePagerComponent,
     TranslateModule,
@@ -87,7 +89,7 @@ export class KerberosRealmsListComponent implements OnInit {
   searchQuery = signal('');
   dataProvider: AsyncDataProvider<KerberosRealmRow>;
 
-  protected readonly displayedColumns = ['realm', 'kdc_string', 'admin_server_string', 'kpasswd_server_string', 'actions'];
+  protected readonly displayedColumns = ['realm', 'kdc_string', 'admin_server_string', 'kpasswd_server_string'];
   protected readonly trackByRealmId = (_index: number, row: KerberosRealmRow): number => row.id;
 
   protected readonly actions: IconActionConfig<KerberosRealmRow>[] = [

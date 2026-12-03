@@ -168,10 +168,10 @@ describe('SshKeypairCardComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Name', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Name']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['test1234', ''],
-      ['test4321', ''],
+      ['test1234'],
+      ['test4321'],
     ]);
   });
 });

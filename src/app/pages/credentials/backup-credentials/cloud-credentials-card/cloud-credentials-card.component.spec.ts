@@ -131,10 +131,10 @@ describe('CloudCredentialsCardComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Name', 'Provider', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Name', 'Provider']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['GDrive', 'Google Drive', ''],
-      ['BB2', 'Backblaze B2', ''],
+      ['GDrive', 'Google Drive'],
+      ['BB2', 'Backblaze B2'],
     ]);
   });
 });

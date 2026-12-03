@@ -10,6 +10,7 @@ import {
   TnCellDefDirective,
   TnHeaderCellDefDirective,
   TnIconButtonComponent,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTablePagerComponent,
@@ -63,6 +64,7 @@ import { userApiKeysElements } from 'app/pages/credentials/users/user-api-keys/u
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnIconButtonComponent,
     TnTablePagerComponent,
     IxDateComponent,
@@ -91,7 +93,7 @@ export class UserApiKeysComponent implements OnInit {
 
   dataProvider: ApiDataProvider<'api_key.query', ApiKey>;
 
-  protected readonly displayedColumns = ['name', 'username', 'local', 'revoked', 'created_at', 'expires_at', 'actions'];
+  protected readonly displayedColumns = ['name', 'username', 'local', 'revoked', 'created_at', 'expires_at'];
   protected readonly trackById = (_index: number, row: ApiKey): number => row.id;
 
   protected readonly uniqueRowTag = (row: ApiKey): string => toUniqueRowTag(`api-key-${row.name}`);

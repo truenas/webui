@@ -89,10 +89,9 @@ describe('CertificateSigningRequestsListComponent', () => {
     expect(spectator.query(TnCardComponent)!.title()).toBe('Certificate Signing Requests');
   });
 
-  it('makes the data columns sortable and the actions column not', async () => {
+  it('makes the data columns sortable', async () => {
     expect(await table.isSortable('name')).toBe(true);
     expect(await table.isSortable('common')).toBe(true);
-    expect(await table.isSortable('actions')).toBe(false);
   });
 
   it('sorts when a column header is clicked', async () => {
@@ -101,9 +100,9 @@ describe('CertificateSigningRequestsListComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Name', 'CN', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Name', 'CN']);
     expect(await table.getAllRowTexts()).toEqual(
-      csrs.slice(0, 4).map((csr) => [csr.name, 'CN:localhostSAN:DNS:localhost', '']),
+      csrs.slice(0, 4).map((csr) => [csr.name, 'CN:localhostSAN:DNS:localhost']),
     );
   });
 
