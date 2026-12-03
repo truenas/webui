@@ -43,6 +43,7 @@ import { SharingTierService } from 'app/pages/sharing/components/sharing-tier.se
 import { TierStatusComponent } from 'app/pages/sharing/components/tier-status/tier-status.component';
 import { TruesearchStatusComponent } from 'app/pages/sharing/components/truesearch-status/truesearch-status.component';
 import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
+import { findShareIndexes } from 'app/pages/sharing/components/truesearch-status/truesearch-status.utils';
 import { SmbAclComponent } from 'app/pages/sharing/smb/smb-acl/smb-acl.component';
 import { SmbFormComponent } from 'app/pages/sharing/smb/smb-form/smb-form.component';
 import { smbListElements } from 'app/pages/sharing/smb/smb-list/smb-list.elements';
@@ -204,9 +205,12 @@ export class SmbListComponent implements OnInit {
     actionsColumn(),
   ]));
 
-  /** Live TrueSearch indexing status. The column shows while any share's dataset is indexed. */
+  /** Live TrueSearch indexing status. The column shows while an index covers a share on the page. */
   protected readonly truesearchStatus = toSignal(this.truesearchService.status$, { initialValue: null });
-  private readonly hasTruesearchIndexes = computed(() => Boolean(this.truesearchStatus()?.datasets.length));
+  private readonly hasTruesearchIndexes = computed(() => {
+    const status = this.truesearchStatus();
+    return this.rows().some((row) => findShareIndexes(status, row.path).length > 0);
+  });
 
   protected readonly displayedColumns = computed<string[]>(() => {
     const columns = toDisplayedColumns(this.columns());

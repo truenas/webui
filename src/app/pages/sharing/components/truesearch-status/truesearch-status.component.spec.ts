@@ -106,6 +106,18 @@ describe('TruesearchStatusComponent', () => {
     expect(description()).toContain('Last pass failed: Disk went away');
   });
 
+  it('counts single entries in the singular', () => {
+    const single = {
+      ...ready,
+      entries: 1,
+      last_pass: { ...ready.last_pass, errors: 1 },
+    } as TruesearchDatasetStatus;
+    setup({ dataset: 'tank/media', status: { ...status, datasets: [single] } });
+
+    expect(description()).toContain('tank/media: 1 entry indexed.');
+    expect(description()).toContain('1 entry could not be read.');
+  });
+
   it('shows why an index is unavailable', async () => {
     setup({ path: '/mnt/tank/locked' });
 

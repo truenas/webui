@@ -226,6 +226,27 @@ describe('SmbListComponent', () => {
     ]);
   });
 
+  it('leaves the TrueSearch column out when no index covers a listed share', async () => {
+    spectator.inject(MockApiService).emitEvent('truesearch.status', {
+      msg: 'added',
+      collection: 'truesearch.status',
+      fields: {
+        datasets: [{
+          dataset: 'pool/other',
+          path: '/other-path',
+          state: TruesearchState.Ready,
+          progress: null,
+          last_pass: null,
+        }],
+      } as TruesearchStatus,
+    });
+    spectator.detectChanges();
+
+    expect(await table.getHeaderTexts()).toEqual([
+      'Name', 'Path', 'Description', 'Enabled', 'Audit Logging', '',
+    ]);
+  });
+
   describe('with exported pool shares', () => {
     const createExportedComponent = createComponentFactory({
       component: SmbListComponent,

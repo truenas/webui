@@ -123,12 +123,14 @@ export class TruesearchStatusComponent {
 
     if (progress) {
       const counts = progress.total
-        ? this.translate.instant('{entries} of {total} entries ({percent}%).', {
-            entries: progress.entries.toLocaleString(),
-            total: progress.total.toLocaleString(),
-            percent: progress.percent ?? 0,
-          })
-        : this.translate.instant('{entries} entries read.', { entries: progress.entries.toLocaleString() });
+        ? this.translate.instant(
+            '{entries, number} of {total, plural, =1 {# entry} other {# entries}} ({percent}%).',
+            { entries: progress.entries, total: progress.total, percent: progress.percent ?? 0 },
+          )
+        : this.translate.instant(
+            '{entries, plural, =1 {# entry read.} other {# entries read.}}',
+            { entries: progress.entries },
+          );
       sentences.push(`${this.translate.instant(passLabels[progress.type])}: ${counts}`);
       const hint = passHints[progress.type];
       if (hint) {
@@ -154,7 +156,10 @@ export class TruesearchStatusComponent {
       default:
         sentences.push(row.entries === null
           ? this.translate.instant('Ready.')
-          : this.translate.instant('{entries} entries indexed.', { entries: row.entries.toLocaleString() }));
+          : this.translate.instant(
+              '{entries, plural, =1 {# entry indexed.} other {# entries indexed.}}',
+              { entries: row.entries },
+            ));
     }
 
     sentences.push(...this.describeLastPass(row));
@@ -178,9 +183,10 @@ export class TruesearchStatusComponent {
       }));
     }
     if (lastPass.errors > 0) {
-      sentences.push(this.translate.instant('{count} entries could not be read.', {
-        count: lastPass.errors.toLocaleString(),
-      }));
+      sentences.push(this.translate.instant(
+        '{count, plural, =1 {# entry could not be read.} other {# entries could not be read.}}',
+        { count: lastPass.errors },
+      ));
     }
     return sentences;
   }

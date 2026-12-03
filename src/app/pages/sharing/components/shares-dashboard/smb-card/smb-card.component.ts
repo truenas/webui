@@ -180,14 +180,14 @@ export class SmbCardComponent implements OnInit {
     },
   ];
 
+  /** Live TrueSearch indexing status, shown as an icon beside the name of each indexed share. */
+  protected readonly truesearchStatus = toSignal(this.truesearchService.status$, { initialValue: null });
+
   /**
    * Column order matches the legacy ix-table columns. The `tier` column is only
    * displayed when tiering is enabled — replacing the old `hidden`/`setColumns`
    * mutation with reactive membership driven by `tierService.tierEnabled()`.
    */
-  /** Live TrueSearch indexing status, shown as an icon beside the name of each indexed share. */
-  protected readonly truesearchStatus = toSignal(this.truesearchService.status$, { initialValue: null });
-
   protected readonly displayedColumns = computed<string[]>(() => {
     const columns = ['name', 'path', 'comment', 'enabled', 'audit'];
     if (this.tierService.tierEnabled()) {

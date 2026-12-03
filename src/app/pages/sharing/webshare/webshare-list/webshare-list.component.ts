@@ -38,6 +38,7 @@ import { ApiService } from 'app/modules/websocket/api.service';
 import { ServiceStateButtonComponent } from 'app/pages/sharing/components/shares-dashboard/service-state-button/service-state-button.component';
 import { TruesearchStatusComponent } from 'app/pages/sharing/components/truesearch-status/truesearch-status.component';
 import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
+import { findShareIndexes } from 'app/pages/sharing/components/truesearch-status/truesearch-status.utils';
 import { webshareListElements } from 'app/pages/sharing/webshare/webshare-list/webshare-list.elements';
 import { WebShareOpenButtonComponent } from 'app/pages/sharing/webshare/webshare-open-button/webshare-open-button.component';
 import { WebShareSharesFormComponent } from 'app/pages/sharing/webshare/webshare-shares-form/webshare-shares-form.component';
@@ -92,10 +93,6 @@ export class WebShareListComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private webShareService = inject(WebShareService);
   private truesearchService = inject(TruesearchStatusService);
-
-  /** Live TrueSearch indexing status. The column shows while any share's dataset is indexed. */
-  protected readonly truesearchStatus = toSignal(this.truesearchService.status$, { initialValue: null });
-  private readonly hasTruesearchIndexes = computed(() => Boolean(this.truesearchStatus()?.datasets.length));
   private truenasConnectService = inject(TruenasConnectService);
   private router = inject(Router);
 
@@ -112,8 +109,16 @@ export class WebShareListComponent implements OnInit {
   dataProvider = new AsyncDataProvider<WebShareTableRow>(this.webshares$);
   protected readonly rows = dataProviderRows(this.dataProvider);
   protected readonly isLoading = dataProviderLoading(this.dataProvider);
+
   protected readonly emptyType = toSignal(this.dataProvider.emptyType$);
   protected readonly currentPageCount = toSignal(this.dataProvider.currentPageCount$);
+
+  /** Live TrueSearch indexing status. The column shows while an index covers a share on the page. */
+  protected readonly truesearchStatus = toSignal(this.truesearchService.status$, { initialValue: null });
+  private readonly hasTruesearchIndexes = computed(() => {
+    const status = this.truesearchStatus();
+    return this.rows().some((row) => !row.isHomeBase && findShareIndexes(status, row.path).length > 0);
+  });
 
   private readonly hasTruenasConnect$ = this.truenasConnectService.config$.pipe(
     map((config) => config?.status === TruenasConnectStatus.Configured),
