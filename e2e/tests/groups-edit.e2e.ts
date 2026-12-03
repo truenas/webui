@@ -225,7 +225,7 @@ test('the edit form refuses a name another group has and an invalid one, and kee
   await name.fill(groupName);
   await expect(save).toBeEnabled();
 
-  // A space fails `UserService.namePattern`.
+  // A space fails `UserService.groupNamePattern`.
   await name.fill('bad name');
   await expect(save).toBeDisabled();
   await name.press('Enter');

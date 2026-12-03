@@ -327,9 +327,16 @@ describe('UserFormComponent', () => {
       expect(await usernameField.getErrorMessage()).toBe('Field is required');
     });
 
-    it('should show error for invalid username pattern', async () => {
-      const usernameField = await setUsername('invalid@user');
-      expect(await usernameField.getErrorMessage()).toBe('Invalid format or character');
+    it.each(['invalid@user', 'bob$', '1bob'])('should show the username rule for %s', async (username) => {
+      const usernameField = await setUsername(username);
+      expect(await usernameField.getErrorMessage()).toBe(
+        'Use only letters (a–z, A–Z), digits, and _ . - The name must start with a letter or _.',
+      );
+    });
+
+    it('has a tooltip explaining the username rule', async () => {
+      const usernameField = await loader.getHarness(TnFormFieldHarness.with({ label: 'Username' }));
+      expect(await usernameField.hasTooltip()).toBe(true);
     });
 
     it('should show error for username exceeding 32 characters', async () => {

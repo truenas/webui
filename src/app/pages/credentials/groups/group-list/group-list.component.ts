@@ -19,6 +19,7 @@ import { formatRoleNames, Role } from 'app/enums/role.enum';
 import { Group } from 'app/interfaces/group.interface';
 import { AuthService } from 'app/modules/auth/auth.service';
 import { EmptyService } from 'app/modules/empty/empty.service';
+import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
@@ -62,6 +63,7 @@ export class GroupListComponent implements OnInit {
   private cdr = inject(ChangeDetectorRef);
   private store$ = inject<Store<AppState>>(Store);
   private translate = inject(TranslateService);
+  private validators = inject(IxValidatorsService);
   private destroyRef = inject(DestroyRef);
   private formPanel = inject(FormSidePanelService);
   private api = inject(ApiService);
@@ -173,7 +175,7 @@ export class GroupListComponent implements OnInit {
   private openGroupForm(group: Group | undefined): void {
     // Self-contained config — the form renders immediately and loads its async bits (privilege
     // options/selection, name check, next GID) on the fly into their own fields, no panel block.
-    this.formPanel.openForm(getGroupFormConfig(this.api, this.translate, this.store$, group), {
+    this.formPanel.openForm(getGroupFormConfig(this.api, this.translate, this.validators, this.store$, group), {
       title: group ? this.translate.instant('Edit Group') : this.translate.instant('Add Group'),
     });
   }

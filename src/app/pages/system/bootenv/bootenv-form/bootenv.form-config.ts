@@ -1,11 +1,12 @@
 import { Validators } from '@angular/forms';
 import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { TranslateService } from '@ngx-translate/core';
-import { nameValidatorRegex } from 'app/constants/name-validator.constant';
+import { nameValidatorInvalidMessage, nameValidatorRegex } from 'app/constants/name-validator.constant';
 import { Role } from 'app/enums/role.enum';
 import { helptextSystemBootenv } from 'app/helptext/system/boot-env';
 import { BootenvCloneParams } from 'app/interfaces/boot-environment.interface';
 import { FormDefinition } from 'app/modules/forms/ix-forms/components/ix-form-renderer/form-definition.interface';
+import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 
 export interface BootenvFormValues {
@@ -16,6 +17,7 @@ export interface BootenvFormValues {
 export function getBootenvFormConfig(
   api: ApiService,
   translate: TranslateService,
+  validators: IxValidatorsService,
   currentName: string | undefined,
 ): FormDefinition<BootenvFormValues> {
   return {
@@ -30,7 +32,10 @@ export function getBootenvFormConfig(
           label: T('Name'),
           tooltip: helptextSystemBootenv.cloneNameTooltip,
           required: true,
-          validators: [Validators.pattern(nameValidatorRegex)],
+          validators: [validators.withMessage(
+            Validators.pattern(nameValidatorRegex),
+            translate.instant(nameValidatorInvalidMessage),
+          )],
         },
         {
           name: 'source',

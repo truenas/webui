@@ -5,6 +5,7 @@ import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectat
 import {
   TnFormFieldHarness, TnInputHarness, TnSelectHarness,
 } from '@truenas/ui-components';
+import { provideTnFormFieldErrors } from 'app/core/providers/tn-form-field-errors.provider';
 import { DatasetCaseSensitivity, DatasetPreset } from 'app/enums/dataset.enum';
 import { ZfsPropertySource } from 'app/enums/zfs-property-source.enum';
 import { Dataset } from 'app/interfaces/dataset.interface';
@@ -36,6 +37,7 @@ describe('NameAndOptionsSectionComponent', () => {
     ],
     providers: [
       mockProvider(SmbValidationService),
+      provideTnFormFieldErrors(),
     ],
   });
 
@@ -136,6 +138,19 @@ describe('NameAndOptionsSectionComponent', () => {
 
       const nameField = await loader.getHarness(TnFormFieldHarness.with({ label: 'Name' }));
       expect(await nameField.getErrorMessage()).not.toBeNull();
+    });
+
+    it.each(['my data', 'a,b', '.'])('says which characters a name may use for %s', async (name) => {
+      spectator.setInput({
+        parent: parentDataset,
+      });
+
+      await (await getNameInput()).setValue(name);
+
+      const nameField = await loader.getHarness(TnFormFieldHarness.with({ label: 'Name' }));
+      expect(await nameField.getErrorMessage()).toBe(
+        'Use only letters (a–z, A–Z), digits, and _ . : - The name cannot be . or ..',
+      );
     });
 
     it('emits invalid state when name is empty on form initialization', () => {

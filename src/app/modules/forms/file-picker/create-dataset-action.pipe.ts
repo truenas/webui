@@ -6,7 +6,7 @@ import { FilePickerCreateAction, FileSystemItem } from '@truenas/ui-components';
 import { firstValueFrom, MonoTypeOperatorFunction } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { maxDatasetPath } from 'app/constants/dataset.constants';
-import { nameValidatorRegex } from 'app/constants/name-validator.constant';
+import { nameValidatorInvalidMessage, nameValidatorRegex } from 'app/constants/name-validator.constant';
 import { DatasetCaseSensitivity, DatasetPreset } from 'app/enums/dataset.enum';
 import { Role } from 'app/enums/role.enum';
 import { Dataset, DatasetCreate } from 'app/interfaces/dataset.interface';
@@ -110,7 +110,7 @@ export class CreateDatasetActionPipe implements PipeTransform {
   /** `parentName` is the parent's id, which for a dataset is its name. */
   private validateName(parentName: string, parent: Dataset, name: string): void {
     if (!nameValidatorRegex.test(name)) {
-      throw new Error(this.translate.instant('Name is invalid.'));
+      throw new Error(this.translate.instant(nameValidatorInvalidMessage));
     }
 
     if (parentName.length + 1 + name.length >= maxDatasetPath) {

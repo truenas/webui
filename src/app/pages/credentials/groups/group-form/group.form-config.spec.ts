@@ -1,4 +1,5 @@
 import { AbstractControl } from '@angular/forms';
+import { createServiceFactory } from '@ngneat/spectator/jest';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom, of } from 'rxjs';
@@ -8,9 +9,11 @@ import { Group } from 'app/interfaces/group.interface';
 import { Privilege } from 'app/interfaces/privilege.interface';
 import { FormSubmitEvent } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
 import { FormFieldDefinition } from 'app/modules/forms/ix-forms/components/ix-form-renderer/form-definition.interface';
+import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { getGroupFormConfig, GroupFormValue } from 'app/pages/credentials/groups/group-form/group.form-config';
 import { groupAdded, groupChanged } from 'app/pages/credentials/groups/store/group.actions';
+import { UserService } from 'app/services/user.service';
 import { AppState } from 'app/store';
 
 describe('group form config', () => {
@@ -63,19 +66,40 @@ describe('group form config', () => {
   ): FormFieldDefinition<GroupFormValue> | undefined => definition.sections?.[0].fields
     .find((field) => field.name === name);
 
-  beforeEach(() => jest.clearAllMocks());
+  const createValidators = createServiceFactory({ service: IxValidatorsService });
+  let validators: IxValidatorsService;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    validators = createValidators().service;
+  });
+
+  describe('name validator', () => {
+    it('says which characters a group name may use', () => {
+      const definition = getGroupFormConfig(makeApi(), translate, validators, store$, undefined);
+      const validate = fieldByName(definition, 'name')?.validators?.[0];
+
+      ['my group', 'staff$', '-staff'].forEach((value) => {
+        expect(validate({ value } as AbstractControl)).toEqual({
+          pattern: { message: UserService.groupNameInvalidMessage },
+        });
+      });
+      expect(validate({ value: 'my_group' } as AbstractControl)).toBeNull();
+      expect(validate({ value: '.hidden' } as AbstractControl)).toBeNull();
+    });
+  });
 
   describe('loadData (async values patched on the fly)', () => {
     it('loads the next GID when adding', async () => {
       const api = makeApi();
-      const definition = getGroupFormConfig(api, translate, store$, undefined);
+      const definition = getGroupFormConfig(api, translate, validators, store$, undefined);
 
       expect(await firstValueFrom(definition.loadData())).toEqual({ gid: 1234 });
     });
 
     it('loads the current privilege selection when editing — no GID fetch', async () => {
       const api = makeApi();
-      const definition = getGroupFormConfig(api, translate, store$, fakeGroup);
+      const definition = getGroupFormConfig(api, translate, validators, store$, fakeGroup);
 
       expect(await firstValueFrom(definition.loadData())).toEqual({ privileges: [1] });
       expect(api.call).not.toHaveBeenCalledWith('group.get_next_gid');
@@ -84,7 +108,7 @@ describe('group form config', () => {
 
   describe('initial field values (sync from the edited group)', () => {
     it('seeds the entity values, mapping the sudo `all` sentinel to its toggle', () => {
-      const definition = getGroupFormConfig(makeApi(), translate, store$, fakeGroup);
+      const definition = getGroupFormConfig(makeApi(), translate, validators, store$, fakeGroup);
 
       expect(fieldByName(definition, 'gid')?.value).toBe(1111);
       expect(fieldByName(definition, 'gid')?.disabled).toBe(true);
@@ -95,7 +119,7 @@ describe('group form config', () => {
     });
 
     it('leaves the GID unset (loaded later) and enabled when adding', () => {
-      const definition = getGroupFormConfig(makeApi(), translate, store$, undefined);
+      const definition = getGroupFormConfig(makeApi(), translate, validators, store$, undefined);
 
       expect(fieldByName(definition, 'gid')?.value).toBeUndefined();
       expect(fieldByName(definition, 'gid')?.disabled).toBe(false);
@@ -104,7 +128,7 @@ describe('group form config', () => {
 
   describe('name uniqueness async validator', () => {
     it('flags a name already in use and accepts a fresh one', async () => {
-      const definition = getGroupFormConfig(makeApi(), translate, store$, undefined);
+      const definition = getGroupFormConfig(makeApi(), translate, validators, store$, undefined);
       const validate = fieldByName(definition, 'name')?.asyncValidators?.[0];
 
       expect(await firstValueFrom(validate({ value: 'existing' } as AbstractControl))).toBeTruthy();
@@ -128,7 +152,7 @@ describe('group form config', () => {
 
     it('builds a create payload with the sudo `all` sentinel applied, then dispatches groupAdded', () => {
       const api = makeApi();
-      const definition = getGroupFormConfig(api, translate, store$, undefined);
+      const definition = getGroupFormConfig(api, translate, validators, store$, undefined);
       definition.submit({ ...event, isEdit: false }).request$.subscribe();
 
       expect(api.call).toHaveBeenCalledWith('group.create', [{
@@ -143,7 +167,7 @@ describe('group form config', () => {
 
     it('builds an update payload scoped to the edited group id, then dispatches groupChanged', () => {
       const api = makeApi();
-      const definition = getGroupFormConfig(api, translate, store$, fakeGroup);
+      const definition = getGroupFormConfig(api, translate, validators, store$, fakeGroup);
       definition.submit({ ...event, isEdit: true }).request$.subscribe();
 
       expect(api.call).toHaveBeenCalledWith('group.update', [13, {
@@ -161,7 +185,7 @@ describe('group form config', () => {
         { ...fakePrivileges[1], id: 2, builtin_name: null },
       ] as unknown as Privilege[];
       const api = makeApi(privileges, [{ id: 7, gid: 1234 }] as Group[]);
-      const definition = getGroupFormConfig(api, translate, store$, undefined);
+      const definition = getGroupFormConfig(api, translate, validators, store$, undefined);
 
       const submitEvent = { ...event, isEdit: false, allValues: { ...allValues, privileges: [1, 2] } };
       definition.submit(submitEvent).request$.subscribe();
