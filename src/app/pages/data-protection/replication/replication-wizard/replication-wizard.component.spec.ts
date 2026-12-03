@@ -12,6 +12,7 @@ import {
   TnFilePickerHarness,
 } from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { Direction } from 'app/enums/direction.enum';
@@ -202,7 +203,8 @@ describe('ReplicationWizardComponent', () => {
       recursive: false,
     }]);
 
-    expect(spectator.inject(ApiService).call).toHaveBeenLastCalledWith('replication.create', [{
+    // Not the last call: the first step's debounced live count can still land after Save.
+    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('replication.create', [{
       auto: true,
       direction: Direction.Push,
       encryption: false,
@@ -255,6 +257,37 @@ describe('ReplicationWizardComponent', () => {
         dom: '*', dow: '*', hour: '0', minute: '0', month: '*',
       },
     }]);
+  });
+
+  it('counts a local source by its name regex on Save and creates no snapshot when some match', async () => {
+    await selectTnOption('source_datasets_from', 'On this System');
+    await selectTnOption('target_dataset_from', 'On this System');
+    await setTnCheckbox('custom_snapshots', true);
+    await setTnInput('name_regex', 'nas145356 media-.*');
+    await (await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="source_datasets"]' }))).setValue(['tank/src']);
+    await (await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="target_dataset"]' }))).setValue('pool3/');
+
+    await goToNextStep();
+    // Let the first step's debounced live count fire, so the only count left is the one Save makes.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 400);
+    });
+
+    const api = spectator.inject(MockApiService);
+    api.mockCall('replication.count_eligible_manual_snapshots', { total: 1, eligible: 1 });
+    api.call.mockClear();
+    await (await loader.getHarness(TnButtonHarness.with({ label: 'Save' }))).click();
+
+    expect(api.call).toHaveBeenCalledWith('replication.count_eligible_manual_snapshots', [{
+      datasets: ['tank/src'],
+      transport: TransportMode.Local,
+      ssh_credentials: null,
+      name_regex: 'nas145356 media-.*',
+    }]);
+    expect(api.call).not.toHaveBeenCalledWith('pool.snapshot.create', expect.anything());
+    expect(api.call).toHaveBeenCalledWith('replication.create', [
+      expect.objectContaining({ direction: Direction.Push, name_regex: 'nas145356 media-.*' }),
+    ]);
   });
 
   it('sends a naming schema with a space unsplit when a pull task is submitted', async () => {
