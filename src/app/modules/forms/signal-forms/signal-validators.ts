@@ -5,6 +5,12 @@ import {
 import { TranslateService } from '@ngx-translate/core';
 import ipRegex from 'ip-regex';
 import * as isCidr from 'is-cidr';
+import { isEmailAddress } from 'app/modules/forms/ix-forms/validators/email-validation/email-validation';
+
+interface IpAddressOptions {
+  cidr?: boolean;
+  version?: 4 | 6;
+}
 
 /**
  * Signal forms versions of the Reactive validators in `ix-forms/validators`, with the same messages. An empty
@@ -26,8 +32,11 @@ export function validateRange(path: SchemaPath<number | null>, min: number, max:
   });
 }
 
-/** `ipv4or6Validator` (no netmask) or, with `cidr`, `ipv4or6cidrValidator` (`10.0.0.1/24`). */
-export function validateIpAddress(path: SchemaPath<string>, options: { cidr?: boolean } = {}): void {
+/**
+ * `ipv4or6Validator` (no netmask) or, with `cidr`, `ipv4or6cidrValidator` (`10.0.0.1/24`). With `version`, only
+ * that family passes: `ipv4Validator` / `ipv6Validator`, or the CIDR form of that family when `cidr` is set too.
+ */
+export function validateIpAddress(path: SchemaPath<string | null>, options: IpAddressOptions = {}): void {
   const translate = inject(TranslateService);
   validate(path, ({ value }) => {
     const address = value();
@@ -39,10 +48,27 @@ export function validateIpAddress(path: SchemaPath<string>, options: { cidr?: bo
 }
 
 /** The check behind {@link validateIpAddress}, for code that needs it outside a schema. */
-export function isIpAddress(value: string, options: { cidr?: boolean } = {}): boolean {
+export function isIpAddress(value: string, options: IpAddressOptions = {}): boolean {
+  if (options.version === 4) {
+    return options.cidr ? isCidr.v4(value) : ipRegex.v4({ exact: true }).test(value);
+  }
+  if (options.version === 6) {
+    return options.cidr ? isCidr.v6(value) : ipRegex.v6({ exact: true }).test(value);
+  }
   return options.cidr
     ? isCidr.v4(value) || isCidr.v6(value)
     : ipRegex({ exact: true, includeBoundaries: true }).test(value);
+}
+
+/**
+ * `emailValidator`: the RFC 5322 dot-atom check middleware applies. Angular's `email()` is looser on the domain, so
+ * it would let through addresses middleware refuses. The `email` kind gets its message from the app-wide resolver.
+ */
+export function validateEmail(path: SchemaPath<string>): void {
+  validate(path, ({ value }) => {
+    const address = value();
+    return !address || isEmailAddress(address) ? null : { kind: 'email' };
+  });
 }
 
 /**

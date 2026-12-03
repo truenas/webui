@@ -4,12 +4,17 @@ import { ValidatorFn, FormControl } from '@angular/forms';
 const atom = '[a-zA-Z0-9!#$%&\'*+/=?^_`{|}~-]+';
 const emailRegex = new RegExp(`^${atom}(\\.${atom})*@[a-zA-Z0-9-]+\\.[a-zA-Z0-9-.]+$`);
 
+/** Whether `value` is an address middleware accepts. */
+export function isEmailAddress(value: string): boolean {
+  return emailRegex.test(value);
+}
+
 export function emailValidator(): ValidatorFn {
   return (control: FormControl<string>) => {
     if (!control.value) {
       return null;
     }
 
-    return emailRegex.test(control.value) ? null : { email: true };
+    return isEmailAddress(control.value) ? null : { email: true };
   };
 }

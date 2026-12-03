@@ -1,6 +1,6 @@
 <ix-form
   class="card"
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="true"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
@@ -8,69 +8,67 @@
 >
   <div class="two-columns">
     <tn-form-section [heading]="helptext.hostnameAndDomain | translate">
-      <tn-form-field [label]="hostname.label | translate">
-        <tn-input [name]="hostname.fcName" [formControlName]="hostname.fcName"></tn-input>
+      <tn-form-field [label]="helptext.hostnameLabel | translate">
+        <tn-input [formField]="form.hostname"></tn-input>
       </tn-form-field>
 
-      @if (!hostnameB.hidden) {
-        <tn-form-field [label]="hostnameB.label | translate">
-          <tn-input [name]="hostnameB.fcName" [formControlName]="hostnameB.fcName"></tn-input>
+      @if (isHaLicensed()) {
+        <tn-form-field [label]="helptext.bHostnameLabel | translate">
+          <tn-input [formField]="form.hostname_b"></tn-input>
         </tn-form-field>
-      }
 
-      @if (!hostnameVirtual.hidden) {
         <tn-form-field
-          [label]="hostnameVirtual.label | translate"
-          [tooltip]="hostnameVirtual.tooltip | translate"
+          [label]="helptext.hostnameVirtualLabel | translate"
+          [tooltip]="helptext.hostnameVirtualTooltip | translate"
         >
-          <tn-input [name]="hostnameVirtual.fcName" [formControlName]="hostnameVirtual.fcName"></tn-input>
+          <tn-input [formField]="form.hostname_virtual"></tn-input>
         </tn-form-field>
       }
 
       <tn-form-field>
         <tn-checkbox
-          [formControlName]="inheritDhcp.fcName"
-          [label]="inheritDhcp.label | translate"
+          [formField]="form.inherit_dhcp"
+          [label]="helptext.inheritDhcpPlaceholder | translate"
         ></tn-checkbox>
       </tn-form-field>
 
       <tn-form-field
-        [label]="domain.label | translate"
-        [tooltip]="domain.tooltip | translate"
+        [label]="helptext.domainLabel | translate"
+        [tooltip]="helptext.domainTooltip | translate"
       >
-        <tn-input [name]="domain.fcName" [formControlName]="domain.fcName"></tn-input>
+        <tn-input [formField]="form.domain"></tn-input>
       </tn-form-field>
 
       <tn-form-field
-        [label]="domains.label | translate"
-        [tooltip]="domains.tooltip | translate"
+        [label]="helptext.domainsLabel | translate"
+        [tooltip]="helptext.domainsTooltip | translate"
       >
         <tn-chip-input
-          [formControlName]="domains.fcName"
-          [placeholder]="domains.label | translate"
+          [formField]="form.domains"
+          [placeholder]="helptext.domainsLabel | translate"
           [allowCustomValue]="true"
         ></tn-chip-input>
       </tn-form-field>
     </tn-form-section>
     <tn-form-section [heading]="helptext.serviceAnnouncement | translate">
-      <tn-form-field class="mt-field" [tooltip]="netbios.tooltip | translate">
+      <tn-form-field class="mt-field" [tooltip]="helptext.netbiosTooltip | translate">
         <tn-checkbox
-          [formControlName]="netbios.fcName"
-          [label]="netbios.label | translate"
+          [formField]="form.netbios"
+          [label]="helptext.netbiosLabel | translate"
         ></tn-checkbox>
       </tn-form-field>
 
-      <tn-form-field [tooltip]="mdns.tooltip | translate">
+      <tn-form-field [tooltip]="helptext.mdnsTooltip | translate">
         <tn-checkbox
-          [formControlName]="mdns.fcName"
-          [label]="mdns.label | translate"
+          [formField]="form.mdns"
+          [label]="helptext.mdnsLabel | translate"
         ></tn-checkbox>
       </tn-form-field>
 
-      <tn-form-field [tooltip]="wsd.tooltip | translate">
+      <tn-form-field [tooltip]="helptext.wsdTooltip | translate">
         <tn-checkbox
-          [formControlName]="wsd.fcName"
-          [label]="wsd.label | translate"
+          [formField]="form.wsd"
+          [label]="helptext.wsdLabel | translate"
         ></tn-checkbox>
       </tn-form-field>
     </tn-form-section>
@@ -78,35 +76,32 @@
 
   <div class="two-columns">
     <tn-form-section [heading]="helptext.nameservers | translate">
-      <!-- A static `formControlName` leaves the attribute in the DOM, which is how the form's error
-           handler finds this field to show a refusal under it rather than in a dialog. -->
-      <tn-form-field testId="nameserver1" [label]="nameserver1.label | translate">
-        <tn-input formControlName="nameserver1" [name]="nameserver1.fcName"></tn-input>
+      <tn-form-field testId="nameserver1" [label]="helptext.nameserver1Label | translate">
+        <tn-input [formField]="form.nameserver1"></tn-input>
       </tn-form-field>
 
-      <tn-form-field [label]="nameserver2.label | translate">
-        <tn-input [name]="nameserver2.fcName" [formControlName]="nameserver2.fcName"></tn-input>
+      <tn-form-field [label]="helptext.nameserver2Label | translate">
+        <tn-input [formField]="form.nameserver2"></tn-input>
       </tn-form-field>
 
-      <tn-form-field [label]="nameserver3.label | translate">
-        <tn-input [name]="nameserver3.fcName" [formControlName]="nameserver3.fcName"></tn-input>
+      <tn-form-field [label]="helptext.nameserver3Label | translate">
+        <tn-input [formField]="form.nameserver3"></tn-input>
       </tn-form-field>
     </tn-form-section>
     <tn-form-section [heading]="helptext.gateway | translate">
-      <!-- Static `formControlName` for the same reason as Nameserver 1's. -->
       <tn-form-field
         testId="ipv4gateway"
-        [label]="ipv4gateway.label | translate"
-        [tooltip]="ipv4gateway.tooltip | translate"
+        [label]="helptext.ipv4gatewayLabel | translate"
+        [tooltip]="helptext.ipv4gatewayTooltip | translate"
       >
-        <tn-input formControlName="ipv4gateway" [name]="ipv4gateway.fcName"></tn-input>
+        <tn-input [formField]="form.ipv4gateway"></tn-input>
       </tn-form-field>
 
       <tn-form-field
-        [label]="ipv6gateway.label | translate"
-        [tooltip]="ipv6gateway.tooltip | translate"
+        [label]="helptext.ipv6gatewayLabel | translate"
+        [tooltip]="helptext.ipv6gatewayTooltip | translate"
       >
-        <tn-input [name]="ipv6gateway.fcName" [formControlName]="ipv6gateway.fcName"></tn-input>
+        <tn-input [formField]="form.ipv6gateway"></tn-input>
       </tn-form-field>
     </tn-form-section>
   </div>
@@ -115,11 +110,11 @@
     <tn-form-section [heading]="helptext.outboundNetwork | translate">
       <tn-form-field
         class="mt-field"
-        [label]="outboundNetworkActivity.label | translate"
-        [tooltip]="outboundNetworkActivity.tooltip"
+        [label]="helptext.outboundActivity | translate"
+        [tooltip]="outboundActivityTooltip"
       >
-        <tn-radio-group [formControlName]="outboundNetworkActivity.fcName">
-          @for (option of (outboundNetworkActivity.options | async) ?? []; track option.value) {
+        <tn-radio-group [formField]="form.outbound_network_activity">
+          @for (option of outboundActivityOptions; track option.value) {
             <!-- `radio-button` in the base is absorbed by composeTestId's idempotent guard, keeping the
                  legacy `radio-button-*` option ids that the legacy radio group produced. -->
             <tn-radio
@@ -131,12 +126,12 @@
         </tn-radio-group>
       </tn-form-field>
 
-      @if (!outboundNetworkValue.hidden) {
-        <tn-form-field [label]="outboundNetworkValue.label | translate">
+      @if (isSpecificActivity()) {
+        <tn-form-field [label]="helptext.outboundNetworkValue.label | translate">
           <tn-select
             class="outbound-network-value"
-            [formControlName]="outboundNetworkValue.fcName"
-            [options]="(outboundNetworkValue.options | async) ?? []"
+            [formField]="form.outbound_network_value"
+            [options]="outboundServiceOptions()"
             [multiple]="true"
           ></tn-select>
         </tn-form-field>
@@ -145,19 +140,19 @@
 
     <tn-form-section [heading]="helptext.other | translate">
       <tn-form-field
-        [label]="httpproxy.label | translate"
-        [tooltip]="httpproxy.tooltip | translate"
+        [label]="helptext.httpproxyLabel | translate"
+        [tooltip]="helptext.httpproxyTooltip | translate"
       >
-        <tn-input [name]="httpproxy.fcName" [formControlName]="httpproxy.fcName"></tn-input>
+        <tn-input [formField]="form.httpproxy"></tn-input>
       </tn-form-field>
 
       <tn-form-field
-        [label]="hosts.label | translate"
-        [tooltip]="hosts.tooltip | translate"
+        [label]="helptext.hostsLabel | translate"
+        [tooltip]="helptext.hostsTooltip | translate"
       >
         <tn-chip-input
-          [formControlName]="hosts.fcName"
-          [placeholder]="hosts.label | translate"
+          [formField]="form.hosts"
+          [placeholder]="helptext.hostsLabel | translate"
           [allowCustomValue]="true"
         ></tn-chip-input>
       </tn-form-field>

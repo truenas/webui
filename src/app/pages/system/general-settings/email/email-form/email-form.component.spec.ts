@@ -1,10 +1,9 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
-  TnBannerHarness, TnButtonHarness, TnCheckboxHarness, TnInputHarness, TnSelectHarness,
+  TnBannerHarness, TnButtonHarness, TnCheckboxHarness,
 } from '@truenas/ui-components';
 import { when } from 'jest-when';
 import { of, throwError } from 'rxjs';
@@ -23,6 +22,7 @@ import { OauthButtonComponent } from 'app/modules/buttons/oauth-button/oauth-but
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
 import { IxFormHarness } from 'app/modules/forms/ix-forms/testing/ix-form.harness';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
@@ -49,14 +49,24 @@ describe('EmailFormComponent', () => {
   let form: IxFormHarness;
   let api: ApiService;
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
+  const fieldLabels: Record<string, string> = {
+    fromemail: 'From Email',
+    fromname: 'From Name',
+    outgoingserver: 'Outgoing Mail Server',
+    port: 'Mail Server Port',
+    security: 'Security',
+    user: 'Username',
+    pass: 'Password',
+  };
+  const checkboxLabels: Record<string, string> = {
+    smtp: 'SMTP Authentication',
+    validate_certificate: 'Validate the SMTP server certificate',
+  };
+  const getField = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: fieldLabels[name] }),
   );
   const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+    TnCheckboxHarness.with({ label: checkboxLabels[name] }),
   );
 
   // pattern to click a footer action borrowed from:
@@ -69,7 +79,6 @@ describe('EmailFormComponent', () => {
   const createComponent = createComponentFactory({
     component: EmailFormComponent,
     imports: [
-      ReactiveFormsModule,
       OauthButtonComponent,
     ],
     providers: [
@@ -173,6 +182,12 @@ describe('EmailFormComponent', () => {
         .toHaveBeenCalledWith('message', expect.any(Function), false);
     });
 
+    it('does not count switching the send method alone as an unsaved change', async () => {
+      await form.fillForm({ 'Send Mail Method': 'GMail OAuth' });
+
+      expect(spectator.component.hasUnsavedChanges()).toBe(false);
+    });
+
     it('enables Save button after switching from SMTP to Gmail and completing OAuth', async () => {
       await form.fillForm({ 'Send Mail Method': 'GMail OAuth' });
 
@@ -185,8 +200,8 @@ describe('EmailFormComponent', () => {
     });
 
     it('saves Gmail Oauth config when user authorizes via Gmail and saves the form', async () => {
-      await (await getInput('fromemail')).setValue('newfrom@ixsystems.com');
-      await (await getInput('fromname')).setValue('Johnny');
+      await (await getField('fromemail')).setValue('newfrom@ixsystems.com');
+      await (await getField('fromname')).setValue('Johnny');
       await form.fillForm({ 'Send Mail Method': 'GMail OAuth' });
 
       const logInButton = await loader.getHarness(TnButtonHarness.with({ label: 'Log In To Gmail' }));
@@ -264,7 +279,7 @@ describe('EmailFormComponent', () => {
 
     it('disables Save button when no From Email is provided for Outlook OAuth', async () => {
       await form.fillForm({ 'Send Mail Method': 'Outlook OAuth' });
-      spectator.component.form.controls.fromemail.setValue('');
+      await (await getField('fromemail')).setValue('');
       spectator.detectChanges();
 
       expect(spectator.component.canSubmit()).toBe(false);
@@ -281,8 +296,8 @@ describe('EmailFormComponent', () => {
     });
 
     it('saves Outlook Oauth config when user authorizes via Outlook and saves the form', async () => {
-      await (await getInput('fromemail')).setValue('newfrom@ixsystems.com');
-      await (await getInput('fromname')).setValue('Johnny');
+      await (await getField('fromemail')).setValue('newfrom@ixsystems.com');
+      await (await getField('fromname')).setValue('Johnny');
       await form.fillForm({ 'Send Mail Method': 'Outlook OAuth' });
 
       const logInButton = await loader.getHarness(TnButtonHarness.with({ label: 'Log In To Outlook' }));
@@ -357,11 +372,11 @@ describe('EmailFormComponent', () => {
     });
 
     it('saves SMTP config when form is filled and Save is pressed', async () => {
-      await (await getInput('fromemail')).setValue('newfrom@ixsystems.com');
-      await (await getInput('fromname')).setValue('Jeremy');
-      await (await getInput('outgoingserver')).setValue('smtp.ixsystems.com');
-      await (await getInput('port')).setValue('21');
-      await (await getSelect('security')).selectOption('SSL (Implicit TLS)');
+      await (await getField('fromemail')).setValue('newfrom@ixsystems.com');
+      await (await getField('fromname')).setValue('Jeremy');
+      await (await getField('outgoingserver')).setValue('smtp.ixsystems.com');
+      await (await getField('port')).setValue('21');
+      await (await getField('security')).setValue('SSL (Implicit TLS)');
       await (await getCheckbox('smtp')).uncheck();
 
       spectator.component.submit();
@@ -383,14 +398,14 @@ describe('EmailFormComponent', () => {
     });
 
     it('loads and shows current SMTP config when SMTP is selected', async () => {
-      expect(await (await getInput('fromemail')).getValue()).toBe('from@ixsystems.com');
-      expect(await (await getInput('fromname')).getValue()).toBe('John Smith');
-      expect(await (await getInput('outgoingserver')).getValue()).toBe('smtp.gmail.com');
-      expect(await (await getInput('port')).getValue()).toBe('587');
-      expect(await (await getSelect('security')).getDisplayText()).toBe('TLS (STARTTLS)');
+      expect(await (await getField('fromemail')).getValue()).toBe('from@ixsystems.com');
+      expect(await (await getField('fromname')).getValue()).toBe('John Smith');
+      expect(await (await getField('outgoingserver')).getValue()).toBe('smtp.gmail.com');
+      expect(await (await getField('port')).getValue()).toBe('587');
+      expect(await (await getField('security')).getValue()).toBe('TLS (STARTTLS)');
       expect(await (await getCheckbox('smtp')).isChecked()).toBe(true);
-      expect(await (await getInput('pass')).getValue()).toBe('12345678');
-      expect(await (await getInput('user')).getValue()).toBe('authuser@ixsystems.com');
+      expect(await (await getField('pass')).getValue()).toBe('12345678');
+      expect(await (await getField('user')).getValue()).toBe('authuser@ixsystems.com');
     });
 
     it('sends test email with SMTP settings when SMTP form is used and Send Test Mail is pressed', async () => {
@@ -428,10 +443,10 @@ describe('EmailFormComponent', () => {
       expect(await (await getCheckbox('validate_certificate')).getLabelText())
         .toBe('Validate the SMTP server certificate');
 
-      await (await getSelect('security')).selectOption('Plain (No Encryption)');
+      await (await getField('security')).setValue('Plain (No Encryption)');
 
       expect(await loader.getAllHarnesses(
-        TnCheckboxHarness.with({ selector: '[formControlName="validate_certificate"]' }),
+        TnCheckboxHarness.with({ label: checkboxLabels['validate_certificate'] }),
       )).toHaveLength(0);
     });
 
@@ -451,9 +466,23 @@ describe('EmailFormComponent', () => {
       ]);
     });
 
+    it('blocks Save on a From Email middleware would refuse', async () => {
+      await (await getField('fromemail')).setValue('root@localhost');
+
+      expect(spectator.component.canSubmit()).toBe(false);
+    });
+
+    it('requires the port only with SMTP authentication', async () => {
+      await (await getField('port')).setValue('');
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      await (await getCheckbox('smtp')).uncheck();
+      expect(spectator.component.canSubmit()).toBe(true);
+    });
+
     it('hides the warning when security is switched to Plain', async () => {
       await (await getCheckbox('validate_certificate')).uncheck();
-      await (await getSelect('security')).selectOption('Plain (No Encryption)');
+      await (await getField('security')).setValue('Plain (No Encryption)');
 
       expect(await loader.getAllHarnesses(TnBannerHarness)).toHaveLength(0);
     });
@@ -472,7 +501,7 @@ describe('EmailFormComponent', () => {
 
     it('hides the option and leaves validate_certificate out of the saved SMTP config', async () => {
       expect(await loader.getAllHarnesses(
-        TnCheckboxHarness.with({ selector: '[formControlName="validate_certificate"]' }),
+        TnCheckboxHarness.with({ label: checkboxLabels['validate_certificate'] }),
       )).toHaveLength(0);
 
       spectator.component.submit();
@@ -520,8 +549,8 @@ describe('EmailFormComponent', () => {
     });
 
     it('shows current Gmail config when Gmail is set', async () => {
-      expect(await (await getInput('fromemail')).getValue()).toBe('from@ixsystems.com');
-      expect(await (await getInput('fromname')).getValue()).toBe('John Smith');
+      expect(await (await getField('fromemail')).getValue()).toBe('from@ixsystems.com');
+      expect(await (await getField('fromname')).getValue()).toBe('John Smith');
       expect(spectator.query('.oauth-message')).toHaveText('Gmail credentials have been applied.');
     });
 
@@ -553,8 +582,8 @@ describe('EmailFormComponent', () => {
       it('fetches email config from API and shows Gmail config with Save enabled', async () => {
         expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('mail.config');
 
-        expect(await (await getInput('fromemail')).getValue()).toBe('from@ixsystems.com');
-        expect(await (await getInput('fromname')).getValue()).toBe('John Smith');
+        expect(await (await getField('fromemail')).getValue()).toBe('from@ixsystems.com');
+        expect(await (await getField('fromname')).getValue()).toBe('John Smith');
         expect(spectator.query('.oauth-message')).toHaveText('Gmail credentials have been applied.');
 
         expect(spectator.component.canSubmit()).toBe(true);
@@ -576,19 +605,19 @@ describe('EmailFormComponent', () => {
       it('fetches email config from API and shows SMTP config', async () => {
         expect(api.call).toHaveBeenCalledWith('mail.config');
 
-        expect(await (await getInput('fromemail')).getValue()).toBe('from@ixsystems.com');
-        expect(await (await getInput('fromname')).getValue()).toBe('John Smith');
-        expect(await (await getInput('outgoingserver')).getValue()).toBe('smtp.gmail.com');
-        expect(await (await getInput('port')).getValue()).toBe('587');
-        expect(await (await getSelect('security')).getDisplayText()).toBe('TLS (STARTTLS)');
+        expect(await (await getField('fromemail')).getValue()).toBe('from@ixsystems.com');
+        expect(await (await getField('fromname')).getValue()).toBe('John Smith');
+        expect(await (await getField('outgoingserver')).getValue()).toBe('smtp.gmail.com');
+        expect(await (await getField('port')).getValue()).toBe('587');
+        expect(await (await getField('security')).getValue()).toBe('TLS (STARTTLS)');
         expect(await (await getCheckbox('smtp')).isChecked()).toBe(true);
-        expect(await (await getInput('pass')).getValue()).toBe('12345678');
-        expect(await (await getInput('user')).getValue()).toBe('authuser@ixsystems.com');
+        expect(await (await getField('pass')).getValue()).toBe('12345678');
+        expect(await (await getField('user')).getValue()).toBe('authuser@ixsystems.com');
       });
 
       it('saves SMTP config when form is filled and Save is pressed', async () => {
-        await (await getInput('fromemail')).setValue('newfrom@ixsystems.com');
-        await (await getInput('fromname')).setValue('Jeremy');
+        await (await getField('fromemail')).setValue('newfrom@ixsystems.com');
+        await (await getField('fromname')).setValue('Jeremy');
 
         spectator.component.submit();
         await spectator.fixture.whenStable();
@@ -643,8 +672,8 @@ describe('EmailFormComponent', () => {
     });
 
     it('shows current Outlook config when Outlook is set', async () => {
-      expect(await (await getInput('fromemail')).getValue()).toBe('from@ixsystems.com');
-      expect(await (await getInput('fromname')).getValue()).toBe('John Smith');
+      expect(await (await getField('fromemail')).getValue()).toBe('from@ixsystems.com');
+      expect(await (await getField('fromname')).getValue()).toBe('John Smith');
       expect(spectator.query('.oauth-message')).toHaveText('Outlook credentials have been applied.');
     });
   });

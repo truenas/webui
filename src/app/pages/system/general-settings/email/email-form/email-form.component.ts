@@ -1,11 +1,11 @@
-import { AsyncPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy, Component, computed, DestroyRef, OnInit, signal, inject, input,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
-  FormControl, Validators, ReactiveFormsModule, NonNullableFormBuilder,
-} from '@angular/forms';
+  disabled, form, hidden, required,
+} from '@angular/forms/signals';
 import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
@@ -26,13 +26,13 @@ import { OauthButtonComponent } from 'app/modules/buttons/oauth-button/oauth-but
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import {
-  FormSubmitEvent,
   IxFormComponent,
   SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
-import { emailValidator } from 'app/modules/forms/ix-forms/validators/email-validation/email-validation';
-import { portRangeValidator } from 'app/modules/forms/ix-forms/validators/range-validation/range-validation';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { activeValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
+import { validateEmail, validateRange } from 'app/modules/forms/signal-forms/signal-validators';
 import { SidePanelFooterAction } from 'app/modules/slide-ins/form-side-panel/side-panel-footer-actions';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -40,15 +40,27 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { AppState } from 'app/store';
 import { selectProductType } from 'app/store/system-info/system-info.selectors';
 
+interface EmailFormModel {
+  fromemail: string;
+  fromname: string;
+  outgoingserver: string;
+  port: number | null;
+  security: MailSecurity;
+  validate_certificate: boolean;
+  smtp: boolean;
+  user: string;
+  pass: string;
+}
+
 @Component({
   selector: 'ix-email-form',
   templateUrl: './email-form.component.html',
   styleUrls: ['./email-form.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AsyncPipe,
-    IxFormComponent,
+    signalFormImports,
     ReactiveFormsModule,
+    IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnRadioGroupComponent,
@@ -61,14 +73,14 @@ import { selectProductType } from 'app/store/system-info/system-info.selectors';
     OauthButtonComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class EmailFormComponent extends IxFormHostForm implements OnInit {
+export class EmailFormComponent extends IxFormHostForm<boolean, EmailFormModel> implements OnInit {
   private api = inject(ApiService);
   private dialogService = inject(DialogService);
-  private formBuilder = inject(NonNullableFormBuilder);
   private translate = inject(TranslateService);
   private errorHandler = inject(ErrorHandlerService);
-  private validatorService = inject(IxValidatorsService);
+  private serverErrors = inject(SignalFormErrors);
   private snackbar = inject(SnackbarService);
   private store$ = inject(Store<AppState>);
   private destroyRef = inject(DestroyRef);
@@ -92,27 +104,57 @@ export class EmailFormComponent extends IxFormHostForm implements OnInit {
     onClick: () => this.onSendTestEmailPressed(),
   }];
 
-  sendMethodControl = new FormControl(MailSendMethod.Smtp, { nonNullable: true });
-
-  form = this.formBuilder.group({
-    fromemail: ['', [emailValidator()]],
-    fromname: [''],
-    outgoingserver: [''],
-    port: [null as number | null, [
-      this.validatorService.validateOnCondition(
-        (control) => !!control.parent && this.isSmtp() && this.hasSmtpAuthentication,
-        Validators.required,
-      ),
-      portRangeValidator(),
-    ]],
-    security: [MailSecurity.Plain],
-    validate_certificate: [true],
-    smtp: [false],
-    user: [''],
-    pass: [''],
+  private readonly model = signal<EmailFormModel>({
+    fromemail: '',
+    fromname: '',
+    outgoingserver: '',
+    port: null,
+    security: MailSecurity.Plain,
+    validate_certificate: true,
+    smtp: false,
+    user: '',
+    pass: '',
   });
 
-  readonly sendMethodOptions$ = of([
+  /**
+   * Outside the form model, as it was before signal forms: picking a method is not an unsaved change on its own,
+   * and the payload is built per method in `prepareConfigUpdate`.
+   */
+  protected readonly sendMethodControl = new FormControl(MailSendMethod.Smtp, { nonNullable: true });
+  private sendMethod = toSignal(this.sendMethodControl.valueChanges, {
+    initialValue: this.sendMethodControl.value,
+  });
+
+  protected isSmtp = computed(() => this.sendMethod() === MailSendMethod.Smtp);
+  protected hasSmtpAuthentication = computed(() => this.model().smtp);
+
+  /**
+   * Middleware that predates `validate_certificate` neither returns it from `mail.config` nor accepts it in
+   * `mail.update` ("Extra inputs are not permitted"), so the option is offered only when the loaded config carries it.
+   */
+  private supportsCertificateValidation = signal(false);
+
+  /**
+   * The SMTP fields are hidden for the OAuth methods, which send only the sender. Username and password are
+   * hidden, and so left out of the payload, without SMTP authentication.
+   */
+  protected readonly form = form(this.model, (path) => {
+    validateEmail(path.fromemail);
+    const unlessSmtp = { when: () => !this.isSmtp() };
+    hidden(path.outgoingserver, unlessSmtp);
+    hidden(path.port, unlessSmtp);
+    hidden(path.security, unlessSmtp);
+    hidden(path.smtp, unlessSmtp);
+    hidden(path.validate_certificate, unlessSmtp);
+    required(path.port, { when: ({ valueOf }) => valueOf(path.smtp) });
+    validateRange(path.port, 1, 65535);
+    disabled(path.validate_certificate, { when: () => !this.supportsCertificateValidation() });
+    hidden(path.user, { when: () => !this.isSmtp() || !this.hasSmtpAuthentication() });
+    hidden(path.pass, { when: () => !this.isSmtp() || !this.hasSmtpAuthentication() });
+    this.serverErrors.apply(path);
+  });
+
+  protected readonly sendMethodOptions = [
     {
       label: helptextSystemEmail.sendMailMethod.smtp.label,
       value: MailSendMethod.Smtp,
@@ -125,44 +167,25 @@ export class EmailFormComponent extends IxFormHostForm implements OnInit {
       label: helptextSystemEmail.sendMailMethod.outlook.label,
       value: MailSendMethod.Outlook,
     },
-  ]);
+  ];
 
-  readonly securityOptions$ = of([
+  protected readonly securityOptions = [
     { label: this.translate.instant('Plain (No Encryption)'), value: MailSecurity.Plain },
     { label: this.translate.instant('SSL (Implicit TLS)'), value: MailSecurity.Ssl },
     { label: this.translate.instant('TLS (STARTTLS)'), value: MailSecurity.Tls },
-  ]);
+  ];
 
   readonly helptext = helptextSystemEmail;
 
   private oauthCredentials = signal<MailOauthConfig | Record<string, never>>({});
-  private sendMethod = toSignal(this.sendMethodControl.valueChanges, {
-    initialValue: this.sendMethodControl.value,
-  });
-
-  protected isSmtp = computed(() => this.sendMethod() === MailSendMethod.Smtp);
-
-  private security = toSignal(this.form.controls.security.valueChanges, {
-    initialValue: this.form.controls.security.value,
-  });
-
-  /**
-   * Middleware that predates `validate_certificate` neither returns it from `mail.config` nor accepts it in
-   * `mail.update` ("Extra inputs are not permitted"), so the option is offered only when the loaded config carries it.
-   */
-  private supportsCertificateValidation = signal(false);
 
   /** Certificate validation only applies to the encrypted transports. */
   protected showCertificateValidation = computed(
-    () => this.supportsCertificateValidation() && this.security() !== MailSecurity.Plain,
+    () => this.supportsCertificateValidation() && this.model().security !== MailSecurity.Plain,
   );
 
-  private validateCertificate = toSignal(this.form.controls.validate_certificate.valueChanges, {
-    initialValue: this.form.controls.validate_certificate.value,
-  });
-
   protected isCertificateValidationDisabled = computed(
-    () => this.showCertificateValidation() && !this.validateCertificate(),
+    () => this.showCertificateValidation() && !this.model().validate_certificate,
   );
 
   protected hasOauthAuthorization = computed(() => {
@@ -195,31 +218,10 @@ export class EmailFormComponent extends IxFormHostForm implements OnInit {
     }
   }
 
-  constructor() {
-    super();
-    this.sendMethodControl.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe(() => {
-      this.form.controls.port.updateValueAndValidity();
-    });
-
-    this.form.controls.smtp.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe(() => {
-      this.form.controls.port.updateValueAndValidity();
-    });
-  }
-
-  get hasSmtpAuthentication(): boolean {
-    return Boolean(this.form.controls.smtp.value);
-  }
-
-  get isFromEmailRequired(): boolean {
-    return this.isSmtp() || this.sendMethod() === MailSendMethod.Outlook;
-  }
+  protected isFromEmailRequired = computed(() => this.isSmtp() || this.sendMethod() === MailSendMethod.Outlook);
 
   get isValid(): boolean {
-    return !this.isSmtp() ? this.hasOauthAuthorization() && this.form.valid : this.form.valid;
+    return this.form().valid() && (this.isSmtp() || this.hasOauthAuthorization());
   }
 
   ngOnInit(): void {
@@ -232,7 +234,7 @@ export class EmailFormComponent extends IxFormHostForm implements OnInit {
     );
   }
 
-  protected handleSubmit = (_: FormSubmitEvent): SubmitResult => ({
+  protected handleSubmit = (): SubmitResult => ({
     request$: this.api.call('mail.update', [this.prepareConfigUpdate()]),
     successMessage: this.translate.instant('Email settings updated.'),
     closeWith: () => true,
@@ -263,19 +265,26 @@ export class EmailFormComponent extends IxFormHostForm implements OnInit {
   }
 
   private initEmailForm(emailConfig: MailConfig): void {
-    this.form.patchValue(emailConfig);
+    // A disabled field is left out of `activeValue()`, so it is never sent to middleware that would reject it.
+    this.supportsCertificateValidation.set(emailConfig.validate_certificate !== undefined);
 
-    // A disabled control is left out of `form.value`, so it is never sent to middleware that would reject it.
-    const supportsCertificateValidation = emailConfig.validate_certificate !== undefined;
-    this.supportsCertificateValidation.set(supportsCertificateValidation);
-    if (!supportsCertificateValidation) {
-      this.form.controls.validate_certificate.disable();
+    const oauth = emailConfig.oauth?.client_id ? emailConfig.oauth as MailOauthConfig : null;
+    if (oauth) {
+      this.sendMethodControl.setValue(oauth.provider);
+      this.oauthCredentials.set(oauth);
     }
 
-    if (emailConfig.oauth?.client_id) {
-      this.sendMethodControl.setValue(emailConfig.oauth?.provider);
-      this.oauthCredentials.set(emailConfig.oauth);
-    }
+    this.model.set({
+      fromemail: emailConfig.fromemail ?? '',
+      fromname: emailConfig.fromname ?? '',
+      outgoingserver: emailConfig.outgoingserver ?? '',
+      port: emailConfig.port ?? null,
+      security: emailConfig.security ?? MailSecurity.Plain,
+      validate_certificate: emailConfig.validate_certificate ?? true,
+      smtp: Boolean(emailConfig.smtp),
+      user: emailConfig.user ?? '',
+      pass: emailConfig.pass ?? '',
+    });
   }
 
   private sendTestEmail(): void {
@@ -304,19 +313,16 @@ export class EmailFormComponent extends IxFormHostForm implements OnInit {
   private prepareConfigUpdate(): MailConfigUpdate {
     let update: MailConfigUpdate;
     if (this.isSmtp()) {
+      // Username and password are hidden, so left out, without SMTP authentication.
       update = {
-        ...this.form.value,
+        ...activeValue(this.form),
         oauth: null,
       } as MailConfigUpdate;
-
-      if (!this.hasSmtpAuthentication) {
-        delete update.user;
-        delete update.pass;
-      }
     } else {
+      const { fromemail, fromname } = this.model();
       update = {
-        fromemail: this.form.getRawValue().fromemail,
-        fromname: this.form.getRawValue().fromname,
+        fromemail,
+        fromname,
         oauth: {
           ...this.oauthCredentials() as MailOauthConfig,
           provider: this.sendMethod(),

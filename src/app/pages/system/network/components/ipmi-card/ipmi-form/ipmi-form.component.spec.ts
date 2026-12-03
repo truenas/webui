@@ -1,13 +1,13 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { StoreModule } from '@ngrx/store';
 import { CallResponse } from '@truenas/api-client';
 import {
-  TnCheckboxHarness, TnInputHarness, TnRadioHarness,
+  TnCheckboxHarness, TnRadioHarness,
 } from '@truenas/ui-components';
 import { throwError } from 'rxjs';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { IpmiChassisIdentifyState, IpmiIpAddressSource } from 'app/enums/ipmi.enum';
@@ -15,6 +15,7 @@ import { OnOff } from 'app/enums/on-off.enum';
 import { Ipmi, IpmiChassis } from 'app/interfaces/ipmi.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
   SidePanelFooterMenu,
 } from 'app/modules/slide-ins/form-side-panel/side-panel-footer-actions';
@@ -34,10 +35,19 @@ describe('IpmiFormComponent', () => {
   let spectator: Spectator<IpmiFormComponent>;
   let loader: HarnessLoader;
 
+  const getField = (label: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
+  );
+  // DHCP disables the address field, so the address is typed before DHCP is checked.
+  const setIpAddress = async (address: string): Promise<void> => {
+    await (await getField('IPv4 Address')).setValue(address);
+  };
+  const isManageDisabled = (): boolean | undefined => spectator.component.footerMenu().items
+    .find((item) => item.testId === 'manage-ipmi')!.disabled?.();
+
   const createComponent = createComponentFactory({
     component: IpmiFormComponent,
     imports: [
-      ReactiveFormsModule,
       StoreModule.forRoot({
         [haInfoStateKey]: haInfoReducer,
         [systemInfoStateKey]: systemInfoReducer,
@@ -127,10 +137,10 @@ describe('IpmiFormComponent', () => {
       const activeController = await loader.getHarness(
         TnRadioHarness.with({ label: 'Active: TrueNAS Controller 1' }),
       );
-      const ipaddress = await loader.getHarness(TnInputHarness.with({ name: 'ipaddress' }));
-      const gateway = await loader.getHarness(TnInputHarness.with({ name: 'gateway' }));
-      const netmask = await loader.getHarness(TnInputHarness.with({ name: 'netmask' }));
-      const vlanId = await loader.getHarness(TnInputHarness.with({ name: 'vlan_id' }));
+      const ipaddress = await getField('IPv4 Address');
+      const gateway = await getField('IPv4 Default Gateway');
+      const netmask = await getField('IPv4 Netmask');
+      const vlanId = await getField('VLAN ID');
       const dhcp = await loader.getHarness(TnCheckboxHarness.with({ label: 'DHCP' }));
       const enableVlan = await loader.getHarness(TnCheckboxHarness.with({ label: 'Enable VLAN' }));
 
@@ -149,9 +159,9 @@ describe('IpmiFormComponent', () => {
       );
       await standbyController.check();
 
-      const ipaddress = await loader.getHarness(TnInputHarness.with({ name: 'ipaddress' }));
-      const gateway = await loader.getHarness(TnInputHarness.with({ name: 'gateway' }));
-      const vlanId = await loader.getHarness(TnInputHarness.with({ name: 'vlan_id' }));
+      const ipaddress = await getField('IPv4 Address');
+      const gateway = await getField('IPv4 Default Gateway');
+      const vlanId = await getField('VLAN ID');
 
       expect(await standbyController.isChecked()).toBe(true);
       expect(await ipaddress.getValue()).toBe('10.220.15.115');
@@ -162,13 +172,25 @@ describe('IpmiFormComponent', () => {
     it('disabled ipaddress, gateway, netmask fields if \'DHCP\' is checked', async () => {
       const checkboxDhcp = await loader.getHarness(TnCheckboxHarness.with({ label: 'DHCP' }));
       await checkboxDhcp.check();
-      const ipaddress = await loader.getHarness(TnInputHarness.with({ name: 'ipaddress' }));
-      const netmask = await loader.getHarness(TnInputHarness.with({ name: 'netmask' }));
-      const gateway = await loader.getHarness(TnInputHarness.with({ name: 'gateway' }));
+      const ipaddress = await getField('IPv4 Address');
+      const netmask = await getField('IPv4 Netmask');
+      const gateway = await getField('IPv4 Default Gateway');
 
       expect(await ipaddress.isDisabled()).toBe(true);
       expect(await netmask.isDisabled()).toBe(true);
       expect(await gateway.isDisabled()).toBe(true);
+    });
+
+    it('leaves the static address out of the payload with DHCP', async () => {
+      await (await loader.getHarness(TnCheckboxHarness.with({ label: 'DHCP' }))).check();
+
+      spectator.component.submit();
+      await spectator.fixture.whenStable();
+
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('ipmi.lan.update', [1, {
+        dhcp: true,
+        vlan: 2,
+      }]);
     });
 
     it('updates controller data and closes modal when save is pressed', async () => {
@@ -195,7 +217,7 @@ describe('IpmiFormComponent', () => {
       );
       await standbyController.check();
 
-      const vlanId = await loader.getHarness(TnInputHarness.with({ name: 'vlan_id' }));
+      const vlanId = await getField('VLAN ID');
       await vlanId.setValue('2');
 
       const closedSpy = jest.fn();
@@ -309,22 +331,34 @@ describe('IpmiFormComponent', () => {
       const enableVlanCheckbox = await loader.getHarness(TnCheckboxHarness.with({ label: 'Enable VLAN' }));
       await enableVlanCheckbox.uncheck();
 
-      expect(spectator.component.form.valid).toBe(true);
-      expect(spectator.component.form.controls.vlan_id.hasError('required')).toBe(false);
+      expect(spectator.component.canSubmit()).toBe(true);
+    });
+
+    it('requires VLAN ID while Enable VLAN is checked', async () => {
+      const enableVlanCheckbox = await loader.getHarness(TnCheckboxHarness.with({ label: 'Enable VLAN' }));
+      await enableVlanCheckbox.check();
+      await (await getField('VLAN ID')).setValue('');
+
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      await enableVlanCheckbox.uncheck();
+      expect(spectator.component.canSubmit()).toBe(true);
     });
 
     it('clears VLAN ID value when Enable VLAN is disabled', async () => {
-      // First enable VLAN and set a value
       const enableVlanCheckbox = await loader.getHarness(TnCheckboxHarness.with({ label: 'Enable VLAN' }));
+      await (await getField('VLAN ID')).setValue('10');
+
+      await enableVlanCheckbox.uncheck();
       await enableVlanCheckbox.check();
 
-      const vlanIdInput = await loader.getHarness(TnInputHarness.with({ name: 'vlan_id' }));
-      await vlanIdInput.setValue('10');
+      expect(await (await getField('VLAN ID')).getValue()).toBe('');
+    });
 
-      // Then disable VLAN
-      await enableVlanCheckbox.uncheck();
+    it('blocks Save on a password longer than 20 characters', async () => {
+      await (await getField('Password')).setValue('a'.repeat(21));
 
-      expect(spectator.component.form.controls.vlan_id.value).toBeNull();
+      expect(spectator.component.canSubmit()).toBe(false);
     });
   });
 
@@ -339,81 +373,48 @@ describe('IpmiFormComponent', () => {
 
     it('should be enabled by default with valid static IP', () => {
       expect(manageItem()!.disabled?.()).toBe(false);
-      expect(spectator.component.managementIp).toBe('10.220.15.114');
-      expect(spectator.component.isManageButtonDisabled).toBe(false);
     });
 
-    it('should be disabled when IP address is empty', () => {
-      spectator.component.form.controls.ipaddress.setValue('');
-      spectator.component.form.controls.ipaddress.updateValueAndValidity();
+    it('should be disabled when IP address is empty', async () => {
+      await setIpAddress('');
 
-      expect(spectator.component.isManageButtonDisabled).toBe(true);
+      expect(isManageDisabled()).toBe(true);
     });
 
     it('should be disabled when IP address is 0.0.0.0', async () => {
-      const ipaddressInput = await loader.getHarness(TnInputHarness.with({ name: 'ipaddress' }));
+      const ipaddressInput = await getField('IPv4 Address');
       await ipaddressInput.setValue('0.0.0.0');
 
       expect(manageItem()!.disabled?.()).toBe(true);
-      expect(spectator.component.isManageButtonDisabled).toBe(true);
     });
 
     it('should be disabled when IP address is invalid', async () => {
-      const ipaddressInput = await loader.getHarness(TnInputHarness.with({ name: 'ipaddress' }));
+      const ipaddressInput = await getField('IPv4 Address');
       await ipaddressInput.setValue('invalid.ip.address');
 
       expect(manageItem()!.disabled?.()).toBe(true);
-      expect(spectator.component.isManageButtonDisabled).toBe(true);
     });
 
     it('should be enabled with valid IP address in static mode', async () => {
-      const ipaddressInput = await loader.getHarness(TnInputHarness.with({ name: 'ipaddress' }));
+      const ipaddressInput = await getField('IPv4 Address');
       await ipaddressInput.setValue('192.168.1.100');
 
       expect(manageItem()!.disabled?.()).toBe(false);
-      expect(spectator.component.managementIp).toBe('192.168.1.100');
-      expect(spectator.component.isManageButtonDisabled).toBe(false);
     });
 
     it('should be enabled with valid IP address when DHCP is enabled', async () => {
-      // Enable DHCP first
-      const dhcpCheckbox = await loader.getHarness(TnCheckboxHarness.with({ label: 'DHCP' }));
-      await dhcpCheckbox.check();
-
-      // Simulate DHCP obtaining an IP address by directly setting form value
-      spectator.component.form.controls.ipaddress.setValue('192.168.1.50');
-      spectator.component.form.controls.ipaddress.updateValueAndValidity();
+      await setIpAddress('192.168.1.50');
+      await (await loader.getHarness(TnCheckboxHarness.with({ label: 'DHCP' }))).check();
 
       expect(manageItem()!.disabled?.()).toBe(false);
-      expect(spectator.component.managementIp).toBe('192.168.1.50');
-      expect(spectator.component.isManageButtonDisabled).toBe(false);
     });
 
-    it('should update managementIp when IP address changes', async () => {
-      const testIp = '10.0.0.100';
-      const ipaddressInput = await loader.getHarness(TnInputHarness.with({ name: 'ipaddress' }));
-      await ipaddressInput.setValue(testIp);
+    it('opens the address that was typed', async () => {
+      await (await getField('IPv4 Address')).setValue('10.0.0.100');
 
-      expect(spectator.component.managementIp).toBe(testIp);
-    });
+      manageItem()!.onClick();
 
-    it('should respond to setFormValues updates', () => {
-      const mockIpmiData: Ipmi = {
-        channel: 1,
-        ip_address_source: IpmiIpAddressSource.UseDhcp,
-        ip_address: '192.168.1.200',
-        default_gateway_ip_address: '192.168.1.1',
-        id: 1,
-        subnet_mask: '255.255.255.0',
-        vlan_id_enable: false,
-        vlan_id: null,
-      } as Ipmi;
-
-      spectator.component.setFormValues(mockIpmiData);
-
-      expect(spectator.component.managementIp).toBe('192.168.1.200');
-      expect(spectator.component.isManageButtonDisabled).toBe(false);
-      expect(spectator.component.form.controls.dhcp.value).toBe(true);
+      expect(spectator.inject(RedirectService).openWindow).toHaveBeenCalledWith('https://10.0.0.100');
     });
 
     it('should call redirect service when manage button is clicked', () => {
@@ -432,48 +433,47 @@ describe('IpmiFormComponent', () => {
     });
 
     it('should disable manage button when switching to DHCP with no IP', async () => {
-      const dhcpCheckbox = await loader.getHarness(TnCheckboxHarness.with({ label: 'DHCP' }));
-      await dhcpCheckbox.check();
+      await setIpAddress('');
+      await (await loader.getHarness(TnCheckboxHarness.with({ label: 'DHCP' }))).check();
 
-      // Clear IP address to simulate initial DHCP state
-      spectator.component.form.controls.ipaddress.setValue('');
-      spectator.component.form.controls.ipaddress.updateValueAndValidity();
-
-      expect(spectator.component.isManageButtonDisabled).toBe(true);
-    });
-
-    it('should enable manage button when DHCP obtains valid IP', async () => {
-      // Start with DHCP enabled and no IP
-      const dhcpCheckbox = await loader.getHarness(TnCheckboxHarness.with({ label: 'DHCP' }));
-      await dhcpCheckbox.check();
-
-      spectator.component.form.controls.ipaddress.setValue('');
-      spectator.component.form.controls.ipaddress.updateValueAndValidity();
-
-      expect(spectator.component.isManageButtonDisabled).toBe(true);
-
-      // Simulate DHCP obtaining an IP
-      spectator.component.form.controls.ipaddress.setValue('10.0.0.50');
-      spectator.component.form.controls.ipaddress.updateValueAndValidity();
-
-      expect(spectator.component.isManageButtonDisabled).toBe(false);
-      expect(spectator.component.managementIp).toBe('10.0.0.50');
+      expect(isManageDisabled()).toBe(true);
     });
 
     it('should maintain button state when switching from DHCP back to static', async () => {
-      // Start with DHCP and valid IP
+      await setIpAddress('192.168.1.100');
       const dhcpCheckbox = await loader.getHarness(TnCheckboxHarness.with({ label: 'DHCP' }));
       await dhcpCheckbox.check();
-
-      spectator.component.form.controls.ipaddress.setValue('192.168.1.100');
-      spectator.component.form.controls.ipaddress.updateValueAndValidity();
-
-      // Switch back to static
       await dhcpCheckbox.uncheck();
 
-      const manageItem = spectator.component.footerMenu().items.find((item) => item.testId === 'manage-ipmi');
-      expect(manageItem!.disabled?.()).toBe(false);
-      expect(spectator.component.managementIp).toBe('192.168.1.100');
+      expect(isManageDisabled()).toBe(false);
+    });
+  });
+
+  describe('DHCP config with an address', () => {
+    beforeEach(async () => {
+      spectator = createComponent({ props: { editIpmiId: 1 }, detectChanges: false });
+      spectator.inject(MockApiService).mockCall('ipmi.lan.query', [{
+        channel: 1,
+        ip_address_source: IpmiIpAddressSource.UseDhcp,
+        ip_address: '192.168.1.200',
+        default_gateway_ip_address: '192.168.1.1',
+        id: 1,
+        subnet_mask: '255.255.255.0',
+        vlan_id_enable: false,
+        vlan_id: null,
+      }] as Ipmi[] as unknown as CallResponse<WebUiApiDirectory, 'ipmi.lan.query'>);
+      spectator.detectChanges();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+      await spectator.fixture.whenStable();
+    });
+
+    it('shows the address DHCP handed out and keeps Manage enabled for it', async () => {
+      expect(await (await loader.getHarness(TnCheckboxHarness.with({ label: 'DHCP' }))).isChecked()).toBe(true);
+      expect(await (await getField('IPv4 Address')).getValue()).toBe('192.168.1.200');
+      expect(isManageDisabled()).toBe(false);
+
+      spectator.component.footerMenu().items.find((item) => item.testId === 'manage-ipmi')!.onClick();
+      expect(spectator.inject(RedirectService).openWindow).toHaveBeenCalledWith('https://192.168.1.200');
     });
   });
 
