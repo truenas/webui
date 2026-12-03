@@ -23,8 +23,7 @@
       [loading]="!!(dataProvider.isLoading$ | async)"
       (sortChange)="onSortChange($event)"
     >
-      <ng-container [tnColumnDef]="'type'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Type' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'type'" [label]="'Type' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="getTypeLabel(row)"
@@ -34,8 +33,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'comment'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Description' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'comment'" [label]="'Description' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.comment"
@@ -45,8 +43,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'when'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'When' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'when'" [label]="'When' | translate" [sortable]="true" [cardPriority]="1">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="getWhenLabel(row)"
@@ -56,8 +53,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'script'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Command/Script' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'script'" [label]="'Command/Script' | translate" [sortable]="true" [cardTitle]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="getScriptValue(row)"
@@ -67,8 +63,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'enabled'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Enabled' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'enabled'" [label]="'Enabled' | translate" [sortable]="true" [cardPriority]="2">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="!!row.enabled | yesNo | translate"

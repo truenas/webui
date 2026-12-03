@@ -10,7 +10,6 @@ import {
   TnButtonComponent,
   TnCellDefDirective,
   TnEmptyComponent,
-  TnHeaderCellDefDirective,
   TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
@@ -29,7 +28,6 @@ import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/p
 import { YesNoPipe } from 'app/modules/pipes/yes-no/yes-no.pipe';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
-import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
 import { convertStringToId, mapTnSortToTableSort } from 'app/modules/tn-table/utils';
 import {
@@ -54,7 +52,6 @@ import { tunableListElements } from 'app/pages/system/advanced/tunable/tunable-l
     TnButtonComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnRowActionsDefDirective,
     TnEmptyComponent,
@@ -82,6 +79,10 @@ export class TunableListComponent implements OnInit {
   tunables: Tunable[] = [];
 
   protected readonly displayedColumns = ['var', 'value', 'type', 'comment', 'enabled'];
+
+  private readonly defaultSort: TnSortEvent = { column: 'var', direction: 'asc' };
+  protected readonly sortColumn = signal(this.defaultSort.column);
+  protected readonly sortDirection = signal(this.defaultSort.direction);
 
   protected readonly trackByTunableId = (_: number, row: Tunable): number => row.id;
 
@@ -166,10 +167,6 @@ export class TunableListComponent implements OnInit {
   }
 
   protected setDefaultSort(): void {
-    this.dataProvider.setSorting({
-      active: 0,
-      direction: SortDirection.Asc,
-      propertyName: 'var',
-    });
+    this.dataProvider.setSorting(mapTnSortToTableSort<Tunable>(this.defaultSort, this.displayedColumns));
   }
 }

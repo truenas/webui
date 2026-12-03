@@ -18,8 +18,7 @@
       [trackBy]="trackByAddress"
       [loading]="!!((dataProvider.isLoading$ | async) || isDeleting())"
     >
-      <ng-container [tnColumnDef]="'address'">
-        <ng-template tnHeaderCellDef>{{ 'Address' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'address'" [label]="'Address' | translate">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.address"
