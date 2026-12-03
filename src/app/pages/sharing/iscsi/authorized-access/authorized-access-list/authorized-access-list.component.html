@@ -39,8 +39,7 @@
     [emptyIcon]="emptyService.iconForType(emptyType())"
     (sortChange)="onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'tag'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Group ID' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'tag'" [label]="'Group ID' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -49,8 +48,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'user'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'User' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'user'" [label]="'User' | translate" [sortable]="true" [cardTitle]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -59,8 +57,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'peeruser'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Peer User' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'peeruser'" [label]="'Peer User' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"

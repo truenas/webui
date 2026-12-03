@@ -11,8 +11,7 @@
     [emptyDescription]="emptyService.descriptionForType(emptyType())"
     [emptyIcon]="emptyService.iconForType(emptyType())"
   >
-    <ng-container [tnColumnDef]="'addr_trtype'">
-      <ng-template tnHeaderCellDef>{{ 'Type' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'addr_trtype'" [label]="'Type' | translate">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -21,8 +20,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'addr_traddr'">
-      <ng-template tnHeaderCellDef>{{ 'Address' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'addr_traddr'" [label]="'Address' | translate" [cardTitle]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -31,8 +29,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'addr_trsvcid'">
-      <ng-template tnHeaderCellDef>{{ 'Port' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'addr_trsvcid'" [label]="'Port' | translate">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -41,8 +38,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'usedInSubsystems'">
-      <ng-template tnHeaderCellDef>{{ 'Used In Subsystems' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'usedInSubsystems'" [label]="'Used In Subsystems' | translate">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"

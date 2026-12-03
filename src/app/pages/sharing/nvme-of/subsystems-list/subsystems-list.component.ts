@@ -3,7 +3,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import {
   TnCardComponent, TnCardHeaderActionsDirective, TnCardHeaderDirective, TnCellDefDirective, TnEmptyComponent,
   TnRowActionsDefDirective,
-  TnHeaderCellDefDirective, TnIconButtonComponent, TnTableColumnDirective, TnTableComponent, TnTablePagerComponent,
+  TnIconButtonComponent, TnTableColumnDirective, TnTableComponent, TnTablePagerComponent,
   TnTestIdDirective,
 } from '@truenas/ui-components';
 import { noSearchResultsConfig } from 'app/constants/empty-configs';
@@ -28,7 +28,6 @@ import { SubSystemNameCellComponent } from 'app/pages/sharing/nvme-of/subsystems
     TranslateModule,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective, TnRowActionsDefDirective,
     TnIconButtonComponent,
     TnEmptyComponent,

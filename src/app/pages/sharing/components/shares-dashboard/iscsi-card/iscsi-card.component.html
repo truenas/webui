@@ -73,8 +73,7 @@
       [(sortDirection)]="sortDirection"
       (sortChange)="onSortChange($event)"
     >
-      <ng-container [tnColumnDef]="'name'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Target Name' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'name'" [label]="'Target Name' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -84,8 +83,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'alias'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Target Alias' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'alias'" [label]="'Target Alias' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -95,8 +93,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'mode'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Mode' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'mode'" [label]="'Mode' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           @let mode = getModeValue(row);
           <span

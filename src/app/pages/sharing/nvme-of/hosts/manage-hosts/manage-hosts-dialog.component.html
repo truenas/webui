@@ -11,8 +11,7 @@
     [emptyDescription]="emptyService.descriptionForType(emptyType())"
     [emptyIcon]="emptyService.iconForType(emptyType())"
   >
-    <ng-container [tnColumnDef]="'hostnqn'">
-      <ng-template tnHeaderCellDef>{{ 'NQN' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'hostnqn'" [label]="'NQN' | translate">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -21,8 +20,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'description'">
-      <ng-template tnHeaderCellDef>{{ 'Description' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'description'" [label]="'Description' | translate">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -31,8 +29,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'dhchap_key'">
-      <ng-template tnHeaderCellDef>{{ 'Has Host Authentication' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'dhchap_key'" [label]="'Has Host Authentication' | translate">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -41,8 +38,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'usedInSubsystems'">
-      <ng-template tnHeaderCellDef>{{ 'Used In Subsystems' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'usedInSubsystems'" [label]="'Used In Subsystems' | translate">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
