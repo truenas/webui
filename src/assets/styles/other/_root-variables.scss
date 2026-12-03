@@ -18,6 +18,8 @@
   --font-family-header: 'Titillium Web', sans-serif;
   --font-family-body: 'IBM Plex Sans', 'Helvetica Neue', sans-serif;
   --font-family-monospace: 'Inconsolata', 'Courier New', Courier, monospace;
+  // The smallest UI text. The root is 14px, so 0.75rem alone would be 10.5px; same formula as --tn-font-size-xs.
+  --font-size-small: max(12px, 0.75rem);
   --primary-txt: #fff;
   --status-active: var(--green);
   --status-inactive: var(--grey);

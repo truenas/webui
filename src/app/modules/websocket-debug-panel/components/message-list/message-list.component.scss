@@ -85,7 +85,7 @@
       background-color: #ff9800;
       border-radius: 3px;
       color: white;
-      font-size: 9px;
+      font-size: var(--font-size-small);
       font-weight: 500;
       margin-left: 6px;
       padding: 1px 4px;
@@ -131,7 +131,7 @@
 
   .timestamp {
     color: var(--fg2);
-    font-size: 11px;
+    font-size: var(--font-size-small);
     margin-left: auto;
     white-space: nowrap;
   }
@@ -154,7 +154,7 @@
 .message-preview {
   color: var(--fg2);
   font-family: monospace;
-  font-size: 11px;
+  font-size: var(--font-size-small);
   line-height: 1.3;
   overflow: hidden;
   padding-left: 26px;
@@ -164,7 +164,7 @@
 
 .message-expanded {
   color: var(--fg2);
-  font-size: 11px;
+  font-size: var(--font-size-small);
   margin-top: 4px;
   padding-left: 26px;
 

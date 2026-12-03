@@ -60,7 +60,7 @@
     cursor: pointer;
     display: flex;
     flex: 0 1 auto;
-    font-size: 0.8rem;
+    font-size: var(--font-size-small);
     font-weight: 500;
     gap: 6px;
     padding: 8px 12px;
@@ -73,10 +73,10 @@
       border-radius: 10px;
       color: var(--fg1);
       display: inline-flex;
-      font-size: 0.75rem;
+      font-size: var(--font-size-small);
       font-weight: 600;
-      height: 18px;
       justify-content: center;
+      min-height: 18px;
       min-width: 18px;
       padding: 0 5px;
     }
@@ -108,7 +108,7 @@
   color: var(--fg2);
   cursor: pointer;
   font-family: var(--font-family-body);
-  font-size: 0.85rem;
+  font-size: var(--font-size-small);
   font-weight: 700;
   line-height: 32px;
   padding: 0 12px;
@@ -148,7 +148,7 @@
 
   .subtitle {
     color: var(--fg2);
-    font-size: 0.85rem;
+    font-size: var(--font-size-small);
     margin: 0;
     opacity: 0.7;
   }
@@ -195,7 +195,7 @@
 
     h4 {
       flex: 1;
-      font-size: 0.8rem;
+      font-size: var(--font-size-small);
       font-weight: 600;
       margin: 0;
       text-transform: uppercase;
@@ -207,10 +207,10 @@
       border-radius: 10px;
       color: var(--primary-txt);
       display: flex;
-      font-size: 0.7rem;
+      font-size: var(--font-size-small);
       font-weight: 600;
-      height: 16px;
       justify-content: center;
+      min-height: 16px;
       min-width: 16px;
       padding: 0 4px;
     }
@@ -229,7 +229,7 @@
   padding: 4px 12px;
 
   h4 {
-    font-size: 0.8rem;
+    font-size: var(--font-size-small);
     font-weight: 600;
     margin: 0;
     opacity: 0.7;
