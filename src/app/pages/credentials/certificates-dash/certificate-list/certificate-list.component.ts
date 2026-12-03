@@ -11,6 +11,7 @@ import {
   TnCellDefDirective,
   TnEmptyComponent,
   TnHeaderCellDefDirective,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTestIdDirective,
@@ -64,6 +65,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnEmptyComponent,
     TableActionsCellComponent,
     TablePagerShowMoreComponent,
@@ -97,7 +99,7 @@ export class CertificateListComponent {
 
   // Column keys double as sort keys, so the aggregate Date/CN columns key on the
   // property they sort by (master sorted Date by `from`, CN by `common`).
-  protected readonly displayedColumns = ['name', 'from', 'common', 'actions'];
+  protected readonly displayedColumns = ['name', 'from', 'common'];
 
   protected readonly trackBy = (_: number, row: Certificate): number => row.id;
 

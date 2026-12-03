@@ -77,10 +77,10 @@ describe('KerberosKeytabsListComponent', () => {
   it('loads and shows a list of kerberos keytabs', async () => {
     expect(spectator.inject(ApiService).query).toHaveBeenCalledWith('kerberos.keytab.query');
 
-    expect(await table.getHeaderTexts()).toEqual(['Name', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Name']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['keytab1', ''],
-      ['keytab2', ''],
+      ['keytab1'],
+      ['keytab2'],
     ]);
   });
 

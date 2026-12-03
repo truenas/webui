@@ -109,11 +109,11 @@ describe('S3AccessKeyListComponent', () => {
 
   it('shows table rows, with whether each key may manage buckets', async () => {
     expect(await table.getHeaderTexts()).toEqual([
-      'Name', 'User', 'Access Key ID', 'Status', 'Expires On', 'Last Used', 'Manage Buckets', '',
+      'Name', 'User', 'Access Key ID', 'Status', 'Expires On', 'Last Used', 'Manage Buckets',
     ]);
     expect(await table.getAllRowTexts()).toEqual([
-      ['backup-key', 'alice', 'AKIAEXAMPLE12345', 'Enabled', 'Never', 'Never', 'No', ''],
-      ['restic-key', 'bob', 'AKIAEXAMPLE67890', 'Enabled', 'Never', '3 days ago', 'Yes', ''],
+      ['backup-key', 'alice', 'AKIAEXAMPLE12345', 'Enabled', 'Never', 'Never', 'No'],
+      ['restic-key', 'bob', 'AKIAEXAMPLE67890', 'Enabled', 'Never', '3 days ago', 'Yes'],
     ]);
   });
 
