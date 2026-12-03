@@ -6,7 +6,7 @@ import { RouterLink } from '@angular/router';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   tnIconMarker, TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective,
-  TnCellDefDirective, TnEmptyComponent, TnHeaderCellDefDirective,
+  TnCellDefDirective, TnRowActionsDefDirective, TnEmptyComponent, TnHeaderCellDefDirective,
   TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective, TnTooltipDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
@@ -24,7 +24,7 @@ import { BasicSearchComponent } from 'app/modules/forms/search-input/components/
 import { YesNoPipe } from 'app/modules/pipes/yes-no/yes-no.pipe';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
-import { actionsColumn, column } from 'app/modules/tn-table/column-configs';
+import { column } from 'app/modules/tn-table/column-configs';
 import { TableColumnPickerComponent } from 'app/modules/tn-table/components/table-column-picker/table-column-picker.component';
 import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
@@ -62,7 +62,7 @@ import { poolStore } from 'app/services/global-store/stores.constant';
     TnTableComponent,
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TableToggleCellComponent,
     TableActionsCellComponent,
     TierStatusComponent,
@@ -164,7 +164,6 @@ export class NfsListComponent implements OnInit {
       title: this.translate.instant('Expose Snapshots'),
       propertyName: 'expose_snapshots',
     }),
-    actionsColumn(),
   ]));
 
   /**
@@ -184,9 +183,7 @@ export class NfsListComponent implements OnInit {
   protected readonly displayedColumns = computed<string[]>(() => {
     const columns = toDisplayedColumns(this.visibleColumns());
     if (this.tierService.tierEnabled()) {
-      const actionsIndex = columns.indexOf('actions');
-      const insertAt = actionsIndex >= 0 ? actionsIndex : columns.length;
-      columns.splice(insertAt, 0, 'tier');
+      columns.push('tier');
     }
     return columns;
   });

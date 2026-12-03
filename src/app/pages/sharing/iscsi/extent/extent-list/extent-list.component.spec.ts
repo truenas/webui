@@ -122,7 +122,7 @@ describe('ExtentListComponent', () => {
 
   it('should show table rows', async () => {
     expect(await table.getHeaderTexts()).toEqual([
-      'Extent Name', 'Device/File', 'Description', 'Serial', 'Product ID', 'NAA', 'Enabled', '',
+      'Extent Name', 'Device/File', 'Description', 'Serial', 'Product ID', 'NAA', 'Enabled',
     ]);
     expect(await table.getAllRowTexts()).toEqual([
       [
@@ -133,7 +133,6 @@ describe('ExtentListComponent', () => {
         'test-product-id',
         '0x6589cfc00000097bd2aa6aff515d84c9',
         'Yes',
-        '',
       ],
     ]);
   });

@@ -190,10 +190,10 @@ describe('SmbListComponent', () => {
 
   it('should show table rows', async () => {
     expect(await table.getHeaderTexts()).toEqual([
-      'Name', 'Path', 'Description', 'Enabled', 'Audit Logging', '',
+      'Name', 'Path', 'Description', 'Enabled', 'Audit Logging',
     ]);
     expect(await table.getAllRowTexts()).toEqual([
-      ['some-name', '/some-path', 'comment', '', 'Yes', ''],
+      ['some-name', '/some-path', 'comment', '', 'Yes'],
     ]);
   });
 

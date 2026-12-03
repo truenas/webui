@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnCellDefDirective, TnDialog, TnDialogShellComponent, TnHeaderCellDefDirective,
+  TnRowActionsDefDirective,
   TnTableColumnDirective, TnTableComponent, TnTestIdDirective, tnIconMarker,
 } from '@truenas/ui-components';
 import { filter, switchMap } from 'rxjs/operators';
@@ -41,7 +42,7 @@ interface NvmeOfPortAndUsage extends NvmeOfPort {
     TnTableComponent,
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TnTestIdDirective,
     TableActionsCellComponent,
   ],
@@ -60,7 +61,7 @@ export class ManagePortsDialog {
 
   protected readonly requiredRoles = [Role.SharingNvmeTargetWrite];
 
-  protected readonly displayedColumns = ['addr_trtype', 'addr_traddr', 'addr_trsvcid', 'usedInSubsystems', 'actions'];
+  protected readonly displayedColumns = ['addr_trtype', 'addr_traddr', 'addr_trsvcid', 'usedInSubsystems'];
 
   protected readonly trackByPortId = (_: number, row: NvmeOfPortAndUsage): number => row.id;
 

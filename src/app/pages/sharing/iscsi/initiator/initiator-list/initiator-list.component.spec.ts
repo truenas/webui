@@ -96,9 +96,9 @@ describe('InitiatorListComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Group ID', 'Initiators', 'Description', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Group ID', 'Initiators', 'Description']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['1', 'Allow all initiators', 'test-iscsi-initiators-groups-comment', ''],
+      ['1', 'Allow all initiators', 'test-iscsi-initiators-groups-comment'],
     ]);
   });
 });

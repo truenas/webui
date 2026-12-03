@@ -117,9 +117,9 @@ describe('S3CardComponent', () => {
   });
 
   it('shows table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Name', 'Dataset', 'Owner', 'Enabled', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Name', 'Dataset', 'Owner', 'Enabled']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['photos', 'tank/buckets/photos', 'alice', '', ''],
+      ['photos', 'tank/buckets/photos', 'alice', ''],
     ]);
   });
 
@@ -197,12 +197,12 @@ describe('S3CardComponent', () => {
       table = await loader.getHarness(TnTableHarness);
     }
 
-    it('shows the Storage Tier column before the actions column', async () => {
+    it('shows the Storage Tier column after the other columns', async () => {
       await createWithBuckets([{ ...buckets[0], tier }]);
 
-      expect(await table.getHeaderTexts()).toEqual(['Name', 'Dataset', 'Owner', 'Enabled', 'Storage Tier', '']);
+      expect(await table.getHeaderTexts()).toEqual(['Name', 'Dataset', 'Owner', 'Enabled', 'Storage Tier']);
       expect(await table.getAllRowTexts()).toEqual([
-        ['photos', 'tank/buckets/photos', 'alice', '', 'Regular', ''],
+        ['photos', 'tank/buckets/photos', 'alice', '', 'Regular'],
       ]);
     });
 

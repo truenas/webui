@@ -14,7 +14,7 @@ import {
   TnCardFooterActionsDirective,
   TnCardHeaderActionsDirective,
   TnCardHeaderDirective,
-  TnCellDefDirective,
+  TnCellDefDirective, TnRowActionsDefDirective,
   TnEmptyComponent,
   TnHeaderCellDefDirective,
   TnIconComponent,
@@ -87,7 +87,7 @@ import { selectService } from 'app/store/services/services.selectors';
     TnTableComponent,
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TablePagerShowMoreComponent,
     TranslateModule,
     AsyncPipe,
@@ -186,7 +186,6 @@ export class SmbCardComponent implements OnInit {
     if (this.tierService.tierEnabled()) {
       columns.push('tier');
     }
-    columns.push('actions');
     return columns;
   });
 

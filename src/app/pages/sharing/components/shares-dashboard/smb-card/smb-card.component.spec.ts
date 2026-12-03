@@ -132,14 +132,14 @@ describe('SmbCardComponent', () => {
     });
 
     it('should show table rows', async () => {
-      expect(await table.getHeaderTexts()).toEqual(['Name', 'Path', 'Description', 'Enabled', 'Audit Logging', '']);
+      expect(await table.getHeaderTexts()).toEqual(['Name', 'Path', 'Description', 'Enabled', 'Audit Logging']);
       expect(await table.getAllRowTexts()).toEqual([
-        ['smb123', '/mnt/APPS/smb1', 'pool', '', 'Yes', ''],
+        ['smb123', '/mnt/APPS/smb1', 'pool', '', 'Yes'],
       ]);
     });
 
     it('gives the table a floor below which it scrolls inside the card', () => {
-      expect(spectator.query<HTMLElement>('table')!.style.minWidth).toBe('calc(110px * 6)');
+      expect(spectator.query<HTMLElement>('table')!.style.minWidth).toBe('calc(110px * 5 + var(--tn-table-actions-width))');
     });
 
     it('opens the SMB form when the projected Add button is clicked', async () => {
@@ -342,7 +342,7 @@ describe('SmbCardComponent', () => {
 
     it('renders an em-dash placeholder in the Description cell', async () => {
       expect(await table.getAllRowTexts()).toEqual([
-        ['smb123', '/mnt/APPS/smb1', '—', '', 'Yes', ''],
+        ['smb123', '/mnt/APPS/smb1', '—', '', 'Yes'],
       ]);
     });
   });
@@ -369,10 +369,10 @@ describe('SmbCardComponent', () => {
 
     it('gives Storage Tier a width and raises the floor for its column', async () => {
       expect(await table.getHeaderTexts()).toEqual([
-        'Name', 'Path', 'Description', 'Enabled', 'Audit Logging', 'Storage Tier', '',
+        'Name', 'Path', 'Description', 'Enabled', 'Audit Logging', 'Storage Tier',
       ]);
       expect(spectator.query<HTMLElement>('th[data-column="tier"]')!.style.width).toBe('140px');
-      expect(spectator.query<HTMLElement>('table')!.style.minWidth).toBe('calc(110px * 7)');
+      expect(spectator.query<HTMLElement>('table')!.style.minWidth).toBe('calc(110px * 6 + var(--tn-table-actions-width))');
     });
   });
 

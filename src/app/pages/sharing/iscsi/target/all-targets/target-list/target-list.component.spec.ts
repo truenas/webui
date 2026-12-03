@@ -74,18 +74,18 @@ describe('TargetListComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Name', 'Alias', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Name', 'Alias']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['test-iscsi-target', 'test-iscsi-target-alias', ''],
+      ['test-iscsi-target', 'test-iscsi-target-alias'],
     ]);
   });
 
   it('should show extra Mode column when a non-iSCSI target exists', async () => {
     spectator.setInput('targets', targets);
 
-    expect(await table.getHeaderTexts()).toEqual(['Name', 'Alias', 'Mode', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Name', 'Alias', 'Mode']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['test-iscsi-target', 'test-iscsi-target-alias', 'Fibre Channel', ''],
+      ['test-iscsi-target', 'test-iscsi-target-alias', 'Fibre Channel'],
     ]);
   });
 });

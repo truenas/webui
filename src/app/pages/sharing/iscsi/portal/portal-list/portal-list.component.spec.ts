@@ -117,9 +117,9 @@ describe('PortalListComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Portal Group ID', 'Listen', 'Description', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Portal Group ID', 'Listen', 'Description']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['1', '0.0.0.0:3260', 'test-portal', ''],
+      ['1', '0.0.0.0:3260', 'test-portal'],
     ]);
   });
 });

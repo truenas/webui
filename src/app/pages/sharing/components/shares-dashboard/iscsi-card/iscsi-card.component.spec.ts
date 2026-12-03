@@ -110,9 +110,9 @@ describe('IscsiCardComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Target Name', 'Target Alias', 'Mode', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Target Name', 'Target Alias', 'Mode']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['grow', 'kokok', 'Both', ''],
+      ['grow', 'kokok', 'Both'],
     ]);
   });
 

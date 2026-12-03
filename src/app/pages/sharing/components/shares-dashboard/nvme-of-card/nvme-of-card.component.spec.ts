@@ -103,9 +103,9 @@ describe('NvmeOfCardComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Name', 'Namespaces', 'Ports', 'Hosts', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Name', 'Namespaces', 'Ports', 'Hosts']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['subsys-1', '2', '4', '3', ''],
+      ['subsys-1', '2', '4', '3'],
     ]);
   });
 

@@ -11,6 +11,9 @@
 }
 
 .table {
+  // Under `[fixedLayout]` the row-actions slot defaults to 128px; one "⋮" button needs 80px.
+  --tn-table-actions-width: 80px;
+
   // tn-table wraps cell content by default, but this card sits in the fixed-width dashboard
   // grid where a wrapped Name/Path would make rows several lines tall. Opt back into one-line
   // ellipsis on the text cell — the full value stays available via the cell's tooltip. Paired

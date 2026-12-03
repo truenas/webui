@@ -135,13 +135,13 @@ describe('FibreChannelPortsComponent', () => {
   });
 
   it('should show correct table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Port', 'Target', 'WWPN', 'WWPN (B)', 'State', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Port', 'Target', 'WWPN', 'WWPN (B)', 'State']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['fc0', 'target1', 'naa.220034800d75aec4', 'naa.220034800d75aec5', 'A: Online B: Offline', ''],
-      ['– fc0/1 (virtual)', 'target2', 'naa.220034800d75aec8', 'naa.220034800d75aec9', 'A: – B: –', ''],
-      ['– fc0/2 (virtual)', '-', '-', '-', 'A: – B: –', ''],
-      ['fc1', 'target2', 'naa.220034800d75aec6', 'naa.220034800d75aec7', 'A: Online B: Online', ''],
-      ['– fc1/1 (virtual)', '-', '-', '-', 'A: – B: –', ''],
+      ['fc0', 'target1', 'naa.220034800d75aec4', 'naa.220034800d75aec5', 'A: Online B: Offline'],
+      ['– fc0/1 (virtual)', 'target2', 'naa.220034800d75aec8', 'naa.220034800d75aec9', 'A: – B: –'],
+      ['– fc0/2 (virtual)', '-', '-', '-', 'A: – B: –'],
+      ['fc1', 'target2', 'naa.220034800d75aec6', 'naa.220034800d75aec7', 'A: Online B: Online'],
+      ['– fc1/1 (virtual)', '-', '-', '-', 'A: – B: –'],
     ]);
   });
 
@@ -166,20 +166,20 @@ describe('FibreChannelPortsComponent', () => {
     await search.setValue('target1');
     spectator.detectChanges();
     expect(await table.getAllRowTexts()).toEqual([
-      ['fc0', 'target1', 'naa.220034800d75aec4', 'naa.220034800d75aec5', 'A: Online B: Offline', ''],
+      ['fc0', 'target1', 'naa.220034800d75aec4', 'naa.220034800d75aec5', 'A: Online B: Offline'],
     ]);
 
     await search.setValue('naa.220034800d75aec8');
     spectator.detectChanges();
     expect(await table.getAllRowTexts()).toEqual([
-      ['– fc0/1 (virtual)', 'target2', 'naa.220034800d75aec8', 'naa.220034800d75aec9', 'A: – B: –', ''],
+      ['– fc0/1 (virtual)', 'target2', 'naa.220034800d75aec8', 'naa.220034800d75aec9', 'A: – B: –'],
     ]);
 
     await search.setValue('fc1');
     spectator.detectChanges();
     expect(await table.getAllRowTexts()).toEqual([
-      ['fc1', 'target2', 'naa.220034800d75aec6', 'naa.220034800d75aec7', 'A: Online B: Online', ''],
-      ['– fc1/1 (virtual)', '-', '-', '-', 'A: – B: –', ''],
+      ['fc1', 'target2', 'naa.220034800d75aec6', 'naa.220034800d75aec7', 'A: Online B: Online'],
+      ['– fc1/1 (virtual)', '-', '-', '-', 'A: – B: –'],
     ]);
 
     // `setValue('')` sends no keys, so the input harness can't clear it — use the suffix action.

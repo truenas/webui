@@ -4,7 +4,7 @@ import {
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
-  TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective, TnCellDefDirective,
+  TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective, TnCellDefDirective, TnRowActionsDefDirective,
   TnHeaderCellDefDirective, TnIconButtonComponent, TnTableColumnDirective, TnTableComponent,
   TnTablePagerComponent, TnTestIdDirective,
   type TnSortEvent,
@@ -42,7 +42,7 @@ import { TargetFormComponent } from 'app/pages/sharing/iscsi/target/target-form/
     TnTableComponent,
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TnIconButtonComponent,
     TnTablePagerComponent,
     TranslateModule,
@@ -81,7 +81,6 @@ export class TargetListComponent implements OnInit {
     if (this.targets()?.some((target) => target.mode !== IscsiTargetMode.Iscsi)) {
       columns.push('mode');
     }
-    columns.push('actions');
     return columns;
   });
 
