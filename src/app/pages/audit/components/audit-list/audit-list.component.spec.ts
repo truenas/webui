@@ -11,6 +11,7 @@ import { EmptyType } from 'app/enums/empty-type.enum';
 import { AuditEntry } from 'app/interfaces/audit/audit.interface';
 import { LocaleService } from 'app/modules/language/locale.service';
 import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
+import { ApiService } from 'app/modules/websocket/api.service';
 import { AuditSearchComponent } from 'app/pages/audit/components/audit-search/audit-search.component';
 import { auditEntries, mockAuditApiDataProvider } from 'app/pages/audit/testing/mock-audit-api-data-provider';
 import { AuditApiDataProvider } from 'app/pages/audit/utils/audit-api-data-provider';
@@ -166,6 +167,36 @@ describe('AuditListComponent', () => {
         propertyName: 'event',
         direction: SortDirection.Desc,
         active: 3,
+      });
+    });
+
+    it('shows the provider\'s default sort on the Timestamp header', async () => {
+      expect(await table.getSortDirection('message_timestamp')).toBe('descending');
+      expect(await table.getSortDirection('service')).toBeNull();
+      expect(await table.getSortDirection('username')).toBeNull();
+      expect(await table.getSortDirection('event')).toBeNull();
+    });
+
+    it('moves the arrow when a sort is set on the provider, as when one is restored from the URL', async () => {
+      const dataProvider = new AuditApiDataProvider({} as ApiService);
+      dataProvider.setSorting({ propertyName: 'message_timestamp', direction: SortDirection.Desc, active: 2 }, true);
+      spectator.setInput('dataProvider', dataProvider);
+      spectator.detectChanges();
+
+      dataProvider.setSorting({ propertyName: 'username', direction: SortDirection.Asc, active: 1 }, true);
+
+      expect(await table.getSortDirection('username')).toBe('ascending');
+      expect(await table.getSortDirection('message_timestamp')).toBeNull();
+    });
+
+    it('continues from the default sort when Timestamp is clicked, clearing it', async () => {
+      await table.clickSortHeader('message_timestamp');
+
+      expect(await table.getSortDirection('message_timestamp')).toBeNull();
+      expect(mockAuditApiDataProvider.setSorting).toHaveBeenLastCalledWith({
+        propertyName: null,
+        direction: null,
+        active: null,
       });
     });
 
