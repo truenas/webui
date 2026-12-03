@@ -145,10 +145,10 @@ describe('RsyncTaskCardComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Path', 'State', 'Enabled', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Path', 'State', 'Enabled']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['/mnt/APPS', 'Failed', '', ''],
-      ['/mnt/DATA', 'Pending', '', ''],
+      ['/mnt/APPS', 'Failed', ''],
+      ['/mnt/DATA', 'Pending', ''],
     ]);
   });
 

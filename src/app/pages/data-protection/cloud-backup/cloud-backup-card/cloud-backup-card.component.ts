@@ -15,6 +15,7 @@ import {
   TnEmptyComponent,
   TnHeaderCellDefDirective,
   TnIconComponent,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTestIdDirective,
@@ -73,6 +74,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TablePagerShowMoreComponent,
     TranslateModule,
     AsyncPipe,
@@ -96,7 +98,7 @@ export class CloudBackupCardComponent extends JobTaskCardBase<CloudBackup> {
   protected readonly requiredRoles = [Role.CloudBackupWrite];
   protected readonly searchableElements = replicationListElements;
   protected readonly cardMenuPath = ['data-protection', 'cloud-backup'];
-  protected readonly displayedColumns = ['description', 'state', 'enabled', 'actions'];
+  protected readonly displayedColumns = ['description', 'state', 'enabled'];
   protected readonly defaultSortProperty = 'description';
   protected readonly addTestId = 'cloud-backup-add';
   protected readonly runMethod = 'cloud_backup.sync' as const;

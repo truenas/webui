@@ -131,10 +131,10 @@ describe('CloudBackupCardComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Name', 'State', 'Enabled', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Name', 'State', 'Enabled']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['test one', 'Completed', '', ''],
-      ['test two', 'Completed', '', ''],
+      ['test one', 'Completed', ''],
+      ['test two', 'Completed', ''],
     ]);
   });
 

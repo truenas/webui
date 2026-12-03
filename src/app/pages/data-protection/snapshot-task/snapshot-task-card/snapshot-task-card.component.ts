@@ -14,6 +14,7 @@ import {
   TnEmptyComponent,
   TnHeaderCellDefDirective,
   TnIconComponent,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTestIdDirective,
@@ -70,6 +71,7 @@ import { SnapshotTaskService } from 'app/services/snapshot-task.service';
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TablePagerShowMoreComponent,
     RequiresRolesDirective,
     UiSearchDirective,
@@ -99,7 +101,7 @@ export class SnapshotTaskCardComponent implements OnInit {
 
   dataProvider: AsyncDataProvider<PeriodicSnapshotTaskUi>;
 
-  protected readonly displayedColumns = ['dataset', 'state', 'enabled', 'actions'];
+  protected readonly displayedColumns = ['dataset', 'state', 'enabled'];
 
   protected readonly actions: IconActionConfig<PeriodicSnapshotTaskUi>[] = [
     {

@@ -8,6 +8,7 @@ import {
   TnCardComponent,
   TnCellDefDirective,
   TnHeaderCellDefDirective,
+  TnRowActionsDefDirective,
   TnSpinnerComponent,
   TnTableColumnDirective,
   TnTableComponent,
@@ -51,6 +52,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TableRelativeDateCellComponent,
     TableTextCellComponent,
     TableActionsCellComponent,
@@ -88,7 +90,7 @@ export class CloudBackupSnapshotsComponent implements OnChanges {
 
   protected readonly list = tnTableListHost<CloudBackupSnapshot>(this.dataProvider, {
     // `time` is a `{ $date }` wrapper, not a sortable scalar, so it needs an accessor.
-    displayedColumns: [{ name: 'time', sortBy: (row) => row.time.$date }, 'hostname', 'actions'],
+    displayedColumns: [{ name: 'time', sortBy: (row) => row.time.$date }, 'hostname'],
   });
 
   protected readonly actions: IconActionConfig<CloudBackupSnapshot>[] = [

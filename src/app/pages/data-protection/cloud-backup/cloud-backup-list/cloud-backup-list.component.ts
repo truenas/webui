@@ -6,6 +6,7 @@ import {
   TnCellDefDirective,
   TnEmptyComponent,
   TnHeaderCellDefDirective,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTablePagerComponent,
@@ -63,6 +64,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnTablePagerComponent,
     TableActionsCellComponent,
     TableRelativeDateCellComponent,
@@ -114,7 +116,6 @@ export class CloudBackupListComponent {
       // explicit accessor to stay sortable.
       { name: 'state', sortBy: (row) => row.job?.state },
       { name: 'last-run', sortBy: (row) => row.job?.time_finished?.$date },
-      'actions',
     ],
   });
 

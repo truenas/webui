@@ -15,6 +15,7 @@ import {
   TnEmptyComponent,
   TnHeaderCellDefDirective,
   TnIconComponent,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTestIdDirective,
@@ -72,6 +73,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TablePagerShowMoreComponent,
     TranslateModule,
     AsyncPipe,
@@ -92,7 +94,7 @@ export class RsyncTaskCardComponent extends JobTaskCardBase<RsyncTaskUi> {
 
   protected readonly requiredRoles = [Role.SnapshotTaskWrite];
   protected readonly cardMenuPath = ['data-protection', 'rsync'];
-  protected readonly displayedColumns = ['path', 'state', 'enabled', 'actions'];
+  protected readonly displayedColumns = ['path', 'state', 'enabled'];
   protected readonly defaultSortProperty = 'path';
   protected readonly addTestId = 'rsync-task-add';
   protected readonly runMethod = 'rsynctask.run' as const;

@@ -119,9 +119,9 @@ describe('SnapshotTaskCardComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Pool/Dataset', 'State', 'Enabled', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Pool/Dataset', 'State', 'Enabled']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['APPS/test2', 'Pending', '', ''],
+      ['APPS/test2', 'Pending', ''],
     ]);
   });
 

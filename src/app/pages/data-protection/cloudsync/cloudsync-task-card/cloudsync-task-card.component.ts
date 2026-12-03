@@ -15,6 +15,7 @@ import {
   TnEmptyComponent,
   TnHeaderCellDefDirective,
   TnIconComponent,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTestIdDirective,
@@ -77,6 +78,7 @@ import { TaskService } from 'app/services/task.service';
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TablePagerShowMoreComponent,
     TableToggleCellComponent,
     TableActionsCellComponent,
@@ -99,7 +101,7 @@ export class CloudSyncTaskCardComponent extends JobTaskCardBase<CloudSyncTaskUi>
 
   protected readonly requiredRoles = [Role.CloudSyncWrite];
   protected readonly cardMenuPath = ['data-protection', 'cloudsync'];
-  protected readonly displayedColumns = ['description', 'state', 'enabled', 'actions'];
+  protected readonly displayedColumns = ['description', 'state', 'enabled'];
   protected readonly defaultSortProperty = 'description';
   protected readonly addTestId = 'cloudsync-task-add';
   protected readonly runMethod = 'cloudsync.sync' as const;

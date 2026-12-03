@@ -15,6 +15,7 @@ import {
   TnEmptyComponent,
   TnHeaderCellDefDirective,
   TnIconComponent,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTestIdDirective,
@@ -81,6 +82,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TablePagerShowMoreComponent,
     TranslateModule,
     AsyncPipe,
@@ -103,7 +105,7 @@ export class ReplicationTaskCardComponent extends JobTaskCardBase<ReplicationTas
 
   protected readonly requiredRoles = [Role.ReplicationTaskWrite, Role.ReplicationTaskWritePull];
   protected readonly cardMenuPath = ['data-protection', 'replication'];
-  protected readonly displayedColumns = ['name', 'state', 'enabled', 'actions'];
+  protected readonly displayedColumns = ['name', 'state', 'enabled'];
   protected readonly defaultSortProperty = 'name';
   protected readonly addTestId = 'replication-task-add';
   protected readonly runMethod = 'replication.run' as const;

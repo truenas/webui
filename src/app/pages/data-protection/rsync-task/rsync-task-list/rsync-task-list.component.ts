@@ -7,6 +7,7 @@ import {
   TnCellDefDirective,
   TnEmptyComponent,
   TnHeaderCellDefDirective,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTablePagerComponent,
@@ -71,6 +72,7 @@ import { TaskService } from 'app/services/task.service';
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnTablePagerComponent,
     TableActionsCellComponent,
     TableRelativeDateCellComponent,
@@ -225,10 +227,6 @@ export class RsyncTaskListComponent implements OnInit {
         propertyName: 'enabled',
       }),
     ]),
-    // The actions column is appended rather than modelled: it is rendered from the
-    // template by <ix-table-actions-cell>, the picker must never offer it, and a
-    // column entry with no cell component behind it would misdescribe the table.
-    appendedColumns: ['actions'],
   });
 
   protected readonly trackByTaskId = (_index: number, row: RsyncTask): number => row.id;

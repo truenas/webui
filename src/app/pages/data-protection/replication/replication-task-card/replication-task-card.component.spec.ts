@@ -128,9 +128,9 @@ describe('ReplicationTaskCardComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Name', 'State', 'Enabled', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Name', 'State', 'Enabled']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['APPS/test2 - APPS/test3', 'Completed', '', ''],
+      ['APPS/test2 - APPS/test3', 'Completed', ''],
     ]);
   });
 
