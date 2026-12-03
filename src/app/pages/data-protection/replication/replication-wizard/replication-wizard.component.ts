@@ -247,7 +247,9 @@ export class ReplicationWizardComponent {
       ssh_credentials: transport === TransportMode.Local ? null : value.ssh_credentials_source,
     };
 
-    if (value.schema_or_regex === SnapshotNamingOption.NameRegex) {
+    // A local source has no schema/regex choice: Replicate Custom Snapshots always means the regex.
+    const isLocalCustom = value.source_datasets_from === DatasetSource.Local && value.custom_snapshots;
+    if (value.schema_or_regex === SnapshotNamingOption.NameRegex || isLocalCustom) {
       payload.name_regex = value.name_regex;
     } else {
       payload.naming_schema = [value.naming_schema || this.defaultNamingSchema];

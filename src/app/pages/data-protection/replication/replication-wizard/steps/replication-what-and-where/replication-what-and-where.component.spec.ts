@@ -351,6 +351,32 @@ describe('ReplicationWhatAndWhereComponent', () => {
     });
   });
 
+  // The setup has already started the 300 ms count debounce on real timers, so fake timers
+  // installed now would race it. A longer real wait lets every pending debounce fire first.
+  const enterAndWaitForCount = async (name: string, value: string): Promise<void> => {
+    await (await getInput(name)).setValue(value);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 400);
+    });
+    await spectator.fixture.whenStable();
+  };
+
+  describe('counting snapshots on a local source with custom snapshots', () => {
+    it('counts by the name regex, not the default naming schema', async () => {
+      const api = spectator.inject(MockApiService);
+      api.call.mockClear();
+
+      await enterAndWaitForCount('name_regex', 'nas145356 media-.*');
+
+      expect(api.call).toHaveBeenLastCalledWith('replication.count_eligible_manual_snapshots', [{
+        datasets: ['pool1/', 'pool2/'],
+        transport: TransportMode.Local,
+        ssh_credentials: null,
+        name_regex: 'nas145356 media-.*',
+      }]);
+    });
+  });
+
   describe('counting snapshots by naming schema', () => {
     const spacedSchema = 'media weekly-%Y-%m-%d_%H-%M';
 
@@ -360,15 +386,22 @@ describe('ReplicationWhatAndWhereComponent', () => {
       await (await getExplorer('source_datasets')).setValue(['pool1', 'pool2']);
     });
 
-    // The setup above has already started the 300 ms count debounce on real timers, so fake timers
-    // installed now would race it. A longer real wait lets every pending debounce fire first.
-    const enterNamingSchema = async (schema: string): Promise<void> => {
-      await (await getInput('naming_schema')).setValue(schema);
-      await new Promise((resolve) => {
-        setTimeout(resolve, 400);
-      });
-      await spectator.fixture.whenStable();
-    };
+    const enterNamingSchema = (schema: string): Promise<void> => enterAndWaitForCount('naming_schema', schema);
+
+    it('counts a remote source by the name regex when that option is selected', async () => {
+      const api = spectator.inject(MockApiService);
+      await setRadio('Snapshot Name Regular Expression');
+      api.call.mockClear();
+
+      await enterAndWaitForCount('name_regex', 'media-.*');
+
+      expect(api.call).toHaveBeenLastCalledWith('replication.count_eligible_manual_snapshots', [{
+        datasets: ['pool1', 'pool2'],
+        transport: TransportMode.Ssh,
+        ssh_credentials: 123,
+        name_regex: 'media-.*',
+      }]);
+    });
 
     it('counts a naming schema with a space as one schema', async () => {
       const api = spectator.inject(MockApiService);
