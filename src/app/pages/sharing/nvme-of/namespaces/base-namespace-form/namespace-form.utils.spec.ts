@@ -1,93 +1,88 @@
-import { FormBuilder } from '@angular/forms';
+import { Injector, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FieldTree, form } from '@angular/forms/signals';
 import { MiB } from 'app/constants/bytes.constant';
 import { NvmeOfNamespaceType } from 'app/enums/nvme-of.enum';
+import { NvmeOfNamespace } from 'app/interfaces/nvme-of.interface';
 import {
-  createNamespaceForm, FormNamespaceType, NamespaceFormValue, syncNewFileControls, toNamespaceChanges,
+  blankForDeviceType, emptyNamespaceModel, FormNamespaceType, NamespaceFormModel, namespaceSchema,
+  namespaceToModel, toNamespaceChanges,
 } from 'app/pages/sharing/nvme-of/namespaces/base-namespace-form/namespace-form.utils';
 
-describe('createNamespaceForm', () => {
-  // The New File controls start inert — no `required`, disabled — so a host that never renders
-  // BaseNamespaceFormComponent (and so never runs `syncNewFileControls`) can still reach VALID.
-  it('returns a group that only needs a device path to become valid', () => {
-    const form = createNamespaceForm(new FormBuilder().nonNullable);
+describe('namespaceSchema', () => {
+  const setUp = (overrides: Partial<NamespaceFormModel>): FieldTree<NamespaceFormModel> => {
+    const model = signal<NamespaceFormModel>({ ...emptyNamespaceModel(), ...overrides });
+    return TestBed.inject(Injector).runInContext(() => form(model, namespaceSchema));
+  };
 
-    expect(form.status).toBe('INVALID');
-    expect(form.controls.filename.disabled).toBe(true);
-    expect(form.controls.filesize.disabled).toBe(true);
+  it('only needs a device path off the New File branch', () => {
+    const namespace = setUp({ device_type: FormNamespaceType.ExistingFile });
+    expect(namespace().invalid()).toBe(true);
 
-    form.controls.device_path.setValue('/mnt/tank/test-file');
+    namespace.device_path().value.set('/mnt/tank/test-file');
 
-    expect(form.status).toBe('VALID');
+    expect(namespace().invalid()).toBe(false);
+    expect(namespace.filename().hidden()).toBe(true);
+    expect(namespace.filesize().hidden()).toBe(true);
+  });
+
+  it('requires filename and file size on the New File branch', () => {
+    const namespace = setUp({ device_type: FormNamespaceType.NewFile, device_path: '/mnt/tank' });
+    expect(namespace().invalid()).toBe(true);
+
+    namespace.filename().value.set('new-file.img');
+    namespace.filesize().value.set(1024 * MiB);
+
+    expect(namespace().invalid()).toBe(false);
+  });
+
+  // `required` only rejects null/empty, so a typed 0 would otherwise reach the API as a zero-byte file.
+  it('rejects a zero file size', () => {
+    const namespace = setUp({
+      device_type: FormNamespaceType.NewFile, device_path: '/mnt/tank', filename: 'new-file.img', filesize: 0,
+    });
+
+    expect(namespace.filesize().errors().map((error) => error.kind)).toEqual(['min']);
+    expect(namespace().invalid()).toBe(true);
   });
 });
 
-describe('syncNewFileControls', () => {
-  const setUp = (type: FormNamespaceType): ReturnType<typeof createNamespaceForm> => {
-    const form = createNamespaceForm(new FormBuilder().nonNullable);
-    form.controls.device_path.setValue('/mnt/tank');
-    syncNewFileControls(form, type);
-    return form;
-  };
-
-  it('requires filename and file size on the New File branch', () => {
-    const form = setUp(FormNamespaceType.NewFile);
-
-    expect(form.status).toBe('INVALID');
-
-    form.patchValue({ filename: 'new-file.img', filesize: 1024 * MiB });
-
-    expect(form.status).toBe('VALID');
+describe('namespaceToModel', () => {
+  it('maps a zvol namespace onto the Zvol branch', () => {
+    expect(namespaceToModel({
+      device_type: NvmeOfNamespaceType.Zvol,
+      device_path: 'zvol/tank/test-zvol',
+      filesize: 512 * MiB,
+    } as NvmeOfNamespace)).toEqual({
+      device_type: FormNamespaceType.Zvol,
+      device_path: 'zvol/tank/test-zvol',
+      filename: '',
+      filesize: null,
+    });
   });
 
-  // `Validators.required` only rejects null/empty, so a typed 0 would otherwise reach the API as a
-  // zero-byte file.
-  it('rejects a zero file size', () => {
-    const form = setUp(FormNamespaceType.NewFile);
-    form.patchValue({ filename: 'new-file.img', filesize: 0 });
-
-    expect(form.controls.filesize.errors).toEqual({ min: { min: 1, actual: 0 } });
-    expect(form.status).toBe('INVALID');
+  it('maps a file namespace onto the Existing File branch', () => {
+    expect(namespaceToModel({
+      device_type: NvmeOfNamespaceType.File,
+      device_path: '/mnt/tank/test-file',
+    } as NvmeOfNamespace).device_type).toBe(FormNamespaceType.ExistingFile);
   });
+});
 
-  it.each([FormNamespaceType.Zvol, FormNamespaceType.ExistingFile])(
-    'takes filename and file size out of validity on %s',
-    (type) => {
-      const form = setUp(FormNamespaceType.NewFile);
-      syncNewFileControls(form, type);
-
-      expect(form.status).toBe('VALID');
-      expect(form.controls.filename.disabled).toBe(true);
-      expect(form.controls.filesize.disabled).toBe(true);
-
-      // Every validator goes, not just `required` — a leftover would also mean the New File branch
-      // stacks a second copy of it on the way back.
-      expect(form.controls.filename.validator).toBeNull();
-      expect(form.controls.filesize.validator).toBeNull();
-    },
-  );
-
-  // `toNamespaceChanges` reads `getRawValue()`, so a disabled leftover would still ship — and would
-  // reappear in the inputs on the way back to New File.
-  it('clears filename and file size when leaving the New File branch', () => {
-    const form = setUp(FormNamespaceType.NewFile);
-    form.patchValue({ filename: 'new-file.img', filesize: 1024 * MiB });
-
-    syncNewFileControls(form, FormNamespaceType.Zvol);
-
-    expect(form.getRawValue()).toMatchObject({ filename: '', filesize: null });
-
-    syncNewFileControls(form, FormNamespaceType.NewFile);
-
-    expect(form.getRawValue()).toMatchObject({ filename: '', filesize: null });
+describe('blankForDeviceType', () => {
+  it('keeps only the new device type', () => {
+    expect(blankForDeviceType(FormNamespaceType.NewFile)).toEqual({
+      device_type: FormNamespaceType.NewFile,
+      device_path: '',
+      filename: '',
+      filesize: null,
+    });
   });
 });
 
 describe('toNamespaceChanges', () => {
-  const formValue = (overrides: Partial<NamespaceFormValue>): NamespaceFormValue => ({
-    device_type: FormNamespaceType.Zvol,
-    device_path: '',
-    filename: '',
-    filesize: null,
+  const formValue = (overrides: Partial<NamespaceFormModel>): NamespaceFormModel => ({
+    ...emptyNamespaceModel(),
     ...overrides,
   });
 

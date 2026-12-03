@@ -779,41 +779,6 @@
       "count": 1
     }
   },
-  "src/app/pages/sharing/nvme-of/add-subsystem/add-subsystem-namespaces/add-subsystem-namespace/add-subsystem-namespace.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/sharing/nvme-of/hosts/host-form/host-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/sharing/nvme-of/namespaces/base-namespace-form/namespace-form.utils.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
-    }
-  },
-  "src/app/pages/sharing/nvme-of/nvme-of-configuration/nvme-of-configuration.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/sharing/nvme-of/ports/port-form/port-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/sharing/nvme-of/subsystem-details/subsystem-details-card/subsystem-details-card.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/sharing/nvme-of/subsystem-details/subsystem-namespaces-card/namespace-form/namespace-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/sharing/s3/s3-bucket-form/s3-bucket-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1

@@ -1,7 +1,8 @@
 import { CdkObserveContent } from '@angular/cdk/observers';
 import { DOCUMENT } from '@angular/common';
-import { AfterViewInit, ChangeDetectionStrategy, Component, computed, contentChildren, ElementRef, input, OnDestroy, output, signal, viewChild, inject, afterNextRender, Injector } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, computed, contentChildren, effect, ElementRef, input, OnDestroy, output, signal, untracked, viewChild, inject, afterNextRender, Injector } from '@angular/core';
 import { AbstractControl, NgControl } from '@angular/forms';
+import { FormField } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TnIconComponent, TnTestIdDirective } from '@truenas/ui-components';
 import { combineLatest, fromEvent, Subject, Subscription, timer } from 'rxjs';
@@ -65,6 +66,8 @@ export class EditableComponent implements AfterViewInit, OnDestroy {
   private triggerValue = viewChild<ElementRef<HTMLElement>>('triggerValue');
   private ngControls = contentChildren(NgControl, { descendants: true });
   private controls = computed(() => this.ngControls().map((control) => control.control));
+  /** Signal forms `[formField]` controls, whose errors the Reactive watchers below cannot see. */
+  private formFields = contentChildren(FormField, { descendants: true });
 
   protected valueAsText = signal('');
 
@@ -91,6 +94,10 @@ export class EditableComponent implements AfterViewInit, OnDestroy {
       value: this.valueAsText(),
     });
   });
+
+  constructor() {
+    this.openOnSignalFormErrors();
+  }
 
   ngAfterViewInit(): void {
     this.checkVisibleValue();
@@ -348,8 +355,8 @@ export class EditableComponent implements AfterViewInit, OnDestroy {
 
   private setupReactiveErrorWatcher(): void {
     afterNextRender(() => {
-      // A signal forms `[formField]` control is an interop NgControl with no `statusChanges`. Its errors
-      // still keep the editable open (`canClose`), but it is not auto-opened when errors appear.
+      // A signal forms `[formField]` control is an interop NgControl with no `statusChanges`; those are
+      // watched by `openOnSignalFormErrors` instead.
       const controls = this.controls().filter((control) => control?.statusChanges);
       if (controls.length === 0) {
         return;
@@ -377,6 +384,25 @@ export class EditableComponent implements AfterViewInit, OnDestroy {
           }
         });
     }, { injector: this.injector });
+  }
+
+  /**
+   * The signal forms half of {@link setupReactiveErrorWatcher}: opens the editable when one of its
+   * `[formField]` controls gets an error the user has to see, such as a server verdict pinned by
+   * `SignalFormErrors` after the editable closed and saved. Same rule as {@link shouldAutoOpenForErrors}:
+   * the field has to be touched or dirty, so an untouched required field doesn't open on load.
+   */
+  private openOnSignalFormErrors(): void {
+    effect(() => {
+      const shouldOpen = this.formFields().some((formField) => {
+        const state = formField.state();
+        return state.errors().length > 0 && (state.touched() || state.dirty());
+      });
+
+      if (shouldOpen && !untracked(() => this.isOpen())) {
+        untracked(() => this.open());
+      }
+    });
   }
 
   private shouldAutoOpenForErrors(): boolean {
