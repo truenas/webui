@@ -11,7 +11,9 @@
       </tn-card>
     } @else if (isConnected()) {
         @if ((hasAuthToken && isTokenWithinTimeline()) || isLoggingInWithQueryToken()) {
-          <ng-container [ngTemplateOutlet]="loggingInCard"></ng-container>
+          <!-- A session being restored keeps the connecting logo, so it never looks like the sign-in screen. -->
+          <ng-container [ngTemplateOutlet]="logoMark"></ng-container>
+          <span class="sr-only" role="status">{{ 'Logging in...' | translate }}</span>
         } @else {
           @if (isLoggingIn()) {
             <ng-container [ngTemplateOutlet]="loggingInCard"></ng-container>
@@ -54,14 +56,18 @@
           </tn-card>
         }
     } @else {
-      <div class="logo-with-animation-wrapper">
-        <div>
-          <tn-icon name="tn-truenas-logo-mark" [fullSize]="true"></tn-icon>
-        </div>
-      </div>
+      <ng-container [ngTemplateOutlet]="logoMark"></ng-container>
     }
   </div>
 </div>
+
+<ng-template #logoMark>
+  <div class="logo-with-animation-wrapper">
+    <div>
+      <tn-icon name="tn-truenas-logo-mark" [fullSize]="true"></tn-icon>
+    </div>
+  </div>
+</ng-template>
 
 <ng-template #loggingInCard>
   <tn-card [padContent]="false">
