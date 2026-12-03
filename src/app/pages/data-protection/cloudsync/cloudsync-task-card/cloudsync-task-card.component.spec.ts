@@ -155,9 +155,9 @@ describe('CloudSyncTaskCardComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Description', 'State', 'Enabled', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Description', 'State', 'Enabled']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['custom-cloudsync', 'Completed', '', ''],
+      ['custom-cloudsync', 'Completed', ''],
     ]);
   });
 
