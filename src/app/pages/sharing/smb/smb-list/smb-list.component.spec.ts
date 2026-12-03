@@ -8,12 +8,15 @@ import {
 } from '@truenas/ui-components';
 import { MockComponents } from 'ng-mocks';
 import { of } from 'rxjs';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ServiceName } from 'app/enums/service-name.enum';
 import { ServiceStatus } from 'app/enums/service-status.enum';
+import { TruesearchPassType, TruesearchState } from 'app/enums/truesearch.enum';
 import { Service } from 'app/interfaces/service.interface';
 import { SmbShare, SmbSharesec } from 'app/interfaces/smb-share.interface';
+import { TruesearchStatus } from 'app/interfaces/truesearch.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { EmptyService } from 'app/modules/empty/empty.service';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
@@ -194,6 +197,53 @@ describe('SmbListComponent', () => {
     ]);
     expect(await table.getAllRowTexts()).toEqual([
       ['some-name', '/some-path', 'comment', '', 'Yes', ''],
+    ]);
+  });
+
+  it('shows a TrueSearch column with the live indexing state of each share', async () => {
+    spectator.inject(MockApiService).emitEvent('truesearch.status', {
+      msg: 'added',
+      collection: 'truesearch.status',
+      fields: {
+        datasets: [{
+          dataset: 'pool/some',
+          path: '/some-path',
+          state: TruesearchState.Indexing,
+          progress: {
+            type: TruesearchPassType.Build, entries: 42, total: 100, percent: 42,
+          },
+          last_pass: null,
+        }],
+      } as TruesearchStatus,
+    });
+    spectator.detectChanges();
+
+    expect(await table.getHeaderTexts()).toEqual([
+      'Name', 'Path', 'Description', 'Enabled', 'Audit Logging', 'TrueSearch', '',
+    ]);
+    expect(await table.getAllRowTexts()).toEqual([
+      ['some-name', '/some-path', 'comment', '', 'Yes', 'Indexing 42%', ''],
+    ]);
+  });
+
+  it('leaves the TrueSearch column out when no index covers a listed share', async () => {
+    spectator.inject(MockApiService).emitEvent('truesearch.status', {
+      msg: 'added',
+      collection: 'truesearch.status',
+      fields: {
+        datasets: [{
+          dataset: 'pool/other',
+          path: '/other-path',
+          state: TruesearchState.Ready,
+          progress: null,
+          last_pass: null,
+        }],
+      } as TruesearchStatus,
+    });
+    spectator.detectChanges();
+
+    expect(await table.getHeaderTexts()).toEqual([
+      'Name', 'Path', 'Description', 'Enabled', 'Audit Logging', '',
     ]);
   });
 

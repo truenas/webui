@@ -73,11 +73,21 @@
       <ng-container [tnColumnDef]="'name'" [sortable]="true">
         <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
         <ng-template let-row tnCellDef>
-          <span
-            tnTestIdType="text"
-            [tnTestId]="['Name', cellRowTag(row), 'row-text']"
-            [tnTooltip]="row.name ? (row.name | translate) : ''"
-          >{{ row.name }}</span>
+          <div class="name-cell">
+            <span
+              tnTestIdType="text"
+              [tnTestId]="['Name', cellRowTag(row), 'row-text']"
+              [tnTooltip]="row.name ? (row.name | translate) : ''"
+            >{{ row.name }}</span>
+            @if (truesearchStatus(); as truesearchStatus) {
+              <ix-truesearch-status
+                [compact]="true"
+                [status]="truesearchStatus"
+                [path]="row.path"
+                [uniqueRowTag]="uniqueRowTag(row)"
+              />
+            }
+          </div>
         </ng-template>
       </ng-container>
 

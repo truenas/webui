@@ -116,6 +116,15 @@
         </ng-template>
       </ng-container>
 
+      <ng-container [tnColumnDef]="'truesearch'" [width]="'160px'">
+        <ng-template tnHeaderCellDef>{{ 'TrueSearch' | translate }}</ng-template>
+        <ng-template let-row tnCellDef>
+          @if (!row.isHomeBase) {
+            <ix-truesearch-status [status]="truesearchStatus()" [path]="row.path" [uniqueRowTag]="uniqueRowTag(row)" />
+          }
+        </ng-template>
+      </ng-container>
+
       <ng-container [tnColumnDef]="'actions'" [width]="'120px'">
         <ng-template tnHeaderCellDef></ng-template>
         <ng-template let-row tnCellDef>

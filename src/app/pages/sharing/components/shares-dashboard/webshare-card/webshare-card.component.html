@@ -119,6 +119,13 @@
                 [tnTooltip]="'Home Share' | translate"
                 [ariaLabel]="'Home Share' | translate"
               ></tn-icon>
+            } @else if (truesearchStatus(); as truesearchStatus) {
+              <ix-truesearch-status
+                [compact]="true"
+                [status]="truesearchStatus"
+                [path]="row.path"
+                [uniqueRowTag]="uniqueRowTag(row)"
+              />
             }
           </span>
         </ng-template>
