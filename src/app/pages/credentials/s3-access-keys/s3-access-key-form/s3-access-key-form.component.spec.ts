@@ -1,6 +1,5 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
 import {
@@ -54,7 +53,6 @@ describe('S3AccessKeyFormComponent', () => {
 
   const createComponent = createComponentFactory({
     component: S3AccessKeyFormComponent,
-    imports: [ReactiveFormsModule],
     providers: [
       ...ixFormTestingProviders(),
       mockApi([
@@ -154,13 +152,19 @@ describe('S3AccessKeyFormComponent', () => {
       loader = TestbedHarnessEnvironment.loader(spectator.fixture);
       await spectator.fixture.whenStable();
 
+      await (await getInput('name')).setValue('backup-key');
+      await setUser('alice');
+      await spectator.fixture.whenStable();
+
       const nonExpiring = await loader.getHarness(TnCheckboxHarness.with({ label: 'Non-expiring' }));
       expect(await nonExpiring.isChecked()).toBe(false);
-      expect(spectator.component.form.controls.expires_at.errors).toMatchObject({ required: true });
+      expect(await loader.getHarnessOrNull(TnDateInputHarness)).not.toBeNull();
       expect(spectator.component.canSubmit()).toBe(false);
 
       await nonExpiring.check();
-      expect(spectator.component.form.controls.expires_at.errors).toBeNull();
+      await spectator.fixture.whenStable();
+      expect(await loader.getHarnessOrNull(TnDateInputHarness)).toBeNull();
+      expect(spectator.component.canSubmit()).toBe(true);
     });
   });
 

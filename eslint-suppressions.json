@@ -339,16 +339,6 @@
       "count": 1
     }
   },
-  "src/app/pages/credentials/backup-credentials/ssh-connection-form/ssh-connection-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/credentials/backup-credentials/ssh-keypair-form/ssh-keypair-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/credentials/certificates-dash/acmedns-form/acmedns-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 2
@@ -390,21 +380,6 @@
     }
   },
   "src/app/pages/credentials/certificates-dash/import-certificate/import-certificate.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/credentials/kmip/kmip.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/credentials/privileges/privilege-form/privilege-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/credentials/s3-access-keys/s3-access-key-form/s3-access-key-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }

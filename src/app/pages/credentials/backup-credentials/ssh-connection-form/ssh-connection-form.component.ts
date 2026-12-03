@@ -1,9 +1,9 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, input,
+  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Validators, ReactiveFormsModule, FormBuilder } from '@angular/forms';
+import { form, hidden, required } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   InputType,
@@ -42,9 +42,10 @@ import { SshCredentials } from 'app/interfaces/ssh-credentials.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
 import { IxFormatterService } from 'app/modules/forms/ix-forms/services/ix-formatter.service';
-import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { patchModelValue, toFormModel } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
@@ -53,13 +54,29 @@ import { KeychainCredentialService } from 'app/services/keychain-credential.serv
 const generateNewKeyValue = 'GENERATE_NEW_KEY';
 const sslCertificationError = 'ESSLCERTVERIFICATIONERROR';
 
+interface SshConnectionFormModel {
+  connection_name: string;
+  setup_method: SshConnectionsSetupMethod;
+  host: string;
+  port: number | null;
+  remote_host_key: string;
+  url: string;
+  username: string;
+  admin_username: string;
+  password: string;
+  sudo: boolean;
+  otp_token: string;
+  private_key: number | typeof generateNewKeyValue | null;
+  connect_timeout: number | null;
+}
+
 @Component({
   selector: 'ix-ssh-connection-form',
   templateUrl: './ssh-connection-form.component.html',
   styleUrls: ['./ssh-connection-form.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -71,16 +88,17 @@ const sslCertificationError = 'ESSLCERTVERIFICATIONERROR';
     TranslateModule,
     AsyncPipe,
   ],
+  providers: [SignalFormErrors],
 })
-export class SshConnectionFormComponent extends IxFormHostForm<KeychainCredential | null> implements OnInit {
-  private formBuilder = inject(FormBuilder);
+export class SshConnectionFormComponent
+  extends IxFormHostForm<KeychainCredential | null, SshConnectionFormModel>
+  implements OnInit {
   private translate = inject(TranslateService);
   private api = inject(ApiService);
-  private formErrorHandler = inject(FormErrorHandlerService);
+  private serverErrors = inject(SignalFormErrors);
   private errorHandler = inject(ErrorHandlerService);
   private keychainCredentialService = inject(KeychainCredentialService);
   private loader = inject(LoaderService);
-  private validatorsService = inject(IxValidatorsService);
   formatter = inject(IxFormatterService);
   private dialogService = inject(DialogService);
   private destroyRef = inject(DestroyRef);
@@ -91,44 +109,53 @@ export class SshConnectionFormComponent extends IxFormHostForm<KeychainCredentia
   /** The record being edited, supplied by the `<tn-side-panel>` host (undefined = create). */
   readonly editConnection = input<KeychainSshCredentials | undefined>(undefined);
 
-  protected form = this.formBuilder.group({
-    connection_name: ['', Validators.required],
-    setup_method: [SshConnectionsSetupMethod.SemiAutomatic],
+  private readonly model = signal<SshConnectionFormModel>({
+    connection_name: '',
+    setup_method: SshConnectionsSetupMethod.SemiAutomatic,
+    host: '',
+    port: 22,
+    remote_host_key: '',
+    url: '',
+    username: 'root',
+    admin_username: 'root',
+    password: '',
+    sudo: false,
+    otp_token: '',
+    private_key: generateNewKeyValue,
+    connect_timeout: 10,
+  });
 
-    host: ['', this.validatorsService.validateOnCondition(
-      (control) => Boolean(control?.parent) && this.isManualSetup,
-      Validators.required,
-    )],
-    port: [22, this.validatorsService.validateOnCondition(
-      (control) => Boolean(control?.parent) && this.isManualSetup,
-      Validators.required,
-    )],
-    remote_host_key: [''],
+  protected readonly isManualSetup = computed(() => this.model().setup_method === SshConnectionsSetupMethod.Manual);
+  protected readonly isNotRootUsername = computed(() => this.model().username !== 'root');
 
-    url: ['', this.validatorsService.validateOnCondition(
-      (control) => Boolean(control?.parent) && !this.isManualSetup,
-      Validators.required,
-    )],
+  /**
+   * Each setup method hides the fields of the other one, so a required field the user cannot see never
+   * blocks Save. Payloads are built per method below, so hiding does not change what is sent.
+   */
+  protected readonly form = form(this.model, (path) => {
+    required(path.connection_name);
 
-    username: ['root', Validators.required],
-    admin_username: ['root'],
-    password: ['', this.validatorsService.validateOnCondition(
-      (control) => Boolean(control?.parent) && !this.isManualSetup,
-      Validators.required,
-    )],
-    sudo: [false],
-    otp_token: [''],
-    private_key: [generateNewKeyValue as (number | typeof generateNewKeyValue), Validators.required],
+    hidden(path.host, { when: () => !this.isManualSetup() });
+    required(path.host);
+    hidden(path.port, { when: () => !this.isManualSetup() });
+    required(path.port);
+    hidden(path.remote_host_key, { when: () => !this.isManualSetup() });
 
-    connect_timeout: [10],
+    hidden(path.url, { when: () => this.isManualSetup() });
+    required(path.url);
+    hidden(path.admin_username, { when: () => this.isManualSetup() });
+    hidden(path.password, { when: () => this.isManualSetup() });
+    required(path.password);
+    hidden(path.otp_token, { when: () => this.isManualSetup() });
+    hidden(path.sudo, { when: () => this.isManualSetup() || !this.isNotRootUsername() });
+
+    required(path.username);
+    required(path.private_key);
+    this.serverErrors.apply(path);
   });
 
   get isNew(): boolean {
     return !this.existingConnection;
-  }
-
-  get isManualSetup(): boolean {
-    return this.form.controls.setup_method.value === SshConnectionsSetupMethod.Manual;
   }
 
   readonly setupMethods$ = of([
@@ -160,73 +187,42 @@ export class SshConnectionFormComponent extends IxFormHostForm<KeychainCredentia
     }),
   );
 
-  readonly isNotRootUsername$ = this.form.controls.username.valueChanges.pipe(
-    map((username) => username !== 'root'),
-  );
-
   readonly helptext = helptextSshConnections;
 
   private existingConnection: KeychainSshCredentials | undefined;
 
   ngOnInit(): void {
-    this.revalidateOnSetupMethodChange();
-
     this.existingConnection = this.editConnection();
     if (this.existingConnection) {
       this.setConnectionForEdit();
     }
   }
 
-  /**
-   * `host`/`port` and `url`/`password` are each required for exactly one setup method, and a
-   * conditional validator only re-runs when its own control updates. Without this, switching
-   * methods leaves the other branch's stale `required` errors on the group — which used to be
-   * invisible (submit bypassed validity) but now keeps the panel's Save disabled for good.
-   */
-  private revalidateOnSetupMethodChange(): void {
-    this.form.controls.setup_method.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        [
-          this.form.controls.host,
-          this.form.controls.port,
-          this.form.controls.url,
-          this.form.controls.password,
-        ].forEach((control) => control.updateValueAndValidity());
-      });
-  }
-
-  get isManualAuthFormValid(): boolean {
-    return this.form.controls.host.valid
-      && this.form.controls.private_key.valid
-      && this.form.controls.username.valid;
-  }
+  protected readonly isManualAuthFormValid = computed(() => {
+    return this.form.host().valid() && this.form.private_key().valid() && this.form.username().valid();
+  });
 
   setConnectionForEdit(): void {
-    this.form.patchValue({
+    this.model.set(patchModelValue(this.model(), toFormModel({
       ...this.existingConnection.attributes,
       connection_name: this.existingConnection.name,
       setup_method: SshConnectionsSetupMethod.Manual,
-    });
+    })));
+    this.form().reset();
   }
 
   onDiscoverRemoteHostKeyPressed(): void {
-    const requestParams = {
-      host: this.form.controls.host.value,
-      port: this.form.controls.port.value,
-      connect_timeout: this.form.controls.connect_timeout.value,
-    };
+    const { host, port, connect_timeout: connectTimeout } = this.model();
+    const requestParams = { host, port, connect_timeout: connectTimeout };
 
     this.api.call('keychaincredential.remote_ssh_host_key_scan', [requestParams])
       .pipe(this.loader.withLoader(), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (remoteHostKey) => {
-          this.form.patchValue({
-            remote_host_key: remoteHostKey,
-          });
+          this.model.update((model) => ({ ...model, remote_host_key: remoteHostKey }));
         },
         error: (error: unknown) => {
-          this.formErrorHandler.handleValidationErrors(error, this.form);
+          this.serverErrors.handleValidationErrors(error);
         },
       });
   }
@@ -240,7 +236,7 @@ export class SshConnectionFormComponent extends IxFormHostForm<KeychainCredentia
   });
 
   private prepareSetupRequest(): Observable<KeychainCredential> {
-    const values = this.form.value;
+    const values = this.model();
 
     const privateKey: SshConnectionSetupPrivateKey = values.private_key === generateNewKeyValue
       ? { generate_key: true, name: `${values.connection_name} Key` }
@@ -276,7 +272,7 @@ export class SshConnectionFormComponent extends IxFormHostForm<KeychainCredentia
   }
 
   private prepareManualSetup(privateKey: SshConnectionSetupPrivateKey): SshConnectionManualSetup {
-    const values = this.form.value;
+    const values = this.model();
     return {
       setup_type: SshConnectionsSetupMethod.Manual,
       connection_name: values.connection_name,
@@ -292,7 +288,7 @@ export class SshConnectionFormComponent extends IxFormHostForm<KeychainCredentia
   }
 
   private prepareSemiAutomaticSetup(privateKey: SshConnectionSetupPrivateKey): SshConnectionSemiAutomaticSetup {
-    const values = this.form.value;
+    const values = this.model();
     return {
       setup_type: SshConnectionsSetupMethod.SemiAutomatic,
       connection_name: values.connection_name,
@@ -314,7 +310,7 @@ export class SshConnectionFormComponent extends IxFormHostForm<KeychainCredentia
   }
 
   private prepareUpdateRequest(): Observable<KeychainCredential> {
-    const values = this.form.value;
+    const values = this.model();
     const params: KeychainCredentialUpdate = {
       name: values.connection_name,
       attributes: {
