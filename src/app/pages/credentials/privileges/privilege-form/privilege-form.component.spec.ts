@@ -1,6 +1,5 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
@@ -101,9 +100,6 @@ describe('PrivilegeFormComponent', () => {
 
   const createComponent = createComponentFactory({
     component: PrivilegeFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       ...ixFormTestingProviders(),
       mockApi([
@@ -323,13 +319,14 @@ describe('PrivilegeFormComponent', () => {
       // Note: Cannot use IxFormHarness here because this tests an edge case where
       // a group was valid when entered but got deleted before submission.
       // The chips provider would prevent entering invalid groups in normal UI flow.
-      // Accessing protected form property via bracket notation for testing
+      // Accessing the protected model via bracket notation for testing
       // eslint-disable-next-line @typescript-eslint/dot-notation
-      spectator.component['form'].patchValue({
+      spectator.component['model'].update((model) => ({
+        ...model,
         name: 'test privilege',
         local_groups: ['Group A', 'NonExistentGroup'],
         roles: [Role.FullAdmin],
-      });
+      }));
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -353,13 +350,14 @@ describe('PrivilegeFormComponent', () => {
       // mockGroupQueryByFilters returns no matches for the local=false (DS) filter,
       // so 'NonExistentDSGroup' is reported missing and privilege.create is skipped.
 
-      // Accessing protected form property via bracket notation for testing
+      // Accessing the protected model via bracket notation for testing
       // eslint-disable-next-line @typescript-eslint/dot-notation
-      spectator.component['form'].patchValue({
+      spectator.component['model'].update((model) => ({
+        ...model,
         name: 'test privilege',
         ds_groups: ['NonExistentDSGroup'],
         roles: [Role.FullAdmin],
-      });
+      }));
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -387,9 +385,8 @@ describe('PrivilegeFormComponent', () => {
     });
 
     it('asks the directory for local groups, built-ins included', async () => {
-      const localGroups = await loader.getHarness(
-        IxGroupChipsHarness.with({ selector: '[formControlName="local_groups"]' }),
-      );
+      // Local Groups is the first chips field; Directory Services Groups follows it.
+      const [localGroups] = await loader.getAllHarnesses(IxGroupChipsHarness);
       await localGroups.typeText('test');
 
       // A privilege can legitimately be granted to a built-in local group, so the
@@ -448,9 +445,7 @@ describe('PrivilegeFormComponent', () => {
 
       // Trigger DS groups being added
       // eslint-disable-next-line @typescript-eslint/dot-notation
-      spectator.component['form'].patchValue({
-        ds_groups: ['AD\\Domain Admins'],
-      });
+      spectator.component['model'].update((model) => ({ ...model, ds_groups: ['AD\\Domain Admins'] }));
 
       spectator.detectChanges();
       await spectator.fixture.whenStable();
@@ -498,9 +493,7 @@ describe('PrivilegeFormComponent', () => {
 
       // Trigger DS groups being added
       // eslint-disable-next-line @typescript-eslint/dot-notation
-      spectator.component['form'].patchValue({
-        ds_groups: ['AD\\Domain Admins'],
-      });
+      spectator.component['model'].update((model) => ({ ...model, ds_groups: ['AD\\Domain Admins'] }));
 
       spectator.detectChanges();
       await spectator.fixture.whenStable();
@@ -557,9 +550,7 @@ describe('PrivilegeFormComponent', () => {
 
       // Trigger DS groups being added
       // eslint-disable-next-line @typescript-eslint/dot-notation
-      spectator.component['form'].patchValue({
-        ds_groups: ['AD\\Domain Admins'],
-      });
+      spectator.component['model'].update((model) => ({ ...model, ds_groups: ['AD\\Domain Admins'] }));
 
       spectator.detectChanges();
       await spectator.fixture.whenStable();
@@ -614,9 +605,7 @@ describe('PrivilegeFormComponent', () => {
 
       // Trigger DS groups being added
       // eslint-disable-next-line @typescript-eslint/dot-notation
-      spectator.component['form'].patchValue({
-        ds_groups: ['AD\\Domain Admins'],
-      });
+      spectator.component['model'].update((model) => ({ ...model, ds_groups: ['AD\\Domain Admins'] }));
 
       spectator.detectChanges();
       await spectator.fixture.whenStable();
@@ -670,9 +659,7 @@ describe('PrivilegeFormComponent', () => {
 
       // Trigger DS groups being added
       // eslint-disable-next-line @typescript-eslint/dot-notation
-      spectator.component['form'].patchValue({
-        ds_groups: ['AD\\Domain Admins'],
-      });
+      spectator.component['model'].update((model) => ({ ...model, ds_groups: ['AD\\Domain Admins'] }));
 
       spectator.detectChanges();
       await spectator.fixture.whenStable();

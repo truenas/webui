@@ -1,8 +1,9 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input,
+  ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  disabled, form, hidden, required,
+} from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnCheckboxComponent, TnDateInputComponent, TnDialog, TnFormFieldComponent, TnFormSectionComponent,
@@ -17,18 +18,29 @@ import {
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
 import { IxUserComboboxComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-user-combobox.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import {
   S3AccessKeyCredentialsDialogComponent,
 } from 'app/pages/credentials/s3-access-keys/s3-access-key-credentials-dialog/s3-access-key-credentials-dialog.component';
 import { s3UserDirectoryOptions, s3UserFormPreset } from 'app/pages/sharing/s3/utils/s3-user-picker.utils';
 
+interface S3AccessKeyFormModel {
+  name: string;
+  username: string;
+  enabled: boolean;
+  manage_buckets: boolean;
+  nonExpiring: boolean;
+  expires_at: Date | null;
+}
+
 @Component({
   selector: 'ix-s3-access-key-form',
   templateUrl: './s3-access-key-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -38,13 +50,13 @@ import { s3UserDirectoryOptions, s3UserFormPreset } from 'app/pages/sharing/s3/u
     IxUserComboboxComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class S3AccessKeyFormComponent extends IxFormHostForm implements OnInit {
+export class S3AccessKeyFormComponent extends IxFormHostForm<boolean, S3AccessKeyFormModel> implements OnInit {
   private api = inject(ApiService);
-  private fb = inject(NonNullableFormBuilder);
   private translate = inject(TranslateService);
   private tnDialog = inject(TnDialog);
-  private destroyRef = inject(DestroyRef);
+  private serverErrors = inject(SignalFormErrors);
 
   /** Access key being edited; absent when adding. Supplied by the `<tn-side-panel>` host. */
   readonly accessKey = input<S3AccessKey | undefined>(undefined);
@@ -57,16 +69,27 @@ export class S3AccessKeyFormComponent extends IxFormHostForm implements OnInit {
 
   protected readonly isNew = computed(() => !this.accessKey());
 
-  protected readonly form = this.fb.group({
-    name: ['', Validators.required],
-    username: ['', Validators.required],
-    enabled: [true],
+  private readonly model = signal<S3AccessKeyFormModel>({
+    name: '',
+    username: '',
+    enabled: true,
     // Off by default: the flag widens what the key may do, and middleware refuses it for an account
-    // without SHARING_S3_WRITE, with the error landing on this control.
-    manage_buckets: [false],
+    // without SHARING_S3_WRITE, with the error landing on this field.
+    manage_buckets: false,
     // Keys expire unless the admin opts out, so a new key asks for a date up front.
-    nonExpiring: [false],
-    expires_at: [null as Date | null],
+    nonExpiring: false,
+    expires_at: null,
+  });
+
+  protected readonly form = form(this.model, (path) => {
+    required(path.name);
+    required(path.username);
+    // The account an access key belongs to cannot be changed.
+    disabled(path.username, { when: () => !this.isNew() });
+    // Unchecking "Non-expiring" is a request for an expiry, so the date becomes mandatory.
+    hidden(path.expires_at, { when: ({ valueOf }) => valueOf(path.nonExpiring) });
+    required(path.expires_at);
+    this.serverErrors.apply(path);
   });
 
   ngOnInit(): void {
@@ -74,28 +97,12 @@ export class S3AccessKeyFormComponent extends IxFormHostForm implements OnInit {
     if (accessKey) {
       this.setKeyForEdit(accessKey);
     }
-    this.requireExpiryUnlessNonExpiring();
-  }
-
-  /** Unchecking "Non-expiring" is a request for an expiry, so the date becomes mandatory. */
-  private requireExpiryUnlessNonExpiring(): void {
-    const expiresAt = this.form.controls.expires_at;
-    const sync = (nonExpiring: boolean): void => {
-      if (nonExpiring) {
-        expiresAt.clearValidators();
-      } else {
-        expiresAt.setValidators(Validators.required);
-      }
-      expiresAt.updateValueAndValidity();
-    };
-    sync(this.form.controls.nonExpiring.value);
-    this.form.controls.nonExpiring.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(sync);
   }
 
   protected handleSubmit = (): SubmitResult<boolean, S3AccessKey> => {
     const {
       name, username, enabled, manage_buckets: manageBuckets, nonExpiring, expires_at: expiresAtDate,
-    } = this.form.getRawValue();
+    } = this.model();
     const expiresAt = (nonExpiring || !expiresAtDate) ? null : { $date: expiresAtDate.getTime() };
     const accessKey = this.accessKey();
 
@@ -124,15 +131,14 @@ export class S3AccessKeyFormComponent extends IxFormHostForm implements OnInit {
   };
 
   private setKeyForEdit(key: S3AccessKey): void {
-    this.form.patchValue({
+    this.model.set({
       name: key.name,
       username: key.username ?? '',
       enabled: key.enabled,
-      manage_buckets: key.manage_buckets,
+      manage_buckets: Boolean(key.manage_buckets),
       nonExpiring: !key.expires_at?.$date,
       expires_at: key.expires_at?.$date ? new Date(key.expires_at.$date) : null,
     });
-    // The account an access key belongs to cannot be changed.
-    this.form.controls.username.disable();
+    this.form().reset();
   }
 }

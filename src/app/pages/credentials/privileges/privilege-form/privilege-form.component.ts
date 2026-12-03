@@ -1,10 +1,12 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, OnInit, signal, inject,
+  ChangeDetectionStrategy, Component, OnInit, computed, signal, inject,
   DestroyRef, input,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ReactiveFormsModule, Validators, FormBuilder } from '@angular/forms';
+import {
+  disabled, form, hidden, required,
+} from '@angular/forms/signals';
 import { Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
@@ -23,7 +25,10 @@ import { Privilege, PrivilegeUpdate, toPrivilegeRole } from 'app/interfaces/priv
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
 import { IxGroupChipsComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-group-chips.component';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { activeValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
+import { validatePrincipalExists } from 'app/modules/forms/signal-forms/validate-principal-exists';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { EntitlementsService } from 'app/services/entitlements.service';
 import { DirectoryQueryOptions } from 'app/services/user-directory.service';
@@ -31,12 +36,20 @@ import { AppState } from 'app/store';
 import { generalConfigUpdated } from 'app/store/system-config/system-config.actions';
 import { waitForGeneralConfig } from 'app/store/system-config/system-config.selectors';
 
+interface PrivilegeFormModel {
+  name: string;
+  local_groups: string[];
+  ds_groups: string[];
+  web_shell: boolean;
+  roles: Role[];
+}
+
 @Component({
   selector: 'ix-privilege-form',
   templateUrl: './privilege-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -48,14 +61,14 @@ import { waitForGeneralConfig } from 'app/store/system-config/system-config.sele
     TranslateModule,
     AsyncPipe,
   ],
+  providers: [SignalFormErrors],
 })
-export class PrivilegeFormComponent extends IxFormHostForm implements OnInit {
+export class PrivilegeFormComponent extends IxFormHostForm<boolean, PrivilegeFormModel> implements OnInit {
   private destroyRef = inject(DestroyRef);
-  private formBuilder = inject(FormBuilder);
   private translate = inject(TranslateService);
   private api = inject(ApiService);
   private entitlements = inject(EntitlementsService);
-  private errorHandler = inject(FormErrorHandlerService);
+  private serverErrors = inject(SignalFormErrors);
   private store$ = inject<Store<AppState>>(Store);
 
   protected readonly requiredRoles = [Role.PrivilegeWrite];
@@ -63,7 +76,6 @@ export class PrivilegeFormComponent extends IxFormHostForm implements OnInit {
   /** Row to edit, passed in by `FormSidePanelService.open`. Absent for Add. */
   readonly editPrivilege = input<Privilege | undefined>(undefined);
 
-  protected showDsAuthButton = signal(false);
   protected isEnablingDsAuth = signal(false);
   protected dsAuthEnabled = signal(false);
   private dsStatus = signal<DirectoryServicesStatus | null>(null);
@@ -75,16 +87,30 @@ export class PrivilegeFormComponent extends IxFormHostForm implements OnInit {
    */
   protected readonly localGroupsOptions: DirectoryQueryOptions = { localOnly: true };
 
-  protected readonly form = this.formBuilder.group({
-    name: ['', [Validators.required]],
-    local_groups: [[] as string[]],
-    ds_groups: [[] as string[]],
-    web_shell: [false],
-    roles: [[] as Role[]],
-  });
-
   protected readonly helptext = helptextPrivilege;
   protected readonly hasDirectoryServices = this.entitlements.entitled(EntitlementFeature.DirectoryServicesAuth);
+
+  private readonly model = signal<PrivilegeFormModel>({
+    name: '',
+    local_groups: [],
+    ds_groups: [],
+    web_shell: false,
+    roles: [],
+  });
+
+  /** A built-in privilege keeps its name and roles; disabled fields are left out of the update. */
+  private readonly isBuiltin = computed(() => Boolean(this.editPrivilege()?.builtin_name));
+
+  protected readonly form = form(this.model, (path) => {
+    required(path.name);
+    disabled(path.name, { when: () => this.isBuiltin() });
+    disabled(path.roles, { when: () => this.isBuiltin() });
+    // The field only renders with the entitlement. When it renders, its chips look names up as they are typed.
+    hidden(path.ds_groups, { when: () => !this.hasDirectoryServices() });
+    validatePrincipalExists(path.ds_groups, { kind: 'group' });
+    this.serverErrors.apply(path);
+  });
+
   protected existingPrivilege: Privilege | undefined;
 
   readonly rolesOptions$ = this.api.query('privilege.roles').pipe(
@@ -111,10 +137,6 @@ export class PrivilegeFormComponent extends IxFormHostForm implements OnInit {
 
     if (this.existingPrivilege) {
       this.setPrivilegeForEdit(this.existingPrivilege);
-      if (this.existingPrivilege.builtin_name) {
-        this.form.controls.name.disable();
-        this.form.controls.roles.disable();
-      }
     }
 
     // Load current ds_auth status
@@ -123,7 +145,6 @@ export class PrivilegeFormComponent extends IxFormHostForm implements OnInit {
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((generalConfig) => {
       this.dsAuthEnabled.set(generalConfig.ds_auth);
-      this.refreshDsAuthButtonVisibility();
     });
 
     // Load directory services status once on init (cache it)
@@ -132,69 +153,35 @@ export class PrivilegeFormComponent extends IxFormHostForm implements OnInit {
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((status) => {
       this.dsStatus.set(status);
-      this.refreshDsAuthButtonVisibility();
-    });
-
-    // Watch for DS groups being added and show inline button if needed
-    this.form.controls.ds_groups.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((dsGroups) => {
-      this.updateDsAuthButtonVisibility(dsGroups);
     });
   }
 
   private setPrivilegeForEdit(existingPrivilege: Privilege): void {
-    this.form.patchValue({
-      ...existingPrivilege,
+    this.model.set({
+      name: existingPrivilege.name,
       local_groups: existingPrivilege.local_groups.map(
         (group) => group.group || this.translate.instant('Missing group - {gid}', { gid: group.gid }),
       ),
       ds_groups: existingPrivilege.ds_groups.map((group) => group.group),
+      web_shell: existingPrivilege.web_shell,
+      roles: [...existingPrivilege.roles],
     });
+    this.form().reset();
   }
 
   /**
-   * Re-evaluates the prompt against the groups already in the form. Editing an existing privilege
-   * patches `ds_groups` during `ngOnInit`, long before `directoryservices.status` and the general
-   * config resolve, so the only `valueChanges` emission runs while both are still unknown. Without
-   * this, the prompt stays hidden for every privilege that already has directory service groups —
-   * exactly the case where it is needed.
+   * Whether to offer turning on directory service authentication: the privilege has directory service
+   * groups, the system is entitled to the feature, ds_auth is still off, and a directory service is enabled.
+   * Recomputed whenever the groups, the general config or the directory services status change, so editing
+   * a privilege that already has directory service groups shows it once both answers arrive.
    */
-  private refreshDsAuthButtonVisibility(): void {
-    this.updateDsAuthButtonVisibility(this.form.controls.ds_groups.value);
-  }
-
-  /**
-   * Updates the visibility of the ds_auth button based on:
-   * - Whether DS groups are present
-   * - Whether DS is actually enabled (cached from init)
-   * - Whether ds_auth is currently disabled
-   * - Enterprise mode
-   */
-  private updateDsAuthButtonVisibility(dsGroups: string[]): void {
-    // Hide button if no DS groups
-    if (!dsGroups?.length) {
-      this.showDsAuthButton.set(false);
-      return;
+  protected readonly showDsAuthButton = computed(() => {
+    if (!this.model().ds_groups.length || !this.hasDirectoryServices() || this.dsAuthEnabled()) {
+      return false;
     }
-
-    // Hide button when the system is not entitled to directory-services authentication
-    if (!this.hasDirectoryServices()) {
-      this.showDsAuthButton.set(false);
-      return;
-    }
-
-    // Hide button if ds_auth is already enabled
-    if (this.dsAuthEnabled()) {
-      this.showDsAuthButton.set(false);
-      return;
-    }
-
-    // Check if Directory Services are actually enabled (using cached status)
     const status = this.dsStatus();
-    const shouldShow = Boolean(status?.type && status.status !== DirectoryServiceStatus.Disabled);
-    this.showDsAuthButton.set(shouldShow);
-  }
+    return Boolean(status?.type && status.status !== DirectoryServiceStatus.Disabled);
+  });
 
   /**
    * Enables DS authentication immediately when the button is clicked.
@@ -213,10 +200,9 @@ export class PrivilegeFormComponent extends IxFormHostForm implements OnInit {
       next: () => {
         // Update local state to hide the button
         this.dsAuthEnabled.set(true);
-        this.showDsAuthButton.set(false);
       },
       error: (error: unknown) => {
-        this.errorHandler.handleValidationErrors(error, this.form);
+        this.serverErrors.handleValidationErrors(error);
       },
     });
   }
@@ -225,12 +211,14 @@ export class PrivilegeFormComponent extends IxFormHostForm implements OnInit {
     // Resolve all group names to UIDs before submitting.
     const request$ = combineLatest([this.localGroupsUids$, this.dsGroupsUids$]).pipe(
       switchMap(([localGroups, dsGroups]) => {
+        // Name and roles of a built-in privilege are disabled, so they are left out of the update.
+        const active = activeValue(this.form);
         const values: PrivilegeUpdate = {
-          name: this.form.value.name,
+          name: active.name,
           local_groups: localGroups,
           ds_groups: dsGroups,
-          web_shell: this.form.value.web_shell,
-          roles: this.form.value.roles,
+          web_shell: active.web_shell,
+          roles: active.roles,
         };
 
         return this.existingPrivilege
@@ -259,7 +247,7 @@ export class PrivilegeFormComponent extends IxFormHostForm implements OnInit {
    * @throws Error if any requested groups don't exist
    */
   private get localGroupsUids$(): Observable<number[]> {
-    const groupNames = this.form.value.local_groups;
+    const groupNames = this.model().local_groups;
     if (!groupNames.length) {
       return of([]);
     }
@@ -298,7 +286,7 @@ export class PrivilegeFormComponent extends IxFormHostForm implements OnInit {
    * @throws Error if any requested groups don't exist
    */
   private get dsGroupsUids$(): Observable<number[]> {
-    const groupNames = this.form.value.ds_groups;
+    const groupNames = this.model().ds_groups;
     if (!groupNames.length) {
       return of([]);
     }
