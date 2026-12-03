@@ -93,12 +93,9 @@
           </ng-template>
         </ng-container>
 
-        <ng-container [tnColumnDef]="'actions'">
-          <ng-template tnHeaderCellDef></ng-template>
-          <ng-template let-row tnCellDef>
-            <tn-button variant="outline" [testId]="['select-image', row.label]" [label]="'Select' | translate" (onClick)="selectImage(row)"></tn-button>
-          </ng-template>
-        </ng-container>
+        <ng-template let-row tnRowActionsDef>
+          <tn-button variant="outline" [testId]="['select-image', row.label]" [label]="'Select' | translate" (onClick)="selectImage(row)"></tn-button>
+        </ng-template>
       </tn-table>
     </div>
   </form>

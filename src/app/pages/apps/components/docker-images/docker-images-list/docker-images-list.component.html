@@ -74,22 +74,19 @@
     </ng-template>
   </ng-container>
 
-  <ng-container [tnColumnDef]="'actions'" [width]="'80px'">
-    <ng-template tnHeaderCellDef></ng-template>
-    <ng-template let-row tnCellDef>
-      <tn-icon-button
-        *ixRequiresRoles="requiredRoles"
-        name="delete"
-        library="mdi"
-        tooltipPosition="above"
-        [dense]="true"
-        [testId]="[row.id, 'delete']"
-        [ariaLabel]="'Delete' | translate"
-        [tooltip]="'Delete' | translate"
-        (onClick)="doDelete([row])"
-      ></tn-icon-button>
-    </ng-template>
-  </ng-container>
+  <ng-template let-row tnRowActionsDef>
+    <tn-icon-button
+      *ixRequiresRoles="requiredRoles"
+      name="delete"
+      library="mdi"
+      tooltipPosition="above"
+      [dense]="true"
+      [testId]="[row.id, 'delete']"
+      [ariaLabel]="'Delete' | translate"
+      [tooltip]="'Delete' | translate"
+      (onClick)="doDelete([row])"
+    ></tn-icon-button>
+  </ng-template>
 </tn-table>
 
 <tn-table-pager [dataProvider]="dataProvider"></tn-table-pager>

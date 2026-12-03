@@ -14,6 +14,7 @@ import {
   TnHeaderCellDefDirective,
   TnIconButtonComponent,
   TnIconComponent,
+  TnRowActionsDefDirective,
   TnSpinnerComponent,
   TnTableColumnDirective,
   TnTableComponent,
@@ -62,6 +63,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     ReactiveFormsModule,
     NewMappingFormComponent,
     TnButtonToggleGroupComponent,
@@ -77,7 +79,7 @@ export class MapUserGroupIdsDialogComponent implements OnInit {
   private loader = inject(LoaderService);
   private snackbar = inject(SnackbarService);
 
-  protected readonly columns = ['name', 'hostUidOrGid', 'instanceUidOrGid', 'actions'];
+  protected readonly columns = ['name', 'hostUidOrGid', 'instanceUidOrGid'];
 
   protected readonly uniqueRowTag = (row: IdMapping): string => toUniqueRowTag(`mapping-${row.name}`);
   protected readonly helptext = containersHelptext;

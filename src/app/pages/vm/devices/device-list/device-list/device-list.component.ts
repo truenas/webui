@@ -15,6 +15,7 @@ import {
   TnMenuComponent,
   TnMenuItemComponent,
   TnMenuTriggerDirective,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTablePagerComponent,
@@ -66,6 +67,7 @@ import {
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnTestIdDirective,
     TnIconButtonComponent,
     TnMenuTriggerDirective,
@@ -97,7 +99,7 @@ export class DeviceListComponent implements OnInit {
   private vmName = '';
   protected readonly isVmRunning = signal(false);
 
-  protected readonly displayedColumns = ['id', 'dtype', 'order', 'actions'];
+  protected readonly displayedColumns = ['id', 'dtype', 'order'];
 
   private readonly devices$ = this.api.query('vm.device.query', [['vm', '=', this.vmId]]).pipe(
     map((devices) => devices.map(toVmDevice)),

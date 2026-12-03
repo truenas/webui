@@ -104,7 +104,7 @@ describe('ServicesComponent', () => {
   });
 
   it('shows a row per service with the expected columns', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Name', 'Status', 'Start Automatically', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Name', 'Status', 'Start Automatically']);
     expect(await table.getRowCount()).toBe(fakeDataSource.length);
   });
 

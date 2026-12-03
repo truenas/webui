@@ -131,10 +131,10 @@ describe('DeviceListComponent', () => {
   });
 
   it('shows devices in a table', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Device ID', 'Device', 'Order', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Device ID', 'Device', 'Order']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['1', 'CD-ROM', '1001', ''],
-      ['2', 'Disk', '1002', ''],
+      ['1', 'CD-ROM', '1001'],
+      ['2', 'Disk', '1002'],
     ]);
   });
 
