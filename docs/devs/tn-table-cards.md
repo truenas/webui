@@ -6,8 +6,12 @@ fields). This page is the runbook for that migration and the rules for any table
 
 The work runs in two phases, one pull request per area in each:
 
-1. **Label every column** (now, on `@truenas/ui-components` 0.8.27). Nothing changes on a phone yet.
+1. **Label every column** (now, on `@truenas/ui-components` 0.8.27). Nothing changes on a phone yet. A lint rule that
+   keeps every column labelled lands after the last area.
 2. **Switch to cards** (after the library release listed under [Before phase 2](#before-phase-2)).
+
+Each area issue owns a set of folders, and no two issues share one, so their pull requests can merge in any order
+without conflicting.
 
 ## Goals
 
@@ -44,9 +48,11 @@ A migrated table must meet all four. A pull request that trades one for another 
 
 ## Rules
 
-- **Every column has a `label`.** The lint rule `webui/tn-table-column-label` enforces it once phase 1's first issue
-  adds it. Its existing violations go in `eslint-suppressions.json`, and each area's pull request deletes that area's
-  entries.
+- **Every column has a `label`.** Until the lint rule `webui/tn-table-column-label` lands at the end of phase 1, check
+  with the command under [Phase 1](#phase-1-label-every-column).
+- **Stay inside the issue's folders.** Change only files in the folders the issue lists. If a change seems to need a
+  file outside them, such as a shared helper, `eslint-suppressions.json` or a translation file, leave it and say so in
+  the pull request. Start from the latest master, and don't reformat lines you aren't changing.
 - **Row actions live in `tnRowActionsDef`**, never in an `'actions'` column (#15104). In card mode the slot renders in
   the card header.
 - **`cardHidden` never hides information.** Use it only for a column whose value already shows in the card's title or
@@ -98,7 +104,13 @@ Don't set `mobileLayout` in phase 1.
 **Checks**
 
 - Specs pass unchanged. Header text is identical, so `TnTableHarness.getHeaderTexts()` assertions hold.
-- `yarn lint` passes with this area's entries removed from `eslint-suppressions.json`.
+- `yarn lint` passes.
+- This prints nothing, run with the issue's folders in place of `<folders>`. It lists every column tag without a
+  `label`:
+
+  ```bash
+  git grep -l '<tn-table' -- <folders> | xargs perl -0ne 'while (/<[a-z][\w-]*\b[^>]*?\btnColumnDef\b[^>]*>/gs) { my $t = $&; next if $t =~ /\s\[?label\]?=/; $t =~ s/\s+/ /g; print "$ARGV: $t\n" }'
+  ```
 - The pull request has a table of every choice the screen doesn't show: each `cardTitle`, `cardPriority`,
   `cardHidden` and new label, with one line of reasoning each.
 
@@ -157,3 +169,5 @@ Made with the team, December 2026:
 - A card has one disclosure. The library merges "More fields" into "Details" when a table has a detail row.
 - On a card, three or more inline row actions fold into the "⋮" menu.
 - Phase 1 (labels) runs on 0.8.27 while the library release is pending.
+- The lint rule lands after the last area, not first with bulk suppressions. Every area's pull request would otherwise
+  edit `eslint-suppressions.json`, one file shared with other migrations, and conflict with the others.
