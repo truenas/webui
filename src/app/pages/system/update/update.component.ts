@@ -85,7 +85,8 @@ export class UpdateComponent implements OnInit {
   protected readonly searchableElements = systemUpdateElements;
   protected readonly requiredRoles = [Role.SystemUpdateWrite];
   protected readonly manualUpdateUrl = computed(() => {
-    const sysver = this.systemVersion();
+    // Rendered before `webui.main.dashboard.sys_info` answers, so the version may not be known yet.
+    const sysver = this.systemVersion() ?? '';
     const version = extractVersion(sysver);
 
     if (sysver.includes('MASTER') || !version) {
