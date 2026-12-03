@@ -70,8 +70,7 @@
       [(sortDirection)]="sortDirection"
       (sortChange)="onSortChange($event)"
     >
-      <ng-container [tnColumnDef]="'name'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -81,8 +80,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'dataset'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Dataset' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'dataset'" [label]="'Dataset' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -92,8 +90,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'owner'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Owner' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'owner'" [label]="'Owner' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -102,8 +99,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'enabled'" [sortable]="true" [width]="'70px'">
-        <ng-template tnHeaderCellDef>{{ 'Enabled' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'enabled'" [label]="'Enabled' | translate" [sortable]="true" [width]="'70px'">
         <ng-template let-row tnCellDef>
           <ix-table-toggle-cell
             #enabledToggle
@@ -119,8 +115,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'tier'">
-        <ng-template tnHeaderCellDef>{{ 'Storage Tier' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'tier'" [label]="'Storage Tier' | translate">
         <ng-template let-row tnCellDef>
           <ix-tier-status [tier]="row.tier" [uniqueRowTag]="uniqueRowTag(row)" />
         </ng-template>

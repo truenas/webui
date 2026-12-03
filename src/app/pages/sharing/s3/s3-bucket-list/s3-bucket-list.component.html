@@ -65,10 +65,11 @@
       [emptyMessage]="emptyService.titleForType(emptyType())"
       [emptyDescription]="emptyService.descriptionForType(emptyType())"
       [emptyIcon]="emptyService.iconForType(emptyType())"
+      [(sortColumn)]="sortColumn"
+      [(sortDirection)]="sortDirection"
       (sortChange)="onSortChange($event)"
     >
-      <ng-container [tnColumnDef]="'name'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -78,8 +79,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'dataset'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Dataset' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'dataset'" [label]="'Dataset' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -89,8 +89,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'owner'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Owner' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'owner'" [label]="'Owner' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -99,8 +98,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'permissions_model'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Permissions Model' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'permissions_model'" [label]="'Permissions Model' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -109,8 +107,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'object_ownership'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Object Ownership' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'object_ownership'" [label]="'Object Ownership' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -119,8 +116,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'versioning'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Versioning' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'versioning'" [label]="'Versioning' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -129,8 +125,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'object_lock'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Object Lock' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'object_lock'" [label]="'Object Lock' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -139,8 +134,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'enabled'" [sortable]="true" [width]="'70px'">
-        <ng-template tnHeaderCellDef>{{ 'Enabled' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'enabled'" [label]="'Enabled' | translate" [sortable]="true" [width]="'70px'">
         <ng-template let-row tnCellDef>
           <ix-table-toggle-cell
             #enabledToggle
@@ -156,8 +150,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'tier'" [width]="'160px'">
-        <ng-template tnHeaderCellDef>{{ 'Storage Tier' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'tier'" [label]="'Storage Tier' | translate" [width]="'160px'">
         <ng-template let-row tnCellDef>
           <ix-tier-status [tier]="row.tier" [uniqueRowTag]="uniqueRowTag(row)" />
         </ng-template>
