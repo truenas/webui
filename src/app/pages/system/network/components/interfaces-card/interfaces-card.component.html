@@ -35,8 +35,7 @@
     [loading]="isLoading()"
     (sortChange)="onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'state'" [width]="'40px'">
-      <ng-template tnHeaderCellDef></ng-template>
+    <ng-container [tnColumnDef]="'state'" [label]="'Link State' | translate" [hideLabel]="true" [width]="'40px'">
       <ng-template let-row tnCellDef>
         <ix-interface-status-icon
           tnTestIdType="text"
@@ -46,8 +45,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'name'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate" [sortable]="true" [cardTitle]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="nameWithDescription(row)"
@@ -57,8 +55,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'ip_addresses'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'IP Addresses' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'ip_addresses'" [label]="'IP Addresses' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-ip-addresses-cell
           tnTestIdType="text"
@@ -68,8 +65,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'mac'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'MAC Address' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'mac'" [label]="'MAC Address' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.state.permanent_link_address"

@@ -22,8 +22,7 @@
       [emptyMessage]="emptyMessage()"
       [emptyIcon]="emptyIcon()"
     >
-      <ng-container [tnColumnDef]="'channel'">
-        <ng-template tnHeaderCellDef></ng-template>
+      <ng-container [tnColumnDef]="'channel'" [label]="'Channel' | translate" [hideLabel]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
