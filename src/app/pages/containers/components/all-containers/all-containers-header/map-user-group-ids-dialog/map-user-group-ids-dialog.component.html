@@ -88,18 +88,15 @@
           </ng-template>
         </ng-container>
 
-        <ng-container [tnColumnDef]="'actions'">
-          <ng-template tnHeaderCellDef></ng-template>
-          <ng-template let-mapping tnCellDef>
-            <tn-icon-button
-              name="mdi-delete"
-              [ariaLabel]="'Clear mapping' | translate"
-              [tooltip]="'Clear mapping' | translate"
-              [testId]="['clear-mapping', mapping.description]"
-              (onClick)="onClearMapping(mapping)"
-            ></tn-icon-button>
-          </ng-template>
-        </ng-container>
+        <ng-template let-mapping tnRowActionsDef>
+          <tn-icon-button
+            name="mdi-delete"
+            [ariaLabel]="'Clear mapping' | translate"
+            [tooltip]="'Clear mapping' | translate"
+            [testId]="['clear-mapping', mapping.description]"
+            (onClick)="onClearMapping(mapping)"
+          ></tn-icon-button>
+        </ng-template>
       </tn-table>
       } @else {
         <tn-empty

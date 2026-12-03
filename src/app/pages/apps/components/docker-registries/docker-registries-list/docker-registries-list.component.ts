@@ -5,7 +5,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
-  TnButtonComponent, TnCellDefDirective, TnHeaderCellDefDirective, TnIconButtonComponent,
+  TnButtonComponent, TnCellDefDirective, TnHeaderCellDefDirective, TnIconButtonComponent, TnRowActionsDefDirective,
   TnSortEvent, TnTableColumnDirective, TnTableComponent, TnTablePagerComponent,
 } from '@truenas/ui-components';
 import { tap } from 'rxjs/operators';
@@ -45,6 +45,7 @@ import { DockerRegistryFormComponent } from 'app/pages/apps/components/docker-re
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnIconButtonComponent,
     TnTablePagerComponent,
     BasicSearchComponent,
@@ -82,9 +83,7 @@ export class DockerRegistriesListComponent implements OnInit {
     column({ title: this.translate.instant('URI'), propertyName: 'uri' }),
   ]));
 
-  // The actions column lives only in the template, so it is appended here rather
-  // than declared in `columns` (and stays out of the picker as a result).
-  protected readonly displayedColumns = computed(() => [...toDisplayedColumns(this.columns()), 'actions']);
+  protected readonly displayedColumns = computed(() => toDisplayedColumns(this.columns()));
 
   ngOnInit(): void {
     this.dataProvider = new AsyncDataProvider(

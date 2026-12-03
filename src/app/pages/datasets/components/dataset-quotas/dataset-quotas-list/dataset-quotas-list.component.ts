@@ -10,6 +10,7 @@ import {
   TnCellDefDirective,
   TnEmptyComponent,
   TnHeaderCellDefDirective,
+  TnRowActionsDefDirective,
   TnSlideToggleComponent,
   TnTableColumnDirective,
   TnTableComponent,
@@ -74,6 +75,7 @@ interface QuotaData {
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnEmptyComponent,
     TableActionsCellComponent,
     TnTablePagerComponent,
@@ -100,7 +102,7 @@ export class DatasetQuotasListComponent implements OnInit {
   protected dataProvider = new ArrayDataProvider<DatasetQuota>();
 
   protected readonly displayedColumns = [
-    'name', 'id', 'quota', 'used_bytes', 'used_percent', 'obj_quota', 'obj_used', 'obj_used_percent', 'actions',
+    'name', 'id', 'quota', 'used_bytes', 'used_percent', 'obj_quota', 'obj_used', 'obj_used_percent',
   ];
 
   protected readonly trackByQuotaId = (_: number, row: DatasetQuota): number => row.id;

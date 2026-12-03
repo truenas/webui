@@ -6,7 +6,7 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnCellDefDirective, TnDialogShellComponent, TnFormFieldComponent,
-  TnFormSectionComponent, TnHeaderCellDefDirective, TnInputComponent, TnSelectComponent,
+  TnFormSectionComponent, TnHeaderCellDefDirective, TnInputComponent, TnRowActionsDefDirective, TnSelectComponent,
   TnTableColumnDirective, TnTableComponent, TnTestIdDirective,
 } from '@truenas/ui-components';
 import { catchError, Observable, of } from 'rxjs';
@@ -36,6 +36,7 @@ export type ContainerImageWithId = ContainerImage & {
     TnFormSectionComponent,
     TnHeaderCellDefDirective,
     TnInputComponent,
+    TnRowActionsDefDirective,
     TnSelectComponent,
     TnTableColumnDirective,
     TnTableComponent,
@@ -58,7 +59,7 @@ export class SelectImageDialog implements OnInit {
     type: ContainerType;
   }>(DIALOG_DATA);
 
-  protected readonly columns = ['label', 'os', 'release', 'archs', 'variant', 'actions'];
+  protected readonly columns = ['label', 'os', 'release', 'archs', 'variant'];
 
   protected readonly uniqueRowTag = (row: ContainerImageWithId): string => toUniqueRowTag(`image-${row.label}`);
   protected filterForm = this.fb.group({

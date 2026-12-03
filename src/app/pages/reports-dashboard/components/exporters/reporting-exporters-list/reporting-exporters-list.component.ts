@@ -12,6 +12,7 @@ import {
   TnHeaderCellDefDirective,
   TnIconButtonComponent,
   TnInputComponent,
+  TnRowActionsDefDirective,
   TnSlideToggleComponent,
   TnSortEvent,
   TnTableColumnDirective,
@@ -54,6 +55,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnSlideToggleComponent,
     TnIconButtonComponent,
     TnTablePagerComponent,
@@ -74,7 +76,7 @@ export class ReportingExporterListComponent implements OnInit {
 
   protected readonly requiredRoles = [Role.ReportingWrite];
   protected readonly searchableElements = reportingExportersElements;
-  protected readonly displayedColumns = ['name', 'type', 'enabled', 'actions'];
+  protected readonly displayedColumns = ['name', 'type', 'enabled'];
   protected readonly trackById = (_: number, row: ReportingExporter): number => row.id;
 
   protected readonly uniqueRowTag = (row: ReportingExporter): string => (

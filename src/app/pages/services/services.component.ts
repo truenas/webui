@@ -6,7 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
 import { TranslateModule } from '@ngx-translate/core';
 import {
-  TnCardComponent, TnCellDefDirective, TnHeaderCellDefDirective,
+  TnCardComponent, TnCellDefDirective, TnHeaderCellDefDirective, TnRowActionsDefDirective,
   TnSlideToggleComponent, TnTableColumnDirective, TnTableComponent, TnTestIdDirective,
   TnTooltipDirective, type TnSortEvent,
 } from '@truenas/ui-components';
@@ -59,6 +59,7 @@ import { waitForServices } from 'app/store/services/services.selectors';
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnSlideToggleComponent,
     TnTestIdDirective,
     TnTooltipDirective,
@@ -85,7 +86,7 @@ export class ServicesComponent implements OnInit {
   protected readonly searchableElements = servicesElements;
   protected readonly requiredRoles = [Role.ServiceWrite];
 
-  protected readonly displayedColumns = ['name', 'state', 'enable', 'actions'];
+  protected readonly displayedColumns = ['name', 'state', 'enable'];
 
   dataProvider = new ArrayDataProvider<ServiceRow>();
   searchQuery = signal('');
