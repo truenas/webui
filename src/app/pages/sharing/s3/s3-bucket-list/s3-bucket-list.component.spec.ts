@@ -105,10 +105,10 @@ describe('S3BucketListComponent', () => {
 
   it('shows table rows', async () => {
     expect(await table.getHeaderTexts()).toEqual([
-      'Name', 'Dataset', 'Owner', 'Permissions Model', 'Versioning', 'Object Lock', 'Enabled', '',
+      'Name', 'Dataset', 'Owner', 'Permissions Model', 'Versioning', 'Object Lock', 'Enabled',
     ]);
     expect(await table.getAllRowTexts()).toEqual([
-      ['backups', 'tank/buckets/backups', 'bob', 'S3', 'Enabled', 'Yes', '', ''],
+      ['backups', 'tank/buckets/backups', 'bob', 'S3', 'Enabled', 'Yes', ''],
     ]);
   });
 
@@ -206,14 +206,14 @@ describe('S3BucketListComponent', () => {
       table = await loader.getHarness(TnTableHarness);
     }
 
-    it('shows the Storage Tier column before the actions column', async () => {
+    it('shows the Storage Tier column after the other columns', async () => {
       await createWithBuckets([{ ...buckets[0], tier }]);
 
       expect(await table.getHeaderTexts()).toEqual([
-        'Name', 'Dataset', 'Owner', 'Permissions Model', 'Versioning', 'Object Lock', 'Enabled', 'Storage Tier', '',
+        'Name', 'Dataset', 'Owner', 'Permissions Model', 'Versioning', 'Object Lock', 'Enabled', 'Storage Tier',
       ]);
       expect(await table.getAllRowTexts()).toEqual([
-        ['backups', 'tank/buckets/backups', 'bob', 'S3', 'Enabled', 'Yes', '', 'Performance', ''],
+        ['backups', 'tank/buckets/backups', 'bob', 'S3', 'Enabled', 'Yes', '', 'Performance'],
       ]);
     });
 

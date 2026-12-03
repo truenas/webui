@@ -140,10 +140,10 @@ describe('NfsListComponent', () => {
 
   it('should show table rows', async () => {
     expect(await table.getHeaderTexts()).toEqual([
-      'Path', 'Description', 'Networks', 'Hosts', 'Enabled', 'Expose Snapshots', '',
+      'Path', 'Description', 'Networks', 'Hosts', 'Enabled', 'Expose Snapshots',
     ]);
     expect(await table.getAllRowTexts()).toEqual([
-      ['some-path', 'comment', 'network1, network2', 'host1, host2', '', 'No', ''],
+      ['some-path', 'comment', 'network1, network2', 'host1, host2', '', 'No'],
     ]);
   });
 
@@ -322,7 +322,7 @@ describe('NfsListComponent', () => {
 
     it('leaves the Expose Snapshots column out of the table', async () => {
       expect(await table.getHeaderTexts()).toEqual([
-        'Path', 'Description', 'Networks', 'Hosts', 'Enabled', '',
+        'Path', 'Description', 'Networks', 'Hosts', 'Enabled',
       ]);
     });
   });

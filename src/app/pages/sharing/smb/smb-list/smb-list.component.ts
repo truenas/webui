@@ -7,7 +7,7 @@ import { Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   tnIconMarker, TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective, TnCardHeaderDirective,
-  TnCellDefDirective, TnEmptyComponent, TnHeaderCellDefDirective,
+  TnCellDefDirective, TnRowActionsDefDirective, TnEmptyComponent, TnHeaderCellDefDirective,
   TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective, TnTooltipDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
@@ -28,7 +28,7 @@ import { LoaderService } from 'app/modules/loader/loader.service';
 import { YesNoPipe } from 'app/modules/pipes/yes-no/yes-no.pipe';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
-import { actionsColumn, column } from 'app/modules/tn-table/column-configs';
+import { column } from 'app/modules/tn-table/column-configs';
 import { TableColumnPickerComponent } from 'app/modules/tn-table/components/table-column-picker/table-column-picker.component';
 import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
@@ -72,7 +72,7 @@ import { selectService } from 'app/store/services/services.selectors';
     TnTableComponent,
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TableToggleCellComponent,
     TableActionsCellComponent,
     TierStatusComponent,
@@ -197,15 +197,12 @@ export class SmbListComponent implements OnInit {
       title: this.translate.instant('Audit Logging'),
       propertyName: 'audit',
     }),
-    actionsColumn(),
   ]));
 
   protected readonly displayedColumns = computed<string[]>(() => {
     const columns = toDisplayedColumns(this.columns());
     if (this.tierService.tierEnabled()) {
-      const actionsIndex = columns.indexOf('actions');
-      const insertAt = actionsIndex >= 0 ? actionsIndex : columns.length;
-      columns.splice(insertAt, 0, 'tier');
+      columns.push('tier');
     }
     return columns;
   });

@@ -80,9 +80,9 @@ describe('SubsystemsListComponent', () => {
   });
 
   it('shows table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Name', 'Namespaces', 'Ports', 'Hosts', '']);
-    expect(await table.getRowTexts(0)).toEqual(['subsys-1', '2', '4', '3', '']);
-    expect(await table.getRowTexts(1)).toEqual(['subsys-2', '2', '4', '3', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Name', 'Namespaces', 'Ports', 'Hosts']);
+    expect(await table.getRowTexts(0)).toEqual(['subsys-1', '2', '4', '3']);
+    expect(await table.getRowTexts(1)).toEqual(['subsys-2', '2', '4', '3']);
   });
 
   it('expands the row once when its View Details chevron is pressed', async () => {

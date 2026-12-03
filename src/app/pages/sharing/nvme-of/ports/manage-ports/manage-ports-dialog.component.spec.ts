@@ -75,10 +75,10 @@ describe('ManagePortsDialog', () => {
   });
 
   it('shows a list of ports', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Type', 'Address', 'Port', 'Used In Subsystems', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Type', 'Address', 'Port', 'Used In Subsystems']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['TCP', '10.120.120.120', '7000', '2', ''],
-      ['RDMA', '10.100.100.100', '9000', '1', ''],
+      ['TCP', '10.120.120.120', '7000', '2'],
+      ['RDMA', '10.100.100.100', '9000', '1'],
     ]);
   });
 

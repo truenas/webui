@@ -64,22 +64,19 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'actions'" [width]="'60px'">
-      <ng-template tnHeaderCellDef></ng-template>
-      <ng-template let-row tnCellDef>
-        <span class="view-details-column">
-          <tn-icon-button
-            name="chevron-right"
-            library="mdi"
-            [ariaLabel]="('View Details' | translate) + ' ' + row.name"
-            [ariaExpanded]="dataProvider().expandedRow === row"
-            [tooltip]="'View Details' | translate"
-            [testId]="[uniqueRowTag(row), 'mdi-chevron-right', 'row-action']"
-            (onClick)="$event.stopPropagation(); onRowClick(row)"
-          ></tn-icon-button>
-        </span>
-      </ng-template>
-    </ng-container>
+    <ng-template let-row tnRowActionsDef>
+      <span class="view-details-column">
+        <tn-icon-button
+          name="chevron-right"
+          library="mdi"
+          [ariaLabel]="('View Details' | translate) + ' ' + row.name"
+          [ariaExpanded]="dataProvider().expandedRow === row"
+          [tooltip]="'View Details' | translate"
+          [testId]="[uniqueRowTag(row), 'mdi-chevron-right', 'row-action']"
+          (onClick)="$event.stopPropagation(); onRowClick(row)"
+        ></tn-icon-button>
+      </span>
+    </ng-template>
   </tn-table>
 
   <tn-table-pager [dataProvider]="dataProvider()"></tn-table-pager>

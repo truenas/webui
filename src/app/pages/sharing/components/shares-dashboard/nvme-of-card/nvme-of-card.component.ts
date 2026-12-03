@@ -12,7 +12,7 @@ import {
   TnCardFooterActionsDirective,
   TnCardHeaderActionsDirective,
   TnCardHeaderDirective,
-  TnCellDefDirective,
+  TnCellDefDirective, TnRowActionsDefDirective,
   TnDialog,
   TnEmptyComponent,
   TnHeaderCellDefDirective,
@@ -77,7 +77,7 @@ import { selectService } from 'app/store/services/services.selectors';
     TnTableComponent,
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TablePagerShowMoreComponent,
     TranslateModule,
     AsyncPipe,
@@ -169,7 +169,7 @@ export class NvmeOfCardComponent implements OnInit {
     },
   ];
 
-  protected readonly displayedColumns = ['name', 'namespaces', 'ports', 'hosts', 'actions'];
+  protected readonly displayedColumns = ['name', 'namespaces', 'ports', 'hosts'];
 
   protected readonly trackBySubsystemId = (_index: number, row: NvmeOfSubsystemDetails): number => row.id;
 

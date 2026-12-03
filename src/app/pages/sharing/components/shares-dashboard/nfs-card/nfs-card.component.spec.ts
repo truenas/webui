@@ -122,9 +122,9 @@ describe('NfsCardComponent', () => {
     });
 
     it('should show table rows', async () => {
-      expect(await table.getHeaderTexts()).toEqual(['Path', 'Description', 'Enabled', '']);
+      expect(await table.getHeaderTexts()).toEqual(['Path', 'Description', 'Enabled']);
       expect(await table.getAllRowTexts()).toEqual([
-        ['/mnt/x', 'sweet', '', ''],
+        ['/mnt/x', 'sweet', ''],
       ]);
     });
 

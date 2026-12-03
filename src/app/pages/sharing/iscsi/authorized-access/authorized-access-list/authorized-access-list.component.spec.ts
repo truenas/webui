@@ -112,9 +112,9 @@ describe('AuthorizedAccessListComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Group ID', 'User', 'Peer User', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Group ID', 'User', 'Peer User']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['1', 'test', 'test', ''],
+      ['1', 'test', 'test'],
     ]);
   });
 });

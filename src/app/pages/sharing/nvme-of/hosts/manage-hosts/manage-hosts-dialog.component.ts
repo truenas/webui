@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnCellDefDirective, TnDialog, TnDialogShellComponent, TnHeaderCellDefDirective,
+  TnRowActionsDefDirective,
   TnTableColumnDirective, TnTableComponent, TnTestIdDirective, tnIconMarker,
 } from '@truenas/ui-components';
 import { filter, switchMap } from 'rxjs/operators';
@@ -40,7 +41,7 @@ interface NvmeOfHostAndUsage extends NvmeOfHost {
     TnTableComponent,
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TnTestIdDirective,
     TableActionsCellComponent,
   ],
@@ -59,7 +60,7 @@ export class ManageHostsDialog {
 
   protected readonly requiredRoles = [Role.SharingNvmeTargetWrite];
 
-  protected readonly displayedColumns = ['hostnqn', 'description', 'dhchap_key', 'usedInSubsystems', 'actions'];
+  protected readonly displayedColumns = ['hostnqn', 'description', 'dhchap_key', 'usedInSubsystems'];
 
   protected readonly trackByHostId = (_: number, row: NvmeOfHostAndUsage): number => row.id;
 

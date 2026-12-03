@@ -5,7 +5,7 @@ import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
-  tnIconMarker, TnCardComponent, TnCardHeaderActionsDirective, TnCellDefDirective, TnDialog,
+  tnIconMarker, TnCardComponent, TnCardHeaderActionsDirective, TnCellDefDirective, TnRowActionsDefDirective, TnDialog,
   TnHeaderCellDefDirective, TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
@@ -49,7 +49,7 @@ import { selectIsHaLicensed } from 'app/store/ha-info/ha-info.selectors';
     TnTableComponent,
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TableActionsCellComponent,
     TnTablePagerComponent,
     TnTestIdDirective,
@@ -91,7 +91,6 @@ export class FibreChannelPortsComponent implements OnInit {
     if (this.isHa()) {
       columns.push('wwpn_b', 'state');
     }
-    columns.push('actions');
     return columns;
   });
 

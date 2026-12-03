@@ -76,10 +76,10 @@ describe('ManageHostsDialog', () => {
   });
 
   it('shows a list of hosts', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['NQN', 'Description', 'Has Host Authentication', 'Used In Subsystems', '']);
+    expect(await table.getHeaderTexts()).toEqual(['NQN', 'Description', 'Has Host Authentication', 'Used In Subsystems']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['nqn.2014-08.org.nvmexpress', '', 'Yes', '2', ''],
-      ['nqn.2014-09.org.nvmexpress', '', 'No', '1', ''],
+      ['nqn.2014-08.org.nvmexpress', '', 'Yes', '2'],
+      ['nqn.2014-09.org.nvmexpress', '', 'No', '1'],
     ]);
   });
 

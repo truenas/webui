@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, input, output, i
 import { TranslateModule } from '@ngx-translate/core';
 import {
   TnCardComponent, TnCardHeaderActionsDirective, TnCardHeaderDirective, TnCellDefDirective, TnEmptyComponent,
+  TnRowActionsDefDirective,
   TnHeaderCellDefDirective, TnIconButtonComponent, TnTableColumnDirective, TnTableComponent, TnTablePagerComponent,
   TnTestIdDirective,
 } from '@truenas/ui-components';
@@ -28,7 +29,7 @@ import { SubSystemNameCellComponent } from 'app/pages/sharing/nvme-of/subsystems
     TnTableComponent,
     TnTableColumnDirective,
     TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TnIconButtonComponent,
     TnEmptyComponent,
     TnTablePagerComponent,
@@ -54,7 +55,7 @@ export class SubsystemsListComponent {
 
   protected readonly noSearchResults = noSearchResultsConfig;
 
-  protected readonly displayedColumns = ['name', 'namespaces', 'ports', 'hosts', 'actions'];
+  protected readonly displayedColumns = ['name', 'namespaces', 'ports', 'hosts'];
 
   protected readonly trackBySubsystemId = (_: number, row: NvmeOfSubsystemDetails): number => row.id;
 
