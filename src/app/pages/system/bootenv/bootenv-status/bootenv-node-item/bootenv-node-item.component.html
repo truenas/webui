@@ -50,7 +50,7 @@
         }
       </ng-container>
       <ng-container *ixRequiresRoles="requiredRoles">
-        @if (isMirror()) {
+        @if (isMirrorMember()) {
           <button mat-menu-item ixTest="detach" (click)="detach()">
             <tn-icon name="attachment-minus" library="mdi"></tn-icon>
             <span>{{ 'Detach' | translate }}</span>

@@ -1,6 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { MatDialogRef } from '@angular/material/dialog';
+import { MatMenuHarness } from '@angular/material/menu/testing';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { FakeFormatDateTimePipe } from 'app/core/testing/classes/fake-format-datetime.pipe';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
@@ -102,5 +103,47 @@ describe('BootStatusListComponent', () => {
     expect(secondNodeText).toContain('sda3');
     expect(secondNodeText).toContain('Online');
     expect(secondNodeText).toContain('No Errors');
+  });
+
+  describe('mirrored boot pool', () => {
+    // boot.get_state names a mirror's members by their /dev path.
+    const mirroredPool = {
+      ...poolInstance,
+      topology: {
+        data: [{
+          name: 'mirror-0',
+          type: TopologyItemType.Mirror,
+          guid: '8047127003581040126',
+          status: TopologyItemStatus.Online,
+          children: [
+            { ...oneDisk, name: '/dev/sda3' },
+            {
+              ...oneDisk, name: '/dev/sdb3', path: '/dev/sdb3', guid: '5513806441215632751',
+            },
+          ],
+        }],
+      },
+    } as PoolInstance;
+
+    beforeEach(() => {
+      api.mockCall('boot.get_state', mirroredPool);
+      spectator.component.ngOnInit();
+      spectator.detectChanges();
+    });
+
+    it('detaches a member disk by its partition name, without the /dev/ prefix', async () => {
+      const tree = await loader.getHarness(TreeHarness);
+      const [mirror] = await tree.getNodes({ text: /mirror-0/ });
+      await mirror.expand();
+
+      const nodes = await tree.getNodes();
+      expect(await nodes[3].getText()).toContain('/dev/sdb3');
+
+      const [, sdb3Menu] = await loader.getAllHarnesses(MatMenuHarness);
+      await sdb3Menu.open();
+      await sdb3Menu.clickItem({ text: 'Detach' });
+
+      expect(api.call).toHaveBeenCalledWith('boot.detach', ['sdb3']);
+    });
   });
 });
