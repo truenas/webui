@@ -1,6 +1,6 @@
 import { CdkObserveContent } from '@angular/cdk/observers';
 import { DOCUMENT } from '@angular/common';
-import { AfterViewInit, ChangeDetectionStrategy, Component, computed, contentChildren, effect, ElementRef, input, OnDestroy, output, signal, untracked, viewChild, inject, afterNextRender, Injector } from '@angular/core';
+import { AfterViewInit, afterRenderEffect, ChangeDetectionStrategy, Component, computed, contentChildren, ElementRef, input, OnDestroy, output, signal, untracked, viewChild, inject, afterNextRender, Injector } from '@angular/core';
 import { AbstractControl, NgControl } from '@angular/forms';
 import { FormField } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -189,9 +189,10 @@ export class EditableComponent implements AfterViewInit, OnDestroy {
 
     this.focusService.restoreFocus();
 
-    setTimeout(() => {
-      this.checkVisibleValue();
-    });
+    // Once the trigger is back on screen. A timer can run before that render in the zoneless app, and
+    // `cdkObserveContent` only reports later changes, so a readout that was already up to date would
+    // be read as empty and stay that way.
+    afterNextRender(() => this.checkVisibleValue(), { injector: this.injector });
   }
 
   private canClose(): boolean {
@@ -393,7 +394,9 @@ export class EditableComponent implements AfterViewInit, OnDestroy {
    * the field has to be touched or dirty, so an untouched required field doesn't open on load.
    */
   private openOnSignalFormErrors(): void {
-    effect(() => {
+    // After render: a `[formField]` in an `@if` of the projected content can be queried before its `field`
+    // input is bound, and reading its state then throws (NG0950).
+    afterRenderEffect(() => {
       const shouldOpen = this.formFields().some((formField) => {
         const state = formField.state();
         return state.errors().length > 0 && (state.touched() || state.dirty());
