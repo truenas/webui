@@ -6,7 +6,6 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   TnCellDefDirective,
-  TnHeaderCellDefDirective,
   TnIconComponent,
   TnTableColumnDirective,
   TnTableComponent,
@@ -59,7 +58,6 @@ const defaultEmptyIcon = 'mdi-format-list-text';
     IxDateComponent,
     GetLogImportantDataPipe,
     TnCellDefDirective,
-    TnHeaderCellDefDirective,
     TnIconComponent,
     TnTableColumnDirective,
     TnTableComponent,
