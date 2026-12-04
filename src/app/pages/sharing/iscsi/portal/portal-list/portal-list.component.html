@@ -37,8 +37,7 @@
     [emptyIcon]="emptyService.iconForType(emptyType())"
     (sortChange)="onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'id'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Portal Group ID' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'id'" [label]="'Portal Group ID' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -47,8 +46,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'listen'">
-      <ng-template tnHeaderCellDef>{{ 'Listen' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'listen'" [label]="'Listen' | translate">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -57,8 +55,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'comment'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Description' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'comment'" [label]="'Description' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"

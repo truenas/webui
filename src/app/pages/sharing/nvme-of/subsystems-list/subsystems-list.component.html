@@ -38,8 +38,7 @@
       [activeRow]="dataProvider().expandedRow"
       (rowClick)="onRowClick($event)"
     >
-      <ng-container [tnColumnDef]="'name'">
-        <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate">
         <ng-template let-row tnCellDef>
           <ix-subsystem-name-cell
             tnTestIdType="text"
@@ -49,8 +48,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'namespaces'">
-        <ng-template tnHeaderCellDef>{{ 'Namespaces' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'namespaces'" [label]="'Namespaces' | translate">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -59,8 +57,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'ports'">
-        <ng-template tnHeaderCellDef>{{ 'Ports' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'ports'" [label]="'Ports' | translate">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -69,8 +66,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'hosts'">
-        <ng-template tnHeaderCellDef>{{ 'Hosts' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'hosts'" [label]="'Hosts' | translate">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"

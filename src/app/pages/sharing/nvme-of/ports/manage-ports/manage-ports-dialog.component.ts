@@ -4,7 +4,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
-  TnButtonComponent, TnCellDefDirective, TnDialog, TnDialogShellComponent, TnHeaderCellDefDirective,
+  TnButtonComponent, TnCellDefDirective, TnDialog, TnDialogShellComponent,
   TnRowActionsDefDirective,
   TnTableColumnDirective, TnTableComponent, TnTestIdDirective, tnIconMarker,
 } from '@truenas/ui-components';
@@ -41,7 +41,6 @@ interface NvmeOfPortAndUsage extends NvmeOfPort {
     TranslateModule,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective, TnRowActionsDefDirective,
     TnTestIdDirective,
     TableActionsCellComponent,

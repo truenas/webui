@@ -6,7 +6,7 @@ import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   tnIconMarker, TnCardComponent, TnCardHeaderActionsDirective, TnCellDefDirective, TnRowActionsDefDirective, TnDialog,
-  TnHeaderCellDefDirective, TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective,
+  TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
 import {
@@ -48,7 +48,6 @@ import { selectIsHaLicensed } from 'app/store/ha-info/ha-info.selectors';
     BasicSearchComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective, TnRowActionsDefDirective,
     TableActionsCellComponent,
     TnTablePagerComponent,

@@ -39,8 +39,7 @@
     [emptyIcon]="emptyService.iconForType(emptyType())"
     (sortChange)="onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'name'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Extent Name' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'name'" [label]="'Extent Name' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -50,8 +49,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'path'">
-      <ng-template tnHeaderCellDef>{{ 'Device/File' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'path'" [label]="'Device/File' | translate" [cardPriority]="2">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -60,8 +58,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'comment'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Description' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'comment'" [label]="'Description' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -71,8 +68,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'serial'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Serial' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'serial'" [label]="'Serial' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -81,8 +77,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'product_id'">
-      <ng-template tnHeaderCellDef>{{ 'Product ID' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'product_id'" [label]="'Product ID' | translate">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -91,8 +86,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'naa'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'NAA' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'naa'" [label]="'NAA' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -101,8 +95,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'enabled'" [sortable]="true" [width]="'90px'">
-      <ng-template tnHeaderCellDef>{{ 'Enabled' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'enabled'" [label]="'Enabled' | translate" [sortable]="true" [width]="'90px'" [cardPriority]="1">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"

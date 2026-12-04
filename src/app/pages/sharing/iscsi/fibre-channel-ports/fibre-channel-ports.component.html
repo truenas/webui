@@ -25,8 +25,7 @@
     [emptyIcon]="emptyService.iconForType(emptyType())"
     (sortChange)="onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'name'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Port' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'name'" [label]="'Port' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -35,8 +34,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'target'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Target' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'target'" [label]="'Target' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -45,8 +43,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'wwpn'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'WWPN' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'wwpn'" [label]="'WWPN' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -55,8 +52,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'wwpn_b'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'WWPN (B)' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'wwpn_b'" [label]="'WWPN (B)' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -65,8 +61,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'state'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'State' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'state'" [label]="'State' | translate" [sortable]="true" [cardPriority]="1">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"

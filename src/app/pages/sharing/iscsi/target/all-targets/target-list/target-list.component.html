@@ -31,11 +31,12 @@
     [emptyIcon]="emptyService.iconForType(emptyType())"
     [clickable]="true"
     [activeRow]="dataProvider().expandedRow"
+    [(sortColumn)]="sortColumn"
+    [(sortDirection)]="sortDirection"
     (rowClick)="onRowClick($event)"
     (sortChange)="onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'name'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -44,8 +45,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'alias'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Alias' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'alias'" [label]="'Alias' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -54,8 +54,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'mode'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Mode' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'mode'" [label]="'Mode' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
