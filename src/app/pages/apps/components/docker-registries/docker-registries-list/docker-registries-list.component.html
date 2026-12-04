@@ -31,8 +31,7 @@
   [emptyIcon]="emptyService.iconForType(emptyType)"
   (sortChange)="onSortChange($event)"
 >
-  <ng-container [tnColumnDef]="'name'" [sortable]="true">
-    <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
+  <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate" [sortable]="true">
     <ng-template let-row tnCellDef>
       <ix-table-text-cell
         [value]="row.name"
@@ -42,8 +41,7 @@
     </ng-template>
   </ng-container>
 
-  <ng-container [tnColumnDef]="'username'" [sortable]="true">
-    <ng-template tnHeaderCellDef>{{ 'Username' | translate }}</ng-template>
+  <ng-container [tnColumnDef]="'username'" [label]="'Username' | translate" [sortable]="true">
     <ng-template let-row tnCellDef>
       <ix-table-text-cell
         [value]="row.username"
@@ -53,8 +51,7 @@
     </ng-template>
   </ng-container>
 
-  <ng-container [tnColumnDef]="'uri'" [sortable]="true">
-    <ng-template tnHeaderCellDef>{{ 'URI' | translate }}</ng-template>
+  <ng-container [tnColumnDef]="'uri'" [label]="'URI' | translate" [sortable]="true">
     <ng-template let-row tnCellDef>
       <ix-table-text-cell
         [value]="row.uri"

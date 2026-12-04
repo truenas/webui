@@ -28,10 +28,11 @@
   [emptyMessage]="emptyService.titleForType(emptyType())"
   [emptyDescription]="emptyService.descriptionForType(emptyType())"
   [emptyIcon]="emptyService.iconForType(emptyType())"
+  [(sortColumn)]="sortColumn"
+  [(sortDirection)]="sortDirection"
   (sortChange)="onSortChange($event)"
 >
-  <ng-container [tnColumnDef]="'id'" [sortable]="true">
-    <ng-template tnHeaderCellDef>{{ 'Device ID' | translate }}</ng-template>
+  <ng-container [tnColumnDef]="'id'" [label]="'Device ID' | translate" [sortable]="true">
     <ng-template let-device tnCellDef>
       <span
         tnTestIdType="text"
@@ -40,8 +41,7 @@
     </ng-template>
   </ng-container>
 
-  <ng-container [tnColumnDef]="'dtype'" [sortable]="true">
-    <ng-template tnHeaderCellDef>{{ 'Device' | translate }}</ng-template>
+  <ng-container [tnColumnDef]="'dtype'" [label]="'Device' | translate" [sortable]="true">
     <ng-template let-device tnCellDef>
       <!-- tn-table ellipsises overflowing cell content; keep the reveal affordance ix-cell-text had. -->
       <span
@@ -52,8 +52,7 @@
     </ng-template>
   </ng-container>
 
-  <ng-container [tnColumnDef]="'order'" [sortable]="true">
-    <ng-template tnHeaderCellDef>{{ 'Order' | translate }}</ng-template>
+  <ng-container [tnColumnDef]="'order'" [label]="'Order' | translate" [sortable]="true">
     <ng-template let-device tnCellDef>
       <span
         tnTestIdType="text"
