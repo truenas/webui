@@ -6,8 +6,8 @@ fields). This page is the runbook for that migration and the rules for any table
 
 The work runs in two phases, one pull request per area in each:
 
-1. **Label every column** (now, on `@truenas/ui-components` 0.8.27). Nothing changes on a phone yet. A lint rule that
-   keeps every column labelled lands after the last area.
+1. **Label every column** (now, on `@truenas/ui-components` 0.8.27). Nothing changes on a phone yet. The lint rule
+   `webui/tn-table-column-label` keeps every column labelled.
 2. **Switch to cards** (after the library release listed under [Before phase 2](#before-phase-2)).
 
 Each area issue owns a set of folders, and no two issues share one, so their pull requests can merge in any order
@@ -48,8 +48,8 @@ A migrated table must meet all four. A pull request that trades one for another 
 
 ## Rules
 
-- **Every column has a `label`.** Until the lint rule `webui/tn-table-column-label` lands at the end of phase 1, check
-  with the command under [Phase 1](#phase-1-label-every-column).
+- **Every column has a `label`.** The lint rule `webui/tn-table-column-label` enforces it: an element with
+  `tnColumnDef` inside `<tn-table>` without `label` or `[label]` fails `yarn lint`, `hideLabel` or not.
 - **Stay inside the issue's folders.** Change only files in the folders the issue lists. If a change seems to need a
   file outside them, such as a shared helper, `eslint-suppressions.json` or a translation file, leave it and say so in
   the pull request. Start from the latest master, and don't reformat lines you aren't changing.

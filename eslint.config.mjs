@@ -1,6 +1,7 @@
 import baseConfig from '@truenas/common-typescript/eslint.config';
 import noNewReactiveForms from './eslint-rules/no-new-reactive-forms.mjs';
 import noUnmarkedAsyncFieldWrite from './eslint-rules/no-unmarked-async-field-write.mjs';
+import tnTableColumnLabel from './eslint-rules/tn-table-column-label.mjs';
 
 // One object for every override that loads these rules: ESLint refuses to redefine a plugin
 // under the same name with a different object.
@@ -8,6 +9,7 @@ const webuiPlugin = {
   rules: {
     'no-new-reactive-forms': noNewReactiveForms,
     'no-unmarked-async-field-write': noUnmarkedAsyncFieldWrite,
+    'tn-table-column-label': tnTableColumnLabel,
   },
 };
 
@@ -179,8 +181,12 @@ const e2eOverrides = {
  */
 const templateOverrides = {
   files: ['**/*.html'],
+  plugins: { webui: webuiPlugin },
   rules: {
     'angular-test-ids/require-test-id': ['off'],
+    // tn-table's card layout reads a column's `label`, never its header template; see
+    // docs/devs/tn-table-cards.md.
+    'webui/tn-table-column-label': 'error',
     // `.ts` files are covered by `@typescript-eslint/no-unsafe-enum-comparison`, which needs type
     // information that template linting does not have — and the compiler's strict template checks
     // accept `enumValue === 'LITERAL'`, since TypeScript itself does. Without types, a rule cannot

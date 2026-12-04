@@ -56,7 +56,7 @@ Page/feature state lives in `@Injectable()` stores built on `@ngrx/signals`, not
 ## Code Style Guidelines
 - **Angular Component Naming**: Use kebab-case with prefix `ix-` (e.g., `ix-my-component`)
 - **Own components**: Use `tn-icon` for icons. Build forms from `<tn-form-field>` wrapping a `tn-*` control (`tn-input`, `tn-select`, `tn-checkbox`, …); the legacy `ix-*` form controls have been deleted.
-- **Tables**: Give every `tn-table` column a `label`, and put row actions in `tnRowActionsDef`. Tables are moving to tn-table's card layout on narrow screens; see `docs/devs/tn-table-cards.md`.
+- **Tables**: Give every `tn-table` column a `label` (enforced by `webui/tn-table-column-label`), and put row actions in `tnRowActionsDef`. Tables are moving to tn-table's card layout on narrow screens; see `docs/devs/tn-table-cards.md`.
 - **New forms**: Write them with signal forms (`form()` from `@angular/forms/signals`), see `docs/devs/signal-forms.md`. `webui/no-new-reactive-forms` rejects new `FormBuilder`/`FormGroup`/`FormArray`; existing reactive forms are listed in `eslint-suppressions.json`.
 - **Templates**: Use Angular embedded control syntax (e.g. @if, @for) instead of ngIf, ngFor.
 - **File Naming**: Kebab-case with specific suffixes (.component.ts, .service.ts, etc.)
