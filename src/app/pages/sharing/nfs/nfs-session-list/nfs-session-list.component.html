@@ -64,8 +64,7 @@
       [emptyIcon]="emptyService.iconForType(nfs3EmptyType())"
       (sortChange)="onNfs3SortChange($event)"
     >
-      <ng-container [tnColumnDef]="'ip'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'IP' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'ip'" [label]="'IP' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -74,8 +73,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'export'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Export' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'export'" [label]="'Export' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -111,8 +109,7 @@
       [emptyIcon]="emptyService.iconForType(nfs4EmptyType())"
       (sortChange)="onNfs4SortChange($event)"
     >
-      <ng-container [tnColumnDef]="'name'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -121,8 +118,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'clientid'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Client ID' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'clientid'" [label]="'Client ID' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -131,8 +127,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'address'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Address' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'address'" [label]="'Address' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -141,8 +136,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'status'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Status' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'status'" [label]="'Status' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -151,8 +145,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'seconds from last renew'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Seconds From Last Renew' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'seconds from last renew'" [label]="'Seconds From Last Renew' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -163,8 +156,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'minor version'">
-        <ng-template tnHeaderCellDef>{{ 'Minor Version' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'minor version'" [label]="'Minor Version' | translate">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -173,8 +165,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'Implementation domain'">
-        <ng-template tnHeaderCellDef>{{ 'Implementation Domain' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'Implementation domain'" [label]="'Implementation Domain' | translate">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -185,8 +176,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'Implementation name'">
-        <ng-template tnHeaderCellDef>{{ 'Implementation Name' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'Implementation name'" [label]="'Implementation Name' | translate">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -197,8 +187,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'callback state'">
-        <ng-template tnHeaderCellDef>{{ 'Callback State' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'callback state'" [label]="'Callback State' | translate">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -207,8 +196,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'callback address'">
-        <ng-template tnHeaderCellDef>{{ 'Callback Address' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'callback address'" [label]="'Callback Address' | translate">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"

@@ -5,7 +5,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective, TnCardHeaderDirective, TnCellDefDirective,
-  TnDetailRowDefDirective, TnHeaderCellDefDirective, TnTableColumnDirective, TnTableComponent, TnTablePagerComponent,
+  TnDetailRowDefDirective, TnTableColumnDirective, TnTableComponent, TnTablePagerComponent,
   TnTestIdDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
@@ -39,7 +39,6 @@ import { SmbOpenFilesComponent } from 'app/pages/sharing/smb/smb-status/componen
     TnTestIdDirective,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnDetailRowDefDirective,
     SmbOpenFilesComponent,
