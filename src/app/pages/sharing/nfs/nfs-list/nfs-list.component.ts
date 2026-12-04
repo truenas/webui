@@ -6,7 +6,7 @@ import { RouterLink } from '@angular/router';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   tnIconMarker, TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective,
-  TnCellDefDirective, TnRowActionsDefDirective, TnEmptyComponent, TnHeaderCellDefDirective,
+  TnCellDefDirective, TnRowActionsDefDirective, TnEmptyComponent,
   TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective, TnTooltipDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
@@ -26,7 +26,6 @@ import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
 import { column } from 'app/modules/tn-table/column-configs';
 import { TableColumnPickerComponent } from 'app/modules/tn-table/components/table-column-picker/table-column-picker.component';
-import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
 import {
   createTable, dataProviderLoading, dataProviderRows, mapTnSortToTableSort, toDisplayedColumns, toUniqueRowTag,
@@ -61,7 +60,6 @@ import { poolStore } from 'app/services/global-store/stores.constant';
     TnEmptyComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective, TnRowActionsDefDirective,
     TableToggleCellComponent,
     TableActionsCellComponent,
@@ -188,6 +186,10 @@ export class NfsListComponent implements OnInit {
     return columns;
   });
 
+  private readonly defaultSort: TnSortEvent = { column: 'path', direction: 'asc' };
+  protected readonly sortColumn = signal(this.defaultSort.column);
+  protected readonly sortDirection = signal(this.defaultSort.direction);
+
   protected readonly trackByNfsId = (_index: number, row: NfsShare): number => row.id;
 
   protected readonly uniqueRowTag = (row: NfsShare): string => (
@@ -242,11 +244,7 @@ export class NfsListComponent implements OnInit {
   }
 
   private setDefaultSort(): void {
-    this.dataProvider.setSorting({
-      active: 0,
-      direction: SortDirection.Asc,
-      propertyName: 'path',
-    });
+    this.dataProvider.setSorting(mapTnSortToTableSort<NfsShare>(this.defaultSort, this.displayedColumns()));
   }
 
   protected doAdd(): void {

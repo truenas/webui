@@ -42,8 +42,7 @@
   [emptyIcon]="emptyService.iconForType(emptyType)"
   (sortChange)="onSortChange($event)"
 >
-  <ng-container [tnColumnDef]="'name'">
-    <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
+  <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate">
     <ng-template let-job tnCellDef>
       <span
         tnTestIdType="text"
@@ -52,8 +51,7 @@
     </ng-template>
   </ng-container>
 
-  <ng-container [tnColumnDef]="'state'" [sortable]="true">
-    <ng-template tnHeaderCellDef>{{ 'State' | translate }}</ng-template>
+  <ng-container [tnColumnDef]="'state'" [label]="'State' | translate" [sortable]="true">
     <ng-template let-job tnCellDef>
       <ix-task-state-cell
         [state]="job.state"
@@ -64,8 +62,7 @@
     </ng-template>
   </ng-container>
 
-  <ng-container [tnColumnDef]="'time_started'" [sortable]="true">
-    <ng-template tnHeaderCellDef>{{ 'Started' | translate }}</ng-template>
+  <ng-container [tnColumnDef]="'time_started'" [label]="'Started' | translate" [sortable]="true">
     <ng-template let-job tnCellDef>
       @if (toDate(job.time_started); as date) {
         <ix-date
@@ -82,8 +79,7 @@
     </ng-template>
   </ng-container>
 
-  <ng-container [tnColumnDef]="'time_finished'" [sortable]="true">
-    <ng-template tnHeaderCellDef>{{ 'Finished' | translate }}</ng-template>
+  <ng-container [tnColumnDef]="'time_finished'" [label]="'Finished' | translate" [sortable]="true">
     <ng-template let-job tnCellDef>
       @if (toDate(job.time_finished); as date) {
         <ix-date

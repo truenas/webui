@@ -1,27 +1,99 @@
 import {
-  ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, Injector, input, OnInit, untracked,
+  ChangeDetectionStrategy, Component, computed, effect, inject, input, untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import {
+  disabled, FieldTree, required, SchemaPathTree, validate,
+} from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   InputType, TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnRadioComponent,
   TnTestIdDirective,
 } from '@truenas/ui-components';
-import { filter } from 'rxjs';
-import { revalidateAfterRender } from 'app/helpers/revalidate-after-render.helper';
 import { isEmptyHomeDirectory } from 'app/helpers/user.helper';
 import { helptextUsers } from 'app/helptext/account/user-form';
 import { User, UserFormPreset } from 'app/interfaces/user.interface';
-import { matchOthersFgValidator } from 'app/modules/forms/ix-forms/validators/password-validation/password-validation';
-import { UserFormStore, UserStigPasswordOption, defaultHomePath } from 'app/pages/credentials/users/user-form/user.store';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { AuthModel } from 'app/pages/credentials/users/user-form/user-form.model';
+import { defaultHomePath, UserStigPasswordOption } from 'app/pages/credentials/users/user-form/user.store';
+
+/** What the Authentication rules read from outside the section. */
+export interface AuthSchemaContext {
+  editingUser: () => User | undefined;
+  /** Creating a user on a STIG system, where the STIG password options replace the password inputs. */
+  isStigCreate: () => boolean;
+  smbAccess: () => boolean;
+  sshAccess: () => boolean;
+  homeDirectory: () => string;
+  shell: () => string | null;
+}
+
+/** The kinds of the section-wide SSH errors, which render under the SSH fields rather than on one field. */
+export const sshPasswordErrorKind = 'ssh_password_enabled';
+export const sshAccessRequiredErrorKind = 'sshAccessRequired';
+
+/** Rules for the Authentication group. The user form applies them to `path.auth`. */
+export function authSchema(path: SchemaPathTree<AuthModel>, context: AuthSchemaContext): void {
+  const translate = inject(TranslateService);
+
+  // Not shown on a STIG create, and moot once the password is disabled.
+  disabled(path.password, { when: ({ valueOf }) => context.isStigCreate() || valueOf(path.password_disabled) });
+  disabled(path.password_confirm, {
+    when: ({ valueOf }) => context.isStigCreate() || valueOf(path.password_disabled),
+  });
+  required(path.password, { when: () => !context.editingUser() });
+  // While editing, Confirm Password only appears (and is only needed) once a new password is typed.
+  required(path.password_confirm, {
+    when: ({ valueOf }) => !context.editingUser() || Boolean(valueOf(path.password)),
+  });
+  validate(path.password_confirm, ({ value, valueOf }) => {
+    if (value() === valueOf(path.password)) {
+      return null;
+    }
+    return { kind: 'matchOther', message: translate.instant('Passwords do not match') };
+  });
+
+  // SMB authentication needs a password, and so does an SSH password login.
+  disabled(path.password_disabled, {
+    when: ({ valueOf }) => (!context.isStigCreate() && context.smbAccess()) || valueOf(path.ssh_password_enabled),
+  });
+  disabled(path.ssh_password_enabled, { when: ({ valueOf }) => valueOf(path.password_disabled) });
+  required(path.stig_password, { when: () => context.isStigCreate() });
+
+  validate(path, ({ value }) => {
+    const { ssh_password_enabled: sshPasswordEnabled, sshpubkey } = value();
+    if (!context.sshAccess() || sshPasswordEnabled || sshpubkey?.trim()) {
+      return null;
+    }
+    return {
+      kind: sshAccessRequiredErrorKind,
+      message: translate.instant('SSH access requires either password authentication or an SSH public key'),
+    };
+  });
+
+  validate(path, ({ value }) => {
+    if (!context.sshAccess() || !value().ssh_password_enabled) {
+      return null;
+    }
+    const home = context.homeDirectory();
+    const shell = context.shell();
+    const hasValidHome = home && !isEmptyHomeDirectory(home) && home !== defaultHomePath;
+    const hasValidShell = shell && shell !== '/usr/sbin/nologin';
+    if (hasValidHome && hasValidShell) {
+      return null;
+    }
+    return {
+      kind: sshPasswordErrorKind,
+      message: translate.instant('Cannot be enabled without a valid home path and login shell.'),
+    };
+  });
+}
 
 @Component({
   selector: 'ix-auth-section',
   styleUrl: './auth-section.component.scss',
   templateUrl: './auth-section.component.html',
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     TnInputComponent,
     TnFormFieldComponent,
     TnRadioComponent,
@@ -32,43 +104,17 @@ import { UserFormStore, UserStigPasswordOption, defaultHomePath } from 'app/page
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AuthSectionComponent implements OnInit {
-  private formBuilder = inject(NonNullableFormBuilder);
-  private userStore = inject(UserFormStore);
+export class AuthSectionComponent {
   private translate = inject(TranslateService);
-  private destroyRef = inject(DestroyRef);
-  private injector = inject(Injector);
 
-  editingUser = input<User>();
-  homeDirectory = input<string>();
-  shell = input<string | null>();
+  /** This section's group of the user form; its rules are {@link authSchema}. */
+  readonly form = input.required<FieldTree<AuthModel>>();
+  readonly editingUser = input<User>();
+  readonly isStigCreate = input(false);
+  readonly smbAccess = input(false);
+  readonly sshAccess = input(false);
   /** What a create flow wants this section to start as. Ignored while editing. */
-  preset = input<UserFormPreset | undefined>(undefined);
-
-  protected sshAccess = this.userStore.sshAccess;
-  protected smbAccess = this.userStore.smbAccess;
-  protected isStigMode = this.userStore.isStigMode;
-  /** Creating a user on a STIG system: the password inputs give way to the STIG password options. */
-  protected isStigCreate = computed(() => this.isStigMode() && !this.editingUser());
-
-  form = this.formBuilder.group({
-    password: ['', [Validators.required]],
-    password_confirm: [''],
-    password_disabled: [false],
-    ssh_password_enabled: [false],
-    sshpubkey: [''],
-    stig_password: [UserStigPasswordOption.DisablePassword],
-  }, {
-    validators: [
-      this.sshAccessValidator.bind(this),
-      this.sshPasswordEnabledValidator.bind(this),
-      matchOthersFgValidator(
-        'password_confirm',
-        ['password'],
-        this.translate.instant('Passwords do not match'),
-      ),
-    ],
-  });
+  readonly preset = input<UserFormPreset | undefined>(undefined);
 
   protected readonly InputType = InputType;
 
@@ -86,6 +132,9 @@ export class AuthSectionComponent implements OnInit {
     return helptextUsers.disablePasswordTooltip;
   });
 
+  protected readonly sshPasswordError = computed(() => this.sectionError(sshPasswordErrorKind));
+  protected readonly sshAccessRequiredError = computed(() => this.sectionError(sshAccessRequiredErrorKind));
+
   protected readonly stigPasswordOptions = [
     {
       label: this.translate.instant('Disable Password'),
@@ -100,103 +149,44 @@ export class AuthSectionComponent implements OnInit {
   ];
 
   constructor() {
-    this.form.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe({
-      next: () => {
-        const rawValue = this.form.getRawValue();
-        this.userStore.updateUserConfig({
-          ssh_password_enabled: rawValue.ssh_password_enabled,
-          password_disabled: rawValue.password_disabled,
-          password: rawValue.password,
-          sshpubkey: rawValue.sshpubkey,
-        });
-      },
-    });
-
-
-    effect(() => {
-      if (this.editingUser()) {
-        // Use emitEvent: false to prevent cross-field value change handlers
-        // from interfering (e.g., ssh_password_enabled handler resetting password_disabled).
-        // This is safe because the store is already hydrated directly via
-        // setupEditUserForm() in user-form.component.ts before this runs.
-        this.form.patchValue({
-          password_disabled: this.editingUser().password_disabled,
-          ssh_password_enabled: this.editingUser().ssh_password_enabled,
-          sshpubkey: this.editingUser().sshpubkey,
-        }, { emitEvent: false });
-
-        // Manually apply field disabled states since emitEvent: false
-        // skips the valueChanges handlers in setPasswordFieldRelations().
-        if (this.editingUser().password_disabled) {
-          this.applyPasswordDisabledState(true);
-        } else if (this.editingUser().ssh_password_enabled) {
-          this.applySshPasswordEnabledState(true);
-        }
-      }
-    });
-
+    // Taking SSH access away takes its logins with it.
     effect(() => {
       if (!this.sshAccess()) {
-        this.form.patchValue({
-          ssh_password_enabled: false,
-          sshpubkey: '',
+        untracked(() => {
+          this.form().ssh_password_enabled().value.set(false);
+          this.form().sshpubkey().value.set('');
         });
-        this.form.controls.password_disabled.enable({ emitEvent: false });
-      } else if (this.form.value.password_disabled) {
-        // If SSH access is enabled but password is disabled, SSH password authentication should be false
-        this.form.patchValue({ ssh_password_enabled: false });
-      }
-      // Trigger validation update when SSH access changes
-      this.form.updateValueAndValidity();
-    });
-
-    effect(() => {
-      if (this.isStigCreate()) {
-        // The inputs are not rendered, so their `required` must not hold the form invalid and block Save.
-        this.form.controls.password.disable({ emitEvent: false });
-        this.form.controls.password_confirm.disable({ emitEvent: false });
-        this.form.updateValueAndValidity();
-        return;
-      }
-
-      if (this.smbAccess()) {
-        this.form.controls.password.enable({ emitEvent: false });
-        this.form.controls.password_confirm.enable({ emitEvent: false });
-        this.form.controls.password_disabled.disable({ emitEvent: false });
-        this.form.patchValue({ password_disabled: false });
-      } else {
-        this.form.controls.password_disabled.enable({ emitEvent: false });
-        // Ensure password field state is consistent when SMB is disabled
-        if (!this.form.value.password_disabled) {
-          this.form.controls.password.enable({ emitEvent: false });
-          this.form.controls.password_confirm.enable({ emitEvent: false });
-        }
       }
     });
 
+    // SMB authentication needs a password, so SMB access turns Disable Password off (the rules lock it).
     effect(() => {
-      this.setupPasswordValidation();
+      if (!this.isStigCreate() && this.smbAccess()) {
+        untracked(() => this.form().password_disabled().value.set(false));
+      }
     });
 
-    // Revalidate when home directory or shell changes
+    // No password, no SSH password login.
     effect(() => {
-      this.homeDirectory();
-      this.shell();
-      this.form.updateValueAndValidity();
+      if (this.form().password_disabled().value()) {
+        untracked(() => this.form().ssh_password_enabled().value.set(false));
+      }
     });
-  }
 
-  ngOnInit(): void {
-    this.setPasswordFieldRelations();
+    // While editing, clearing the new password hides Confirm Password; its old value must go with it.
+    effect(() => {
+      if (this.editingUser() && !this.form().password().value()) {
+        untracked(() => this.form().password_confirm().value.set(''));
+      }
+    });
+
     this.applyPreset();
   }
 
   /**
-   * Applies the create flow's preset to this control, once, and only after SMB access is off: the watcher
-   * above holds the control off while SMB is on, silently undoing an earlier value. Applying once keeps
-   * it a starting point the user can change.
+   * Applies the create flow's preset to Disable Password, once, and only after SMB access is off: SMB
+   * access holds the control off, silently undoing an earlier value. Applying once keeps it a starting
+   * point the user can change.
    */
   private applyPreset(): void {
     let applied = false;
@@ -207,115 +197,11 @@ export class AuthSectionComponent implements OnInit {
         return;
       }
       applied = true;
-      untracked(() => this.form.controls.password_disabled.setValue(passwordDisabled));
-    }, { injector: this.injector });
-  }
-
-  private setupPasswordValidation(): void {
-    if (this.editingUser()) {
-      this.form.controls.password.removeValidators([Validators.required]);
-      this.form.controls.password.reset();
-      this.form.controls.password_confirm.clearValidators();
-      this.form.controls.password_confirm.reset();
-    } else {
-      this.form.controls.password_confirm.setValidators([Validators.required]);
-    }
-    this.form.controls.password_confirm.updateValueAndValidity();
-  }
-
-  private sshAccessValidator(formGroup: AbstractControl): ValidationErrors | null {
-    if (!this.sshAccess()) {
-      return null; // SSH access is not enabled, no validation needed
-    }
-
-    const sshPasswordEnabled = formGroup.get('ssh_password_enabled')?.value;
-    const sshPublicKey = formGroup.get('sshpubkey')?.value;
-    const hasSshKey = sshPublicKey && sshPublicKey.trim().length > 0;
-
-    if (!sshPasswordEnabled && !hasSshKey) {
-      return {
-        sshAccessRequired: {
-          message: this.translate.instant('SSH access requires either password authentication or an SSH public key'),
-        },
-      };
-    }
-
-    return null;
-  }
-
-  private sshPasswordEnabledValidator(formGroup: AbstractControl): ValidationErrors | null {
-    // Skip validation if SSH access is not enabled
-    if (!this.sshAccess()) {
-      return null; // SSH access is not enabled, no validation needed
-    }
-
-    const sshPasswordEnabled = formGroup.get('ssh_password_enabled')?.value;
-
-    if (!sshPasswordEnabled) {
-      return null; // Checkbox is not checked, no validation needed
-    }
-
-    const homeDir = this.homeDirectory();
-    const userShell = this.shell();
-
-    // Check if home directory is valid (not empty and not default empty path)
-    const hasValidHome = homeDir && !isEmptyHomeDirectory(homeDir) && homeDir !== defaultHomePath;
-
-    // Check if shell is valid (not null/empty and not nologin)
-    const hasValidShell = userShell && userShell !== '/usr/sbin/nologin';
-
-    if (!hasValidHome || !hasValidShell) {
-      return {
-        ssh_password_enabled: {
-          message: this.translate.instant('Cannot be enabled without a valid home path and login shell.'),
-        },
-      };
-    }
-
-    return null;
-  }
-
-  private applyPasswordDisabledState(isDisabled: boolean): void {
-    if (isDisabled) {
-      this.form.controls.password.disable({ emitEvent: false });
-      this.form.controls.password_confirm.disable({ emitEvent: false });
-      this.form.controls.ssh_password_enabled.setValue(false, { emitEvent: false });
-      this.form.controls.ssh_password_enabled.disable({ emitEvent: false });
-    } else {
-      if (!this.isStigCreate()) {
-        this.form.controls.password.enable({ emitEvent: false });
-        this.form.controls.password_confirm.enable({ emitEvent: false });
-      }
-      this.form.controls.ssh_password_enabled.enable({ emitEvent: false });
-    }
-  }
-
-  private applySshPasswordEnabledState(sshPasswordEnabled: boolean): void {
-    if (sshPasswordEnabled) {
-      this.form.controls.password_disabled.disable({ emitEvent: false });
-      this.form.controls.password_disabled.setValue(false, { emitEvent: false });
-    } else {
-      this.form.controls.password_disabled.enable({ emitEvent: false });
-    }
-  }
-
-  private setPasswordFieldRelations(): void {
-    this.form.controls.password_disabled.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((isDisabled) => this.applyPasswordDisabledState(isDisabled));
-
-    this.form.controls.ssh_password_enabled.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((sshPasswordEnabled) => this.applySshPasswordEnabledState(sshPasswordEnabled));
-
-    // While editing, clearing the new password hides Confirm Password. Its old value would trip the
-    // match validator, and the reset still sees the template `required`, so revalidate once it is gone.
-    this.form.controls.password.valueChanges.pipe(
-      filter((password) => !password && Boolean(this.editingUser())),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe(() => {
-      this.form.controls.password_confirm.reset();
-      revalidateAfterRender(this.injector, [this.form.controls.password_confirm]);
+      untracked(() => this.form().password_disabled().value.set(passwordDisabled));
     });
+  }
+
+  private sectionError(kind: string): string | undefined {
+    return this.form()().errors().find((error) => error.kind === kind)?.message;
   }
 }

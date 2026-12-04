@@ -88,8 +88,7 @@
     (selectionChange)="onSelectionChange($event)"
     (sortChange)="onSortChange($event)"
   >
-    <ng-container tnColumnDef="dataset" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Dataset' | translate }}</ng-template>
+    <ng-container tnColumnDef="dataset" [label]="'Dataset' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.dataset"
@@ -99,8 +98,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container tnColumnDef="snapshot_name" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Snapshot' | translate }}</ng-template>
+    <ng-container tnColumnDef="snapshot_name" [label]="'Snapshot' | translate" [sortable]="true" [cardTitle]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.snapshot_name"
@@ -110,8 +108,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container tnColumnDef="used" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Used' | translate }}</ng-template>
+    <ng-container tnColumnDef="used" [label]="'Used' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -120,8 +117,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container tnColumnDef="created" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Date created' | translate }}</ng-template>
+    <ng-container tnColumnDef="created" [label]="'Date created' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         @if (getCreated(row); as created) {
           <ix-date
@@ -133,8 +129,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container tnColumnDef="referenced" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Referenced' | translate }}</ng-template>
+    <ng-container tnColumnDef="referenced" [label]="'Referenced' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"

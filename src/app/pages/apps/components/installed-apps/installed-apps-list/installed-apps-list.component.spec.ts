@@ -475,4 +475,19 @@ describe('InstalledAppsListComponent', () => {
 
     expect(store.setSortingInfo).toHaveBeenLastCalledWith({ active: 'application', direction: 'asc' });
   });
+
+  it('shows the default sort on Application again after clearing a sort on Application', async () => {
+    const table = await loader.getHarness(TnTableHarness);
+    expect(await table.getSortDirection('application')).toBe('ascending');
+
+    await table.clickSortHeader('application');
+    expect(await table.getSortDirection('application')).toBe('descending');
+
+    await table.clickSortHeader('application');
+    expect(await table.getSortDirection('application')).toBe('ascending');
+
+    await table.clickSortHeader('application');
+    await table.clickSortHeader('application');
+    expect(await table.getSortDirection('application')).toBe('ascending');
+  });
 });

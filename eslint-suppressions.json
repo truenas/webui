@@ -249,31 +249,6 @@
       "count": 2
     }
   },
-  "src/app/pages/credentials/users/user-api-keys/components/api-key-form/api-key-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/credentials/users/user-form/additional-details-section/additional-details-section.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/credentials/users/user-form/allowed-access-section/allowed-access-section.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/credentials/users/user-form/auth-section/auth-section.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/credentials/users/user-form/user-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
-    }
-  },
   "src/app/pages/dashboard/components/widget-group-form/widget-group-slot-form/widget-group-slot-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1

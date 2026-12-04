@@ -1,11 +1,11 @@
 import { DialogRef } from '@angular/cdk/dialog';
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
+import { FieldTree } from '@angular/forms/signals';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
 import {
-  TnAutocompleteHarness, TnCheckboxHarness, TnDateInputHarness, TnDialog, TnInputHarness,
+  TnAutocompleteHarness, TnCheckboxHarness, TnDateInputHarness, TnDialog, TnFormFieldHarness, TnInputHarness,
 } from '@truenas/ui-components';
 import { parseISO } from 'date-fns';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
@@ -39,7 +39,6 @@ describe('ApiKeyFormComponent', () => {
 
   const createComponent = createComponentFactory({
     component: ApiKeyFormComponent,
-    imports: [ReactiveFormsModule],
     providers: [
       ...ixFormTestingProviders(),
       mockAuth(),
@@ -66,10 +65,14 @@ describe('ApiKeyFormComponent', () => {
 
   // The username `tn-autocomplete` commits on selection and `tn-date-input` formatting is
   // locale/timezone dependent; read both from the form model instead of the rendered controls.
+  type ApiKeyFieldTree = FieldTree<{ username: string; expires_at: Date | null }>;
+
+  function formTree(): ApiKeyFieldTree {
+    return (spectator.component as unknown as { form: ApiKeyFieldTree }).form;
+  }
+
   function rawForm(): { username: string; expires_at: Date | null } {
-    return (spectator.component as unknown as {
-      form: { getRawValue(): { username: string; expires_at: Date | null } };
-    }).form.getRawValue();
+    return formTree()().value();
   }
 
   async function setupTest(
@@ -140,10 +143,7 @@ describe('ApiKeyFormComponent', () => {
   it('disables username on edit', async () => {
     await setupTest({ editingKey });
 
-    expect(
-      (spectator.component as unknown as { form: { controls: { username: { disabled: boolean } } } })
-        .form.controls.username.disabled,
-    ).toBe(true);
+    expect(formTree().username().disabled()).toBe(true);
   });
 
   it('allows existing api key to be reset and shows newly generated key', async () => {
@@ -180,6 +180,21 @@ describe('ApiKeyFormComponent', () => {
     expect(spectator.inject(TnDialog).open).toHaveBeenCalledWith(KeyCreatedDialog, {
       data: 'generated-key',
     });
+  });
+
+  it('refuses the name of an existing key when adding one', async () => {
+    spectator = createComponent({ detectChanges: false });
+    spectator.inject(MockApiService).mockQuery('api_key.query', [{ name: 'taken' }] as WebUiQueryEntity<'api_key.query'>[]);
+    spectator.detectChanges();
+    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    await spectator.fixture.whenStable();
+
+    const nameInput = await loader.getHarness(TnInputHarness.with({ name: 'name' }));
+    await nameInput.setValue('taken');
+
+    const field = await loader.getHarness(TnFormFieldHarness.with({ label: 'Name' }));
+    expect(await field.getErrorMessage()).toBe('The name "taken" is already in use.');
+    expect(spectator.component.canSubmit()).toBe(false);
   });
 
   describe('username field query', () => {

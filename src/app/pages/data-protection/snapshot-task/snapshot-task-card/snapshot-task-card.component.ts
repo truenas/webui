@@ -1,6 +1,6 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, Type, inject,
+  ChangeDetectionStrategy, Component, DestroyRef, OnInit, Type, inject, signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -12,7 +12,6 @@ import {
   TnCardHeaderDirective,
   TnCellDefDirective,
   TnEmptyComponent,
-  TnHeaderCellDefDirective,
   TnIconComponent,
   TnRowActionsDefDirective,
   TnTableColumnDirective,
@@ -36,7 +35,6 @@ import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form
 import { SidePanelForm } from 'app/modules/slide-ins/side-panel-form.directive';
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
 import { TablePagerShowMoreComponent } from 'app/modules/tn-table/components/table-pager-show-more/table-pager-show-more.component';
-import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
 import { convertStringToId, mapTnSortToTableSort } from 'app/modules/tn-table/utils';
 import {
@@ -69,7 +67,6 @@ import { SnapshotTaskService } from 'app/services/snapshot-task.service';
     TnButtonComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnRowActionsDefDirective,
     TablePagerShowMoreComponent,
@@ -102,6 +99,9 @@ export class SnapshotTaskCardComponent implements OnInit {
   dataProvider: AsyncDataProvider<PeriodicSnapshotTaskUi>;
 
   protected readonly displayedColumns = ['dataset', 'state', 'enabled'];
+  private readonly defaultSort: TnSortEvent = { column: 'dataset', direction: 'asc' };
+  protected readonly sortColumn = signal(this.defaultSort.column);
+  protected readonly sortDirection = signal(this.defaultSort.direction);
 
   protected readonly actions: IconActionConfig<PeriodicSnapshotTaskUi>[] = [
     {
@@ -135,11 +135,7 @@ export class SnapshotTaskCardComponent implements OnInit {
   }
 
   private setDefaultSort(): void {
-    this.dataProvider.setSorting({
-      active: 0,
-      direction: SortDirection.Asc,
-      propertyName: 'dataset',
-    });
+    this.dataProvider.setSorting(mapTnSortToTableSort<PeriodicSnapshotTaskUi>(this.defaultSort, this.displayedColumns));
   }
 
   ngOnInit(): void {

@@ -34,36 +34,31 @@
     [emptyIcon]="emptyService.iconForType(emptyType())"
     (sortChange)="onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'service_path'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Path' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'service_path'" [label]="'Path' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span tnTestIdType="text" [tnTestId]="['Path', uniqueRowTag(row), 'row-text']">{{ row.service_path }}</span>
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'filename'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Filename' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'filename'" [label]="'Filename' | translate" [sortable]="true" [cardTitle]="true">
       <ng-template let-row tnCellDef>
         <span tnTestIdType="text" [tnTestId]="['Filename', uniqueRowTag(row), 'row-text']">{{ row.filename }}</span>
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'fileid'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'File ID' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'fileid'" [label]="'File ID' | translate" [sortable]="true" [cardPriority]="-1">
       <ng-template let-row tnCellDef>
         <span tnTestIdType="text" [tnTestId]="['File ID', uniqueRowTag(row), 'row-text']">{{ getFileId(row) }}</span>
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'opens'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Open Files' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'opens'" [label]="'Open Files' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span tnTestIdType="text" [tnTestId]="['Open Files', uniqueRowTag(row), 'row-text']">{{ getOpenFilesLabel(row) }}</span>
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'num_pending_deletes'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Num Pending Deletes' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'num_pending_deletes'" [label]="'Num Pending Deletes' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span tnTestIdType="text" [tnTestId]="['Num Pending Deletes', uniqueRowTag(row), 'row-text']">
           {{ row.num_pending_deletes }}

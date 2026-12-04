@@ -68,8 +68,7 @@
       [emptyIcon]="list.empty.icon()"
       (sortChange)="list.onSortChange($event)"
     >
-      <ng-container [tnColumnDef]="'dataset'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ titles().poolDataset }}</ng-template>
+      <ng-container [tnColumnDef]="'dataset'" [label]="titles().poolDataset" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.dataset"
@@ -80,8 +79,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'recursive'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ titles().recursive }}</ng-template>
+      <ng-container [tnColumnDef]="'recursive'" [label]="titles().recursive" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.recursive | yesNo | translate"
@@ -91,8 +89,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'naming_schema'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ titles().namingSchema }}</ng-template>
+      <ng-container [tnColumnDef]="'naming_schema'" [label]="titles().namingSchema" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.naming_schema"
@@ -102,8 +99,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'when'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ titles().when }}</ng-template>
+      <ng-container [tnColumnDef]="'when'" [label]="titles().when" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="getActiveHours(row)"
@@ -113,8 +109,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'frequency'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ titles().frequency }}</ng-template>
+      <ng-container [tnColumnDef]="'frequency'" [label]="titles().frequency" [sortable]="true" [cardPriority]="2">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             testIdSuffix="row-schedule"
@@ -126,8 +121,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'next-run'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ titles().nextRun }}</ng-template>
+      <ng-container [tnColumnDef]="'next-run'" [label]="titles().nextRun" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-relative-date-cell
             [value]="getNextRun(row)"
@@ -137,8 +131,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'last-run'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ titles().lastRun }}</ng-template>
+      <ng-container [tnColumnDef]="'last-run'" [label]="titles().lastRun" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-relative-date-cell
             [value]="row.state?.datetime?.$date"
@@ -148,8 +141,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'lifetime_unit'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ titles().keepSnapshotFor }}</ng-template>
+      <ng-container [tnColumnDef]="'lifetime_unit'" [label]="titles().keepSnapshotFor" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="getLifetime(row)"
@@ -159,8 +151,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'legacy'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ titles().legacy }}</ng-template>
+      <ng-container [tnColumnDef]="'legacy'" [label]="titles().legacy" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.legacy | yesNo | translate"
@@ -170,8 +161,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'vmware_sync'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ titles().vmwareSync }}</ng-template>
+      <ng-container [tnColumnDef]="'vmware_sync'" [label]="titles().vmwareSync" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.vmware_sync | yesNo | translate"
@@ -181,8 +171,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'enabled'" [sortable]="true" [width]="'70px'">
-        <ng-template tnHeaderCellDef>{{ titles().enabled }}</ng-template>
+      <ng-container [tnColumnDef]="'enabled'" [label]="titles().enabled" [sortable]="true" [width]="'70px'">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.enabled | yesNo | translate"
@@ -192,8 +181,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'state'" [sortable]="true" [width]="'120px'">
-        <ng-template tnHeaderCellDef>{{ titles().state }}</ng-template>
+      <ng-container [tnColumnDef]="'state'" [label]="titles().state" [sortable]="true" [width]="'120px'" [cardPriority]="3">
         <ng-template let-row tnCellDef>
           <ix-task-state-cell
             [state]="row.state.state"

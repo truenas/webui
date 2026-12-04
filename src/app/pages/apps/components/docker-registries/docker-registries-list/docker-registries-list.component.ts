@@ -5,7 +5,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
-  TnButtonComponent, TnCellDefDirective, TnHeaderCellDefDirective, TnIconButtonComponent, TnRowActionsDefDirective,
+  TnButtonComponent, TnCellDefDirective, TnIconButtonComponent, TnRowActionsDefDirective,
   TnSortEvent, TnTableColumnDirective, TnTableComponent, TnTablePagerComponent,
 } from '@truenas/ui-components';
 import { tap } from 'rxjs/operators';
@@ -43,7 +43,6 @@ import { DockerRegistryFormComponent } from 'app/pages/apps/components/docker-re
     UiSearchDirective,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnRowActionsDefDirective,
     TnIconButtonComponent,

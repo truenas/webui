@@ -6,7 +6,7 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnCellDefDirective, TnDialogShellComponent, TnFormFieldComponent,
-  TnFormSectionComponent, TnHeaderCellDefDirective, TnInputComponent, TnRowActionsDefDirective, TnSelectComponent,
+  TnFormSectionComponent, TnInputComponent, TnRowActionsDefDirective, TnSelectComponent,
   TnTableColumnDirective, TnTableComponent, TnTestIdDirective,
 } from '@truenas/ui-components';
 import { catchError, Observable, of } from 'rxjs';
@@ -34,7 +34,6 @@ export type ContainerImageWithId = ContainerImage & {
     TnDialogShellComponent,
     TnFormFieldComponent,
     TnFormSectionComponent,
-    TnHeaderCellDefDirective,
     TnInputComponent,
     TnRowActionsDefDirective,
     TnSelectComponent,

@@ -197,6 +197,10 @@ describe('SmbListComponent', () => {
     ]);
   });
 
+  it('shows the list sorted by name by default', async () => {
+    expect(await table.getSortDirection('name')).toBe('ascending');
+  });
+
   describe('with exported pool shares', () => {
     const createExportedComponent = createComponentFactory({
       component: SmbListComponent,
