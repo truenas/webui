@@ -1,6 +1,6 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  Component, OnInit, ChangeDetectionStrategy, DestroyRef, inject,
+  Component, OnInit, ChangeDetectionStrategy, DestroyRef, inject, signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
@@ -8,7 +8,6 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnButtonComponent,
   TnCellDefDirective,
-  TnHeaderCellDefDirective,
   TnIconButtonComponent,
   TnRowActionsDefDirective,
   TnTableColumnDirective,
@@ -41,7 +40,6 @@ import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form
 import { ApiDataProvider } from 'app/modules/tn-table/classes/api-data-provider/api-data-provider';
 import { PaginationServerSide } from 'app/modules/tn-table/classes/api-data-provider/pagination-server-side.class';
 import { SortingServerSide } from 'app/modules/tn-table/classes/api-data-provider/sorting-server-side.class';
-import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
 import { mapTnSortToTableSort, toUniqueRowTag } from 'app/modules/tn-table/utils';
 import { TableTextCellComponent } from 'app/modules/tn-table-cells/text-cell/table-text-cell.component';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -62,7 +60,6 @@ import { userApiKeysElements } from 'app/pages/credentials/users/user-api-keys/u
     TnButtonComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnRowActionsDefDirective,
     TnIconButtonComponent,
@@ -94,6 +91,10 @@ export class UserApiKeysComponent implements OnInit {
   dataProvider: ApiDataProvider<'api_key.query', ApiKey>;
 
   protected readonly displayedColumns = ['name', 'username', 'local', 'revoked', 'created_at', 'expires_at'];
+
+  private readonly defaultSort: TnSortEvent = { column: 'created_at', direction: 'desc' };
+  protected readonly sortColumn = signal(this.defaultSort.column);
+  protected readonly sortDirection = signal(this.defaultSort.direction);
   protected readonly trackById = (_index: number, row: ApiKey): number => row.id;
 
   protected readonly uniqueRowTag = (row: ApiKey): string => toUniqueRowTag(`api-key-${row.name}`);
@@ -145,11 +146,7 @@ export class UserApiKeysComponent implements OnInit {
   }
 
   setDefaultSort(): void {
-    this.dataProvider.setSorting({
-      active: this.displayedColumns.indexOf('created_at'),
-      direction: SortDirection.Desc,
-      propertyName: 'created_at',
-    });
+    this.dataProvider.setSorting(mapTnSortToTableSort<ApiKey>(this.defaultSort, this.displayedColumns));
   }
 
   openForm(apiKey?: ApiKey): void {

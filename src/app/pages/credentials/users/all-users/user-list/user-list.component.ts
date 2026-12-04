@@ -2,7 +2,7 @@ import { AsyncPipe } from '@angular/common';
 import { Component, ChangeDetectionStrategy, output, input, inject } from '@angular/core';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
-  TnCellDefDirective, TnHeaderCellDefDirective, TnTableColumnDirective,
+  TnCellDefDirective, TnTableColumnDirective,
   TnTableComponent, TnTablePagerComponent, TnTestIdDirective, type TnSortEvent,
 } from '@truenas/ui-components';
 import { getUserType } from 'app/helpers/user.helper';
@@ -25,7 +25,6 @@ import { UserAccessCellComponent } from './user-access-cell/user-access-cell.com
     AsyncPipe,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnTablePagerComponent,
     TnTestIdDirective,
