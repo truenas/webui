@@ -87,7 +87,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'source_datasets'" [label]="titles().sourceDataset" [sortable]="true" [cardPriority]="2">
+    <ng-container [tnColumnDef]="'source_datasets'" [label]="titles().sourceDataset" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="sourceDatasets(row)"
@@ -97,7 +97,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'target_dataset'" [label]="titles().targetDataset" [sortable]="true" [cardPriority]="1">
+    <ng-container [tnColumnDef]="'target_dataset'" [label]="titles().targetDataset" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.target_dataset"

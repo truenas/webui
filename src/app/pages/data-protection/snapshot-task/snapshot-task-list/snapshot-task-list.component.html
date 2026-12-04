@@ -141,7 +141,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'lifetime_unit'" [label]="titles().keepSnapshotFor" [sortable]="true" [cardPriority]="1">
+      <ng-container [tnColumnDef]="'lifetime_unit'" [label]="titles().keepSnapshotFor" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="getLifetime(row)"
