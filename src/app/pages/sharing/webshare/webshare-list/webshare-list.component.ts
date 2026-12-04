@@ -7,7 +7,7 @@ import { Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   tnIconMarker, TnBannerComponent, TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective,
-  TnCardHeaderDirective, TnCellDefDirective, TnEmptyComponent, TnHeaderCellDefDirective, TnIconComponent,
+  TnCardHeaderDirective, TnCellDefDirective, TnEmptyComponent, TnIconComponent,
   TnRowActionsDefDirective,
   TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective, TnTooltipDirective,
   type TnSortEvent,
@@ -28,7 +28,6 @@ import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
 import { column } from 'app/modules/tn-table/column-configs';
 import { TableColumnPickerComponent } from 'app/modules/tn-table/components/table-column-picker/table-column-picker.component';
-import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
 import {
   createTable, dataProviderLoading, dataProviderRows, mapTnSortToTableSort, toDisplayedColumns, toUniqueRowTag,
@@ -66,7 +65,6 @@ import { selectService } from 'app/store/services/services.selectors';
     TnEmptyComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective, TnRowActionsDefDirective,
     TableActionsCellComponent,
     TnTablePagerComponent,
@@ -153,6 +151,12 @@ export class WebShareListComponent implements OnInit {
 
   protected readonly displayedColumns = computed(() => toDisplayedColumns(this.columns()));
 
+  // Seeds both the data provider and the table's sort bindings, so the header arrow and the
+  // card sort menu show the sort the list opens with.
+  private readonly defaultSort: TnSortEvent = { column: 'name', direction: 'asc' };
+  protected readonly sortColumn = signal(this.defaultSort.column);
+  protected readonly sortDirection = signal(this.defaultSort.direction);
+
   protected readonly trackByWebShareId = (_index: number, row: WebShareTableRow): number => row.id;
 
   protected readonly uniqueRowTag = (row: WebShareTableRow): string => toUniqueRowTag(row.name);
@@ -179,11 +183,9 @@ export class WebShareListComponent implements OnInit {
   }
 
   private setDefaultSort(): void {
-    this.dataProvider.setSorting({
-      active: 0,
-      direction: SortDirection.Asc,
-      propertyName: 'name',
-    });
+    this.dataProvider.setSorting(
+      mapTnSortToTableSort<WebShareTableRow>(this.defaultSort, this.displayedColumns(), { columns: this.columns() }),
+    );
   }
 
   onColumnsChange(columns: ReturnType<typeof this.columns>): void {
