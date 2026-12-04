@@ -1,28 +1,46 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { form } from '@angular/forms/signals';
 import { byText } from '@ngneat/spectator';
-import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
-import { TnButtonHarness, TnInputHarness } from '@truenas/ui-components';
+import { createHostFactory, SpectatorHost } from '@ngneat/spectator/jest';
+import { TnButtonHarness } from '@truenas/ui-components';
 import { mockWindow } from 'app/core/testing/utils/mock-window.utils';
 import { WINDOW } from 'app/helpers/window.helper';
 import { OauthMessage } from 'app/interfaces/oauth-message.interface';
 import { OauthButtonComponent } from 'app/modules/buttons/oauth-button/oauth-button.component';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
   OauthProviderComponent, OauthProviderData,
 } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/oauth-provider/oauth-provider.component';
 
+/** The provider form that owns the client id and secret fields. */
+@Component({
+  selector: 'ix-test-provider-form',
+  template: '',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [OauthProviderComponent],
+})
+class ProviderFormHostComponent {
+  readonly model = signal({ client_id: '', client_secret: '' });
+  readonly form = form(this.model);
+}
+
 describe('OauthProviderComponent', () => {
-  let spectator: Spectator<OauthProviderComponent>;
+  let spectator: SpectatorHost<OauthProviderComponent, ProviderFormHostComponent>;
   let loader: HarnessLoader;
 
-  const getInputOrNull = (name: string): Promise<TnInputHarness | null> => loader.getHarnessOrNull(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    client_id: 'OAuth Client ID',
+    client_secret: 'OAuth Client Secret',
+  };
+  const getInputOrNull = (name: string): Promise<TnFormControlHarness | null> => loader.getHarnessOrNull(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
-  const createComponent = createComponentFactory({
+  const createHost = createHostFactory({
     component: OauthProviderComponent,
+    host: ProviderFormHostComponent,
     imports: [
-      ReactiveFormsModule,
       OauthButtonComponent,
     ],
     providers: [
@@ -50,11 +68,13 @@ describe('OauthProviderComponent', () => {
   });
 
   beforeEach(() => {
-    spectator = createComponent({
-      props: {
-        oauthUrl: 'https://oauth.example.com',
-      },
-    });
+    spectator = createHost(`
+      <ix-oauth-provider-authentication
+        oauthUrl="https://oauth.example.com"
+        [clientId]="form.client_id"
+        [clientSecret]="form.client_secret"
+      ></ix-oauth-provider-authentication>
+    `);
 
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
   });
@@ -83,6 +103,7 @@ describe('OauthProviderComponent', () => {
 
     expect(await (await getInputOrNull('client_id'))?.getValue()).toBe('id1234');
     expect(await (await getInputOrNull('client_secret'))?.getValue()).toBe('secret1234');
+    expect(spectator.hostComponent.model()).toEqual({ client_id: 'id1234', client_secret: 'secret1234' });
   });
 
   it('emits (authenticated) output with response data when oAuth callback is called', async () => {

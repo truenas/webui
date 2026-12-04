@@ -1,9 +1,8 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnInputHarness } from '@truenas/ui-components';
 import { DialogService } from 'app/modules/dialog/dialog.service';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { GooglePhotosProviderFormComponent } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/google-photos-provider-form/google-photos-provider-form.component';
 
 describe('GooglePhotosProviderFormComponent', () => {
@@ -11,17 +10,19 @@ describe('GooglePhotosProviderFormComponent', () => {
   let loader: HarnessLoader;
   const createComponent = createComponentFactory({
     component: GooglePhotosProviderFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     declarations: [],
     providers: [
       mockProvider(DialogService),
     ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    client_id: 'OAuth Client ID',
+    client_secret: 'OAuth Client Secret',
+    token: 'Token',
+  };
+  const getInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
 
   beforeEach(() => {
@@ -30,7 +31,7 @@ describe('GooglePhotosProviderFormComponent', () => {
   });
 
   it('show existing provider attributes when they are set as form values', async () => {
-    spectator.component.getFormSetter$().next({
+    spectator.component.setValues({
       client_id: 'client1234',
       client_secret: 'secret1234',
       token: 'token1234',

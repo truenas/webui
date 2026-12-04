@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, input, output, signal, inject } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, computed, input, output, signal,
+} from '@angular/core';
+import { FieldTree } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   InputType, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnTestIdDirective,
@@ -7,6 +9,7 @@ import {
 import { helptextSystemCloudcredentials as helptext } from 'app/helptext/system/cloud-credentials';
 import { OauthButtonType } from 'app/modules/buttons/oauth-button/interfaces/oauth-button.interface';
 import { OauthButtonComponent } from 'app/modules/buttons/oauth-button/oauth-button.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 
 export interface OauthProviderData {
   client_id: string;
@@ -15,6 +18,10 @@ export interface OauthProviderData {
   [key: string]: unknown;
 }
 
+/**
+ * The OAuth login and the client id / secret fields of a provider form. The fields belong to the provider's own
+ * form, which passes them in, so its payload and its dirty state include them.
+ */
 @Component({
   selector: 'ix-oauth-provider-authentication',
   templateUrl: './oauth-provider.component.html',
@@ -24,37 +31,34 @@ export interface OauthProviderData {
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnInputComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     OauthButtonComponent,
     TranslateModule,
     TnTestIdDirective,
   ],
 })
 export class OauthProviderComponent {
-  private formBuilder = inject(NonNullableFormBuilder);
-
   protected readonly InputType = InputType;
 
   readonly oauthUrl = input<string>();
+  readonly clientId = input.required<FieldTree<string>>();
+  readonly clientSecret = input.required<FieldTree<string>>();
   readonly authenticated = output<Record<string, unknown>>();
-
-  form = this.formBuilder.group({
-    client_id: [''],
-    client_secret: [''],
-  });
 
   readonly helptext = helptext;
   readonly oauthType = OauthButtonType;
   readonly showManualConfig = signal(false);
 
-  get hasOauthAuthorization(): boolean {
-    return Boolean(this.form.value.client_id && this.form.value.client_secret);
-  }
+  protected readonly hasOauthAuthorization = computed(() => {
+    return Boolean(this.clientId()().value() && this.clientSecret()().value());
+  });
 
   onLoggedIn(result: unknown): void {
-    this.form.patchValue(result as OauthProviderData);
+    const data = result as OauthProviderData;
+    this.clientId()().value.set(data.client_id ?? '');
+    this.clientSecret()().value.set(data.client_secret ?? '');
     this.showManualConfig.set(false);
-    this.authenticated.emit(result as OauthProviderData);
+    this.authenticated.emit(data);
   }
 
   protected onShowManualConfig(): void {

@@ -1,12 +1,11 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnInputHarness, TnSelectHarness } from '@truenas/ui-components';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { OneDriveType } from 'app/enums/cloudsync-provider.enum';
 import { CloudSyncProvider } from 'app/interfaces/cloudsync-provider.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import {
   OauthProviderComponent,
@@ -22,7 +21,6 @@ describe('OneDriveProviderFormComponent', () => {
     component: OneDriveProviderFormComponent,
     detectChanges: false,
     imports: [
-      ReactiveFormsModule,
       OauthProviderComponent,
     ],
     providers: [
@@ -46,12 +44,16 @@ describe('OneDriveProviderFormComponent', () => {
     ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    token: 'Access Token',
+    drives: 'Drives List',
+    drive_type: 'Drive Account Type',
+    drive_id: 'Drive ID',
+  };
+  const getInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
+  const getSelect = getInput;
 
   beforeEach(() => {
     spectator = createComponent();
@@ -63,15 +65,15 @@ describe('OneDriveProviderFormComponent', () => {
   });
 
   it('show existing provider attributes when they are set as form values', async () => {
-    spectator.component.getFormSetter$().next({
+    spectator.component.setValues({
       token: 'token',
       drive_type: OneDriveType.Personal,
       drive_id: 'driveid',
     });
 
     expect(await (await getInput('token')).getValue()).toBe('token');
-    expect(await (await getSelect('drives')).getDisplayText()).toBe('');
-    expect(await (await getSelect('drive_type')).getDisplayText()).toBe('PERSONAL');
+    expect(await (await getSelect('drives')).getValue()).toBe('');
+    expect(await (await getSelect('drive_type')).getValue()).toBe('PERSONAL');
     expect(await (await getInput('drive_id')).getValue()).toBe('driveid');
   });
 
@@ -88,8 +90,7 @@ describe('OneDriveProviderFormComponent', () => {
     }]);
 
     const drivesSelect = await getSelect('drives');
-    await drivesSelect.open();
-    expect(await drivesSelect.getOptions()).toEqual([
+    expect(await drivesSelect.getSelectOptions()).toEqual([
       'ODCMetadataArchive - ODC Archived Metadata',
       'OneDrive',
     ]);
@@ -103,7 +104,7 @@ describe('OneDriveProviderFormComponent', () => {
       client_secret: 'newsecret',
     });
 
-    await (await getSelect('drives')).selectOption('ODCMetadataArchive - ODC Archived Metadata');
+    await (await getSelect('drives')).setValue('ODCMetadataArchive - ODC Archived Metadata');
 
     const values = spectator.component.getSubmitAttributes();
     expect(values).toMatchObject({
@@ -114,7 +115,7 @@ describe('OneDriveProviderFormComponent', () => {
 
   it('returns form attributes for submission when getSubmitAttributes() is called', async () => {
     await (await getInput('token')).setValue('newtoken');
-    await (await getSelect('drive_type')).selectOption('PERSONAL');
+    await (await getSelect('drive_type')).setValue('PERSONAL');
     await (await getInput('drive_id')).setValue('driveid');
 
     const values = spectator.component.getSubmitAttributes();
