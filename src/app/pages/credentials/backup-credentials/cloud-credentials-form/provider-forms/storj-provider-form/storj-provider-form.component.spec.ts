@@ -1,10 +1,9 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
-import { TnInputHarness } from '@truenas/ui-components';
 import { DetailsTableHarness } from 'app/modules/details-table/details-table.harness';
 import { EditableHarness } from 'app/modules/forms/editable/editable.harness';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
   StorjProviderFormComponent,
 } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/storj-provider-form/storj-provider-form.component';
@@ -15,19 +14,19 @@ describe('StorjProviderFormComponent', () => {
   let details: DetailsTableHarness;
   const createComponent = createComponentFactory({
     component: StorjProviderFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    access_key_id: 'Access Key ID',
+    secret_access_key: 'Secret Access Key',
+  };
+  const getInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
 
-  async function setEditable(label: string, controlName: string, value: string): Promise<void> {
+  async function setEditable(label: string, value: string): Promise<void> {
     const editable = await details.getHarnessForItem(label, EditableHarness);
-    await editable.open();
-    await (await getInput(controlName)).setValue(value);
+    await editable.setFirstControlValue(value);
   }
 
   beforeEach(async () => {
@@ -37,7 +36,7 @@ describe('StorjProviderFormComponent', () => {
   });
 
   it('show existing provider attributes when they are set as form values', async () => {
-    spectator.component.getFormSetter$().next({
+    spectator.component.setValues({
       access_key_id: 'my-key-id',
       secret_access_key: 'my-secret-key',
     });
@@ -55,7 +54,7 @@ describe('StorjProviderFormComponent', () => {
     await (await getInput('access_key_id')).setValue('updated-key-id');
     await (await getInput('secret_access_key')).setValue('updated-secret-key');
 
-    await setEditable('Endpoint', 'endpoint', 'https://us1.storj.io');
+    await setEditable('Endpoint', 'https://us1.storj.io');
 
     const values = spectator.component.getSubmitAttributes();
     expect(values).toEqual({

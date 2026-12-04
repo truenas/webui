@@ -1,10 +1,10 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
-import { TnInputHarness, TnSelectHarness } from '@truenas/ui-components';
+import { TnSelectHarness } from '@truenas/ui-components';
 import { DetailsTableHarness } from 'app/modules/details-table/details-table.harness';
 import { EditableHarness } from 'app/modules/forms/editable/editable.harness';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
   OpenstackSwiftProviderFormComponent,
 } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/openstack-swift-provider-form/openstack-swift-provider-form.component';
@@ -15,27 +15,25 @@ describe('OpenstackSwiftProviderFormComponent', () => {
   let details: DetailsTableHarness;
   const createComponent = createComponentFactory({
     component: OpenstackSwiftProviderFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    user: 'User Name',
+    key: 'API Key or Password',
+    auth: 'Authentication URL',
+  };
+  const getInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
 
-  async function setEditableInput(label: string, controlName: string, value: string): Promise<void> {
+  async function setEditable(label: string, value: string): Promise<void> {
     const editable = await details.getHarnessForItem(label, EditableHarness);
-    await editable.open();
-    await (await getInput(controlName)).setValue(value);
+    await editable.setFirstControlValue(value);
   }
 
-  async function setEditableSelect(label: string, controlName: string, optionLabel: string): Promise<void> {
-    const editable = await details.getHarnessForItem(label, EditableHarness);
-    await editable.open();
-    await (await loader.getHarness(
-      TnSelectHarness.with({ selector: `[formControlName="${controlName}"]` }),
-    )).selectOption(optionLabel);
+  async function setEditableSelect(label: string, optionLabel: string): Promise<void> {
+    await (await details.getHarnessForItem(label, EditableHarness)).open();
+    await (await details.getHarnessForItem(label, TnSelectHarness)).selectOption(optionLabel);
   }
 
   beforeEach(async () => {
@@ -45,7 +43,7 @@ describe('OpenstackSwiftProviderFormComponent', () => {
   });
 
   it('show existing provider attributes when they are set as form values', async () => {
-    spectator.component.getFormSetter$().next({
+    spectator.component.setValues({
       user: 'username',
       key: 'password',
       auth: 'http://openstack.com/auth',
@@ -79,13 +77,13 @@ describe('OpenstackSwiftProviderFormComponent', () => {
     await (await getInput('key')).setValue('A12345');
     await (await getInput('auth')).setValue('http://new.openstack.com/auth');
 
-    await setEditableSelect('AuthVersion', 'auth_version', 'v2');
-    await setEditableInput('Tenant Name', 'tenant', 'john-tenant');
-    await setEditableInput('Tenant ID', 'tenant_id', '123');
-    await setEditableInput('Auth Token', 'auth_token', 'T1234');
-    await setEditableInput('Region Name', 'region', 'Europe');
-    await setEditableInput('Storage URL', 'storage_url', 'http://new.openstack.com/storage');
-    await setEditableSelect('Endpoint Type', 'endpoint_type', 'Public');
+    await setEditableSelect('AuthVersion', 'v2');
+    await setEditable('Tenant Name', 'john-tenant');
+    await setEditable('Tenant ID', '123');
+    await setEditable('Auth Token', 'T1234');
+    await setEditable('Region Name', 'Europe');
+    await setEditable('Storage URL', 'http://new.openstack.com/storage');
+    await setEditableSelect('Endpoint Type', 'Public');
 
     const values = spectator.component.getSubmitAttributes();
     expect(values).toEqual({
@@ -108,10 +106,10 @@ describe('OpenstackSwiftProviderFormComponent', () => {
     await (await getInput('key')).setValue('A12345');
     await (await getInput('auth')).setValue('http://new.openstack.com/auth');
 
-    await setEditableSelect('AuthVersion', 'auth_version', 'v3');
-    await setEditableInput('User ID', 'user_id', 'johny-user');
-    await setEditableInput('User Domain', 'domain', 'accountants');
-    await setEditableInput('Tenant Domain', 'tenant_domain', 'tenant-domain');
+    await setEditableSelect('AuthVersion', 'v3');
+    await setEditable('User ID', 'johny-user');
+    await setEditable('User Domain', 'accountants');
+    await setEditable('Tenant Domain', 'tenant-domain');
 
     const values = spectator.component.getSubmitAttributes();
     expect(values).toMatchObject({

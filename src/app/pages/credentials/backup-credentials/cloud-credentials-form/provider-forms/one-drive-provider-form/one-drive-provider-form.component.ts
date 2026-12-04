@@ -1,25 +1,35 @@
 import { AsyncPipe } from '@angular/common';
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject, signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { form, required } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import {
-  TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnSelectComponent, InputType,
+  InputType, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnSelectComponent,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { OneDriveType } from 'app/enums/cloudsync-provider.enum';
 import {
-  CloudSyncOneDriveDrive,
+  CloudSyncOneDriveDrive, SomeProviderAttributes,
 } from 'app/interfaces/cloudsync-credential.interface';
 import { Option } from 'app/interfaces/option.interface';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { activeValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { ApiService } from 'app/modules/websocket/api.service';
-import {
-  OauthProviderComponent,
-} from 'app/pages/credentials/backup-credentials/cloud-credentials-form/oauth-provider/oauth-provider.component';
-import {
-  BaseProviderFormComponent,
-} from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
+import { OauthProviderComponent } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/oauth-provider/oauth-provider.component';
+import { BaseProviderFormComponent } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+
+interface OneDriveProviderModel {
+  client_id: string;
+  client_secret: string;
+  token: string;
+  drives: string;
+  // Typed as the wire literal so a drive read from the API can be patched in.
+  drive_type: `${OneDriveType}`;
+  drive_id: string;
+}
 
 @Component({
   selector: 'ix-one-drive-provider-form',
@@ -27,7 +37,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslateModule,
-    ReactiveFormsModule,
+    signalFormImports,
     AsyncPipe,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -36,23 +46,26 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     OauthProviderComponent,
   ],
 })
-export class OneDriveProviderFormComponent extends BaseProviderFormComponent implements OnInit, AfterViewInit {
+export class OneDriveProviderFormComponent extends BaseProviderFormComponent<OneDriveProviderModel> {
   protected readonly InputType = InputType;
 
   private errorHandler = inject(ErrorHandlerService);
-  private formBuilder = inject(NonNullableFormBuilder);
   private api = inject(ApiService);
   private cdr = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
 
-  private readonly oauthComponent = viewChild.required(OauthProviderComponent);
+  protected readonly model = signal<OneDriveProviderModel>({
+    client_id: '',
+    client_secret: '',
+    token: '',
+    drives: '',
+    drive_type: OneDriveType.Personal,
+    drive_id: '',
+  });
 
-  form = this.formBuilder.group({
-    token: ['', Validators.required],
-    drives: [''],
-    // Typed as the wire literal so a drive read from the API can be patched in.
-    drive_type: [OneDriveType.Personal as `${OneDriveType}`],
-    drive_id: ['', Validators.required],
+  protected readonly form = form(this.model, (path) => {
+    required(path.token);
+    required(path.drive_id);
   });
 
   readonly driveTypes$ = of([
@@ -74,52 +87,39 @@ export class OneDriveProviderFormComponent extends BaseProviderFormComponent imp
 
   private drives: CloudSyncOneDriveDrive[] = [];
 
-  ngOnInit(): void {
-    this.setupDriveSelect();
-  }
-
-  ngAfterViewInit(): void {
-    this.formPatcher$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((values) => {
-      this.form.patchValue(values);
-      this.oauthComponent().form.patchValue(values);
-    });
-  }
-
   onOauthAuthenticated(attributes: Record<string, unknown>): void {
-    this.form.patchValue(attributes);
+    this.setValues(attributes as SomeProviderAttributes);
     this.loadDrives();
   }
 
-  override getSubmitAttributes(): OauthProviderComponent['form']['value'] & this['form']['value'] {
-    const { drives, ...oneDriveValues } = this.form.value;
-    return {
-      ...this.oauthComponent()?.form?.value,
-      ...oneDriveValues,
-    };
+  /** `drives` only picks a drive to fill in the type and id from; it is not sent. */
+  override getSubmitAttributes(): SomeProviderAttributes {
+    const { drives, ...oneDriveValues } = activeValue(this.form);
+    return oneDriveValues;
   }
 
-  private setupDriveSelect(): void {
-    this.form.controls.drives.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((driveId) => {
-      const selectedDrive = this.drives.find((drive) => drive.drive_id === driveId);
-      if (!selectedDrive) {
-        return;
-      }
+  protected onDriveSelected(driveId: unknown): void {
+    const selectedDrive = this.drives.find((drive) => drive.drive_id === driveId);
+    if (!selectedDrive) {
+      return;
+    }
 
-      this.form.patchValue({
-        drive_type: selectedDrive.drive_type,
-        drive_id: selectedDrive.drive_id,
-      });
-    });
+    this.model.update((model) => ({
+      ...model,
+      drive_type: selectedDrive.drive_type,
+      drive_id: selectedDrive.drive_id,
+    }));
   }
 
   private loadDrives(): void {
     // This triggers loading indicator on the select.
     this.drives$ = of();
 
+    const { client_id: clientId, client_secret: clientSecret, token } = this.model();
     this.api.call('cloudsync.onedrive_list_drives', [{
-      client_id: this.oauthComponent().form.getRawValue().client_id,
-      client_secret: this.oauthComponent().form.getRawValue().client_secret,
-      token: this.form.getRawValue().token,
+      client_id: clientId,
+      client_secret: clientSecret,
+      token,
     }])
       .pipe(
         this.errorHandler.withErrorHandler(),
