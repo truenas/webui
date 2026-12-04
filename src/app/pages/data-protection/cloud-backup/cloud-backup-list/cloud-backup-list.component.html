@@ -36,8 +36,7 @@
     (rowClick)="onRowClick($event)"
     (sortChange)="list.onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'description'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().name }}</ng-template>
+    <ng-container [tnColumnDef]="'description'" [label]="titles().name" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.description"
@@ -48,8 +47,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'enabled'" [sortable]="true" [width]="'70px'">
-      <ng-template tnHeaderCellDef>{{ titles().enabled }}</ng-template>
+    <ng-container [tnColumnDef]="'enabled'" [label]="titles().enabled" [sortable]="true" [width]="'70px'">
       <ng-template let-row tnCellDef>
         <ix-table-toggle-cell
           #enabledToggle
@@ -63,8 +61,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'snapshot'" [sortable]="true" [width]="'90px'">
-      <ng-template tnHeaderCellDef>{{ titles().snapshot }}</ng-template>
+    <ng-container [tnColumnDef]="'snapshot'" [label]="titles().snapshot" [sortable]="true" [width]="'90px'">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           testIdSuffix="row-yesno"
@@ -75,8 +72,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'state'" [sortable]="true" [width]="'120px'">
-      <ng-template tnHeaderCellDef>{{ titles().state }}</ng-template>
+    <ng-container [tnColumnDef]="'state'" [label]="titles().state" [sortable]="true" [width]="'120px'" [cardPriority]="2">
       <ng-template let-row tnCellDef>
         <ix-task-state-cell
           [state]="row.job?.state"
@@ -87,8 +83,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'last-run'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().lastRun }}</ng-template>
+    <ng-container [tnColumnDef]="'last-run'" [label]="titles().lastRun" [sortable]="true" [cardPriority]="1">
       <ng-template let-row tnCellDef>
         <ix-table-relative-date-cell
           [value]="row.job?.time_finished?.$date"
