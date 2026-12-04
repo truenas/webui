@@ -1,616 +1,410 @@
-// cspell:ignore newuser validuser
-import { HarnessLoader } from '@angular/cdk/testing';
-import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { signal } from '@angular/core';
+// cspell:ignore newuser validuser stiguser
+import { MockStore } from '@ngrx/store/testing';
 import {
-  FormControl, FormGroup, ReactiveFormsModule,
-} from '@angular/forms';
-import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { CallResponse } from '@truenas/api-client';
-import {
-  TnDialog, TnFormFieldComponent, TnFormFieldHarness, TnInputComponent, TnInputHarness,
+  TnCheckboxHarness, TnFormFieldHarness, TnInputHarness, TnRadioHarness,
 } from '@truenas/ui-components';
-import { MockComponents, MockInstance } from 'ng-mocks';
-import { of, Subject } from 'rxjs';
-import { allCommands } from 'app/constants/all-commands.constant';
-import { provideTnFormFieldErrors } from 'app/core/providers/tn-form-field-errors.provider';
+import { Subject } from 'rxjs';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
-import { mockApi, mockCall, mockQuery, settleApi } from 'app/core/testing/utils/mock-api.utils';
-import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
-import { Choices } from 'app/interfaces/choices.interface';
-import { User, UserFormPreset } from 'app/interfaces/user.interface';
+import { settleApi } from 'app/core/testing/utils/mock-api.utils';
+import { User } from 'app/interfaces/user.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
-import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
-import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
-import { WebUiApiDirectory, WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { selectUsers } from 'app/pages/credentials/users/store/user.selectors';
-import { AdditionalDetailsSectionComponent } from 'app/pages/credentials/users/user-form/additional-details-section/additional-details-section.component';
-import { AllowedAccessSectionComponent } from 'app/pages/credentials/users/user-form/allowed-access-section/allowed-access-section.component';
-import { AuthSectionComponent } from 'app/pages/credentials/users/user-form/auth-section/auth-section.component';
-import { UserFormComponent } from 'app/pages/credentials/users/user-form/user-form.component';
-import { UserFormStore, UserStigPasswordOption } from 'app/pages/credentials/users/user-form/user.store';
-import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+import {
+  mockEditUser, setupUserForm, UserFormTestbed,
+} from 'app/pages/credentials/users/user-form/user-form.testing';
 
 describe('UserFormComponent', () => {
-  const mockUser = {
-    id: 69,
-    uid: 1004,
-    username: 'test',
-    unixhash: '',
-    smbhash: '',
-    home: '/home/test',
-    shell: '/usr/bin/bash',
-    full_name: 'test',
-    builtin: false,
-    immutable: true,
-    smb: true,
-    ssh_password_enabled: true,
-    password_disabled: false,
-    locked: false,
-    sudo_commands_nopasswd: ['rm -rf /'],
-    sudo_commands: [allCommands],
-    email: null,
-    sshpubkey: null,
-    group: {
-      id: 101,
-    },
-    groups: [101],
-    twofactor_auth_configured: false,
-    local: true,
-    roles: [],
-    api_keys: [],
-  } as User;
+  let testbed: UserFormTestbed;
 
-  let spectator: Spectator<UserFormComponent>;
-  let loader: HarnessLoader;
-
-  const allowedAccessForm = new FormGroup({
-    smb_access: new FormControl(true),
-    truenas_access: new FormControl(false),
-    ssh_access: new FormControl(false),
-    shell_access: new FormControl(false),
-    role: new FormControl('prompt'),
-  });
-
-  const authForm = new FormGroup({
-    password: new FormControl(),
-    password_conf: new FormControl(),
-    password_disabled: new FormControl(false),
-    ssh_password_enabled: new FormControl(false),
-    ssh_key: new FormControl(''),
-    stig_password: new FormControl(''),
-    show_password: new FormControl(false),
-  });
-
-  const additionalDetailsForm = new FormGroup({
-    username: new FormControl(''),
-    full_name: new FormControl(''),
-    email: new FormControl(''),
-    group: new FormControl(101),
-    groups: new FormControl([101]),
-    home: new FormControl('/home/test'),
-    home_create: new FormControl(false),
-    home_mode: new FormControl('700'),
-    shell: new FormControl('/usr/bin/bash'),
-  });
-
-  function lastUpdatePayload(api: ApiService): Record<string, unknown> {
-    const calls = (api.call as jest.Mock).mock.calls.filter(([method]) => method === 'user.update');
-    return calls[calls.length - 1][1][1] as Record<string, unknown>;
+  function lastCall(method: 'user.create' | 'user.update'): unknown[] {
+    const calls = (testbed.spectator.inject(ApiService).call as jest.Mock).mock.calls
+      .filter(([name]) => name === method);
+    return calls[calls.length - 1][1] as unknown[];
   }
 
-  MockInstance(AllowedAccessSectionComponent, () => ({
-    form: allowedAccessForm as unknown as AllowedAccessSectionComponent['form'],
-  }));
+  function lastUpdatePayload(): Record<string, unknown> {
+    return lastCall('user.update')[1] as Record<string, unknown>;
+  }
 
-  MockInstance(AuthSectionComponent, () => ({
-    form: authForm as unknown as AuthSectionComponent['form'],
-  }));
+  async function input(name: string): Promise<TnInputHarness> {
+    return testbed.loader.getHarness(TnInputHarness.with({ name }));
+  }
 
-  MockInstance(AdditionalDetailsSectionComponent, () => ({
-    form: additionalDetailsForm as unknown as AdditionalDetailsSectionComponent['form'],
-    homeEditable: signal(undefined),
-  } as Partial<AdditionalDetailsSectionComponent>));
+  async function submit(): Promise<void> {
+    testbed.spectator.component.submit();
+    await testbed.spectator.fixture.whenStable();
+  }
 
-  const createComponent = createComponentFactory({
-    component: UserFormComponent,
-    imports: [
-      ReactiveFormsModule,
-      TnFormFieldComponent,
-      TnInputComponent,
-    ],
-    declarations: [
-      MockComponents(
-        AuthSectionComponent,
-        AdditionalDetailsSectionComponent,
-        AllowedAccessSectionComponent,
-      ),
-    ],
-    providers: [
-      ...ixFormTestingProviders(),
-      mockAuth(),
-      mockApi([
-        mockQuery('group.query', [{
-          id: 101,
-          group: 'test-group',
-        }, {
-          id: 102,
-          group: 'mock-group',
-        }] as unknown as WebUiQueryEntity<'group.query'>[]),
-        mockCall('user.shell_choices', {
-          '/usr/bin/bash': 'bash',
-          '/usr/bin/zsh': 'zsh',
-        } as Choices),
-        mockCall('user.create', { username: 'new-user' } as unknown as CallResponse<WebUiApiDirectory, 'user.create'>),
-        mockCall('user.update', { username: 'test' } as unknown as CallResponse<WebUiApiDirectory, 'user.update'>),
-        mockCall('system.security.config', { enable_gpos_stig: false } as unknown as CallResponse<WebUiApiDirectory, 'system.security.config'>),
-        mockCall('user.get_next_uid', 1005),
-        mockCall('auth.generate_onetime_password', 'one-time-secret'),
-      ]),
-      mockProvider(TnDialog),
-      UserFormStore,
-      mockProvider(ErrorHandlerService),
-      mockProvider(DialogService, {
-        confirm: jest.fn(() => of(true)),
-      }),
-      mockProvider(SnackbarService),
-      provideTnFormFieldErrors(),
-      provideMockStore({
-        selectors: [{
-          selector: selectUsers,
-          value: [],
-        }],
-      }),
-    ],
-  });
-
-  it('checks used components', () => {
-    expect(AllowedAccessSectionComponent).toBeTruthy();
-    expect(AuthSectionComponent).toBeTruthy();
-    expect(AdditionalDetailsSectionComponent).toBeTruthy();
-  });
-
-  describe('editing user', () => {
-    beforeEach(() => {
-      spectator = createComponent({ props: { editUser: mockUser } });
-      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
-    });
-
-    it('checks username field is disabled when user immutable', async () => {
-      const usernameField = await loader.getHarness(TnInputHarness.with({ name: 'username' }));
-      expect(await usernameField.isDisabled()).toBeTruthy();
-    });
-  });
+  async function fillNewUser(username = 'newuser'): Promise<void> {
+    await (await input('username')).setValue(username);
+    await (await input('password')).setValue('secret');
+    await (await input('password_confirm')).setValue('secret');
+  }
 
   describe('create flow preset', () => {
-    /**
-     * The sections are mocked here, and ng-mocks flattens a signal input on a
-     * mock into a plain property holding the bound value — so the real
-     * component's `InputSignal` type does not describe what is there to read.
-     */
-    function presetOf(section: AllowedAccessSectionComponent | AuthSectionComponent): UserFormPreset | undefined {
-      return (section as unknown as { preset: UserFormPreset | undefined }).preset;
-    }
+    it('starts with SMB access off and locked, and Disable Password ticked', async () => {
+      testbed = await setupUserForm({
+        preset: { values: { smb: false, password_disabled: true }, locked: ['smb'] },
+      });
 
-    // The sections own every control the preset names, so this form's whole job
-    // is to hand it over; what each one does with it is their own spec.
-    it('hands the preset to the sections that own those controls', () => {
-      const preset: UserFormPreset = { values: { smb: false, password_disabled: true }, locked: ['smb'] };
-      spectator = createComponent({ props: { preset } });
+      const smb = await testbed.loader.getHarness(TnCheckboxHarness.with({ label: 'SMB Access' }));
+      expect(await smb.isChecked()).toBe(false);
+      expect(await smb.isDisabled()).toBe(true);
 
-      expect(presetOf(spectator.query(AllowedAccessSectionComponent))).toEqual(preset);
-      expect(presetOf(spectator.query(AuthSectionComponent))).toEqual(preset);
+      const disablePassword = await testbed.loader.getHarness(TnCheckboxHarness.with({ label: 'Disable Password' }));
+      expect(await disablePassword.isChecked()).toBe(true);
     });
 
-    it('hands them nothing when the flow asked for nothing', () => {
-      spectator = createComponent();
+    it('sends the preset SMB setting though its checkbox is locked', async () => {
+      testbed = await setupUserForm({ preset: { values: { smb: false }, locked: ['smb'] } });
+      await fillNewUser();
 
-      expect(presetOf(spectator.query(AllowedAccessSectionComponent))).toBeUndefined();
-      expect(presetOf(spectator.query(AuthSectionComponent))).toBeUndefined();
+      await submit();
+
+      expect(lastCall('user.create')[0]).toEqual(expect.objectContaining({ username: 'newuser', smb: false }));
     });
   });
 
   describe('side panel host', () => {
-    // The form is hosted exclusively in a <tn-side-panel> (FormSidePanelService), which owns the
-    // header + footer Save; the form delegates submission through canSubmit()/submit().
-    beforeEach(() => {
-      spectator = createComponent();
+    beforeEach(async () => {
+      testbed = await setupUserForm();
     });
 
     it('does not render an in-form Save action (the panel footer owns it)', () => {
-      expect(spectator.query('ix-form-actions')).toBeNull();
+      expect(testbed.spectator.query('ix-form-actions')).toBeNull();
     });
 
-    it('exposes submit() and canSubmit for the panel footer to drive', () => {
-      expect(typeof spectator.component.submit).toBe('function');
-      expect(spectator.component.canSubmit()).toBe(false);
+    it('cannot submit until the required fields are filled', async () => {
+      expect(testbed.spectator.component.canSubmit()).toBe(false);
+
+      await fillNewUser();
+
+      expect(testbed.spectator.component.canSubmit()).toBe(true);
     });
 
-    it('exposes isBusy so the panel host can show its loader while submitting', () => {
-      // Public contract only: not busy until a submit is in flight. The loading source is
-      // internal here (this form overrides isBusy to read its own isFormLoading rather than the
-      // base trackCanSubmit signal), and the busy-during-submit wiring is covered by the
-      // SidePanelForm directive spec, so we don't reach into protected state to force it true.
-      expect(typeof spectator.component.isBusy).toBe('function');
-      expect(spectator.component.isBusy()).toBe(false);
+    it('is not busy or submitting outside a save', () => {
+      expect(testbed.spectator.component.isBusy()).toBe(false);
+      expect(testbed.spectator.component.isSubmitting()).toBe(false);
     });
 
-    it('exposes isSubmitting so the panel host only shows "Saving…" during an actual save', () => {
-      // Public contract only: false outside a save (no submit in flight). This form overrides
-      // isSubmitting to track its own isFormLoading (which is set only by the submit path, including
-      // the async confirmation-dialog route); the submit-in-flight transition is covered by the
-      // "shows Saving… even when the save is gated behind an async confirmation" test below.
-      expect(spectator.component.isSubmitting()).toBe(false);
-    });
-  });
+    it('reports unsaved changes made in any section', async () => {
+      expect(testbed.spectator.component.hasUnsavedChanges()).toBe(false);
 
-  describe('validation clearing integration', () => {
-    it('verifies FormErrorHandlerService has clearValidationErrorsForHiddenFields method', () => {
-      // This test ensures the FormErrorHandlerService method exists and can be called
-      // This validates our integration point without testing private implementation
+      const shellAccess = await testbed.loader.getHarness(TnCheckboxHarness.with({ label: 'Shell Access' }));
+      await shellAccess.check();
 
-      spectator = createComponent();
-
-      // Verify the service was injected and has the expected method
-      const formErrorHandler = spectator.inject(FormErrorHandlerService);
-      expect(formErrorHandler).toBeDefined();
-      expect(formErrorHandler.clearValidationErrorsForHiddenFields).toBeDefined();
-      expect(typeof formErrorHandler.clearValidationErrorsForHiddenFields).toBe('function');
-    });
-
-    it('validates that component initializes correctly', () => {
-      // Test that the component initializes without errors
-      spectator = createComponent();
-
-      // Verify component initialization succeeded
-      expect(spectator.component).toBeDefined();
-      expect(spectator.component).toBeInstanceOf(UserFormComponent);
+      expect(testbed.spectator.component.hasUnsavedChanges()).toBe(true);
     });
   });
 
   describe('username field', () => {
-    beforeEach(() => {
-      spectator = createComponent();
-      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    beforeEach(async () => {
+      testbed = await setupUserForm();
     });
 
     async function setUsername(value: string): Promise<TnFormFieldHarness> {
-      const usernameInput = await loader.getHarness(TnInputHarness.with({ name: 'username' }));
+      const username = await input('username');
       if (value === '') {
-        // The harness can't type an empty string; type a value then clear the native
-        // input to leave the field dirty and empty so the required error surfaces.
-        await usernameInput.setValue('a');
-        const input = spectator.query<HTMLInputElement>('input[name="username"]');
-        input.value = '';
-        spectator.dispatchFakeEvent(input, 'input');
-        spectator.dispatchFakeEvent(input, 'blur');
-        spectator.detectChanges();
+        // The harness can't type an empty string; type a value then clear the native input.
+        await username.setValue('a');
+        const native = testbed.spectator.query<HTMLInputElement>('input[name="username"]');
+        native.value = '';
+        testbed.spectator.dispatchFakeEvent(native, 'input');
+        testbed.spectator.dispatchFakeEvent(native, 'blur');
+        testbed.spectator.detectChanges();
       } else {
-        await usernameInput.setValue(value);
+        await username.setValue(value);
+        await username.blur();
       }
-      return loader.getHarness(TnFormFieldHarness.with({ label: 'Username' }));
+      return testbed.loader.getHarness(TnFormFieldHarness.with({ label: 'Username' }));
     }
 
-    it('should show error when the username is already taken', async () => {
-      // The edit form has always refused a name in use; a new user was left to
-      // find out from middleware after submitting.
-      const store$ = spectator.inject(MockStore);
+    it('shows an error when the username is already taken', async () => {
+      const store$ = testbed.spectator.inject(MockStore);
       store$.overrideSelector(selectUsers, [{ username: 'existing_user' } as User]);
       store$.refreshState();
 
-      const usernameField = await setUsername('existing_user');
-      expect(await usernameField.getErrorMessage()).toBe('The name "existing_user" is already in use.');
+      const field = await setUsername('existing_user');
+      expect(await field.getErrorMessage()).toBe('The name "existing_user" is already in use.');
     });
 
     it('stops forbidding a name once it is no longer in use', async () => {
-      const store$ = spectator.inject(MockStore);
+      const store$ = testbed.spectator.inject(MockStore);
       store$.overrideSelector(selectUsers, [{ username: 'existing_user' } as User]);
       store$.refreshState();
       await setUsername('existing_user');
 
-      // The list reloads without that account. A validator that stacked rather
-      // than replaced would go on forbidding a name nobody holds.
       store$.overrideSelector(selectUsers, []);
       store$.refreshState();
-      await spectator.fixture.whenStable();
-      spectator.detectChanges();
+      await testbed.spectator.fixture.whenStable();
 
-      const usernameField = await loader.getHarness(TnFormFieldHarness.with({ label: 'Username' }));
-      expect(await usernameField.getErrorMessage()).toBeNull();
+      const field = await testbed.loader.getHarness(TnFormFieldHarness.with({ label: 'Username' }));
+      expect(await field.getErrorMessage()).toBeNull();
     });
 
-    it('should show error when username is empty', async () => {
-      const usernameField = await setUsername('');
-      expect(await usernameField.getErrorMessage()).toBe('Field is required');
+    it('shows an error when the username is empty', async () => {
+      const field = await setUsername('');
+      expect(await field.getErrorMessage()).toBe('Field is required');
     });
 
-    it.each(['invalid@user', 'bob$', '1bob'])('should show the username rule for %s', async (username) => {
-      const usernameField = await setUsername(username);
-      expect(await usernameField.getErrorMessage()).toBe(
+    it.each(['invalid@user', 'bob$', '1bob'])('shows the username rule for %s', async (username) => {
+      const field = await setUsername(username);
+      expect(await field.getErrorMessage()).toBe(
         'Use only letters (a–z, A–Z), digits, and _ . - The name must start with a letter or _.',
       );
     });
 
     it('has a tooltip explaining the username rule', async () => {
-      const usernameField = await loader.getHarness(TnFormFieldHarness.with({ label: 'Username' }));
-      expect(await usernameField.hasTooltip()).toBe(true);
+      const field = await testbed.loader.getHarness(TnFormFieldHarness.with({ label: 'Username' }));
+      expect(await field.hasTooltip()).toBe(true);
     });
 
-    it('should show error for username exceeding 32 characters', async () => {
-      const usernameField = await setUsername('a'.repeat(33));
-      expect(await usernameField.getErrorMessage()).toBe('The length of the field should be no more than 32');
+    it('shows an error for a username exceeding 32 characters', async () => {
+      const field = await setUsername('a'.repeat(33));
+      expect(await field.getErrorMessage()).toBe('The length of the field should be no more than 32');
     });
 
-    it('should accept valid username', async () => {
-      const usernameField = await setUsername('validuser');
-      expect(await usernameField.getErrorMessage()).toBeNull();
-    });
-  });
-
-  describe('editing existing user', () => {
-    beforeEach(() => {
-      spectator = createComponent({ props: { editUser: mockUser } });
-      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
-    });
-
-    it('should populate username field with existing user data', async () => {
-      const usernameInput = await loader.getHarness(TnInputHarness.with({ name: 'username' }));
-      expect(await usernameInput.getValue()).toBe('test');
-    });
-
-    it('should disable username field for immutable user', async () => {
-      const usernameInput = await loader.getHarness(TnInputHarness.with({ name: 'username' }));
-      expect(await usernameInput.isDisabled()).toBe(true);
+    it('accepts a valid username', async () => {
+      const field = await setUsername('validuser');
+      expect(await field.getErrorMessage()).toBeNull();
     });
   });
 
-  describe('form submission', () => {
-    // The form renders no in-form Save button; the `<tn-side-panel>` footer gates on `canSubmit`
-    // and calls the public `submit()`. Drive that surface directly.
-    describe('submission gating (canSubmit)', () => {
-      beforeEach(() => {
-        spectator = createComponent();
-        loader = TestbedHarnessEnvironment.loader(spectator.fixture);
-      });
+  describe('editing an existing user', () => {
+    it('shows the username, and lets the edited user keep its own name', async () => {
+      testbed = await setupUserForm({ editUser: mockEditUser });
+      const store$ = testbed.spectator.inject(MockStore);
+      store$.overrideSelector(selectUsers, [{ username: 'test' } as User]);
+      store$.refreshState();
 
-      it('cannot submit when form is invalid', () => {
-        expect(spectator.component.canSubmit()).toBe(false);
-      });
-
-      it('can submit when form has valid username', async () => {
-        const usernameInput = await loader.getHarness(TnInputHarness.with({ name: 'username' }));
-        await usernameInput.setValue('validuser');
-
-        expect(spectator.component.canSubmit()).toBe(true);
-      });
+      expect(await (await input('username')).getValue()).toBe('test');
+      expect(testbed.tree().username().errors()).toEqual([]);
     });
 
-    describe('creating new user', () => {
-      beforeEach(() => {
-        spectator = createComponent();
-        loader = TestbedHarnessEnvironment.loader(spectator.fixture);
-      });
+    it('disables the username of an immutable user', async () => {
+      testbed = await setupUserForm({ editUser: { ...mockEditUser, immutable: true } });
 
-      it('should call user.create API when saving new user', async () => {
-        const usernameInput = await loader.getHarness(TnInputHarness.with({ name: 'username' }));
-        await usernameInput.setValue('newuser');
+      expect(await (await input('username')).isDisabled()).toBe(true);
+    });
+  });
 
-        spectator.detectChanges();
-        await spectator.fixture.whenStable();
-
-        spectator.component.submit();
-        await spectator.fixture.whenStable();
-
-        spectator.detectChanges();
-        await spectator.fixture.whenStable();
-
-        expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('user.create', [
-          expect.objectContaining({
-            username: 'newuser',
-          }),
-        ]);
-      });
-
-      it('stays "Saving…" from Save through the async confirmation until the create settles', async () => {
-        // The default new-user values trigger getHomeCreateWarning, so the submit routes through the
-        // (asynchronous) confirmation dialog before the create is issued. Hold both the confirm and
-        // the create in flight so we can observe each phase. The submit lifecycle belongs to
-        // `<ix-form>`, which counts the whole request — confirmation included — as the save.
-        const confirm$ = new Subject<boolean>();
-        // mockReturnValueOnce so the shared confirm mock reverts to its default for later tests.
-        (spectator.inject(DialogService).confirm as jest.Mock).mockReturnValueOnce(confirm$);
-        const create$ = new Subject<User>();
-        // UserFormStore is provided at the component level, so spy the component-injector instance.
-        const store = spectator.fixture.debugElement.injector.get(UserFormStore);
-        jest.spyOn(store, 'createUser').mockReturnValue(create$);
-
-        const usernameInput = await loader.getHarness(TnInputHarness.with({ name: 'username' }));
-        await usernameInput.setValue('newuser');
-        spectator.detectChanges();
-        await spectator.fixture.whenStable();
-
-        spectator.component.submit();
-        await spectator.fixture.whenStable();
-        spectator.detectChanges();
-
-        // Awaiting the user's confirmation — already part of the save, so Save reads "Saving…".
-        expect(spectator.component.isSubmitting()).toBe(true);
-
-        // User confirms → the create goes out; still saving.
-        confirm$.next(true);
-        spectator.detectChanges();
-        expect(spectator.component.isBusy()).toBe(true);
-        expect(spectator.component.isSubmitting()).toBe(true);
-
-        // Save settles → no longer "Saving…".
-        create$.next({ username: 'newuser' } as User);
-        create$.complete();
-        spectator.detectChanges();
-        expect(spectator.component.isSubmitting()).toBe(false);
-      });
-
-      it('emits the created user through the closed output after successful creation', async () => {
-        const emitSpy = jest.spyOn(spectator.component.closed, 'emit');
-        const usernameInput = await loader.getHarness(TnInputHarness.with({ name: 'username' }));
-        await usernameInput.setValue('newuser');
-
-        spectator.detectChanges();
-        await spectator.fixture.whenStable();
-
-        spectator.component.submit();
-        await spectator.fixture.whenStable();
-
-        spectator.detectChanges();
-        await spectator.fixture.whenStable();
-
-        expect(emitSpy).toHaveBeenCalledWith(expect.objectContaining({ username: 'new-user' }));
-      });
-
-      describe('on a STIG system', () => {
-        async function submitWithStigOption(option: UserStigPasswordOption): Promise<void> {
-          spectator.inject(MockApiService).mockCall('system.security.config', {
-            enable_gpos_stig: true,
-          } as unknown as CallResponse<WebUiApiDirectory, 'system.security.config'>);
-          // UserFormStore is provided at the component level, so reload STIG mode on that instance.
-          spectator.fixture.debugElement.injector.get(UserFormStore).loadStigMode();
-          await settleApi();
-
-          authForm.controls.stig_password.setValue(option);
-          const usernameInput = await loader.getHarness(TnInputHarness.with({ name: 'username' }));
-          await usernameInput.setValue('stiguser');
-          await spectator.fixture.whenStable();
-
-          spectator.component.submit();
-          await spectator.fixture.whenStable();
-        }
-
-        afterEach(() => authForm.controls.stig_password.setValue(''));
-
-        it('creates the user with the password disabled when "Disable Password" is picked', async () => {
-          await submitWithStigOption(UserStigPasswordOption.DisablePassword);
-
-          const api = spectator.inject(ApiService);
-          expect(api.call).toHaveBeenCalledWith('user.create', [
-            expect.objectContaining({ username: 'stiguser', password: null, password_disabled: true }),
-          ]);
-          expect(api.call).not.toHaveBeenCalledWith('auth.generate_onetime_password', expect.anything());
-        });
-
-        it('creates the user with a random password and issues a one-time password', async () => {
-          await submitWithStigOption(UserStigPasswordOption.OneTimePassword);
-
-          const api = spectator.inject(ApiService);
-          expect(api.call).toHaveBeenCalledWith('user.create', [
-            expect.objectContaining({
-              username: 'stiguser', password: null, password_disabled: false, random_password: true,
-            }),
-          ]);
-          expect(api.call).toHaveBeenCalledWith('auth.generate_onetime_password', [{ username: 'stiguser' }]);
-        });
-      });
+  describe('creating a new user', () => {
+    beforeEach(async () => {
+      testbed = await setupUserForm();
     });
 
-    describe('editing existing user', () => {
-      /** The component-level store instance the form actually reads its payload from. */
-      function store(): UserFormStore {
-        return spectator.fixture.debugElement.injector.get(UserFormStore);
+    it('sends what the form holds to user.create', async () => {
+      await fillNewUser();
+
+      await submit();
+
+      expect(testbed.spectator.inject(ApiService).call).toHaveBeenCalledWith('user.create', [{
+        username: 'newuser',
+        full_name: 'newuser',
+        password: 'secret',
+        password_disabled: false,
+        smb: true,
+        webshare: false,
+        ssh_password_enabled: false,
+        sshpubkey: '',
+        group_create: true,
+        group: null,
+        groups: [],
+        home: '/var/empty',
+        home_create: true,
+        home_mode: '700',
+        email: null,
+        uid: null,
+        shell: '/usr/sbin/nologin',
+        sudo_commands: [],
+        sudo_commands_nopasswd: [],
+      }]);
+    });
+
+    it('emits the created user through the closed output', async () => {
+      const emitSpy = jest.spyOn(testbed.spectator.component.closed, 'emit');
+      await fillNewUser();
+
+      await submit();
+
+      expect(emitSpy).toHaveBeenCalledWith(expect.objectContaining({ username: 'new-user' }));
+    });
+
+    it('stays "Saving…" from Save through the async confirmation until the create settles', async () => {
+      const confirm$ = new Subject<boolean>();
+      (testbed.spectator.inject(DialogService).confirm as jest.Mock).mockReturnValueOnce(confirm$);
+      const create$ = new Subject<User>();
+      jest.spyOn(testbed.store(), 'createUser').mockReturnValue(create$);
+      // An existing directory as the home, without creating one, raises the confirmation.
+      testbed.tree().details.home_create().value.set(false);
+      testbed.tree().details.home().value.set('/mnt/tank/home');
+      await fillNewUser();
+
+      testbed.spectator.component.submit();
+      testbed.spectator.detectChanges();
+      expect(testbed.spectator.component.isSubmitting()).toBe(true);
+
+      confirm$.next(true);
+      testbed.spectator.detectChanges();
+      expect(testbed.spectator.component.isBusy()).toBe(true);
+      expect(testbed.spectator.component.isSubmitting()).toBe(true);
+
+      create$.next({ username: 'newuser' } as User);
+      create$.complete();
+      testbed.spectator.detectChanges();
+      expect(testbed.spectator.component.isSubmitting()).toBe(false);
+    });
+
+    it('pins a middleware error under the field in its section', async () => {
+      testbed.spectator.inject(MockApiService).mockCallError('user.create', {
+        errname: 'EINVAL',
+        reason: 'Invalid',
+        extra: [['user_create.full_name', 'Full name is not acceptable', 22]],
+      });
+      await fillNewUser();
+
+      await submit();
+
+      expect(testbed.tree().details.full_name().errors()).toEqual([
+        expect.objectContaining({ message: 'Full name is not acceptable' }),
+      ]);
+    });
+
+    describe('on a STIG system', () => {
+      async function submitWithStigOption(label: string): Promise<void> {
+        testbed.spectator.inject(MockApiService).mockCall('system.security.config', {
+          enable_gpos_stig: true,
+        } as never);
+        testbed.store().loadStigMode();
+        await settleApi();
+        testbed.spectator.detectChanges();
+
+        const option = await testbed.loader.getHarness(TnRadioHarness.with({ label }));
+        await option.check();
+        await (await input('username')).setValue('stiguser');
+
+        await submit();
       }
 
-      beforeEach(() => {
-        // The shared mock form is module-level, so restore it here rather than after each test,
-        // where a failing assertion would leak the mutated value into everything that follows.
-        additionalDetailsForm.patchValue({ home: '/home/test', home_create: false, home_mode: '700' });
+      it('creates the user with the password disabled when "Disable Password" is picked', async () => {
+        await submitWithStigOption('Disable Password');
 
-        spectator = createComponent({ props: { editUser: mockUser } });
-        loader = TestbedHarnessEnvironment.loader(spectator.fixture);
-
-        // The additional-details section is mocked, so its `valueChanges -> updateUserConfig` never
-        // runs. Stand in for it, or the home keys would be absent from the payload either way and
-        // the assertions below would not bite.
-        store().updateUserConfig({ home: mockUser.home, home_create: false, home_mode: '700' });
-        store().updateSetupDetails({ homeModeOldValue: '700' });
+        const api = testbed.spectator.inject(ApiService);
+        expect(api.call).toHaveBeenCalledWith('user.create', [
+          expect.objectContaining({ username: 'stiguser', password: null, password_disabled: true }),
+        ]);
+        expect(api.call).not.toHaveBeenCalledWith('auth.generate_onetime_password', expect.anything());
       });
 
-      it('should call user.update API when saving changes', async () => {
-        spectator.component.submit();
-        await spectator.fixture.whenStable();
+      it('creates the user with a random password and issues a one-time password', async () => {
+        await submitWithStigOption('Generate Temporary One-Time Password');
 
-        expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('user.update', [
-          69,
+        const api = testbed.spectator.inject(ApiService);
+        expect(api.call).toHaveBeenCalledWith('user.create', [
           expect.objectContaining({
-            username: 'test',
+            username: 'stiguser', password: null, password_disabled: false, random_password: true,
           }),
         ]);
+        expect(api.call).toHaveBeenCalledWith('auth.generate_onetime_password', [{ username: 'stiguser' }]);
       });
+    });
+  });
 
-      it('leaves the home directory out of the payload when it was not touched', async () => {
-        // The home fields still hold what the record was loaded with, and `user.update` acts on
-        // every home key it is given — relocating the account and re-permissioning the directory.
-        spectator.component.submit();
-        await spectator.fixture.whenStable();
+  describe('saving an edited user', () => {
+    beforeEach(async () => {
+      testbed = await setupUserForm({ editUser: mockEditUser });
+    });
 
-        const payload = lastUpdatePayload(spectator.inject(ApiService));
-        expect(payload).not.toHaveProperty('home');
-        expect(payload).not.toHaveProperty('home_create');
-        expect(payload).not.toHaveProperty('home_mode');
-      });
+    it('sends user.update without the fields the edit did not touch or cannot change', async () => {
+      await submit();
 
-      it('sends the home directory when it was changed', async () => {
-        additionalDetailsForm.controls.home.setValue('/mnt/tank/elsewhere');
+      expect(testbed.spectator.inject(ApiService).call).toHaveBeenCalledWith('user.update', [69, {
+        username: 'test',
+        full_name: 'test',
+        email: null,
+        smb: true,
+        webshare: false,
+        password_disabled: false,
+        ssh_password_enabled: false,
+        sshpubkey: '',
+        group: 101,
+        shell: '/usr/bin/bash',
+        locked: false,
+        sudo_commands: ['ALL'],
+        sudo_commands_nopasswd: ['/usr/bin/rm'],
+      }]);
+    });
 
-        spectator.component.submit();
-        await spectator.fixture.whenStable();
+    it('leaves the home directory out of the payload when it was not touched', async () => {
+      await submit();
 
-        // The values are the seeded store's — what matters is that the keys survive.
-        const payload = lastUpdatePayload(spectator.inject(ApiService));
-        expect(payload).toHaveProperty('home');
-        expect(payload).toHaveProperty('home_create');
-        expect(payload).toHaveProperty('home_mode');
-      });
+      const payload = lastUpdatePayload();
+      expect(payload).not.toHaveProperty('home');
+      expect(payload).not.toHaveProperty('home_create');
+      expect(payload).not.toHaveProperty('home_mode');
+    });
 
-      it('sends the home directory when its permissions were changed', async () => {
-        additionalDetailsForm.controls.home_mode.setValue('755');
+    it('sends the home directory when it was changed', async () => {
+      testbed.tree().details.home().value.set('/mnt/tank/elsewhere');
 
-        spectator.component.submit();
-        await spectator.fixture.whenStable();
+      await submit();
 
-        const payload = lastUpdatePayload(spectator.inject(ApiService));
-        expect(payload).toHaveProperty('home');
-        expect(payload).toHaveProperty('home_mode');
-      });
+      expect(lastUpdatePayload()).toEqual(expect.objectContaining({
+        home: '/mnt/tank/elsewhere',
+        home_create: false,
+        home_mode: '700',
+      }));
+    });
 
-      it('leaves the groups out of the payload when they were not touched', async () => {
-        // The loaded record's auxiliary groups, as the section reports them. Resending them can fail
-        // a save that changed nothing else: root may only be in builtin_administrators, and a legacy
-        // builtin membership may not be altered.
-        store().updateUserConfig({ groups: [] });
+    it('sends the home directory when its permissions were changed', async () => {
+      testbed.tree().details.home_mode().value.set('755');
 
-        spectator.component.submit();
-        await spectator.fixture.whenStable();
+      await submit();
 
-        expect(lastUpdatePayload(spectator.inject(ApiService))).not.toHaveProperty('groups');
-      });
+      expect(lastUpdatePayload()).toEqual(expect.objectContaining({ home: '/home/test', home_mode: '755' }));
+    });
 
-      it('sends the groups when they were changed', async () => {
-        store().updateUserConfig({ groups: [102] });
+    it('leaves the groups out of the payload when they were not touched', async () => {
+      await submit();
 
-        spectator.component.submit();
-        await spectator.fixture.whenStable();
+      expect(lastUpdatePayload()).not.toHaveProperty('groups');
+    });
 
-        expect(lastUpdatePayload(spectator.inject(ApiService)).groups).toEqual([102]);
-      });
+    it('sends the groups when they were changed', async () => {
+      testbed.tree().details.groups().value.set([102]);
 
-      it('emits the updated user through the closed output after successful update', async () => {
-        const emitSpy = jest.spyOn(spectator.component.closed, 'emit');
+      await submit();
 
-        spectator.component.submit();
-        await spectator.fixture.whenStable();
+      expect(lastUpdatePayload().groups).toEqual([102]);
+    });
 
-        expect(emitSpy).toHaveBeenCalledWith(expect.objectContaining({ username: 'test' }));
-      });
+    it('sends a new password only when one was typed', async () => {
+      await (await input('password')).setValue('new-secret');
+      await (await input('password_confirm')).setValue('new-secret');
+
+      await submit();
+
+      expect(lastUpdatePayload().password).toBe('new-secret');
+    });
+
+    it('keeps the Allow Access choices when a new password is typed', async () => {
+      const webshare = await testbed.loader.getHarness(TnCheckboxHarness.with({ label: 'WebShare Access' }));
+      await webshare.check();
+      await (await input('password')).setValue('new-secret');
+      await (await input('password_confirm')).setValue('new-secret');
+
+      await submit();
+
+      expect(lastUpdatePayload()).toEqual(expect.objectContaining({ webshare: true, password: 'new-secret' }));
+    });
+
+    it('emits the updated user through the closed output', async () => {
+      const emitSpy = jest.spyOn(testbed.spectator.component.closed, 'emit');
+
+      await submit();
+
+      expect(emitSpy).toHaveBeenCalledWith(expect.objectContaining({ username: 'test' }));
     });
   });
 });

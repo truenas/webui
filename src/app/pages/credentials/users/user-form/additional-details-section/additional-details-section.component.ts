@@ -1,30 +1,27 @@
-import { AsyncPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, DestroyRef, effect, input, Injector, OnInit, inject,
-  signal, Signal, untracked, viewChild,
+  signal, untracked,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
-  AbstractControl, ReactiveFormsModule, ValidationErrors, Validators, FormBuilder, FormControl,
-} from '@angular/forms';
+  disabled, FieldTree, required, SchemaPathTree, validate,
+} from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   InputType, TnCheckboxComponent, TnChipInputComponent, TnFormFieldComponent, TnFormSectionComponent,
   TnInputComponent, TnSelectComponent, TnTestIdDirective, TnFilePickerComponent,
 } from '@truenas/ui-components';
+import { isEqual } from 'lodash-es';
 import {
-  combineLatest,
-  debounceTime, distinctUntilChanged, filter, map,
-  Observable,
+  debounceTime, filter, map,
   of,
   shareReplay,
-  startWith,
+  skip,
   tap,
   take,
   catchError,
   EMPTY,
 } from 'rxjs';
-import { allCommands } from 'app/constants/all-commands.constant';
 import { mntPath } from 'app/enums/mnt-path.enum';
 import { Role, roleNames } from 'app/enums/role.enum';
 import { extractApiErrorDetails } from 'app/helpers/api.helper';
@@ -39,16 +36,63 @@ import { EditableComponent } from 'app/modules/forms/editable/editable.component
 import { CreateDatasetActionPipe } from 'app/modules/forms/file-picker/create-dataset-action.pipe';
 import { FilePickerSourcePipe } from 'app/modules/forms/file-picker/file-picker-source.pipe';
 import { IxGroupComboboxComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-group-combobox.component';
-import { emailValidator } from 'app/modules/forms/ix-forms/validators/email-validation/email-validation';
+import { manualValidateErrorKey } from 'app/modules/forms/ix-forms/manual-validate-error.constants';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { validateEmail } from 'app/modules/forms/signal-forms/signal-validators';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ignoreTranslation } from 'app/modules/translate/translate.helper';
 import { ApiService } from 'app/modules/websocket/api.service';
+import { AdditionalDetailsModel } from 'app/pages/credentials/users/user-form/user-form.model';
 import { defaultHomePath, UserFormStore } from 'app/pages/credentials/users/user-form/user.store';
-import { SudoCommandsValidatorService } from 'app/pages/credentials/users/user-form/validators/sudo-commands-validator.service';
+import { validateSudoCommands } from 'app/pages/credentials/users/user-form/validators/validate-sudo-commands';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { FilesystemService } from 'app/services/filesystem.service';
 import { StorageService } from 'app/services/storage.service';
 import { DirectoryQueryOptions, PrincipalOption } from 'app/services/user-directory.service';
+
+/** What the Additional Details rules read from outside the section. */
+export interface AdditionalDetailsSchemaContext {
+  editingUser: () => User | undefined;
+  /** Whether the Home Directory editable is open, which is when a new home needs a path. */
+  homeEditorOpen: () => boolean;
+  /** Whether the home directory has no permissions to change; see {@link AdditionalDetailsSectionComponent}. */
+  homeModeLocked: () => boolean;
+}
+
+/** Rules for the Additional Details group. The user form applies them to `path.details`. */
+export function additionalDetailsSchema(
+  path: SchemaPathTree<AdditionalDetailsModel>,
+  context: AdditionalDetailsSchemaContext,
+): void {
+  const translate = inject(TranslateService);
+  const isImmutable = (): boolean => Boolean(context.editingUser()?.immutable);
+
+  // An existing user keeps its UID and primary group setup; an immutable one keeps its home too.
+  disabled(path.uid, { when: () => Boolean(context.editingUser()) });
+  disabled(path.group_create, { when: () => Boolean(context.editingUser()) });
+  disabled(path.group, { when: ({ valueOf }) => valueOf(path.group_create) || isImmutable() });
+  disabled(path.home, { when: isImmutable });
+  disabled(path.home_create, { when: isImmutable });
+  disabled(path.home_mode, { when: () => context.homeModeLocked() });
+  disabled(path.sudo_commands, { when: ({ valueOf }) => valueOf(path.sudo_commands_all) });
+  disabled(path.sudo_commands_nopasswd, { when: ({ valueOf }) => valueOf(path.sudo_commands_nopasswd_all) });
+
+  validateEmail(path.email);
+  validateSudoCommands(path.sudo_commands);
+  validateSudoCommands(path.sudo_commands_nopasswd);
+
+  // Creating a home directory needs somewhere to create it, once the editable is open to ask for it.
+  required(path.home, { when: ({ valueOf }) => valueOf(path.home_create) && context.homeEditorOpen() });
+  validate(path.home, ({ value }) => {
+    if (value()?.trim().replace(/\/+$/, '') !== mntPath) {
+      return null;
+    }
+    return {
+      kind: 'homeAtMntRoot',
+      message: translate.instant('Home directory cannot be set to {mntPath}', { mntPath }),
+    };
+  });
+}
 
 @Component({
   selector: 'ix-additional-details-section',
@@ -58,8 +102,7 @@ import { DirectoryQueryOptions, PrincipalOption } from 'app/services/user-direct
     TnFilePickerComponent,
     FilePickerSourcePipe,
     CreateDatasetActionPipe,
-    AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormSectionComponent,
     TnInputComponent,
     TnCheckboxComponent,
@@ -74,30 +117,27 @@ import { DirectoryQueryOptions, PrincipalOption } from 'app/services/user-direct
     DetailsItemComponent,
     EditableComponent,
   ],
-  providers: [
-    SudoCommandsValidatorService,
-  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdditionalDetailsSectionComponent implements OnInit {
   private storageService = inject(StorageService);
   private filesystemService = inject(FilesystemService);
-  private fb = inject(FormBuilder);
   private api = inject(ApiService);
   private userFormStore = inject(UserFormStore);
   private cdr = inject(ChangeDetectorRef);
   private errorHandler = inject(ErrorHandlerService);
   private translate = inject(TranslateService);
-  private sudoCommandsValidator = inject(SudoCommandsValidatorService);
   private snackbar = inject(SnackbarService);
   private destroyRef = inject(DestroyRef);
   private injector = inject(Injector);
 
-  editingUser = input<User>();
+  /** This section's group of the user form; its rules are {@link additionalDetailsSchema}. */
+  readonly form = input.required<FieldTree<AdditionalDetailsModel>>();
+  readonly editingUser = input<User>();
+  readonly username = input('');
+  readonly shellAccess = input(false);
+
   protected readonly InputType = InputType;
-  protected username = computed(() => this.userFormStore?.userConfig().username ?? '');
-  protected sshAccess = this.userFormStore.sshAccess;
-  protected shellAccess = this.userFormStore.shellAccess;
   protected selectedRoleName = computed(() => {
     const role = this.userFormStore.role();
     return role ? roleNames.get(role) : '';
@@ -116,7 +156,16 @@ export class AdditionalDetailsSectionComponent implements OnInit {
     return this.translate.instant('Not Set');
   });
 
-  protected homeDirectoryViewValue: Signal<string>;
+  protected readonly homeDirectoryViewValue = computed(() => {
+    const path = this.form().home().value();
+    if (this.form().home_create().value()) {
+      if (path && path !== defaultHomePath && !isEmptyHomeDirectory(path)) {
+        return this.translate.instant('New directory under {path}', { path });
+      }
+      return defaultHomePath;
+    }
+    return path || defaultHomePath;
+  });
 
   readonly groupOptions$ = this.api.query('group.query', [
     ['local', '=', true],
@@ -174,173 +223,73 @@ export class AdditionalDetailsSectionComponent implements OnInit {
 
   readonly treeNodeProvider = this.filesystemService.getFilesystemNodeProvider({ directoriesOnly: true });
 
-  protected shouldShowPermissions: Signal<boolean>;
+  protected readonly shouldShowPermissions = computed(() => this.form().home().value() !== defaultHomePath);
 
-  protected hasRealHomePath: Signal<boolean>;
-
-  protected homeEditable = viewChild<EditableComponent>('homeEditable');
-
-  private readonly homeNotMntRootValidator = (control: FormControl<string>): ValidationErrors | null => {
-    const value = control.value?.trim().replace(/\/+$/, '');
-    if (value === mntPath) {
-      return {
-        homeAtMntRoot: {
-          message: this.translate.instant('Home directory cannot be set to {mntPath}', { mntPath }),
-        },
-      };
-    }
-    return null;
-  };
-
-  protected onHomeEditableOpened(): void {
-    if (this.editingUser()) return;
-
-    // Skip validator sync if opening due to API validation error to preserve the error message
-    if (this.form.controls.home.errors?.manualValidateError) return;
-
-    this.syncHomeValidators(this.form.controls.home_create.value, true);
-  }
-
-  protected onHomeEditableClosed(): void {
-    if (this.editingUser()) return;
-
-    this.syncHomeValidators(this.form.controls.home_create.value, false);
-  }
-
-  /**
-   * Called from three places:
-   * - onHomeEditableOpened: isOpen=true, isCreating from form
-   * - onHomeEditableClosed: isOpen=false, isCreating from form
-   * - home_create.valueChanges: isOpen from homeEditable signal
-   */
-  private syncHomeValidators(isCreating: boolean, isOpen: boolean): void {
-    const homeControl = this.form.controls.home;
-
-    if (isCreating && isOpen) {
-      if (!homeControl.hasValidator(Validators.required)) {
-        homeControl.addValidators(Validators.required);
-      }
-      if (homeControl.value === defaultHomePath) {
-        homeControl.setValue('');
-      }
-    } else {
-      homeControl.removeValidators(Validators.required);
-      if (!homeControl.value) {
-        homeControl.setValue(defaultHomePath);
-      }
-    }
-
-    homeControl.updateValueAndValidity();
-  }
-
-  readonly form = this.fb.group({
-    full_name: ['' as string],
-    group: [null as number],
-    group_create: [true],
-    groups: [[] as number[]],
-    email: [null as string, [emailValidator()]],
-    home: [defaultHomePath, [this.homeNotMntRootValidator]],
-    home_mode: ['700'],
-    home_create: [true],
-    default_permissions: [true],
-    uid: [null as number],
-    shell: [null as string | null],
-
-    sudo_commands: [[] as string[], this.sudoCommandsValidator.validate],
-    sudo_commands_all: [false],
-    sudo_commands_nopasswd: [[] as string[], this.sudoCommandsValidator.validate],
-    sudo_commands_nopasswd_all: [false],
+  protected readonly hasRealHomePath = computed(() => {
+    const home = this.form().home().value();
+    return !!home && home !== defaultHomePath && !isEmptyHomeDirectory(home);
   });
 
-  shellOptions$: Observable<Option[]>;
+  protected readonly shellOptions = signal<Option[]>([]);
 
   constructor() {
-    const homeValue = toSignal(
-      this.form.controls.home.valueChanges.pipe(startWith(this.form.controls.home.value)),
-    );
-    const homeCreateValue = toSignal(
-      this.form.controls.home_create.valueChanges.pipe(startWith(this.form.controls.home_create.value)),
-    );
-    this.homeDirectoryViewValue = computed(() => {
-      const path = homeValue();
-      if (homeCreateValue()) {
-        if (path && path !== defaultHomePath && !isEmptyHomeDirectory(path)) {
-          return this.translate.instant('New directory under {path}', { path });
-        }
-        return defaultHomePath;
-      }
-      return path || defaultHomePath;
-    });
-
-    this.shouldShowPermissions = computed(() => homeValue() !== defaultHomePath);
-
-    this.hasRealHomePath = computed(() => {
-      const home = homeValue();
-      return !!home && home !== defaultHomePath && !isEmptyHomeDirectory(home);
-    });
-
-    this.form.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (values) => {
-          // The view reads form values directly, and several of them are patched from async
-          // callbacks (shell choices, filesystem stat, SMB home share) — re-render on any change.
-          this.cdr.markForCheck();
-          this.userFormStore.updateUserConfig({
-            group_create: values.group_create,
-            home_create: values.home_create,
-            full_name: values.full_name,
-            groups: values.groups.map((grp) => (+grp)),
-            group: values.group_create ? null : values.group,
-            home: values.home,
-            home_mode: values.home_mode,
-            email: values.email,
-            uid: values.uid,
-            shell: values.shell,
-            sudo_commands: values.sudo_commands_all ? [allCommands] : values.sudo_commands,
-            sudo_commands_nopasswd: values.sudo_commands_nopasswd_all ? [allCommands] : values.sudo_commands_nopasswd,
-          });
-          this.userFormStore.updateSetupDetails({
-            defaultPermissions: values.default_permissions,
-          });
-        },
-      });
-
     // Reruns on role changes only; the group list is read, not tracked, and a role picked before it loads is skipped.
     effect(() => {
       const selectedRole = this.userFormStore.role();
       untracked(() => this.applyRoleGroups(selectedRole, this.mutableGroupOptions()));
     });
-
-    effect(() => {
-      if (this.editingUser()) {
-        this.setupEditUserForm(this.editingUser());
-      }
-    });
-
-    effect(() => {
-      if (!this.editingUser() && this.shellAccess()) {
-        this.setFirstShellOption();
-      }
-    });
   }
 
   ngOnInit(): void {
-    this.setupShellUpdate();
-    if (!this.editingUser() && !this.shellAccess()) {
-      this.setNoLoginShell();
+    const editingUser = this.editingUser();
+    if (editingUser) {
+      this.setupEditUserForm(editingUser);
+    } else {
+      this.setHomeSharePath();
     }
+    this.setupShellUpdate();
     this.detectHomeDirectoryChanges();
-    this.setHomeSharePath();
     this.listenValueChanges();
   }
 
+  protected onHomeEditableOpened(): void {
+    this.userFormStore.homeEditorOpen.set(true);
+    if (this.editingUser()) return;
+
+    // Opened to show a server error on the path: leave the path as it is, so the error still applies.
+    if (this.form().home().errors().some((error) => error.kind === manualValidateErrorKey)) return;
+
+    this.syncHomePath(this.form().home_create().value(), true);
+  }
+
+  protected onHomeEditableClosed(): void {
+    this.userFormStore.homeEditorOpen.set(false);
+    if (this.editingUser()) return;
+
+    this.syncHomePath(this.form().home_create().value(), false);
+  }
+
+  /**
+   * A new home needs a path picked while the editable is open, so the `/var/empty` placeholder gives way
+   * to an empty field; once it closes, or no home is being created, an empty path falls back to it.
+   */
+  private syncHomePath(isCreating: boolean, isOpen: boolean): void {
+    const home = this.form().home().value;
+    if (isCreating && isOpen) {
+      if (home() === defaultHomePath) {
+        home.set('');
+      }
+    } else if (!home()) {
+      home.set(defaultHomePath);
+    }
+  }
+
   protected getPrimaryGroupName(): string {
-    if (this.form.controls.group_create.value) {
+    if (this.form().group_create().value()) {
       return this.translate.instant('New {username} group', { username: this.username() });
     }
 
-    const id = this.form.controls.group.value;
+    const id = this.form().group().value();
     if (id) {
       return this.translate.instant('Primary Group: {groupName}', { groupName: this.groupNameCache.get(id) || String(id) });
     }
@@ -349,14 +298,14 @@ export class AdditionalDetailsSectionComponent implements OnInit {
   }
 
   protected getAuxGroupNames(): string[] {
-    const ids = this.form.controls.groups.value || [];
+    const ids = this.form().groups().value() || [];
     return ids.map((id) => this.groupNameCache.get(id) || String(id));
   }
 
   protected ensureAllGroupNames(): void {
-    const ids = new Set<number>(this.form.controls.groups.value || []);
-    if (!this.form.controls.group_create.value) {
-      const id = this.form.controls.group.value;
+    const ids = new Set<number>(this.form().groups().value() || []);
+    if (!this.form().group_create().value()) {
+      const id = this.form().group().value();
       if (id) {
         ids.add(id);
       }
@@ -366,19 +315,19 @@ export class AdditionalDetailsSectionComponent implements OnInit {
   }
 
   protected getSudoCommands(): string {
-    if (this.form.controls.sudo_commands_all.value) {
+    if (this.form().sudo_commands_all().value()) {
       return this.translate.instant('All');
     }
 
-    return this.form.controls.sudo_commands.value?.join(', ') || '';
+    return this.form().sudo_commands().value()?.join(', ') || '';
   }
 
   protected getSudoCommandsNoPasswd(): string {
-    if (this.form.controls.sudo_commands_nopasswd_all.value) {
+    if (this.form().sudo_commands_nopasswd_all().value()) {
       return this.translate.instant('All');
     }
 
-    return this.form.controls.sudo_commands_nopasswd.value?.join(', ') || '';
+    return this.form().sudo_commands_nopasswd().value()?.join(', ') || '';
   }
 
   private resolveGroupNames(ids: number[]): void {
@@ -401,6 +350,10 @@ export class AdditionalDetailsSectionComponent implements OnInit {
     ).subscribe();
   }
 
+  /**
+   * The edited record's values are already in the model (`editUserFormModel`). What is left is what has to
+   * be looked up: group names, and the home directory's current mode.
+   */
   private setupEditUserForm(user: User): void {
     const auxGroups = user.groups.filter((id) => id !== user.group?.id);
     // Only with a name to pin: an id paired with nothing to call it is what the
@@ -411,92 +364,53 @@ export class AdditionalDetailsSectionComponent implements OnInit {
         value: user.group.id,
       }]);
     }
-    const allSudoCommands = user.sudo_commands.includes(allCommands);
-    const allSudoCommandsNoPasswd = user.sudo_commands_nopasswd.includes(allCommands);
 
-    this.form.patchValue({
-      full_name: user.full_name,
-      email: user.email,
-      groups: auxGroups,
-      home: user.home,
-      uid: user.uid,
-      group: user.group?.id,
-      shell: user.shell,
-      sudo_commands_all: allSudoCommands,
-      sudo_commands: allSudoCommands ? [] : user.sudo_commands,
-      sudo_commands_nopasswd_all: allSudoCommandsNoPasswd,
-      sudo_commands_nopasswd: allSudoCommandsNoPasswd ? [] : user.sudo_commands_nopasswd,
-      home_create: false,
-    });
+    // Permissions can only be changed on a real directory the account may move.
+    this.userFormStore.homeModeLocked.set(
+      Boolean(user.immutable) || isEmptyHomeDirectory(user.home) || user.home === defaultHomePath,
+    );
 
-    this.form.controls.uid.disable();
-    this.form.controls.group_create.patchValue(false);
-    this.form.controls.group_create.disable();
-
-    if (user.immutable) {
-      this.form.controls.group.disable();
-      this.form.controls.home_mode.disable();
-      this.form.controls.home.disable();
-      this.form.controls.home_create.disable();
-    }
-
-    if (user?.home && !isEmptyHomeDirectory(user.home)) {
-      // For users with /var/empty, we can't rely on filesystem permissions
-      // Default to custom permissions mode so user can explicitly choose
-      if (user.home === defaultHomePath) {
-        this.form.patchValue({
-          home_mode: '700',
-          default_permissions: false,
-        });
-        this.userFormStore.updateSetupDetails({ homeModeOldValue: '700' });
-      } else {
-        // For real home directories, check actual filesystem permissions
-        this.storageService.filesystemStat(user.home)
-          .pipe(
-            take(1),
-            catchError((error: unknown) => {
-              const apiError = extractApiErrorDetails(error);
-              if (apiError?.reason?.includes('[ENOENT]')) {
-                return of(null);
-              }
-              this.errorHandler.showErrorModal(error);
-              // The mode could not be read, so the field keeps what the form was built with.
-              // Record that as the baseline anyway: left unset, an untouched form would look
-              // like a permissions change forever, and a deliberate one could not be told apart
-              // from it — see `hasHomeDirectoryChanges` in the user form.
-              this.userFormStore.updateSetupDetails({
-                homeModeOldValue: this.form.controls.home_mode.value,
-              });
-              return EMPTY;
-            }),
-            takeUntilDestroyed(this.destroyRef),
-          )
-          .subscribe((stat) => {
-            if (stat) {
-              const homeMode = stat.mode.toString(8).substring(2, 5);
-              const isDefaultPermissions = homeMode === '700';
-
-              this.form.patchValue({
-                home_mode: homeMode,
-                default_permissions: isDefaultPermissions,
-              });
-              this.userFormStore.updateSetupDetails({ homeModeOldValue: homeMode });
-            } else {
-              this.form.patchValue({
-                home_mode: '700',
-                default_permissions: true,
-              });
-              this.form.controls.home_mode.disable();
-              this.userFormStore.updateSetupDetails({ homeModeOldValue: '700' });
+    if (user?.home && !isEmptyHomeDirectory(user.home) && user.home !== defaultHomePath) {
+      // For real home directories, check actual filesystem permissions
+      this.storageService.filesystemStat(user.home)
+        .pipe(
+          take(1),
+          catchError((error: unknown) => {
+            const apiError = extractApiErrorDetails(error);
+            if (apiError?.reason?.includes('[ENOENT]')) {
+              return of(null);
             }
-          });
-      }
+            this.errorHandler.showErrorModal(error);
+            // The mode could not be read, so the field keeps what the form was built with.
+            // Record that as the baseline anyway: left unset, an untouched form would look
+            // like a permissions change forever, and a deliberate one could not be told apart
+            // from it — see `hasHomeDirectoryChanges` in the user form.
+            this.userFormStore.updateSetupDetails({
+              homeModeOldValue: this.form().home_mode().value(),
+            });
+            return EMPTY;
+          }),
+          takeUntilDestroyed(this.destroyRef),
+        )
+        .subscribe((stat) => {
+          if (stat) {
+            const homeMode = stat.mode.toString(8).substring(2, 5);
+            this.form().home_mode().value.set(homeMode);
+            this.form().default_permissions().value.set(homeMode === '700');
+            this.userFormStore.updateSetupDetails({ homeModeOldValue: homeMode });
+          } else {
+            // The directory is gone, so there are no permissions to change on it.
+            this.form().home_mode().value.set('700');
+            this.form().default_permissions().value.set(true);
+            this.userFormStore.homeModeLocked.set(true);
+            this.userFormStore.updateSetupDetails({ homeModeOldValue: '700' });
+          }
+          // The mode read off disk is what the record was loaded with, not an edit.
+          this.form().home_mode().reset();
+          this.form().default_permissions().reset();
+        });
     } else {
-      this.form.patchValue({
-        home_mode: '700',
-        default_permissions: true,
-      });
-      this.form.controls.home_mode.disable();
+      // `/var/empty`, or no home at all: nothing to read, so the baseline is the mode the form shows.
       this.userFormStore.updateSetupDetails({ homeModeOldValue: '700' });
     }
 
@@ -523,85 +437,73 @@ export class AdditionalDetailsSectionComponent implements OnInit {
     });
   }
 
-  private disableWhileChecked(control: AbstractControl, checkbox: FormControl<boolean | null>): void {
-    checkbox.valueChanges.pipe(
-      startWith(checkbox.value),
+  /**
+   * Calls `handler` with each new value of `source`, not with the one it starts with: the edited record is
+   * in the model before this section starts, and loading it is not a change to react to.
+   */
+  private onChange<T>(source: () => T, handler: (value: T) => void): void {
+    const value = computed<T>(source, { equal: (a: T, b: T) => isEqual(a, b) });
+    toObservable(value, { injector: this.injector }).pipe(
+      skip(1),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe((isChecked) => {
-      if (isChecked) {
-        control.disable();
-      } else {
-        control.enable();
-      }
-    });
+    ).subscribe((current: T) => handler(current));
   }
 
   private listenValueChanges(): void {
-    this.disableWhileChecked(this.form.controls.group, this.form.controls.group_create);
-    this.disableWhileChecked(this.form.controls.sudo_commands, this.form.controls.sudo_commands_all);
-    this.disableWhileChecked(this.form.controls.sudo_commands_nopasswd, this.form.controls.sudo_commands_nopasswd_all);
-
-    this.form.controls.group.valueChanges
-      .pipe(distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
-      .subscribe((primaryGroupId) => {
-        if (primaryGroupId == null) return;
-        const auxGroups = this.form.controls.groups.value;
-        const filtered = auxGroups.filter((id) => id !== primaryGroupId);
-        if (filtered.length !== auxGroups.length) {
-          this.form.controls.groups.patchValue(filtered);
-          const groupName = this.groupNameCache.get(primaryGroupId) || String(primaryGroupId);
-          this.snackbar.open({
-            message: this.translate.instant('{groupName} was removed from auxiliary groups.', { groupName }),
-          });
-        }
-      });
-
-    this.form.controls.groups.valueChanges
-      .pipe(
-        distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((auxGroupIds) => {
-        const primaryGroupId = this.form.controls.group.value;
-        if (primaryGroupId != null && auxGroupIds.includes(primaryGroupId)) {
-          const groupName = this.groupNameCache.get(primaryGroupId) || String(primaryGroupId);
-          this.form.controls.group.patchValue(null);
-          this.snackbar.open({
-            message: this.translate.instant('{groupName} was removed as primary group.', { groupName }),
-          });
-        }
-      });
-
-    this.form.controls.groups.valueChanges
-      .pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef))
-      .subscribe((groups) => {
-        const currentRole = this.userFormStore.role();
-        const requiredGroup = this.roleGroupMap.get(currentRole);
-        const groupNames = groups.map((id) => this.groupNameCache.get(id));
-
-        if (groupNames.includes('')) {
-          return;
-        }
-
-        if ((requiredGroup && !groupNames.includes(requiredGroup)) || !groups.length) {
-          this.userFormStore.updateSetupDetails({ role: null });
-        }
-      });
-
-    // Sync default_permissions checkbox with home_mode changes
-    this.form.controls.home_mode.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((homeMode) => {
-      const isDefaultPermissions = homeMode === '700';
-      if (this.form.controls.default_permissions.value !== isDefaultPermissions) {
-        this.form.controls.default_permissions.patchValue(isDefaultPermissions);
+    this.onChange(() => this.form().group().value(), (primaryGroupId) => {
+      if (primaryGroupId == null) return;
+      const auxGroups = this.form().groups().value();
+      const filtered = auxGroups.filter((id) => id !== primaryGroupId);
+      if (filtered.length !== auxGroups.length) {
+        this.form().groups().value.set(filtered);
+        const groupName = this.groupNameCache.get(primaryGroupId) || String(primaryGroupId);
+        this.snackbar.open({
+          message: this.translate.instant('{groupName} was removed from auxiliary groups.', { groupName }),
+        });
       }
     });
 
-    // When default_permissions is checked, set home_mode to '700'
-    this.form.controls.default_permissions.valueChanges.pipe(
+    this.onChange(() => this.form().groups().value(), (auxGroupIds) => {
+      const primaryGroupId = this.form().group().value();
+      if (primaryGroupId != null && auxGroupIds.includes(primaryGroupId)) {
+        const groupName = this.groupNameCache.get(primaryGroupId) || String(primaryGroupId);
+        this.form().group().value.set(null);
+        this.snackbar.open({
+          message: this.translate.instant('{groupName} was removed as primary group.', { groupName }),
+        });
+      }
+    });
+
+    // Taking the role's group out of the auxiliary groups takes the role away. Checked on load too, as
+    // before: a role whose group the account is not in is not one it holds.
+    toObservable(this.form().groups().value, { injector: this.injector }).pipe(
+      debounceTime(300),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe((isDefault) => {
-      if (isDefault && this.form.controls.home_mode.value !== '700') {
-        this.form.controls.home_mode.patchValue('700');
+    ).subscribe((groups) => {
+      const currentRole = this.userFormStore.role();
+      const requiredGroup = this.roleGroupMap.get(currentRole);
+      const groupNames = groups.map((id) => this.groupNameCache.get(id));
+
+      if (groupNames.includes('')) {
+        return;
+      }
+
+      if ((requiredGroup && !groupNames.includes(requiredGroup)) || !groups.length) {
+        this.userFormStore.updateSetupDetails({ role: null });
+      }
+    });
+
+    // Default Permissions is the 700 mode; picking another mode unticks it, and ticking it picks 700.
+    this.onChange(() => this.form().home_mode().value(), (homeMode) => {
+      const isDefaultPermissions = homeMode === '700';
+      if (this.form().default_permissions().value() !== isDefaultPermissions) {
+        this.form().default_permissions().value.set(isDefaultPermissions);
+      }
+    });
+
+    this.onChange(() => this.form().default_permissions().value(), (isDefault) => {
+      if (isDefault && this.form().home_mode().value() !== '700') {
+        this.form().home_mode().value.set('700');
       }
     });
   }
@@ -611,61 +513,47 @@ export class AdditionalDetailsSectionComponent implements OnInit {
       return;
     }
 
+    const groups = this.form().groups().value;
     if (selectedRole === null) {
-      this.form.patchValue({
-        groups: this.form.controls.groups.value.filter((groupId) => {
-          const groupName = groupOptions.find((group) => group.value === groupId)?.label as string;
-          return !Array.from(this.roleGroupMap.values()).includes(groupName);
-        }),
-      });
+      groups.set(groups().filter((groupId) => {
+        const groupName = groupOptions.find((group) => group.value === groupId)?.label as string;
+        return !Array.from(this.roleGroupMap.values()).includes(groupName);
+      }));
       return;
     }
 
     const groupLabel = this.roleGroupMap.get(selectedRole);
     const groupId = groupOptions.find((group) => group.label === groupLabel)?.value;
     if (groupId) {
-      this.form.patchValue({ groups: [groupId as number] });
+      groups.set([groupId as number]);
     }
   }
 
   private setupShellUpdate(): void {
-    combineLatest([
-      this.form.controls.group.valueChanges.pipe(startWith(this.form.controls.group.value)),
-      this.form.controls.groups.valueChanges.pipe(startWith(this.form.controls.groups.value)),
-    ]).pipe(
+    type GroupIds = readonly [number | null, number[]];
+    const groupIds = computed<GroupIds>(
+      () => [this.form().group().value(), this.form().groups().value()],
+      { equal: (a: GroupIds, b: GroupIds) => isEqual(a, b) },
+    );
+    toObservable(groupIds, { injector: this.injector }).pipe(
       debounceTime(300),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe(([group, groups]) => {
+    ).subscribe(([group, groups]: GroupIds) => {
       this.updateShellOptions(group, groups);
     });
 
-    // Handle shell changes when shell access is toggled.
-    // For new users, setFirstShellOption() on enable is handled by the effect
-    // in the constructor to avoid duplicate API calls.
-    // Handled now, before the edit-user effect fills the form, and then again on each change.
-    let handledShellAccess = this.shellAccess();
-    this.onShellAccessChange(handledShellAccess);
-    effect(() => {
-      const shellAccess = this.shellAccess();
-      if (shellAccess === handledShellAccess) {
-        return;
-      }
-      handledShellAccess = shellAccess;
-      untracked(() => this.onShellAccessChange(shellAccess));
-    }, { injector: this.injector });
-  }
-
-  private onShellAccessChange(shellAccess: boolean): void {
-    if (shellAccess) {
-      if (this.editingUser() && this.form.value.shell?.includes('nologin')) {
+    // A new user with Shell Access gets the default shell; an edited one only when it had no login shell.
+    // Taking Shell Access away always leaves the no-login one.
+    this.onChange(() => this.shellAccess(), (shellAccess) => {
+      if (!shellAccess) {
+        this.setNoLoginShell();
+      } else if (!this.editingUser() || this.form().shell().value()?.includes('nologin')) {
         this.setFirstShellOption();
       }
-    } else {
-      this.setNoLoginShell();
-    }
+    });
   }
 
-  private updateShellOptions(group: number, groups: number[]): void {
+  private updateShellOptions(group: number | null, groups: number[]): void {
     const ids = new Set<number>(groups);
     if (group) {
       ids.add(group);
@@ -675,61 +563,55 @@ export class AdditionalDetailsSectionComponent implements OnInit {
       .pipe(choicesToOptions(), takeUntilDestroyed(this.destroyRef))
       .subscribe((options) => {
         const filtered = options.filter((option) => !(option.value as string).includes('nologin'));
-        const sorted = filtered.toSorted((a, b) => a.label.localeCompare(b.label));
-        this.shellOptions$ = of(sorted);
-        this.cdr.markForCheck();
+        this.shellOptions.set(filtered.toSorted((a, b) => a.label.localeCompare(b.label)));
       });
   }
 
   private setFirstShellOption(): void {
-    this.api.call('user.shell_choices', [this.form.value.groups]).pipe(
+    this.api.call('user.shell_choices', [this.form().groups().value()]).pipe(
       choicesToOptions(),
       filter((shells) => shells.length > 0),
       take(1),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((shells) => {
       const defaultShell = (shells.find((shell) => shell.label.includes('zsh'))?.value || shells[0].value) as string;
+      const shell = this.form().shell().value;
 
-      if (!this.form.value.shell || this.form.value.shell.includes('nologin')) {
-        this.form.patchValue({ shell: defaultShell });
+      if (!shell() || shell().includes('nologin')) {
+        shell.set(defaultShell);
       }
     });
   }
 
   private setNoLoginShell(): void {
-    this.form.patchValue({ shell: '/usr/sbin/nologin' });
+    this.form().shell().value.set('/usr/sbin/nologin');
   }
 
   private detectHomeDirectoryChanges(): void {
-    this.form.controls.home.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((home) => {
-      // Normalize empty home directory values to default path when not creating a new home
-      if ((!home || home.trim() === '') && !this.form.controls.home_create.value) {
-        this.form.controls.home.setValue(defaultHomePath, { emitEvent: false });
+    this.onChange(() => this.form().home().value(), (home) => {
+      // Without a new directory to create, an emptied path means no home: the `/var/empty` placeholder.
+      if ((!home || home.trim() === '') && !this.form().home_create().value()) {
+        this.form().home().value.set(defaultHomePath);
       }
 
-      const normalizedHome = this.form.controls.home.value;
-      if (isEmptyHomeDirectory(normalizedHome) || normalizedHome === defaultHomePath || this.editingUser()?.immutable) {
-        this.form.controls.home_mode.disable();
-      } else {
-        this.form.controls.home_mode.enable();
-      }
+      const normalizedHome = this.form().home().value();
+      this.userFormStore.homeModeLocked.set(
+        isEmptyHomeDirectory(normalizedHome)
+        || normalizedHome === defaultHomePath
+        || Boolean(this.editingUser()?.immutable),
+      );
     });
 
-    this.form.controls.home_create.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((checked) => {
-      this.syncHomeValidators(checked, this.homeEditable()?.isOpen() ?? false);
+    this.onChange(() => this.form().home_create().value(), (checked) => {
+      this.syncHomePath(checked, this.userFormStore.homeEditorOpen());
       if (checked) {
-        this.form.patchValue({
-          home_mode: '700',
-          default_permissions: true,
-        });
-        this.cdr.detectChanges();
+        this.form().home_mode().value.set('700');
+        this.form().default_permissions().value.set(true);
       }
     });
   }
 
   private setHomeSharePath(): void {
-    if (this.editingUser()) return;
-
     this.api.query('sharing.smb.query', [
       ['enabled', '=', true],
       ['options.home', '=', true],
@@ -738,7 +620,7 @@ export class AdditionalDetailsSectionComponent implements OnInit {
       map((shares) => shares[0].path),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((homeSharePath) => {
-      this.form.patchValue({ home: homeSharePath });
+      this.form().home().value.set(homeSharePath);
     });
   }
 }

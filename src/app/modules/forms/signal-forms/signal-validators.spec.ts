@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { FieldTree, form } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import {
-  requiredList, validateEmail, validateIpAddress, validateRange,
+  requiredList, validateEmail, validateIpAddress, validateNotIn, validateRange,
 } from 'app/modules/forms/signal-forms/signal-validators';
 
 interface Model {
@@ -15,9 +15,12 @@ interface Model {
   v4cidr: string;
   email: string;
   ports: string[];
+  name: string;
 }
 
 describe('signal validators', () => {
+  const takenNames = signal<string[]>([]);
+
   function createForm(value: Partial<Model> = {}): FieldTree<Model> {
     TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
     return runInInjectionContext(TestBed.inject(Injector), () => build(value));
@@ -25,7 +28,7 @@ describe('signal validators', () => {
 
   function build(value: Partial<Model>): FieldTree<Model> {
     const model = signal<Model>({
-      tag: null, ip: '', cidr: '', v4: '', v6: '', v4cidr: '', email: '', ports: [], ...value,
+      tag: null, ip: '', cidr: '', v4: '', v6: '', v4cidr: '', email: '', ports: [], name: '', ...value,
     });
     return form(model, (path) => {
       validateRange(path.tag, 1, 4094);
@@ -36,6 +39,7 @@ describe('signal validators', () => {
       validateIpAddress(path.v4cidr, { version: 4, cidr: true });
       validateEmail(path.email);
       requiredList(path.ports);
+      validateNotIn(path.name, () => takenNames());
     });
   }
 
@@ -113,5 +117,19 @@ describe('signal validators', () => {
   it('accepts a list with an item', () => {
     const tree = createForm({ ports: ['enp0s3'] });
     expect(kinds(tree.ports)).toEqual([]);
+  });
+
+  it('refuses a value from the forbidden list, read on every check', () => {
+    takenNames.set([]);
+    const tree = createForm({ name: 'backup' });
+    expect(kinds(tree.name)).toEqual([]);
+
+    takenNames.set(['backup']);
+    expect(tree.name().errors()).toEqual([
+      expect.objectContaining({ kind: 'forbidden' }),
+    ]);
+
+    tree.name().value.set('');
+    expect(kinds(tree.name)).toEqual([]);
   });
 });

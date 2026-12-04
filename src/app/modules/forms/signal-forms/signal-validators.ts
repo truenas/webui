@@ -80,3 +80,22 @@ export function requiredList(path: SchemaPath<unknown[]>): void {
   required(path);
   validate(path, ({ value }) => (value().length ? null : requiredError()));
 }
+
+/**
+ * `forbiddenValues` / `forbiddenAsyncValues`: the value may not be one of `values()`, which is read on every
+ * check, so a list that loads later (or changes) applies as soon as it arrives. Same message as the
+ * Reactive `forbidden` error.
+ */
+export function validateNotIn(path: SchemaPath<string>, values: () => string[]): void {
+  const translate = inject(TranslateService);
+  validate(path, ({ value }) => {
+    const current = value();
+    if (!current || !values().includes(current)) {
+      return null;
+    }
+    return {
+      kind: 'forbidden',
+      message: translate.instant('The name "{value}" is already in use.', { value: current }),
+    };
+  });
+}

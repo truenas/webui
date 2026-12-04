@@ -1,8 +1,9 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, untracked,
+  ChangeDetectionStrategy, Component, computed, effect, inject, input, untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import {
+  disabled, FieldTree, required, SchemaPathTree, validate,
+} from '@angular/forms/signals';
 import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
@@ -10,16 +11,59 @@ import {
   TnSelectComponent, TnTestIdDirective,
 } from '@truenas/ui-components';
 import { Role, roleNames } from 'app/enums/role.enum';
-import { hasShellAccess, hasSshAccess } from 'app/helpers/user.helper';
 import { User, UserFormPreset } from 'app/interfaces/user.interface';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { SplitTagPipe } from 'app/modules/pipes/split-tag/split-tag.pipe';
-import { defaultRole, UserFormStore } from 'app/pages/credentials/users/user-form/user.store';
+import { AllowedAccessModel } from 'app/pages/credentials/users/user-form/user-form.model';
+import { UserFormStore } from 'app/pages/credentials/users/user-form/user.store';
+
+/** What the Allow Access rules read from outside the section. */
+export interface AllowedAccessSchemaContext {
+  editingUser: () => User | undefined;
+  preset: () => UserFormPreset | undefined;
+  /** The new password, which turning SMB on for an edited user needs. */
+  password: () => string;
+}
+
+/** The kind of the error an edited user gets for turning SMB on without a new password. */
+export const smbPasswordErrorKind = 'smb';
+
+/** Rules for the Allow Access group. The user form applies them to `path.access`. */
+export function allowedAccessSchema(
+  path: SchemaPathTree<AllowedAccessModel>,
+  context: AllowedAccessSchemaContext,
+): void {
+  const translate = inject(TranslateService);
+  // The root user may not be in the WebShare group or hold any role but Full Admin.
+  const isRoot = (): boolean => context.editingUser()?.uid === 0;
+
+  disabled(path.webshare, { when: isRoot });
+  disabled(path.truenas_access, { when: isRoot });
+  disabled(path.role, { when: isRoot });
+  disabled(path.smb, { when: () => !context.editingUser() && Boolean(context.preset()?.locked?.includes('smb')) });
+  // SSH logins need a shell, so SSH access holds Shell Access on.
+  disabled(path.shell_access, { when: ({ valueOf }) => valueOf(path.ssh_access) });
+  required(path.role, { when: ({ valueOf }) => valueOf(path.truenas_access) });
+
+  // The API wants the password reset when an edit turns SMB on: SMB authentication needs a hash of it.
+  validate(path, ({ value }) => {
+    const user = context.editingUser();
+    if (!value().smb || !user || user.smb || context.password()?.trim()) {
+      return null;
+    }
+    return {
+      kind: smbPasswordErrorKind,
+      message: translate.instant('Password must be reset in order to enable SMB authentication'),
+    };
+  });
+}
 
 @Component({
   selector: 'ix-allowed-access-section',
   templateUrl: './allowed-access-section.component.html',
   styleUrl: './allowed-access-section.component.scss',
   imports: [
+    signalFormImports,
     TnIconComponent,
     TnSelectComponent,
     TnFormSectionComponent,
@@ -27,28 +71,20 @@ import { defaultRole, UserFormStore } from 'app/pages/credentials/users/user-for
     TnTestIdDirective,
     TnCheckboxComponent,
     TnCheckboxLabelDirective,
-    ReactiveFormsModule,
     TranslateModule,
     SplitTagPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AllowedAccessSectionComponent {
-  private formBuilder = inject(NonNullableFormBuilder);
   private userFormStore = inject(UserFormStore);
-  private translate = inject(TranslateService);
-  private destroyRef = inject(DestroyRef);
 
-  editingUser = input<User>();
-  password = input<string>();
-  passwordDisabled = input<boolean>();
-  /** What a create flow wants this section to start as. Ignored while editing. */
-  preset = input<UserFormPreset | undefined>(undefined);
+  /** This section's group of the user form; its rules are {@link allowedAccessSchema}. */
+  readonly form = input.required<FieldTree<AllowedAccessModel>>();
+  readonly editingUser = input<User>();
 
   // One sentence for translators; `splitTag` renders the <link> part as the docs link.
   protected readonly customRolesHint = T('Learn about <link>custom roles</link>.');
-
-  protected sshAccess = this.userFormStore.sshAccess;
 
   protected readonly roles = [
     { label: roleNames.get(Role.FullAdmin), value: Role.FullAdmin },
@@ -56,202 +92,40 @@ export class AllowedAccessSectionComponent {
     { label: roleNames.get(Role.ReadonlyAdmin), value: Role.ReadonlyAdmin },
   ];
 
-  form = this.formBuilder.group({
-    smb: [true],
-    webshare: [false],
-    truenas_access: [false],
-    ssh_access: [false],
-    shell_access: [false],
-    role: [null as Role | null],
-  }, {
-    validators: [this.smbAccessValidator.bind(this)],
+  protected readonly smbPasswordError = computed(() => {
+    return this.form()().errors().find((error) => error.kind === smbPasswordErrorKind)?.message;
+  });
+
+  /**
+   * The access role dropdown is shown if the TrueNAS access checkbox is checked OR the user being edited
+   * is root, just to show that the root user does have a role.
+   */
+  protected readonly showAccessRoleControl = computed(() => {
+    return this.form().truenas_access().value() || this.editingUser()?.uid === 0;
   });
 
   constructor() {
-    this.setFieldRelations();
-    this.updateStoreOnChanges();
-    this.applyPreset();
-
-    // Revalidate when password changes
+    // SSH logins need a shell, so granting SSH grants Shell Access too (and the rules lock it on).
     effect(() => {
-      this.password();
-      this.form.updateValueAndValidity();
+      if (this.form().ssh_access().value()) {
+        untracked(() => this.form().shell_access().value.set(true));
+      }
     });
 
-    // Revalidate when SMB checkbox changes
-    this.form.controls.smb.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe(() => {
-      this.form.updateValueAndValidity();
-    });
-  }
-
-  /**
-   * Applies the create flow's preset to this control, once: a host binding an object literal passes a new
-   * reference every pass, and re-applying would undo the user's changes. `setValue` precedes a silenced
-   * `disable`; {@link updateStoreOnChanges} keeps reporting the raw value because `smb` reaches
-   * `user.create` through the store, and a disabled control would otherwise drop out.
-   */
-  private applyPreset(): void {
-    let applied = false;
-
+    // The role the rest of the form acts on (the role's group, its name in Additional Details) is only
+    // the picked one while TrueNAS Access is on.
     effect(() => {
-      const preset = this.preset();
-      const smb = preset?.values?.smb;
-      if (applied || smb === undefined || this.editingUser()) {
-        return;
-      }
-      applied = true;
-      untracked(() => {
-        this.form.controls.smb.setValue(smb);
-        if (preset.locked?.includes('smb')) {
-          this.form.controls.smb.disable({ emitEvent: false });
-        }
-      });
-    });
-  }
-
-  /**
-   * the access role dropdown should be shown if the truenas access checkbox
-   * is checked OR the user we're editing is the root user - just to show that the
-   * root user does have a role.
-   */
-  protected showAccessRoleControl(): boolean {
-    return !!this.form.value.truenas_access || this.editingUser()?.uid === 0;
-  }
-
-  private smbAccessValidator(formGroup: AbstractControl): ValidationErrors | null {
-    const smbEnabled = formGroup.get('smb')?.value;
-
-    if (!smbEnabled) {
-      return null; // SMB is not enabled, no validation needed
-    }
-
-    // Skip validation for new users - password field is already required
-    if (!this.editingUser()) {
-      return null;
-    }
-
-    const password = this.password();
-    const hasPassword = password && password.trim().length > 0;
-
-    // Get original user state
-    const user = this.editingUser();
-    const originalSmbEnabled = user?.smb ?? false;
-
-    // Show error if enabling SMB and no password entered
-    // API requires password reset when enabling SMB access
-    if (originalSmbEnabled === false && !hasPassword) {
-      return {
-        smb: {
-          message: this.translate.instant('Password must be reset in order to enable SMB authentication'),
-        },
-      };
-    }
-
-    return null;
-  }
-
-  private setFieldDisablements(): void {
-    // the root user is not permitted to:
-    //   * be a member of the webshare group.
-    //   * have any other access role besides Full Admin.
-    const nonRootExclusiveControls = [
-      this.form.controls.webshare,
-      this.form.controls.truenas_access,
-      this.form.controls.role,
-    ];
-
-    const doDisable = this.editingUser()?.uid === 0;
-
-    // for each exclusive control, disable or enable it based on whether
-    // we're editing the root user or any other non-root user.
-    nonRootExclusiveControls.forEach((control) => {
-      if (doDisable) {
-        control.disable();
-      } else {
-        control.enable();
-      }
-    });
-  }
-
-  private setFieldRelations(): void {
-    this.form.controls.ssh_access.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe({
-      next: (sshAccess) => {
-        if (sshAccess) {
-          this.form.controls.shell_access.setValue(true);
-          this.form.controls.shell_access.disable();
-        } else {
-          this.form.controls.shell_access.enable();
-        }
-      },
+      const access = this.form();
+      const role = access.truenas_access().value() ? access.role().value() : null;
+      untracked(() => this.userFormStore.updateSetupDetails({ role }));
     });
 
-    this.form.controls.truenas_access.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((hasAccess) => {
-      if (hasAccess) {
-        this.form.controls.role.setValidators([Validators.required]);
-      } else {
-        this.form.controls.role.clearValidators();
-      }
-
-      this.form.controls.role.updateValueAndValidity();
-    });
-  }
-
-  private updateStoreOnChanges(): void {
-    // `getRawValue`, not the emitted value: a disabled control is dropped from
-    // the payload `valueChanges` carries, and `updateUserConfig` spreads what
-    // it is given — so reporting the emission would overwrite a disabled
-    // control's setting with `undefined` on the next change to any sibling,
-    // and `user.create` would go out with nothing to say about it. The auth
-    // section reports the same way, for the same reason.
-    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        const values = this.form.getRawValue();
-        this.userFormStore.setAllowedAccessConfig({
-          smbAccess: values.smb,
-          webshareAccess: values.webshare,
-          truenasAccess: values.truenas_access,
-          sshAccess: values.ssh_access,
-          shellAccess: values.shell_access,
-        });
-
-        this.userFormStore.updateUserConfig({
-          smb: values.smb,
-          webshare: values.webshare,
-        });
-
-        this.userFormStore.updateSetupDetails({
-          role: values.truenas_access ? values.role : null,
-        });
-      },
-    });
-
-    effect(() => {
-      if (this.editingUser()) {
-        const roleValue = this.editingUser().roles.length > 0 ? this.editingUser().roles[0] : defaultRole;
-        this.form.patchValue({
-          smb: this.editingUser().smb,
-          webshare: this.editingUser().webshare,
-          truenas_access: !!this.editingUser().roles.length,
-          shell_access: hasShellAccess(this.editingUser()),
-          ssh_access: hasSshAccess(this.editingUser()),
-          role: roleValue,
-        });
-
-        // after patching the form values, disable any controls that need disabling
-        this.setFieldDisablements();
-
-        this.userFormStore.updateSetupDetails({ role: roleValue });
-      }
-    });
-
+    // Additional Details drops the role when its group is taken out of the auxiliary groups. A new user's
+    // picker follows; an edited one keeps showing the role the account was loaded with.
     effect(() => {
       const role = this.userFormStore.role();
       if (!role && !this.editingUser()) {
-        this.form.controls.role.patchValue(null);
+        untracked(() => this.form().role().value.set(null));
       }
     });
   }
