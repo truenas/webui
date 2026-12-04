@@ -1,6 +1,5 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, input } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ReactiveFormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { FieldTree } from '@angular/forms/signals';
 import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
@@ -8,15 +7,14 @@ import {
   TnFormFieldComponent, TnFormFieldErrorMessages, TnFormSectionComponent, TnInputComponent, TnFilePickerComponent,
 } from '@truenas/ui-components';
 import { datasetsRootNode, zvolsRootNode } from 'app/constants/basic-root-nodes.constant';
-import { NvmeOfNamespaceType } from 'app/enums/nvme-of.enum';
-import { NvmeOfNamespace } from 'app/interfaces/nvme-of.interface';
 import { Option } from 'app/interfaces/option.interface';
 import { CreateDatasetActionPipe } from 'app/modules/forms/file-picker/create-dataset-action.pipe';
 import { CreateZvolActionPipe } from 'app/modules/forms/file-picker/create-zvol-action.pipe';
 import { FilePickerSourcePipe } from 'app/modules/forms/file-picker/file-picker-source.pipe';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { translateOptions } from 'app/modules/translate/translate.helper';
 import {
-  FormNamespaceType, NamespaceFormGroup, syncNewFileControls,
+  blankForDeviceType, FormNamespaceType, NamespaceFormModel,
 } from 'app/pages/sharing/nvme-of/namespaces/base-namespace-form/namespace-form.utils';
 import { FilesystemService } from 'app/services/filesystem.service';
 
@@ -44,10 +42,9 @@ const typeOptions: Option[] = [
 ];
 
 /**
- * Renders the namespace controls into a group its host builds with `createNamespaceForm` and submits
- * itself. The group comes in as the {@link group} input rather than through the host's
- * `ControlContainer`, which would impose an invisible contract on every host. It renders no `<form>`,
- * so it nests in either host.
+ * Renders the namespace fields of a signal form its host owns and submits itself. The host builds the
+ * form over a {@link NamespaceFormModel} with `namespaceSchema` and passes it in as {@link field}. It
+ * renders no `<form>`, so it nests in either host.
  */
 @Component({
   selector: 'ix-base-namespace-form',
@@ -59,7 +56,7 @@ const typeOptions: Option[] = [
     FilePickerSourcePipe,
     CreateDatasetActionPipe,
     CreateZvolActionPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     TranslateModule,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -68,24 +65,12 @@ const typeOptions: Option[] = [
     TnButtonToggleComponent,
   ],
 })
-export class BaseNamespaceFormComponent implements OnInit {
+export class BaseNamespaceFormComponent {
   private translate = inject(TranslateService);
   private filesystemService = inject(FilesystemService);
-  private destroyRef = inject(DestroyRef);
 
-  /**
-   * The group to render into, built by the host with `createNamespaceForm`. It backs both the
-   * template's `[formGroup]` and the `device_type` branching below, so "the group I branch on" and
-   * "the group my controls write to" are the same object by construction.
-   *
-   * Expected to be STABLE for the component's lifetime — `ngOnInit` reads it once to wire the
-   * branch sync, so swapping the instance later would leave that wiring on the old group (New File
-   * controls never re-enabled). Both hosts build it as a field initializer and never reassign it.
-   */
-  readonly group = input.required<NamespaceFormGroup>();
-
-  /** Existing namespace to prefill from; absent in create mode. */
-  readonly namespace = input<NvmeOfNamespace>();
+  /** The namespace fields of the host's form. An existing namespace is already in its model. */
+  readonly field = input.required<FieldTree<NamespaceFormModel>>();
 
   protected readonly zvolsRootNode = [zvolsRootNode];
   protected readonly zvolProvider = this.filesystemService.getFilesystemNodeProvider({
@@ -103,38 +88,19 @@ export class BaseNamespaceFormComponent implements OnInit {
   protected typeOptions = translateOptions(this.translate, typeOptions);
 
   /**
-   * The size floor `syncNewFileControls` puts on `filesize` is a byte count, so the app-wide
+   * The size floor `namespaceSchema` puts on `filesize` is a byte count, so the app-wide
    * resolver would render it as "Minimum value is 1" next to an input that speaks in MiB.
    */
   protected readonly filesizeErrorMessages: TnFormFieldErrorMessages = {
     min: this.translate.instant(T('File size must be greater than 0.')),
   };
 
-  ngOnInit(): void {
-    const form = this.group();
-    const namespace = this.namespace();
-
-    if (namespace) {
-      // Only the two fields this form models for an existing namespace. Spreading the whole record
-      // would also seed `filesize`, which the New File branch then shows pre-filled with the old
-      // file's size next to a blank filename — and `toNamespaceChanges` reads `getRawValue()`.
-      form.patchValue({
-        device_path: namespace.device_path,
-        device_type: namespace.device_type === NvmeOfNamespaceType.Zvol
-          ? FormNamespaceType.Zvol
-          : FormNamespaceType.ExistingFile,
-      });
-    }
-
-    syncNewFileControls(form, form.controls.device_type.value);
-
-    // Subscribed AFTER the prefill above so patching `device_type` on an existing namespace
-    // doesn't immediately clear the path it was just given.
-    form.controls.device_type.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((type) => {
-        form.patchValue({ device_path: '' });
-        syncNewFileControls(form, type);
-      });
+  /**
+   * The picked path belongs to the old device type, and so do a new file's name and size, so a type
+   * change starts the rest of the namespace over.
+   */
+  protected onDeviceTypeChange(type: unknown): void {
+    // `tn-button-toggle-group` types its change payload as `unknown`; the toggles only carry these.
+    this.field()().value.set(blankForDeviceType(type as FormNamespaceType));
   }
 }

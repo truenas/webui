@@ -1,13 +1,13 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnInputHarness, TnSelectHarness } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { NvmeOfTransportType } from 'app/enums/nvme-of.enum';
 import { NvmeOfPort } from 'app/interfaces/nvme-of.interface';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { PortFormComponent } from 'app/pages/sharing/nvme-of/ports/port-form/port-form.component';
 import { NvmeOfService } from 'app/pages/sharing/nvme-of/services/nvme-of.service';
@@ -18,12 +18,24 @@ describe('PortFormComponent', () => {
   const newPort = { id: 1 } as NvmeOfPort;
   const updatedPort = { id: 23 } as NvmeOfPort;
 
-  const getTnInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    addr_trtype: 'Transport Type',
+    addr_trsvcid: 'Port',
+    addr_traddr: 'Address',
+  };
+  const getTnInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
-  const getTnSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
+  const getTnSelect = async (name: string): Promise<{
+    selectOption: (option: string) => Promise<void>;
+    getDisplayText: () => Promise<unknown>;
+  }> => {
+    const control = await getTnInput(name);
+    return {
+      selectOption: (option) => control.setValue(option),
+      getDisplayText: () => control.getValue(),
+    };
+  };
 
   const createComponent = createComponentFactory({
     component: PortFormComponent,
@@ -100,9 +112,7 @@ describe('PortFormComponent', () => {
   it('only shows supported transports in the Transport Type select', async () => {
     expect(spectator.inject(NvmeOfService).getSupportedTransports).toHaveBeenCalled();
 
-    const select = await getTnSelect('addr_trtype');
-    await select.open();
-    const transportOptions = await select.getOptions();
+    const transportOptions = await (await getTnInput('addr_trtype')).getSelectOptions();
 
     expect(transportOptions).toEqual(['TCP', 'RDMA']);
   });
@@ -172,10 +182,7 @@ describe('PortFormComponent', () => {
     });
 
     it('applies default port when updating with empty port field', async () => {
-      const portEl = spectator.query('[formControlName="addr_trsvcid"] input') as HTMLInputElement;
-      portEl.value = '';
-      portEl.dispatchEvent(new Event('input'));
-      spectator.detectChanges();
+      await (await getTnInput('addr_trsvcid')).setValue('');
       await (await getTnSelect('addr_traddr')).selectOption('10.220.8.1');
 
       spectator.component.submit();

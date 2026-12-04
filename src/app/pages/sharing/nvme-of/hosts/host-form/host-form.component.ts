@@ -3,9 +3,7 @@ import {
   ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  FormsModule, NonNullableFormBuilder, ReactiveFormsModule, ValidatorFn, AbstractControl, Validators,
-} from '@angular/forms';
+import { form, required, validate } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent,
@@ -24,10 +22,26 @@ import { DetailsTableComponent } from 'app/modules/details-table/details-table.c
 import { EditableComponent } from 'app/modules/forms/editable/editable.component';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import {
-  FormSubmitEvent, IxFormComponent, SubmitResult,
+  IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { patchModelValue, toFormModel } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+
+interface HostFormModel {
+  hostnqn: string;
+  description: string;
+  requireHostAuthentication: boolean;
+  dhchap_hash: string;
+  dhchap_dhgroup: string | null;
+  dhchap_key: string | null;
+  dhchap_ctrl_key: string | null;
+  addDhKeyExchange: boolean;
+}
+
+const nqnPattern = /^nqn\.\d{4}-\d{2}\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*(:.*)?$/;
 
 @Component({
   selector: 'ix-host-form',
@@ -35,9 +49,8 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
   styleUrls: ['./host-form.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
+    signalFormImports,
     TranslateModule,
-    ReactiveFormsModule,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -52,11 +65,12 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnTestIdDirective,
     AsyncPipe,
   ],
+  providers: [SignalFormErrors],
 })
-export class HostFormComponent extends IxFormHostForm<NvmeOfHost | null> implements OnInit {
+export class HostFormComponent extends IxFormHostForm<NvmeOfHost | null, HostFormModel> implements OnInit {
   private api = inject(ApiService);
-  private formBuilder = inject(NonNullableFormBuilder);
   private errorHandler = inject(ErrorHandlerService);
+  private serverErrors = inject(SignalFormErrors);
   private translate = inject(TranslateService);
   private destroyRef = inject(DestroyRef);
 
@@ -74,67 +88,66 @@ export class HostFormComponent extends IxFormHostForm<NvmeOfHost | null> impleme
   protected hashOptions$ = this.api.call('nvmet.host.dhchap_hash_choices').pipe(singleArrayToOptions());
   protected dhGroupOptions$ = this.api.call('nvmet.host.dhchap_dhgroup_choices').pipe(singleArrayToOptions());
 
-  private nqnValidator(): ValidatorFn {
-    return (control: AbstractControl): Record<string, { message: string }> | null => {
-      const value = control.value as string;
+  private readonly model = signal<HostFormModel>({
+    hostnqn: '',
+    description: '',
+    requireHostAuthentication: false,
+    dhchap_hash: 'SHA-256',
+    dhchap_dhgroup: '4096-BIT',
+    dhchap_key: null,
+    dhchap_ctrl_key: null,
+    addDhKeyExchange: false,
+  });
 
-      if (!value) {
-        return null; // Let required validator handle empty values
-      }
+  protected readonly form = form(this.model, (path) => {
+    required(path.hostnqn);
+    validate(path.hostnqn, ({ value }) => this.validateNqn(value()));
+    this.serverErrors.apply(path);
+  });
 
-      if (!value.startsWith('nqn.')) {
-        return {
-          nqnFormat: {
-            message: this.translate.instant('Host NQN must start with "nqn." followed by a date and domain (e.g., nqn.2014-08.org.nvmexpress)'),
-          },
-        };
-      }
-
-      if (value.length < 11) {
-        return {
-          nqnMinLength: {
-            message: this.translate.instant('Host NQN must be at least 11 characters long'),
-          },
-        };
-      }
-
-      if (value.length > 223) {
-        return {
-          nqnMaxLength: {
-            message: this.translate.instant('Host NQN cannot exceed 223 characters'),
-          },
-        };
-      }
-
-      // Check for basic format: nqn.YYYY-MM.domain
-      const nqnPattern = /^nqn\.\d{4}-\d{2}\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*(:.*)?$/;
-      if (!nqnPattern.test(value)) {
-        return {
-          nqnInvalid: {
-            message: this.translate.instant('Invalid NQN format. Must be: nqn.YYYY-MM.reverse-domain-name (e.g., nqn.2014-08.com.example or nqn.2014-08.org.nvmexpress:host1)'),
-          },
-        };
-      }
-
+  /** Checks the format of a host NQN; an empty one is left to `required`. */
+  private validateNqn(value: string): { kind: string; message: string } | null {
+    if (!value) {
       return null;
-    };
+    }
+
+    if (!value.startsWith('nqn.')) {
+      return {
+        kind: 'nqnFormat',
+        message: this.translate.instant('Host NQN must start with "nqn." followed by a date and domain (e.g., nqn.2014-08.org.nvmexpress)'),
+      };
+    }
+
+    if (value.length < 11) {
+      return {
+        kind: 'nqnMinLength',
+        message: this.translate.instant('Host NQN must be at least 11 characters long'),
+      };
+    }
+
+    if (value.length > 223) {
+      return {
+        kind: 'nqnMaxLength',
+        message: this.translate.instant('Host NQN cannot exceed 223 characters'),
+      };
+    }
+
+    // Check for basic format: nqn.YYYY-MM.domain
+    if (!nqnPattern.test(value)) {
+      return {
+        kind: 'nqnInvalid',
+        message: this.translate.instant('Invalid NQN format. Must be: nqn.YYYY-MM.reverse-domain-name (e.g., nqn.2014-08.com.example or nqn.2014-08.org.nvmexpress:host1)'),
+      };
+    }
+
+    return null;
   }
 
-  protected form = this.formBuilder.group({
-    hostnqn: ['', [
-      Validators.required,
-      this.nqnValidator(),
-    ]],
-    description: [''],
-
-    requireHostAuthentication: [false],
-    dhchap_hash: ['SHA-256'],
-    dhchap_dhgroup: ['4096-BIT' as string | null],
-    dhchap_key: [null as string | null],
-    dhchap_ctrl_key: [null as string | null],
-
-    addDhKeyExchange: [false],
-  });
+  protected readonly requireHostAuthentication = computed(() => this.model().requireHostAuthentication);
+  protected readonly addDhKeyExchange = computed(() => this.model().addDhKeyExchange);
+  protected readonly dhchapHash = computed(() => this.model().dhchap_hash);
+  protected readonly dhchapDhgroup = computed(() => this.model().dhchap_dhgroup);
+  protected readonly hasNqn = computed(() => Boolean(this.model().hostnqn));
 
   protected isGeneratingHostKey = signal(false);
   protected isGeneratingTrueNasKey = signal(false);
@@ -151,30 +164,26 @@ export class HostFormComponent extends IxFormHostForm<NvmeOfHost | null> impleme
     if (existingHost) {
       this.existingHost.set(existingHost);
 
-      this.form.patchValue({
+      this.model.set(patchModelValue(this.model(), toFormModel({
         ...existingHost,
         requireHostAuthentication: Boolean(existingHost.dhchap_key),
         addDhKeyExchange: Boolean(existingHost.dhchap_dhgroup),
-      });
+      })));
+      this.form().reset();
     }
-  }
-
-  protected get hasNqn(): boolean {
-    return Boolean(this.form.value.hostnqn);
   }
 
   protected generateHostKey(): void {
     this.isGeneratingHostKey.set(true);
-    this.api.call('nvmet.host.generate_key', [this.form.value.dhchap_hash as NvmeOfDhchapHash, this.form.value.hostnqn])
+    const { dhchap_hash: hash, hostnqn } = this.model();
+    this.api.call('nvmet.host.generate_key', [hash as NvmeOfDhchapHash, hostnqn])
       .pipe(
         finalize(() => this.isGeneratingHostKey.set(false)),
         this.errorHandler.withErrorHandler(),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((key) => {
-        this.form.patchValue({
-          dhchap_key: key,
-        });
+        this.model.update((model) => ({ ...model, dhchap_key: key }));
       });
   }
 
@@ -182,7 +191,7 @@ export class HostFormComponent extends IxFormHostForm<NvmeOfHost | null> impleme
     this.isGeneratingTrueNasKey.set(true);
     this.api.call('nvmet.global.config').pipe(
       switchMap((config) => {
-        return this.api.call('nvmet.host.generate_key', [this.form.value.dhchap_hash as NvmeOfDhchapHash, config.basenqn]);
+        return this.api.call('nvmet.host.generate_key', [this.model().dhchap_hash as NvmeOfDhchapHash, config.basenqn]);
       }),
     )
       .pipe(
@@ -191,14 +200,12 @@ export class HostFormComponent extends IxFormHostForm<NvmeOfHost | null> impleme
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((key) => {
-        this.form.patchValue({
-          dhchap_ctrl_key: key,
-        });
+        this.model.update((model) => ({ ...model, dhchap_ctrl_key: key }));
       });
   }
 
-  protected handleSubmit = (_: FormSubmitEvent): SubmitResult => {
-    const value = this.form.getRawValue();
+  protected handleSubmit = (): SubmitResult => {
+    const value = this.model();
     const payload = {
       ...omit(value, 'requireHostAuthentication', 'addDhKeyExchange'),
       dhchap_key: value.requireHostAuthentication ? value.dhchap_key : null,

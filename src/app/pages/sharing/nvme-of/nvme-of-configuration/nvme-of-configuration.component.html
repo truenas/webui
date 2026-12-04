@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="true"
   [requiredRoles]="requiredRoles"
   [externalLoading]="isLoadingConfig()"
@@ -15,10 +15,10 @@
            users too; with the field disabled the hover tooltip is the only way to read the whole value. -->
       <div class="base-nqn">
         <tn-input
-          formControlName="basenqn"
-          [tnTooltip]="form.controls.basenqn.disabled ? form.controls.basenqn.value : ''"
+          [formField]="form.basenqn"
+          [tnTooltip]="form.basenqn().disabled() ? form.basenqn().value() : ''"
         ></tn-input>
-        <ix-copy-button [text]="form.controls.basenqn.value"></ix-copy-button>
+        <ix-copy-button [text]="form.basenqn().value()"></ix-copy-button>
       </div>
     </tn-form-field>
 
@@ -28,7 +28,7 @@
         [tooltip]="helptext.implementationTooltip | translate"
         [tnTooltip]="isKernelLocked() ? (helptext.implementationDisabledTooltip | translate) : ''"
       >
-        <tn-radio-group formControlName="kernel">
+        <tn-radio-group [formField]="form.kernel">
           @for (option of implementationOptions; track option.value) {
             <!-- `radio-button` in the base is absorbed by composeTestId's idempotent guard, keeping the
                  legacy `radio-button-*` option ids that the legacy radio group produced. -->
@@ -49,7 +49,7 @@
         [lockedTooltip]="helptext.anaDisabledTooltip | translate"
       >
         <tn-checkbox
-          formControlName="ana"
+          [formField]="form.ana"
           [label]="'Enable Asymmetric Namespace Access (ANA)' | translate"
         ></tn-checkbox>
       </ix-licensed-feature>
@@ -60,7 +60,7 @@
     <tn-form-field>
       <ix-licensed-feature [locked]="isRdmaUnavailable()" [tooltip]="helptext.rdmaTooltip | translate">
         <tn-checkbox
-          formControlName="rdma"
+          [formField]="form.rdma"
           [label]="'Enable Remote Direct Memory Access (RDMA)' | translate"
         ></tn-checkbox>
       </ix-licensed-feature>

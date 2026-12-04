@@ -2,7 +2,9 @@ import {
   ChangeDetectionStrategy, Component, computed, contentChild, input,
 } from '@angular/core';
 import { NgControl } from '@angular/forms';
+import { FormField } from '@angular/forms/signals';
 import { TnIconComponent, TnTestIdDirective, TnTooltipDirective } from '@truenas/ui-components';
+import { formFieldName } from 'app/modules/forms/ix-forms/utils/control-name.utils';
 
 /**
  * Wraps a control gated behind a license or licensed hardware, inside its `tn-form-field` (leave the
@@ -29,10 +31,18 @@ export class LicensedFeatureComponent {
   protected readonly lockedMessage = computed(() => this.lockedTooltip() || this.tooltip());
 
   private readonly control = contentChild(NgControl);
+  private readonly formField = contentChild(FormField);
 
   /** Keyed off the gated control's name, so several gated fields on one form stay distinct. */
   protected readonly keyTestId = computed(() => ['licensed-feature', this.controlName(), 'key']);
   protected readonly helpTestId = computed(() => ['licensed-feature', this.controlName(), 'help']);
 
-  private readonly controlName = computed(() => String(this.control()?.name ?? ''));
+  /** `formControlName`'s name, or a signal form `[formField]`'s, whose interop `NgControl` has none. */
+  private readonly controlName = computed(() => {
+    const name = this.control()?.name;
+    if (name != null && name !== '') {
+      return String(name);
+    }
+    return formFieldName(this.formField()) ?? '';
+  });
 }
