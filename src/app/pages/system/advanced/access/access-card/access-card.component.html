@@ -65,8 +65,7 @@
       [trackBy]="trackBy"
       [loading]="!!(dataProvider.isLoading$ | async)"
     >
-      <ng-container [tnColumnDef]="'username'">
-        <ng-template tnHeaderCellDef>{{ 'Username' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'username'" [label]="'Username' | translate">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="getUsername(row)"
@@ -76,8 +75,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'created_at'">
-        <ng-template tnHeaderCellDef>{{ 'Start session time' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'created_at'" [label]="'Start session time' | translate">
         <ng-template let-row tnCellDef>
           <ix-date
             tnTestIdType="date"

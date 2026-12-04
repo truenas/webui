@@ -28,8 +28,7 @@
       [trackBy]="trackBy"
       [loading]="!!(dataProvider.isLoading$ | async)"
     >
-      <ng-container [tnColumnDef]="'command'">
-        <ng-template tnHeaderCellDef>{{ 'Command / Script' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'command'" [label]="'Command / Script' | translate">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.script || row.command"
@@ -39,8 +38,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'comment'">
-        <ng-template tnHeaderCellDef>{{ 'Description' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'comment'" [label]="'Description' | translate">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.comment"
@@ -50,8 +48,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'when'">
-        <ng-template tnHeaderCellDef>{{ 'When' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'when'" [label]="'When' | translate">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.when"
@@ -61,8 +58,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'enabled'">
-        <ng-template tnHeaderCellDef>{{ 'Enabled' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'enabled'" [label]="'Enabled' | translate">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.enabled | yesNo | translate"
@@ -73,8 +69,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'timeout'">
-        <ng-template tnHeaderCellDef>{{ 'Timeout' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'timeout'" [label]="'Timeout' | translate">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.timeout"
