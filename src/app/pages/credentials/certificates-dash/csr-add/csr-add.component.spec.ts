@@ -1,11 +1,8 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
-import {
-  TnButtonHarness, TnCheckboxHarness, TnChipInputHarness, TnInputHarness, TnSelectHarness,
-} from '@truenas/ui-components';
+import { TnButtonHarness, TnCheckboxHarness, TnChipInputHarness } from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
 import { of } from 'rxjs';
 import { mockApi, mockCall, mockJob } from 'app/core/testing/utils/mock-api.utils';
@@ -15,6 +12,7 @@ import { CertificateDigestAlgorithm } from 'app/enums/certificate-digest-algorit
 import { CertificateKeyType } from 'app/enums/certificate-key-type.enum';
 import { JobState } from 'app/enums/job-state.enum';
 import { CertificateProfile } from 'app/interfaces/certificate.interface';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { SummaryComponent } from 'app/modules/summary/summary.component';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
@@ -54,9 +52,6 @@ describe('CsrAddComponent', () => {
   } as CertificateProfile;
   const createComponent = createComponentFactory({
     component: CsrAddComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     declarations: [
       CsrIdentifierAndTypeComponent,
       CsrOptionsComponent,
@@ -99,9 +94,31 @@ describe('CsrAddComponent', () => {
     nextButton = await loader.getHarness(TnButtonHarness.with({ label: 'Next' }));
   }
 
+  const labels: Record<string, string> = {
+    name: 'Name',
+    create_type: 'Type',
+    profile: 'Profile',
+    CSR: 'Signing Request',
+    privatekey: 'Private Key',
+    passphrase: 'Passphrase',
+    passphrase2: 'Confirm Passphrase',
+    country: 'Country',
+    state: 'State',
+    city: 'Locality',
+    organization: 'Organization',
+    organizational_unit: 'Organizational Unit',
+    email: 'Email',
+    path_length: 'Path Length',
+    BasicConstraints: 'Basic Constraints Config',
+    usages: 'Usages',
+  };
+
+  const getField = (name: string): Promise<TnFormControlHarness> => {
+    return loader.getHarness(TnFormControlHarness.with({ label: labels[name] }));
+  };
+
   async function setInput(name: string, value: string): Promise<void> {
-    const input = await loader.getHarness(TnInputHarness.with({ selector: `[formControlName="${name}"]` }));
-    await input.setValue(value);
+    await (await getField(name)).setValue(value);
   }
 
   async function setCheckbox(label: string, value: boolean): Promise<void> {
@@ -113,12 +130,11 @@ describe('CsrAddComponent', () => {
     }
   }
 
-  async function selectValue(name: string, ...labels: string[]): Promise<void> {
-    const select = await loader.getHarness(TnSelectHarness.with({ selector: `[formControlName="${name}"]` }));
-    for (const label of labels) {
-      await select.selectOption(label);
+  async function selectValue(name: string, ...options: string[]): Promise<void> {
+    const select = await getField(name);
+    for (const option of options) {
+      await select.setValue(option);
     }
-    await select.close();
   }
 
   it('creates a new certificate when Type = Certificate Signing Request and form is submitted', async () => {
@@ -135,9 +151,7 @@ describe('CsrAddComponent', () => {
     await updateStepHarnesses();
 
     await selectValue('country', 'United States');
-    const sanChips = await loader.getHarness(
-      TnChipInputHarness.with({ selector: '[formControlName="san"]' }),
-    );
+    const sanChips = await loader.getHarness(TnChipInputHarness);
     await sanChips.addChip('jobs.umbrella.com');
     await setInput('state', 'Pennsylvania');
     await setInput('city', 'Racoon City');
@@ -262,9 +276,7 @@ describe('CsrAddComponent', () => {
     await updateStepHarnesses();
 
     await selectValue('country', 'United States');
-    const sanChips = await loader.getHarness(
-      TnChipInputHarness.with({ selector: '[formControlName="san"]' }),
-    );
+    const sanChips = await loader.getHarness(TnChipInputHarness);
     await sanChips.addChip('jobs.umbrella.com');
     await setInput('state', 'Pennsylvania');
     await setInput('city', 'Racoon City');
@@ -278,9 +290,7 @@ describe('CsrAddComponent', () => {
     expect(await basicConstraints.isChecked()).toBe(true);
 
     // The checkbox is checked by the profile, so the fields it controls must be shown right away.
-    const pathLength = await loader.getHarnessOrNull(
-      TnInputHarness.with({ selector: '[formControlName="path_length"]' }),
-    );
+    const pathLength = await loader.getHarnessOrNull(TnFormControlHarness.with({ label: 'Path Length' }));
     expect(pathLength).not.toBeNull();
   });
 
@@ -288,10 +298,7 @@ describe('CsrAddComponent', () => {
     // tn-stepper only renders the active step's content, so inactive step
     // components are resolved via the parent's viewChild signals rather than a DOM query.
     const optionsForm = spectator.component.options()!;
-    const subjectForm = spectator.component.subject()!;
-
-    jest.spyOn(optionsForm.form, 'patchValue');
-    jest.spyOn(subjectForm.form, 'patchValue');
+    jest.spyOn(optionsForm, 'patchFromProfile');
 
     const constraintsForm = spectator.component.constraints()!;
     jest.spyOn(constraintsForm, 'setFromProfile');
@@ -300,8 +307,7 @@ describe('CsrAddComponent', () => {
     await selectValue('profile', 'HTTPS RSA Certificate');
 
     const { cert_extensions: extensions, ...nonExtensionFields } = profile;
-    expect(optionsForm.form.patchValue).toHaveBeenCalledWith(nonExtensionFields);
-    expect(subjectForm.form.patchValue).toHaveBeenCalledWith(nonExtensionFields);
+    expect(optionsForm.patchFromProfile).toHaveBeenCalledWith(nonExtensionFields);
     expect(constraintsForm.setFromProfile).toHaveBeenCalledWith(extensions);
   });
 });

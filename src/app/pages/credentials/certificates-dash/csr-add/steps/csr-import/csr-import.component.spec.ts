@@ -1,8 +1,8 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { AbstractControl, ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnInputHarness, TnStepperComponent } from '@truenas/ui-components';
+import { TnStepperComponent } from '@truenas/ui-components';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
   CsrImportComponent,
 } from 'app/pages/credentials/certificates-dash/csr-add/steps/csr-import/csr-import.component';
@@ -15,25 +15,21 @@ describe('CsrImportComponent', () => {
     + 'ABCDEFGHAwIBAgIJAKZQZ2Z0Z0ZmMA0GCSqGSIb3DQEBCwUA0987654321\n'
     + '-----END CERTIFICATE REQUEST-----';
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
+  const labels: Record<string, string> = {
+    CSR: 'Signing Request',
+    privatekey: 'Private Key',
+    passphrase: 'Passphrase',
+    passphrase2: 'Confirm Passphrase',
+  };
 
   async function setInputs(values: Record<string, string>): Promise<void> {
     for (const [name, value] of Object.entries(values)) {
-      if (value.trim() === '') {
-        (spectator.component.form.controls as Record<string, AbstractControl>)[name].setValue(value);
-      } else {
-        await (await getInput(name)).setValue(value);
-      }
+      await (await loader.getHarness(TnFormControlHarness.with({ label: labels[name] }))).setValue(value);
     }
   }
 
   const createComponent = createComponentFactory({
     component: CsrImportComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockProvider(TnStepperComponent),
     ],
@@ -131,5 +127,13 @@ describe('CsrImportComponent', () => {
       passphrase,
       privatekey: privateKey,
     });
+  });
+
+  it('is incomplete while the passphrases differ', async () => {
+    expect(spectator.component.completed()).toBe(true);
+
+    await setInputs({ passphrase2: 'different' });
+
+    expect(spectator.component.completed()).toBe(false);
   });
 });

@@ -1,11 +1,10 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import {
   createComponentFactory, mockProvider, Spectator,
 } from '@ngneat/spectator/jest';
 import {
-  TnCheckboxComponent, TnCheckboxHarness, TnDialog, TnFormFieldComponent, TnInputHarness,
+  TnCheckboxComponent, TnCheckboxHarness, TnDialog, TnFormFieldComponent,
 } from '@truenas/ui-components';
 import { MockComponent, ngMocks } from 'ng-mocks';
 import { mockApi, mockJob } from 'app/core/testing/utils/mock-api.utils';
@@ -15,6 +14,7 @@ import { Certificate } from 'app/interfaces/certificate.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { IxFormComponent } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SlideInResult } from 'app/modules/slide-ins/slide-in-result';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -32,7 +32,9 @@ import {
 } from 'app/pages/credentials/certificates-dash/view-certificate-dialog/view-certificate-dialog.component';
 import { CertificateEditComponent } from './certificate-edit.component';
 
-// Mocking the dialog/details/acme children deep-mocks `tn-checkbox` across the
+// The ACME form is only opened through the (mocked) side panel, so it is not mocked here: mocking it
+// would deep-mock the signal forms `FormField` it imports, leaving this form's controls unbound.
+// Mocking the dialog/details children deep-mocks `tn-checkbox` across the
 // TestBed (only `tn-input` is kept real globally in setup-jest), blanking the
 // real `add_to_trusted_store` checkbox. Keep the lightweight checkbox real here.
 ngMocks.globalKeep(TnCheckboxComponent);
@@ -65,9 +67,6 @@ describe('CertificateEditComponent', () => {
 
   const createComponent = createComponentFactory({
     component: CertificateEditComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       ...ixFormTestingProviders(),
       mockApi([
@@ -81,9 +80,10 @@ describe('CertificateEditComponent', () => {
     declarations: [
       MockComponent(ViewCertificateDialog),
       MockComponent(CertificateDetailsComponent),
-      MockComponent(CertificateAcmeAddComponent),
     ],
   });
+
+  const renewDaysLabel = 'Renew Certificate Days Before Expiry';
 
   describe('Edit certificate', () => {
     beforeEach(() => {
@@ -95,12 +95,12 @@ describe('CertificateEditComponent', () => {
     });
 
     it('shows the name of the certificate', async () => {
-      const nameInput = await loader.getHarness(TnInputHarness.with({ selector: '[formControlName="name"]' }));
+      const nameInput = await loader.getHarness(TnFormControlHarness.with({ label: 'Identifier' }));
       expect(await nameInput.getValue()).toBe('ray');
     });
 
     it('hides the renew_days input of the certificate if it is not acme', async () => {
-      const renewDaysInput = await loader.getHarnessOrNull(TnInputHarness.with({ selector: '[formControlName="renew_days"]' }));
+      const renewDaysInput = await loader.getHarnessOrNull(TnFormControlHarness.with({ label: renewDaysLabel }));
       expect(renewDaysInput).toBeNull();
     });
 
@@ -111,11 +111,11 @@ describe('CertificateEditComponent', () => {
     });
 
     it('saves certificate name when it is changed and Save is pressed', async () => {
-      const nameInput = await loader.getHarness(TnInputHarness.with({ selector: '[formControlName="name"]' }));
+      const nameInput = await loader.getHarness(TnFormControlHarness.with({ label: 'Identifier' }));
       await nameInput.setValue('New Name');
 
       const addToTrustedStoreCheckbox = await loader.getHarness(
-        TnCheckboxHarness.with({ selector: '[formControlName="add_to_trusted_store"]' }),
+        TnCheckboxHarness.with({ label: 'Add to trusted store' }),
       );
       await addToTrustedStoreCheckbox.check();
 
@@ -167,13 +167,25 @@ describe('CertificateEditComponent', () => {
     });
 
     it('shows the renew_days input for acme certificate', async () => {
-      const renewDaysInput = await loader.getHarness(TnInputHarness.with({ selector: '[formControlName="renew_days"]' }));
+      const renewDaysInput = await loader.getHarness(TnFormControlHarness.with({ label: renewDaysLabel }));
       expect(await renewDaysInput.getValue()).toBe('');
+    });
+
+    it('saves renew days for an ACME certificate', async () => {
+      const renewDaysInput = await loader.getHarness(TnFormControlHarness.with({ label: renewDaysLabel }));
+      await renewDaysInput.setValue('15');
+
+      spectator.component.submit();
+      await spectator.fixture.whenStable();
+
+      expect(spectator.inject(ApiService).job).toHaveBeenCalledWith('certificate.update', [1,
+        { name: 'ray', add_to_trusted_store: false, renew_days: 15 },
+      ]);
     });
 
     it('shows add to trusted store checkbox for ACME certificate', async () => {
       const addToTrustedStoreCheckbox = await loader.getHarnessOrNull(
-        TnCheckboxHarness.with({ selector: '[formControlName="add_to_trusted_store"]' }),
+        TnCheckboxHarness.with({ label: 'Add to trusted store' }),
       );
       expect(addToTrustedStoreCheckbox).not.toBeNull();
     });
@@ -190,9 +202,19 @@ describe('CertificateEditComponent', () => {
 
     it('does not show add to trusted store checkbox for CSR', async () => {
       const addToTrustedStoreCheckbox = await loader.getHarnessOrNull(
-        TnCheckboxHarness.with({ selector: '[formControlName="add_to_trusted_store"]' }),
+        TnCheckboxHarness.with({ label: 'Add to trusted store' }),
       );
       expect(addToTrustedStoreCheckbox).toBeNull();
+    });
+
+    it('leaves add to trusted store out of the payload for a CSR', async () => {
+      const nameInput = await loader.getHarness(TnFormControlHarness.with({ label: 'Identifier' }));
+      await nameInput.setValue('csr-renamed');
+
+      spectator.component.submit();
+      await spectator.fixture.whenStable();
+
+      expect(spectator.inject(ApiService).job).toHaveBeenCalledWith('certificate.update', [1, { name: 'csr-renamed' }]);
     });
 
     it('opens modal for CSR when View/Download CSR is pressed', () => {

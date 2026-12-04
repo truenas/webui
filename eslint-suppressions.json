@@ -249,46 +249,6 @@
       "count": 2
     }
   },
-  "src/app/pages/credentials/certificates-dash/certificate-acme-add/certificate-acme-add.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/credentials/certificates-dash/certificate-edit/certificate-edit.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
-    }
-  },
-  "src/app/pages/credentials/certificates-dash/csr-add/steps/csr-constraints/csr-constraints.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/credentials/certificates-dash/csr-add/steps/csr-identifier-and-type/csr-identifier-and-type.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/credentials/certificates-dash/csr-add/steps/csr-import/csr-import.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/credentials/certificates-dash/csr-add/steps/csr-options/csr-options.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/credentials/certificates-dash/csr-add/steps/csr-subject/csr-subject.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/credentials/certificates-dash/import-certificate/import-certificate.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/credentials/users/user-api-keys/components/api-key-form/api-key-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1

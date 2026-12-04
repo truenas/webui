@@ -1,20 +1,32 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, computed, inject, signal,
+} from '@angular/core';
+import { form, FormRoot, required } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnChipInputComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent,
   TnSelectComponent, TnStepperNextDirective, TnStepperPreviousDirective,
 } from '@truenas/ui-components';
 import { pickBy } from 'lodash-es';
-import { map, startWith } from 'rxjs/operators';
 import { choicesToOptions } from 'app/helpers/operators/options.operators';
 import { helptextSystemCertificates } from 'app/helptext/system/certificates';
 import { FormActionsComponent } from 'app/modules/forms/ix-forms/components/form-actions/form-actions.component';
-import { emailValidator } from 'app/modules/forms/ix-forms/validators/email-validation/email-validation';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { requiredList, validateEmail } from 'app/modules/forms/signal-forms/signal-validators';
 import { SummaryProvider, SummarySection } from 'app/modules/summary/summary.interface';
 import { SystemGeneralService } from 'app/services/system-general.service';
+
+interface CsrSubjectModel {
+  country: string;
+  state: string;
+  city: string;
+  organization: string;
+  organizational_unit: string;
+  email: string;
+  common: string;
+  san: string[];
+}
 
 @Component({
   selector: 'ix-csr-subject',
@@ -22,7 +34,8 @@ import { SystemGeneralService } from 'app/services/system-general.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
+    FormRoot,
     TnSelectComponent,
     TnFormFieldComponent,
     TnFormSectionComponent,
@@ -36,26 +49,32 @@ import { SystemGeneralService } from 'app/services/system-general.service';
   ],
 })
 export class CsrSubjectComponent implements SummaryProvider {
-  private formBuilder = inject(FormBuilder);
   private systemGeneralService = inject(SystemGeneralService);
   private translate = inject(TranslateService);
 
-  form = this.formBuilder.nonNullable.group({
-    country: ['US', Validators.required],
-    state: ['', Validators.required],
-    city: ['', Validators.required],
-    organization: ['', Validators.required],
-    organizational_unit: [''],
-    email: ['', [Validators.required, emailValidator()]],
-    common: [''],
-    san: [[] as string[], Validators.required],
+  private readonly model = signal<CsrSubjectModel>({
+    country: 'US',
+    state: '',
+    city: '',
+    organization: '',
+    organizational_unit: '',
+    email: '',
+    common: '',
+    san: [],
   });
 
-  // Drives the stepper's linear gating (replaces mat's [stepControl]).
-  readonly completed = toSignal(
-    this.form.statusChanges.pipe(startWith(this.form.status), map(() => this.form.valid)),
-    { initialValue: this.form.valid },
-  );
+  readonly form = form(this.model, (path) => {
+    required(path.country);
+    required(path.state);
+    required(path.city);
+    required(path.organization);
+    required(path.email);
+    validateEmail(path.email);
+    requiredList(path.san);
+  });
+
+  // Drives the stepper's linear gating.
+  readonly completed = computed(() => this.form().valid());
 
   readonly helptext = helptextSystemCertificates;
 
@@ -63,11 +82,11 @@ export class CsrSubjectComponent implements SummaryProvider {
     .pipe(choicesToOptions());
 
   getSummary(): SummarySection {
-    const values = this.form.value;
+    const values = this.model();
     const summary = [
       {
         label: this.translate.instant('SAN'),
-        value: this.form.value.san?.join(', ') || '',
+        value: values.san.join(', '),
       },
     ];
 
@@ -91,8 +110,8 @@ export class CsrSubjectComponent implements SummaryProvider {
     return summary;
   }
 
-  getPayload(): CsrSubjectComponent['form']['value'] {
+  getPayload(): Partial<CsrSubjectModel> {
     // Filter out empty values
-    return pickBy(this.form.value, Boolean);
+    return pickBy(this.model(), Boolean);
   }
 }
