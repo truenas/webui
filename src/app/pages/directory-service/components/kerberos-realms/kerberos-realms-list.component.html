@@ -67,10 +67,11 @@
     [emptyMessage]="emptyService.titleForType(emptyType)"
     [emptyDescription]="emptyService.descriptionForType(emptyType)"
     [emptyIcon]="emptyService.iconForType(emptyType)"
+    [(sortColumn)]="sortColumn"
+    [(sortDirection)]="sortDirection"
     (sortChange)="onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'realm'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Realm' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'realm'" [label]="'Realm' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -79,8 +80,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'kdc_string'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'KDC' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'kdc_string'" [label]="'KDC' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -89,8 +89,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'admin_server_string'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Admin Server' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'admin_server_string'" [label]="'Admin Server' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -99,8 +98,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'kpasswd_server_string'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Password Server' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'kpasswd_server_string'" [label]="'Password Server' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
