@@ -1,16 +1,21 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, viewChild, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { form, required } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   InputType, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent,
 } from '@truenas/ui-components';
-import {
-  OauthProviderComponent,
-} from 'app/pages/credentials/backup-credentials/cloud-credentials-form/oauth-provider/oauth-provider.component';
-import {
-  BaseProviderFormComponent,
-} from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
+import { SomeProviderAttributes } from 'app/interfaces/cloudsync-credential.interface';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { activeValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
+import { OauthProviderComponent } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/oauth-provider/oauth-provider.component';
+import { BaseProviderFormComponent } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
+
+interface PcloudProviderModel {
+  client_id: string;
+  client_secret: string;
+  token: string;
+  hostname: string;
+}
 
 @Component({
   selector: 'ix-pcloud-provider-form',
@@ -18,41 +23,33 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     OauthProviderComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     TranslateModule,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnInputComponent,
   ],
 })
-export class PcloudProviderFormComponent extends BaseProviderFormComponent implements AfterViewInit {
+export class PcloudProviderFormComponent extends BaseProviderFormComponent<PcloudProviderModel> {
   protected readonly InputType = InputType;
 
-  private formBuilder = inject(FormBuilder);
-  private destroyRef = inject(DestroyRef);
-
-  private readonly oauthComponent = viewChild.required(OauthProviderComponent);
-
-  form = this.formBuilder.nonNullable.group({
-    token: ['', Validators.required],
-    hostname: [''],
+  protected readonly model = signal<PcloudProviderModel>({
+    client_id: '',
+    client_secret: '',
+    token: '',
+    hostname: '',
   });
 
-  ngAfterViewInit(): void {
-    this.formPatcher$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((values) => {
-      this.form.patchValue(values);
-      this.oauthComponent().form.patchValue(values);
-    });
-  }
+  protected readonly form = form(this.model, (path) => {
+    required(path.token);
+  });
 
   onOauthAuthenticated(attributes: Record<string, unknown>): void {
-    this.form.patchValue(attributes);
+    this.setValues(attributes as SomeProviderAttributes);
   }
 
-  override getSubmitAttributes(): OauthProviderComponent['form']['value'] & this['form']['value'] {
-    return {
-      ...this.oauthComponent()?.form?.value,
-      ...this.form.value,
-    };
+  /** Includes the OAuth client fields, and keeps `null`s: unlike the other providers, these never dropped them. */
+  override getSubmitAttributes(): SomeProviderAttributes {
+    return { ...activeValue(this.form) };
   }
 }

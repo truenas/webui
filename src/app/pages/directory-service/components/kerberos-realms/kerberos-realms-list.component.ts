@@ -10,7 +10,6 @@ import {
   TnCardFooterActionsDirective,
   TnCardHeaderDirective,
   TnCellDefDirective,
-  TnHeaderCellDefDirective,
   TnIconComponent,
   TnRowActionsDefDirective,
   TnTableColumnDirective,
@@ -31,7 +30,6 @@ import { BasicSearchComponent } from 'app/modules/forms/search-input/components/
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
-import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
 import { convertStringToId, mapTnSortToTableSort } from 'app/modules/tn-table/utils';
 import {
@@ -61,7 +59,6 @@ import { KerberosRealmsFormComponent } from 'app/pages/directory-service/compone
     TnIconComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnRowActionsDefDirective,
     TableActionsCellComponent,
@@ -90,6 +87,10 @@ export class KerberosRealmsListComponent implements OnInit {
   dataProvider: AsyncDataProvider<KerberosRealmRow>;
 
   protected readonly displayedColumns = ['realm', 'kdc_string', 'admin_server_string', 'kpasswd_server_string'];
+
+  private readonly defaultSort: TnSortEvent = { column: 'realm', direction: 'asc' };
+  protected readonly sortColumn = signal(this.defaultSort.column);
+  protected readonly sortDirection = signal(this.defaultSort.direction);
   protected readonly trackByRealmId = (_index: number, row: KerberosRealmRow): number => row.id;
 
   protected readonly actions: IconActionConfig<KerberosRealmRow>[] = [
@@ -156,11 +157,7 @@ export class KerberosRealmsListComponent implements OnInit {
   }
 
   setDefaultSort(): void {
-    this.dataProvider.setSorting({
-      active: 1,
-      direction: SortDirection.Asc,
-      propertyName: 'realm',
-    });
+    this.dataProvider.setSorting(mapTnSortToTableSort<KerberosRealmRow>(this.defaultSort, this.displayedColumns));
   }
 
   doAdd(): void {

@@ -1,18 +1,12 @@
 import {
-  AbstractControl, FormControl, FormGroup, NonNullableFormBuilder, ValidatorFn, Validators,
-} from '@angular/forms';
+  hidden, min, required, schema,
+} from '@angular/forms/signals';
 import { NvmeOfNamespaceType } from 'app/enums/nvme-of.enum';
+import { NvmeOfNamespace } from 'app/interfaces/nvme-of.interface';
 import { NamespaceChanges } from 'app/pages/sharing/nvme-of/namespaces/base-namespace-form/namespace-changes.interface';
 
 /** Smallest file the New File branch may ask for, in bytes — the input models a size, not a count. */
 export const minimumFilesize = 1;
-
-/**
- * Built once: `Validators.min` returns a fresh closure per call, and `removeValidators` matches by
- * reference — a per-call instance would never be removed, and would stack up another copy on every
- * return to the New File branch.
- */
-const minimumFilesizeValidator = Validators.min(minimumFilesize);
 
 /**
  * Device type as the *form* models it — one option finer than the API's {@link NvmeOfNamespaceType},
@@ -25,67 +19,63 @@ export enum FormNamespaceType {
   ExistingFile = 'ExistingFile',
 }
 
-export type NamespaceFormGroup = FormGroup<{
-  device_type: FormControl<FormNamespaceType>;
-  device_path: FormControl<string>;
-  filename: FormControl<string>;
-  filesize: FormControl<number | null>;
-}>;
+export interface NamespaceFormModel {
+  device_type: FormNamespaceType;
+  device_path: string;
+  filename: string;
+  filesize: number | null;
+}
 
-export type NamespaceFormValue = ReturnType<NamespaceFormGroup['getRawValue']>;
-
-/**
- * Builds the namespace form group. Owned by the side-panel *wrapper* rather than by
- * {@link BaseNamespaceFormComponent} so the wrapper can hand the same instance to `<ix-form>`'s
- * `[formGroup]` — a `viewChild`-owned group resolves too late for a required input.
- *
- * `filename` / `filesize` belong to the New File branch only, so they start inert — disabled and
- * unvalidated, matching the default Zvol device type. {@link syncNewFileControls} owns both halves
- * of their state from there, which is what keeps the group satisfiable on every branch.
- */
-export function createNamespaceForm(formBuilder: NonNullableFormBuilder): NamespaceFormGroup {
-  return formBuilder.group({
-    device_type: [FormNamespaceType.Zvol],
-    device_path: ['', Validators.required],
-    filename: [{ value: '', disabled: true }],
-    filesize: [{ value: null as number | null, disabled: true }],
-  });
+/** A blank namespace: the Zvol branch, nothing picked yet. */
+export function emptyNamespaceModel(): NamespaceFormModel {
+  return {
+    device_type: FormNamespaceType.Zvol,
+    device_path: '',
+    filename: '',
+    filesize: null,
+  };
 }
 
 /**
- * Validates and enables `filename` / `filesize` only on the New File branch, the only one that renders
- * them, so no state has a `required` control with no visible input. `filesize` also has a floor, since
- * `required` lets `0` through. Leaving the branch clears them: {@link toNamespaceChanges} reads
- * `getRawValue()`, so stale values would otherwise come back after New File → Zvol → New File.
+ * The model for editing an existing namespace. Only the two fields the form shows for one: seeding
+ * `filesize` as well would show the old file's size on the New File branch next to a blank filename.
  */
-export function syncNewFileControls(form: NamespaceFormGroup, type: FormNamespaceType): void {
-  const { filename, filesize } = form.controls;
-  const isNewFile = type === FormNamespaceType.NewFile;
-
-  const branchValidators: [AbstractControl, ValidatorFn[]][] = [
-    [filename, [Validators.required]],
-    [filesize, [Validators.required, minimumFilesizeValidator]],
-  ];
-
-  for (const [control, validators] of branchValidators) {
-    if (isNewFile) {
-      control.addValidators(validators);
-      control.enable();
-    } else {
-      control.removeValidators(validators);
-      control.reset();
-      control.disable();
-    }
-
-    // add/removeValidators only swap the validator, they never re-run it — Angular requires an
-    // explicit recompute. `enable()` / `disable()` above happen to do one, but they are here for
-    // the branch's *editability*, so relying on them would tie this function's correctness to a
-    // call that a later refactor could reasonably drop, leaving the status silently stale.
-    control.updateValueAndValidity();
-  }
+export function namespaceToModel(namespace: NvmeOfNamespace): NamespaceFormModel {
+  return {
+    ...emptyNamespaceModel(),
+    device_path: namespace.device_path,
+    device_type: namespace.device_type === NvmeOfNamespaceType.Zvol
+      ? FormNamespaceType.Zvol
+      : FormNamespaceType.ExistingFile,
+  };
 }
 
-export function toNamespaceChanges(value: NamespaceFormValue): NamespaceChanges {
+/**
+ * The rules both namespace wrappers apply to their model. `filename` and `filesize` belong to the New
+ * File branch only, so they are hidden on the others: a hidden field is not validated, so a required
+ * field the user cannot see never blocks Save. `filesize` also has a floor, since `required` lets `0`
+ * through.
+ */
+export const namespaceSchema = schema<NamespaceFormModel>((path) => {
+  required(path.device_path);
+
+  hidden(path.filename, { when: ({ valueOf }) => valueOf(path.device_type) !== FormNamespaceType.NewFile });
+  required(path.filename);
+  hidden(path.filesize, { when: ({ valueOf }) => valueOf(path.device_type) !== FormNamespaceType.NewFile });
+  required(path.filesize);
+  min(path.filesize, minimumFilesize);
+});
+
+/**
+ * What a device type change does to the rest of the model: the picked path belongs to the old branch,
+ * and so do a new file's name and size. Clearing them keeps New File → Zvol → New File from bringing
+ * stale values back.
+ */
+export function blankForDeviceType(type: FormNamespaceType): NamespaceFormModel {
+  return { ...emptyNamespaceModel(), device_type: type };
+}
+
+export function toNamespaceChanges(value: NamespaceFormModel): NamespaceChanges {
   let path = '';
 
   switch (value.device_type) {

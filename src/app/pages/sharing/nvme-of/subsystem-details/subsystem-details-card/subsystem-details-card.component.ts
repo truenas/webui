@@ -2,7 +2,7 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { AsyncPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnChanges, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { form } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TnCardComponent, TnInputComponent, TnTestIdDirective } from '@truenas/ui-components';
 import { finalize } from 'rxjs';
@@ -16,11 +16,18 @@ import {
   EditableSaveOnEnterDirective,
 } from 'app/modules/forms/editable/editable-save-on-enter/editable-save-on-enter.directive';
 import { EditableComponent } from 'app/modules/forms/editable/editable.component';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { NvmeOfService } from 'app/pages/sharing/nvme-of/services/nvme-of.service';
 import { NvmeOfStore } from 'app/pages/sharing/nvme-of/services/nvme-of.store';
 import { subsystemDetailsCardElements } from 'app/pages/sharing/nvme-of/subsystem-details/subsystem-details-card/subsystem-details-card.elements';
+import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+
+interface SubsystemDetailsModel {
+  name: string;
+  subnqn: string;
+}
 
 @Component({
   selector: 'ix-subsystem-details-card',
@@ -34,19 +41,19 @@ import { subsystemDetailsCardElements } from 'app/pages/sharing/nvme-of/subsyste
     DetailsItemComponent,
     DetailsTableComponent,
     EditableComponent,
-    FormsModule,
-    ReactiveFormsModule,
+    signalFormImports,
     EditableSaveOnEnterDirective,
     TnTestIdDirective,
     UiSearchDirective,
     AsyncPipe,
   ],
+  providers: [SignalFormErrors],
 })
 export class SubsystemDetailsCardComponent implements OnChanges {
-  private formBuilder = inject(FormBuilder);
   private translate = inject(TranslateService);
   private snackbar = inject(SnackbarService);
-  private formErrorHandler = inject(FormErrorHandlerService);
+  private serverErrors = inject(SignalFormErrors);
+  private errorHandler = inject(ErrorHandlerService);
   private nvmeOfStore = inject(NvmeOfStore);
   private nvmeOfService = inject(NvmeOfService);
   private clipboard = inject(Clipboard);
@@ -58,20 +65,25 @@ export class SubsystemDetailsCardComponent implements OnChanges {
 
   protected isSaving = signal(false);
 
-  protected form = this.formBuilder.group({
-    name: [''],
-    subnqn: [''],
-  });
+  private readonly model = signal<SubsystemDetailsModel>({ name: '', subnqn: '' });
+
+  protected readonly form = form(this.model, (path) => this.serverErrors.apply(path));
 
   protected hasRole$ = this.auth.hasRole(Role.SharingNvmeTargetWrite);
 
   protected readonly searchableElements = subsystemDetailsCardElements;
 
+  constructor() {
+    // Each field saves on its own, outside `<ix-form>`, so the error service is pointed at the form here.
+    this.serverErrors.connect(this.form);
+  }
+
   ngOnChanges(): void {
-    this.form.patchValue({
+    this.model.set({
       name: this.subsystem().name,
       subnqn: this.subsystem().subnqn,
     });
+    this.form().reset();
   }
 
   protected copyNqn(): void {
@@ -81,14 +93,15 @@ export class SubsystemDetailsCardComponent implements OnChanges {
     }
   }
 
-  protected updateField(field: keyof SubsystemDetailsCardComponent['form']['value']): void {
-    if (this.form.value[field] === this.subsystem()[field]) {
+  protected updateField(field: keyof SubsystemDetailsModel): void {
+    const value = this.model()[field];
+    if (value === this.subsystem()[field]) {
       return;
     }
 
     this.isSaving.set(true);
     const update: UpdateNvmeOfSubsystem = {
-      [field]: this.form.value[field],
+      [field]: value,
     };
 
     this.nvmeOfService.updateSubsystem(this.subsystem(), update)
@@ -105,7 +118,11 @@ export class SubsystemDetailsCardComponent implements OnChanges {
           this.nvmeOfStore.initialize();
         },
         error: (error: unknown) => {
-          this.formErrorHandler.handleValidationErrors(error, this.form);
+          // A verdict pinned on the field reopens the editable on it, but the bare input inside has nowhere
+          // to show the message, so it goes to the error modal as well. Anything else is shown there already.
+          if (this.serverErrors.handleValidationErrors(error)) {
+            this.errorHandler.showErrorModal(error);
+          }
         },
       });
   }

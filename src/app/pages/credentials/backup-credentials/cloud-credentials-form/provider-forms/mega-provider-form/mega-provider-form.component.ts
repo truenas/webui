@@ -1,42 +1,34 @@
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { form, required } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-  InputType, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent,
-} from '@truenas/ui-components';
-import {
-  BaseProviderFormComponent,
-} from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
+import { InputType, TnFormSectionComponent, TnFormFieldComponent, TnInputComponent } from '@truenas/ui-components';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { BaseProviderFormComponent } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
+
+interface MegaProviderModel {
+  user: string;
+  pass: string;
+}
 
 @Component({
   selector: 'ix-mega-provider-form',
   templateUrl: './mega-provider-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     TranslateModule,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnInputComponent,
   ],
 })
-export class MegaProviderFormComponent extends BaseProviderFormComponent implements AfterViewInit {
+export class MegaProviderFormComponent extends BaseProviderFormComponent<MegaProviderModel> {
   protected readonly InputType = InputType;
 
-  private formBuilder = inject(FormBuilder);
-  private cdr = inject(ChangeDetectorRef);
-  private destroyRef = inject(DestroyRef);
+  protected readonly model = signal<MegaProviderModel>({ user: '', pass: '' });
 
-  form = this.formBuilder.group({
-    user: ['', Validators.required],
-    pass: ['', Validators.required],
+  protected readonly form = form(this.model, (path) => {
+    required(path.user);
+    required(path.pass);
   });
-
-  ngAfterViewInit(): void {
-    this.formPatcher$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((values) => {
-      this.form.patchValue(values);
-      this.cdr.detectChanges();
-    });
-  }
 }

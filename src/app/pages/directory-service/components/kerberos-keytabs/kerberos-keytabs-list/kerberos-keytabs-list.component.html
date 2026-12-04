@@ -84,10 +84,11 @@
     [emptyMessage]="emptyService.titleForType(emptyType)"
     [emptyDescription]="emptyService.descriptionForType(emptyType)"
     [emptyIcon]="emptyService.iconForType(emptyType)"
+    [(sortColumn)]="sortColumn"
+    [(sortDirection)]="sortDirection"
     (sortChange)="onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'name'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"

@@ -35,10 +35,11 @@
       [displayedColumns]="displayedColumns"
       [trackBy]="trackByTaskId"
       [loading]="!!(dataProvider.isLoading$ | async)"
+      [(sortColumn)]="sortColumn"
+      [(sortDirection)]="sortDirection"
       (sortChange)="onSortChange($event)"
     >
-      <ng-container [tnColumnDef]="'path'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Path' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'path'" [label]="'Path' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -48,8 +49,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'state'" [width]="'120px'">
-        <ng-template tnHeaderCellDef>{{ 'State' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'state'" [label]="'State' | translate" [width]="'120px'">
         <ng-template let-row tnCellDef>
           <ix-task-state-cell
             [state]="row.state.state"
@@ -60,8 +60,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'enabled'" [width]="'70px'">
-        <ng-template tnHeaderCellDef>{{ 'Enabled' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'enabled'" [label]="'Enabled' | translate" [width]="'70px'">
         <ng-template let-row tnCellDef>
           <ix-table-toggle-cell
             #enabledToggle

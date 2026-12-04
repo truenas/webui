@@ -30,6 +30,10 @@ import { selectServices } from 'app/store/services/services.selectors';
 describe('NvmeOfConfigurationComponent', () => {
   let spectator: Spectator<NvmeOfConfigurationComponent>;
   let loader: HarnessLoader;
+
+  /** The licensed-feature gate wrapping the checkbox whose label names `feature`. */
+  const licensedFeature = (feature: string): HTMLElement => spectator.queryAll('ix-licensed-feature')
+    .find((gate) => gate.textContent.includes(`(${feature})`));
   const createComponent = createComponentFactory({
     component: NvmeOfConfigurationComponent,
     providers: [
@@ -88,7 +92,7 @@ describe('NvmeOfConfigurationComponent', () => {
   });
 
   it('shows current values for global settings', async () => {
-    const basenqn = await loader.getHarness(TnInputHarness.with({ selector: '[formControlName="basenqn"]' }));
+    const basenqn = await loader.getHarness(TnInputHarness.with({ ancestor: '.base-nqn' }));
     expect(await basenqn.getValue()).toBe('iqn.2005-10.org.freenas:ctl');
 
     const kernelRadio = await loader.getHarness(TnRadioHarness.with({ label: 'Linux Kernel' }));
@@ -109,7 +113,7 @@ describe('NvmeOfConfigurationComponent', () => {
     const closedSpy = jest.fn();
     spectator.component.closed.subscribe(closedSpy);
 
-    const basenqn = await loader.getHarness(TnInputHarness.with({ selector: '[formControlName="basenqn"]' }));
+    const basenqn = await loader.getHarness(TnInputHarness.with({ ancestor: '.base-nqn' }));
     await basenqn.setValue('new.2005-10.org.freenas:ctl');
 
     const spdkRadio = await loader.getHarness(TnRadioHarness.with({ label: 'SPDK (userspace)' }));
@@ -131,7 +135,7 @@ describe('NvmeOfConfigurationComponent', () => {
   it('reports unsaved changes to the side panel close guard once the form is edited', async () => {
     expect(spectator.component.hasUnsavedChanges()).toBe(false);
 
-    const basenqn = await loader.getHarness(TnInputHarness.with({ selector: '[formControlName="basenqn"]' }));
+    const basenqn = await loader.getHarness(TnInputHarness.with({ ancestor: '.base-nqn' }));
     await basenqn.setValue('new.2005-10.org.freenas:ctl');
 
     expect(spectator.component.hasUnsavedChanges()).toBe(true);
@@ -158,7 +162,7 @@ describe('NvmeOfConfigurationComponent', () => {
     expect(await rdma.isDisabled()).toBe(true);
 
     // The `?` is swapped for a key icon carrying the same requirement text, which also shows on hover.
-    const gate = spectator.query('[formControlName="rdma"]')!.closest('ix-licensed-feature')!;
+    const gate = licensedFeature('RDMA');
     expect(gate.querySelector('tn-icon[name="key-variant"]')).toExist();
     // tn-tooltip opens on a setTimeout (showDelay, 0 by default), which whenStable() does not wait for.
     jest.useFakeTimers();
@@ -245,7 +249,7 @@ describe('NvmeOfConfigurationComponent', () => {
   });
 
   it('explains what ANA does in a help tooltip when the system is HA-licensed', () => {
-    const gate = spectator.query('[formControlName="ana"]')!.closest('ix-licensed-feature')!;
+    const gate = licensedFeature('ANA');
     const help = gate.querySelector('button.icon-button')!;
 
     expect(gate.querySelector('tn-icon[name="help-circle"]')).toExist();
@@ -261,7 +265,7 @@ describe('NvmeOfConfigurationComponent', () => {
     });
 
     it('disables every control', async () => {
-      const basenqn = await loader.getHarness(TnInputHarness.with({ selector: '[formControlName="basenqn"]' }));
+      const basenqn = await loader.getHarness(TnInputHarness.with({ ancestor: '.base-nqn' }));
       expect(await basenqn.isDisabled()).toBe(true);
 
       const radios = await loader.getAllHarnesses(TnRadioHarness);
@@ -285,7 +289,7 @@ describe('NvmeOfConfigurationComponent', () => {
     it('shows the full Base NQN on hover', async () => {
       // tn-tooltip opens on a setTimeout (showDelay, 0 by default), which whenStable() does not wait for.
       jest.useFakeTimers();
-      spectator.dispatchMouseEvent('tn-input[formControlName="basenqn"]', 'mouseenter');
+      spectator.dispatchMouseEvent('.base-nqn tn-input', 'mouseenter');
       jest.runOnlyPendingTimers();
       jest.useRealTimers();
 

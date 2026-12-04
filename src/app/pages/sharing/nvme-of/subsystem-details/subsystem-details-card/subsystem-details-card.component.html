@@ -1,5 +1,5 @@
 <tn-card class="card" padding="small" [title]="'Details' | translate">
-  <ix-details-table [formGroup]="form">
+  <ix-details-table>
     <ix-details-item [label]="'Name' | translate">
       <ix-editable
         editableSaveOnEnter
@@ -13,7 +13,7 @@
 
         <div edit>
           <tn-input
-            formControlName="name"
+            [formField]="form.name"
             [ariaLabel]="'Name' | translate"
           ></tn-input>
         </div>
@@ -33,7 +33,7 @@
 
         <div edit>
           <tn-input
-            formControlName="subnqn"
+            [formField]="form.subnqn"
             [ariaLabel]="'NQN' | translate"
             [multiline]="true"
           ></tn-input>

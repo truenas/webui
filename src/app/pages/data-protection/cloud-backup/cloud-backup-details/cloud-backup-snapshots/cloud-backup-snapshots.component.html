@@ -12,8 +12,7 @@
       [emptyIcon]="list.empty.icon()"
       (sortChange)="list.onSortChange($event)"
     >
-      <ng-container [tnColumnDef]="'time'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ titles().snapshotTime }}</ng-template>
+      <ng-container [tnColumnDef]="'time'" [label]="titles().snapshotTime" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-relative-date-cell
             [value]="row.time.$date"
@@ -23,8 +22,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'hostname'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ titles().hostname }}</ng-template>
+      <ng-container [tnColumnDef]="'hostname'" [label]="titles().hostname" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.hostname"
