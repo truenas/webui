@@ -5,7 +5,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TnDialog, TnTablePagerComponent,
-  TnButtonComponent, TnCellDefDirective, TnHeaderCellDefDirective, TnIconButtonComponent, TnRowActionsDefDirective,
+  TnButtonComponent, TnCellDefDirective, TnIconButtonComponent, TnRowActionsDefDirective,
   TnSortEvent, TnTableColumnDirective, TnTableComponent } from '@truenas/ui-components';
 import { filter, take } from 'rxjs/operators';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
@@ -39,7 +39,6 @@ import { getPullImageFormConfig } from 'app/pages/apps/components/docker-images/
     RequiresRolesDirective,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnRowActionsDefDirective,
     TnIconButtonComponent,

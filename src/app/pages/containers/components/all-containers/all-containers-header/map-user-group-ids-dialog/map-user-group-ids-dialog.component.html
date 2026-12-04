@@ -46,8 +46,7 @@
         [dataSource]="mappings()"
         [displayedColumns]="columns"
       >
-        <ng-container [tnColumnDef]="'name'">
-          <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
+        <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate">
           <ng-template let-mapping tnCellDef>
             <ix-table-text-cell
               [value]="mapping.name"
@@ -57,10 +56,10 @@
           </ng-template>
         </ng-container>
 
-        <ng-container [tnColumnDef]="'hostUidOrGid'">
-          <ng-template tnHeaderCellDef>
-            {{ typeControl.value === ViewType.Users ? ('Host UID' | translate) : ('Host GID' | translate) }}
-          </ng-template>
+        <ng-container
+          [tnColumnDef]="'hostUidOrGid'"
+          [label]="typeControl.value === ViewType.Users ? ('Host UID' | translate) : ('Host GID' | translate)"
+        >
           <ng-template let-mapping tnCellDef>
             <ix-table-text-cell
               [value]="mapping.hostUidOrGid"
@@ -70,10 +69,10 @@
           </ng-template>
         </ng-container>
 
-        <ng-container [tnColumnDef]="'instanceUidOrGid'">
-          <ng-template tnHeaderCellDef>
-            {{ typeControl.value === ViewType.Users ? ('Container UID' | translate) : ('Container GID' | translate) }}
-          </ng-template>
+        <ng-container
+          [tnColumnDef]="'instanceUidOrGid'"
+          [label]="typeControl.value === ViewType.Users ? ('Container UID' | translate) : ('Container GID' | translate)"
+        >
           <ng-template let-mapping tnCellDef>
             <span
               tnTestIdType="text"
