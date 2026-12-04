@@ -20,8 +20,7 @@
       [emptyIcon]="list.empty.icon()"
       (sortChange)="list.onSortChange($event)"
     >
-      <ng-container [tnColumnDef]="'descriptor'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Descriptor' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'descriptor'" [label]="'Descriptor' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.descriptor"
@@ -31,8 +30,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'status'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Status' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'status'" [label]="'Status' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.status"
@@ -42,8 +40,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'value'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Value' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'value'" [label]="'Value' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.value"

@@ -26,8 +26,7 @@
     [emptyIcon]="list.empty.icon()"
     (sortChange)="list.onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'description'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Description' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'description'" [label]="'Description' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.description"
@@ -37,8 +36,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'ips'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'IPs' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'ips'" [label]="'IPs' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="ipsText(row)"
@@ -48,8 +46,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'mgmt_username'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Username' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'mgmt_username'" [label]="'Username' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.mgmt_username"
