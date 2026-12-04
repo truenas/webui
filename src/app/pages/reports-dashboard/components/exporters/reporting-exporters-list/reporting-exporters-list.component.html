@@ -31,8 +31,7 @@
     [emptyIcon]="emptyIcon()"
     (sortChange)="onSortChange($event)"
   >
-    <ng-container tnColumnDef="name" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
+    <ng-container tnColumnDef="name" [label]="'Name' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -41,8 +40,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container tnColumnDef="type">
-      <ng-template tnHeaderCellDef>{{ 'Type' | translate }}</ng-template>
+    <ng-container tnColumnDef="type" [label]="'Type' | translate">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -51,8 +49,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container tnColumnDef="enabled">
-      <ng-template tnHeaderCellDef>{{ 'Enabled' | translate }}</ng-template>
+    <ng-container tnColumnDef="enabled" [label]="'Enabled' | translate">
       <ng-template let-row tnCellDef>
         <tn-slide-toggle
           *ixRequiresRoles="requiredRoles"
