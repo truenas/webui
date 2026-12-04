@@ -1,7 +1,11 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, output, inject } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, computed, output, inject, signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  form, FormRoot, pattern, required,
+} from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnSelectComponent,
@@ -9,17 +13,23 @@ import {
 } from '@truenas/ui-components';
 import { pick } from 'lodash-es';
 import { Observable, of } from 'rxjs';
-import { map, startWith } from 'rxjs/operators';
+import { map } from 'rxjs/operators';
 import { CertificateCreateType } from 'app/enums/certificate-create-type.enum';
 import { mapToOptions } from 'app/helpers/options.helper';
 import { helptextSystemCertificates } from 'app/helptext/system/certificates';
 import { CertificateProfile, CertificateProfiles, toCertificateProfiles } from 'app/interfaces/certificate.interface';
 import { Option } from 'app/interfaces/option.interface';
 import { FormActionsComponent } from 'app/modules/forms/ix-forms/components/form-actions/form-actions.component';
-import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { SummaryProvider, SummarySection } from 'app/modules/summary/summary.interface';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+
+export interface CsrIdentifierAndTypeModel {
+  name: string;
+  create_type: CertificateCreateType;
+  profile: string;
+}
 
 @Component({
   selector: 'ix-csr-identifier-and-type',
@@ -27,7 +37,8 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
+    FormRoot,
     TnFormFieldComponent,
     TnFormSectionComponent,
     TnInputComponent,
@@ -39,33 +50,31 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
   ],
 })
 export class CsrIdentifierAndTypeComponent implements OnInit, SummaryProvider {
-  private formBuilder = inject(FormBuilder);
   private translate = inject(TranslateService);
   private api = inject(ApiService);
   private errorHandler = inject(ErrorHandlerService);
   private cdr = inject(ChangeDetectorRef);
-  private validators = inject(IxValidatorsService);
   private destroyRef = inject(DestroyRef);
 
   readonly profileSelected = output<CertificateProfile>();
 
-  form = this.formBuilder.nonNullable.group({
-    name: ['', [
-      Validators.required,
-      this.validators.withMessage(
-        Validators.pattern('[A-Za-z0-9_-]+$'),
-        this.translate.instant(helptextSystemCertificates.add.name.errors),
-      ),
-    ]],
-    create_type: [CertificateCreateType.CreateCsr],
-    profile: [''],
+  private readonly model = signal<CsrIdentifierAndTypeModel>({
+    name: '',
+    create_type: CertificateCreateType.CreateCsr,
+    profile: '',
   });
 
-  // Drives the stepper's linear gating (replaces mat's [stepControl]).
-  readonly completed = toSignal(
-    this.form.statusChanges.pipe(startWith(this.form.status), map(() => this.form.valid)),
-    { initialValue: this.form.valid },
-  );
+  readonly form = form(this.model, (path) => {
+    required(path.name);
+    pattern(path.name, /^[A-Za-z0-9_-]+$/, {
+      message: this.translate.instant(helptextSystemCertificates.add.name.errors),
+    });
+  });
+
+  // Drives the stepper's linear gating.
+  readonly completed = computed(() => this.form().valid());
+
+  readonly isImport = computed(() => this.model().create_type === CertificateCreateType.ImportCsr);
 
   profiles: CertificateProfiles;
   profileOptions$: Observable<Option[]>;
@@ -79,17 +88,12 @@ export class CsrIdentifierAndTypeComponent implements OnInit, SummaryProvider {
 
   readonly createTypes$ = of(mapToOptions(this.createTypes, this.translate));
 
-  get isImport(): boolean {
-    return this.form.value.create_type === CertificateCreateType.ImportCsr;
-  }
-
   ngOnInit(): void {
     this.loadProfiles();
-    this.emitEventOnProfileChange();
   }
 
   getSummary(): SummarySection {
-    const values = this.form.getRawValue();
+    const values = this.model();
 
     const summary = [
       { label: this.translate.instant('Name'), value: values.name },
@@ -103,8 +107,13 @@ export class CsrIdentifierAndTypeComponent implements OnInit, SummaryProvider {
     return summary;
   }
 
-  getPayload(): Pick<CsrIdentifierAndTypeComponent['form']['value'], 'name' | 'create_type'> {
-    return pick(this.form.value, ['name', 'create_type']);
+  getPayload(): Pick<CsrIdentifierAndTypeModel, 'name' | 'create_type'> {
+    return pick(this.model(), ['name', 'create_type']);
+  }
+
+  /** The select's options are the profile names. */
+  protected onProfileChange(profileName: unknown): void {
+    this.profileSelected.emit(this.profiles[profileName as string]);
   }
 
   private loadProfiles(): void {
@@ -115,15 +124,6 @@ export class CsrIdentifierAndTypeComponent implements OnInit, SummaryProvider {
         const profileOptions = Object.keys(profiles).map((name) => ({ label: name, value: name }));
         this.profileOptions$ = of(profileOptions);
         this.cdr.markForCheck();
-      });
-  }
-
-  private emitEventOnProfileChange(): void {
-    this.form.controls.profile.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((profileName) => {
-        const profile = this.profiles[profileName];
-        this.profileSelected.emit(profile);
       });
   }
 }

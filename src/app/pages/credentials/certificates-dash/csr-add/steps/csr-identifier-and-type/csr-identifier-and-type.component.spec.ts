@@ -1,13 +1,13 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
-import { TnInputHarness, TnSelectHarness, TnStepperComponent } from '@truenas/ui-components';
+import { TnStepperComponent } from '@truenas/ui-components';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { CertificateCreateType } from 'app/enums/certificate-create-type.enum';
 import { CertificateProfile } from 'app/interfaces/certificate.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import {
   CsrIdentifierAndTypeComponent,
@@ -17,11 +17,8 @@ describe('CsrIdentifierAndTypeComponent', () => {
   let spectator: Spectator<CsrIdentifierAndTypeComponent>;
   let loader: HarnessLoader;
 
-  const selectValue = async (name: string, label: string): Promise<void> => {
-    const select = await loader.getHarness(
-      TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-    );
-    await select.selectOption(label);
+  const setField = async (label: string, value: string): Promise<void> => {
+    await (await loader.getHarness(TnFormControlHarness.with({ label }))).setValue(value);
   };
 
   const httpsProfile = {} as CertificateProfile;
@@ -29,9 +26,6 @@ describe('CsrIdentifierAndTypeComponent', () => {
 
   const createComponent = createComponentFactory({
     component: CsrIdentifierAndTypeComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockProvider(TnStepperComponent),
       mockApi([
@@ -44,11 +38,6 @@ describe('CsrIdentifierAndTypeComponent', () => {
     ],
   });
 
-  const setName = async (value: string): Promise<void> => {
-    const name = await loader.getHarness(TnInputHarness.with({ selector: '[formControlName="name"]' }));
-    await name.setValue(value);
-  };
-
   beforeEach(() => {
     spectator = createComponent();
     jest.spyOn(spectator.component.profileSelected, 'emit');
@@ -57,9 +46,9 @@ describe('CsrIdentifierAndTypeComponent', () => {
 
   describe('creating new CSR', () => {
     beforeEach(async () => {
-      await setName('New');
-      await selectValue('create_type', 'Certificate Signing Request');
-      await selectValue('profile', 'Openvpn Client Certificate');
+      await setField('Name', 'New');
+      await setField('Type', 'Certificate Signing Request');
+      await setField('Profile', 'Openvpn Client Certificate');
     });
 
     it('returns name and type when getPayload is called', () => {
@@ -91,16 +80,24 @@ describe('CsrIdentifierAndTypeComponent', () => {
     });
   });
 
+  it('blocks Next until the name is valid', async () => {
+    expect(spectator.component.completed()).toBe(false);
+
+    await setField('Name', 'has spaces');
+    expect(spectator.component.completed()).toBe(false);
+
+    await setField('Name', 'valid_name-1');
+    expect(spectator.component.completed()).toBe(true);
+  });
+
   describe('importing a certificate', () => {
     beforeEach(async () => {
-      await setName('Import');
-      await selectValue('create_type', 'Import Certificate Signing Request');
+      await setField('Name', 'Import');
+      await setField('Type', 'Import Certificate Signing Request');
     });
 
     it('does not show a Profile field when Type is changed to Import', async () => {
-      const profileSelect = await loader.getHarnessOrNull(
-        TnSelectHarness.with({ selector: '[formControlName="profile"]' }),
-      );
+      const profileSelect = await loader.getHarnessOrNull(TnFormControlHarness.with({ label: 'Profile' }));
       expect(profileSelect).toBeNull();
     });
 
