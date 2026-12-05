@@ -1,9 +1,20 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Provider } from '@angular/core';
-import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
+import { SpectatorHost } from '@ngneat/spectator';
 import {
-  TnIconButtonHarness, TnMenuHarness, TnMenuTesting, tnIconMarker,
+  Spectator, createComponentFactory, createHostFactory, mockProvider,
+} from '@ngneat/spectator/jest';
+import {
+  TnCellDefDirective,
+  TnIconButtonHarness,
+  TnMenuHarness,
+  TnMenuTesting,
+  TnRowActionsDefDirective,
+  TnTableColumnDirective,
+  TnTableComponent,
+  TnTableTesting,
+  tnIconMarker,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -163,5 +174,158 @@ describe('TableActionsCellComponent', () => {
     await (await getMenuTrigger())!.click();
     const menu = await TnMenuTesting.rootLoader(spectator.fixture).getHarness(TnMenuHarness);
     expect(await menu.getItemLabels()).toEqual(['Edit', 'Delete']);
+  });
+});
+
+// The cell sits in a real tn-table's `tnRowActionsDef`, so `inject(TnTableComponent)` has to reach it
+// through the row-actions template, as it does on a page.
+const cardTableTemplate = `
+  <tn-table mobileLayout="cards" [dataSource]="rows" [displayedColumns]="['id']">
+    <ng-container tnColumnDef="id" label="ID">
+      <ng-template let-row tnCellDef>{{ row.id }}</ng-template>
+    </ng-container>
+    <ng-template let-row tnRowActionsDef>
+      <ix-table-actions-cell
+        mode="inline"
+        uniqueRowTag="card-bootenv-be1"
+        ariaLabel="be1 Boot Environment"
+        [actions]="actions"
+        [row]="row"
+      ></ix-table-actions-cell>
+    </ng-template>
+  </tn-table>
+`;
+
+describe('TableActionsCellComponent in a tn-table', () => {
+  let spectator: SpectatorHost<TnTableComponent<Row>, { actions: IconActionConfig<Row>[]; rows: Row[] }>;
+  let loader: HarnessLoader;
+  let restoreResizeObserver: () => void;
+
+  const onActivate = jest.fn();
+  const onClone = jest.fn();
+  const onDelete = jest.fn();
+
+  const activateAction: IconActionConfig<Row> = {
+    iconName: tnIconMarker('check', 'mdi'),
+    tooltip: 'Activate',
+    onClick: onActivate,
+  };
+  const cloneAction: IconActionConfig<Row> = {
+    iconName: tnIconMarker('content-copy', 'mdi'),
+    tooltip: 'Clone',
+    onClick: onClone,
+  };
+  const deleteAction: IconActionConfig<Row> = {
+    iconName: tnIconMarker('delete', 'mdi'),
+    tooltip: 'Delete',
+    onClick: onDelete,
+  };
+
+  const createHost = createHostFactory({
+    component: TnTableComponent<Row>,
+    imports: [TnTableColumnDirective, TnCellDefDirective, TnRowActionsDefDirective, TableActionsCellComponent],
+    providers: [mockAuth()],
+  });
+
+  beforeEach(() => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
+  });
+
+  afterEach(() => {
+    restoreResizeObserver();
+    jest.clearAllMocks();
+  });
+
+  async function setup(
+    actions: IconActionConfig<Row>[],
+    containerWidth: number,
+    providers: Provider[] = [],
+  ): Promise<void> {
+    spectator = createHost(cardTableTemplate, {
+      hostProps: { actions, rows: [{ id: 3 }] },
+      providers,
+    });
+    TnTableTesting.emitContainerWidth(containerWidth);
+    spectator.detectChanges();
+    await spectator.fixture.whenStable();
+    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+  }
+
+  function getMenuTrigger(): Promise<TnIconButtonHarness | null> {
+    return loader.getHarnessOrNull(TnIconButtonHarness.with({ name: 'dots-vertical' }));
+  }
+
+  function getInlineAction(action: IconActionConfig<Row>): Promise<TnIconButtonHarness | null> {
+    return loader.getHarnessOrNull(TnIconButtonHarness.with({ name: action.iconName }));
+  }
+
+  async function openMenu(): Promise<TnMenuHarness> {
+    await (await getMenuTrigger())!.click();
+    return TnMenuTesting.rootLoader(spectator.fixture).getHarness(TnMenuHarness);
+  }
+
+  it('keeps two inline actions inline on a card', async () => {
+    await setup([activateAction, deleteAction], 320);
+
+    expect(spectator.component.isCardMode()).toBe(true);
+    expect(await getInlineAction(activateAction)).not.toBeNull();
+    expect(await getInlineAction(deleteAction)).not.toBeNull();
+    expect(await getMenuTrigger()).toBeNull();
+  });
+
+  it('folds three inline actions into the "⋮" menu on a card', async () => {
+    await setup([activateAction, cloneAction, deleteAction], 320);
+
+    expect(spectator.component.isCardMode()).toBe(true);
+    expect(await getInlineAction(cloneAction)).toBeNull();
+
+    const menu = await openMenu();
+    expect(await menu.getItemLabels()).toEqual(['Activate', 'Clone', 'Delete']);
+
+    // A folded action keeps the menu-item test id `mode="menu"` gives it.
+    const itemTestIds = Array.from(document.querySelectorAll('.tn-menu-item'))
+      .map((el) => el.getAttribute('data-test'));
+    expect(itemTestIds).toEqual([
+      'button-card-bootenv-be1-more-action-mdi-check-row-action',
+      'button-card-bootenv-be1-more-action-mdi-content-copy-row-action',
+      'button-card-bootenv-be1-more-action-mdi-delete-row-action',
+    ]);
+
+    await menu.clickItem({ label: 'Clone' });
+    expect(onClone).toHaveBeenCalledWith({ id: 3 });
+  });
+
+  it('does not count actions hidden() removes toward the three on a card', async () => {
+    await setup([activateAction, { ...cloneAction, hidden: () => of(true) }, deleteAction], 320);
+
+    expect(await getInlineAction(activateAction)).not.toBeNull();
+    expect(await getInlineAction(deleteAction)).not.toBeNull();
+    expect(await getInlineAction(cloneAction)).toBeNull();
+    expect(await getMenuTrigger()).toBeNull();
+  });
+
+  it('keeps three inline actions inline in table mode', async () => {
+    await setup([activateAction, cloneAction, deleteAction], 1200);
+
+    expect(spectator.component.isCardMode()).toBe(false);
+    expect(await getInlineAction(activateAction)).not.toBeNull();
+    expect(await getInlineAction(cloneAction)).not.toBeNull();
+    expect(await getInlineAction(deleteAction)).not.toBeNull();
+    expect(await getMenuTrigger()).toBeNull();
+  });
+
+  it('disables a folded action the user lacks the role for', async () => {
+    await setup(
+      [activateAction, cloneAction, { ...deleteAction, requiredRoles: [Role.FullAdmin] }],
+      320,
+      [mockProvider(AuthService, { hasRole: jest.fn(() => of(false)) })],
+    );
+
+    const menu = await openMenu();
+    expect(await menu.isItemDisabled({ label: 'Activate' })).toBe(false);
+    expect(await menu.isItemDisabled({ label: 'Delete' })).toBe(true);
+
+    await menu.clickItem({ label: 'Delete' });
+    expect(onDelete).not.toHaveBeenCalled();
   });
 });
