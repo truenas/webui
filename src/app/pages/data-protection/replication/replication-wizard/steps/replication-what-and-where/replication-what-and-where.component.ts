@@ -337,9 +337,10 @@ export class ReplicationWhatAndWhereComponent implements OnInit, SummaryProvider
       this.patch({
         source_datasets: [],
         ...(source === DatasetSource.Local ? { custom_snapshots: false } : {}),
-        // A pull lands on this system and always picks its snapshots by name.
+        // A pull lands on this system and always picks its snapshots by name. Destination is cleared even when it
+        // already was on this system, as re-setting the destination location always did.
         ...(source === DatasetSource.Remote
-          ? { target_dataset_from: DatasetSource.Local, custom_snapshots: true }
+          ? { target_dataset_from: DatasetSource.Local, target_dataset: '', custom_snapshots: true }
           : {}),
         ...(source !== DatasetSource.Remote ? { schema_or_regex: SnapshotNamingOption.NamingSchema } : {}),
       });

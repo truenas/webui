@@ -104,11 +104,18 @@ export interface ReplicationWizardTestbed {
   /** The SSH Connection select of whichever end is remote; only one shows at a time. */
   sshConnection: () => Promise<TnSelectHarness>;
   button: (label: string) => Promise<TnButtonHarness>;
-  /** Lets the step's debounced snapshot count (300 ms) fire. */
+  /** Lets the step's debounced snapshot count (300 ms) fire. The testbed runs on Jest fake timers. */
   settleCount: () => Promise<void>;
 }
 
+/**
+ * Mounts the wizard on Jest fake timers, installed first so the step's debounced count is scheduled on them.
+ * They also advance with real time, since harness interactions (selects, overlays) wait on timers of their
+ * own; `settleCount` jumps the count's debounce instead of waiting it out. Pair it with
+ * `afterEach(() => jest.useRealTimers())`.
+ */
 export async function setupReplicationWizard(): Promise<ReplicationWizardTestbed> {
+  jest.useFakeTimers({ advanceTimers: true });
   const spectator = replicationWizardFactory();
   const loader = TestbedHarnessEnvironment.loader(spectator.fixture);
   await spectator.fixture.whenStable();
@@ -128,9 +135,7 @@ export async function setupReplicationWizard(): Promise<ReplicationWizardTestbed
     sshConnection: () => loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-ssh-credentials-select' })),
     button: (label) => loader.getHarness(TnButtonHarness.with({ label })),
     settleCount: async () => {
-      await new Promise((resolve) => {
-        setTimeout(resolve, 400);
-      });
+      await jest.advanceTimersByTimeAsync(300);
       spectator.detectChanges();
       await spectator.fixture.whenStable();
     },

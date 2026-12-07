@@ -37,6 +37,10 @@ describe('ReplicationWhenComponent', () => {
     await setRadio('Custom');
   });
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it('sends the schedule, the source snapshot lifetime and the retention', () => {
     expect(payload()).toEqual({
       schedule_method: ScheduleMethod.Cron,

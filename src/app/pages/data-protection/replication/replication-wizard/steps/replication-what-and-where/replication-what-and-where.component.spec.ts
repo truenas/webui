@@ -47,6 +47,10 @@ describe('ReplicationWhatAndWhereComponent', () => {
     testbed = await setupReplicationWizard();
   });
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   describe('a local source with custom snapshots, to a local encrypted destination', () => {
     beforeEach(async () => {
       await (await testbed.control('Source Location')).setValue('On this System');
@@ -269,6 +273,16 @@ describe('ReplicationWhatAndWhereComponent', () => {
 
       expect(isEnabled('name_regex')).toBe(true);
       expect(isEnabled('naming_schema')).toBe(false);
+    });
+
+    it('clears a Destination picked for a local source once the source moves to another system', async () => {
+      await (await testbed.control('Source Location')).setValue('On this System');
+      await (await testbed.control('Destination Location')).setValue('On this System');
+      await (await testbed.explorer('Destination')).setValue('pool3/');
+
+      await (await testbed.control('Source Location')).setValue('On a Different System');
+
+      expect(testbed.model().whatAndWhere.target_dataset).toBe('');
     });
 
     it('for Remote system: Next is enabled once source, target and name are filled', async () => {

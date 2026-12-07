@@ -19,6 +19,10 @@ describe('ReplicationWizardComponent', () => {
     closedSpy = jest.spyOn(testbed.spectator.component.closed, 'emit');
   });
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   async function goToNextStep(): Promise<void> {
     await (await testbed.button('Next')).click();
   }
@@ -176,9 +180,7 @@ describe('ReplicationWizardComponent', () => {
 
     await goToNextStep();
     // Let the first step's debounced live count fire, so the only count left is the one Save makes.
-    await new Promise((resolve) => {
-      setTimeout(resolve, 400);
-    });
+    await testbed.settleCount();
 
     const api = testbed.spectator.inject(MockApiService);
     api.mockCall('replication.count_eligible_manual_snapshots', { total: 1, eligible: 1 });
