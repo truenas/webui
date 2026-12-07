@@ -309,36 +309,6 @@
       "count": 1
     }
   },
-  "src/app/pages/data-protection/replication/replication-form/replication-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/data-protection/replication/replication-form/sections/general-section/general-section.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/data-protection/replication/replication-form/sections/schedule-section/schedule-section.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/data-protection/replication/replication-form/sections/source-section/source-section.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/data-protection/replication/replication-form/sections/target-section/target-section.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/data-protection/replication/replication-form/sections/transport-section/transport-section.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/data-protection/replication/replication-restore-dialog/replication-restore-dialog.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
@@ -350,16 +320,6 @@
     }
   },
   "src/app/pages/data-protection/replication/replication-wizard/steps/replication-when/replication-when.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/data-protection/snapshot-task/snapshot-task-form/snapshot-task-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/data-protection/vmware-snapshot/vmware-snapshot-form/vmware-snapshot-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }

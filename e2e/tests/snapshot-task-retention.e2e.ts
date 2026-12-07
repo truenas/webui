@@ -142,10 +142,13 @@ test('an edit that touches nothing about retention shows no retention warning', 
   const before = apiCallsTo(page, retentionCheckMethod).length;
 
   // Allow Empty is not a field the form re-checks on. The lifetime is, so it is
-  // typed again as it was: that sends a fresh check, with nothing changed that
-  // bears on retention, and the warning has to stay away once it has answered.
+  // changed and then put back as it was: that sends a fresh check, with nothing
+  // changed that bears on retention, and the warning has to stay away once it has
+  // answered. Typing the same value again would send nothing, since the form only
+  // re-checks when a value it checks on actually changes.
   await page.locator(form.allowEmpty).click();
   await expect(page.locator(form.allowEmpty)).not.toBeChecked();
+  await page.locator(form.lifetimeValue).fill('3');
   await page.locator(form.lifetimeValue).fill('2');
   await expect.poll(() => checkAnswers(before), { timeout: retentionCheckTimeoutMs }).toContain('result');
 

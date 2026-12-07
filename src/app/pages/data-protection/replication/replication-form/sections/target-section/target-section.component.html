@@ -1,4 +1,4 @@
-<tn-form-section [heading]="'Destination' | translate" [formGroup]="form">
+<tn-form-section [heading]="'Destination' | translate">
   <tn-form-field
     [label]="'Destination' | translate"
     [tooltip]="helptext.targetDatasetTooltip | translate"
@@ -6,7 +6,7 @@
   >
     @let targetDatasetSource = nodeProvider() | filePickerSource : emptyRootNode;
     <tn-file-picker
-      formControlName="target_dataset"
+      [formField]="form().target_dataset"
       [source]="targetDatasetSource"
       [createActions]="isLocal() ? [targetDatasetSource | createDatasetAction] : []"
       [openOnClick]="true"
@@ -19,58 +19,56 @@
     [required]="true"
   >
     <tn-select
-      formControlName="readonly"
-      [options]="(readonlyModes$ | async) ?? []"
+      [formField]="form().readonly"
+      [options]="readonlyModes"
     ></tn-select>
   </tn-form-field>
   <tn-form-field [tooltip]="helptext.encryptionTooltip | translate">
     <tn-checkbox
-      formControlName="encryption"
+      [formField]="form().encryption"
       [label]="'Encryption' | translate"
     ></tn-checkbox>
   </tn-form-field>
-  @if (hasEncryption) {
+  @if (hasEncryption()) {
     <tn-form-field [tooltip]="helptext.encryptionInheritTooltip | translate">
       <tn-checkbox
-        formControlName="encryption_inherit"
+        [formField]="form().encryption_inherit"
         [label]="'Inherit Encryption' | translate"
       ></tn-checkbox>
     </tn-form-field>
   }
 
-  @if (hasEncryption && !hasEncryptionInherit) {
+  @if (hasEncryption() && !hasEncryptionInherit()) {
     <tn-form-field
       [label]="'Encryption Key Format' | translate"
       [tooltip]="helptext.encryptionKeyGenerateTooltip | translate"
       [required]="true"
     >
       <tn-select
-        formControlName="encryption_key_format"
-        [options]="(encryptionKeyFormats$ | async) ?? []"
+        [formField]="form().encryption_key_format"
+        [options]="encryptionKeyFormats"
       ></tn-select>
     </tn-form-field>
-    @if (isHex) {
+    @if (isHex()) {
       <tn-form-field [tooltip]="helptext.encryptionKeyGenerateTooltip | translate">
         <tn-checkbox
-          formControlName="encryption_key_generate"
+          [formField]="form().encryption_key_generate"
           [label]="'Generate Encryption Key' | translate"
         ></tn-checkbox>
       </tn-form-field>
     }
-    @if (isHex && !form.value.encryption_key_generate) {
+    @if (isHex() && !form().encryption_key_generate().value()) {
       <tn-form-field [label]="'Encryption Key' | translate" [tooltip]="helptext.encryptionKeyHexTooltip | translate">
         <tn-input
-          name="encryption_key_hex"
-          formControlName="encryption_key_hex"
+          [formField]="form().encryption_key_hex"
         ></tn-input>
       </tn-form-field>
     }
-    @if (!isHex) {
+    @if (!isHex()) {
       <tn-form-field [label]="'Passphrase' | translate" [tooltip]="helptext.encryptionKeyPassphraseTooltip | translate">
         <tn-input
-          name="encryption_key_passphrase"
           testId="encryption-key-passphrase"
-          formControlName="encryption_key_passphrase"
+          [formField]="form().encryption_key_passphrase"
           [inputType]="InputType.Password"
           [showPasswordToggle]="true"
         ></tn-input>
@@ -78,18 +76,17 @@
     }
     <tn-form-field [tooltip]="helptext.encryptionKeyLocationTruenasdbTooltip | translate">
       <tn-checkbox
-        formControlName="encryption_key_location_truenasdb"
+        [formField]="form().encryption_key_location_truenasdb"
         [label]="'Store Encryption key in Sending TrueNAS database' | translate"
       ></tn-checkbox>
     </tn-form-field>
-    @if (!form.value.encryption_key_location_truenasdb) {
+    @if (!form().encryption_key_location_truenasdb().value()) {
       <tn-form-field
         [label]="'Encryption Key Location in Target System' | translate"
         [tooltip]="helptext.encryptionKeyLocationTooltip | translate"
       >
         <tn-input
-          name="encryption_key_location"
-          formControlName="encryption_key_location"
+          [formField]="form().encryption_key_location"
         ></tn-input>
       </tn-form-field>
     }
@@ -97,7 +94,7 @@
 
   <tn-form-field [tooltip]="helptext.allowFromScratchTooltip | translate">
     <tn-checkbox
-      formControlName="allow_from_scratch"
+      [formField]="form().allow_from_scratch"
       [label]="'Replication from scratch' | translate"
     ></tn-checkbox>
   </tn-form-field>
@@ -107,11 +104,11 @@
     [required]="true"
   >
     <tn-select
-      formControlName="retention_policy"
-      [options]="(retentionPolicies$ | async) ?? []"
+      [formField]="form().retention_policy"
+      [options]="retentionPolicies()"
     ></tn-select>
   </tn-form-field>
-  @if (form.value.retention_policy === RetentionPolicy.Custom) {
+  @if (form().retention_policy().value() === RetentionPolicy.Custom) {
     <div class="retention-policy">
       <tn-form-field
         [label]="'Snapshot Lifetime' | translate"
@@ -119,16 +116,14 @@
         [required]="true"
       >
         <tn-input
-          name="lifetime_value"
-          formControlName="lifetime_value"
+          [formField]="form().lifetime_value"
           [inputType]="InputType.Number"
-          [required]="true"
         ></tn-input>
       </tn-form-field>
       <tn-form-field [label]="'Unit' | translate" [required]="true">
         <tn-select
-          formControlName="lifetime_unit"
-          [options]="(lifetimeUnits$ | async) ?? []"
+          [formField]="form().lifetime_unit"
+          [options]="lifetimeUnits"
         ></tn-select>
       </tn-form-field>
     </div>

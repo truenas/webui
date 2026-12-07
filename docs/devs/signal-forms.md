@@ -124,7 +124,9 @@ protected readonly form = form(this.model, (path) => {
 - **The section takes its group as a `form` input** (`FieldTree<SectionModel>`) and binds `[formField]="form().x"`.
   The id is still the last path segment, so `form().password` renders `input-password` as `formControlName` did.
 - **Its rules live next to it**, in an exported schema function the host applies with `apply(path.group, ...)`. A
-  section's rules cannot run in the section: the host's `form()` is built before the section exists.
+  section's rules cannot run in the section: the host's `form()` is built before the section exists. So does its part
+  of the payload, when the API wants it in another shape: the replication form's sections each export a pure
+  `xxxPayload(group, ...)` that the host spreads together, and their specs call it on the model.
 - **What a rule reads from outside the group comes in through a context** of plain functions the host fills from its
   model (`sshAccess: () => this.model().access.ssh_access`), so the schema is still typed to its own group. The
   section's template gets the same values as inputs.
