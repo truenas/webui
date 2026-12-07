@@ -89,7 +89,7 @@ What each piece does:
 | `toFormModel()` | same | An unfrozen copy, for store or API data going into a model. |
 | `errorTarget()` | same | The cast a field-targeted error needs under `strict: false`. |
 | `validatePrincipalExists()` | `signal-forms/validate-principal-exists.ts` | The existence check a user or group picker runs on its own under `formControlName`. Under `[formField]` the picker has no control to attach it to, so the schema calls this. |
-| `validateRange()`, `validateIpAddress()`, `validateEmail()`, `validateNotIn()`, `requiredList()` | `signal-forms/signal-validators.ts` | `rangeValidator`, `ipv4or6Validator` / `ipv4or6cidrValidator` (or `ipv4Validator` / `ipv6Validator` with `{ version }`), `emailValidator` and `forbiddenValues` / `forbiddenAsyncValues` with the same messages, and `required()` for a list field (below). |
+| `validateRange()`, `validateIpAddress()`, `validateEmail()`, `validateNotIn()`, `validateBwlimit()`, `requiredList()` | `signal-forms/signal-validators.ts` | `rangeValidator`, `ipv4or6Validator` / `ipv4or6cidrValidator` (or `ipv4Validator` / `ipv6Validator` with `{ version }`), `emailValidator`, `forbiddenValues` / `forbiddenAsyncValues` and `bwlimitValidator` with the same messages, and `required()` for a list field (below). |
 
 ## A form split into sections
 

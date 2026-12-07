@@ -5,6 +5,7 @@ import {
 import { TranslateService } from '@ngx-translate/core';
 import ipRegex from 'ip-regex';
 import * as isCidr from 'is-cidr';
+import { findInvalidBwlimit } from 'app/modules/forms/ix-forms/validators/bwlimit-validation/bwlimit-validation';
 import { isEmailAddress } from 'app/modules/forms/ix-forms/validators/email-validation/email-validation';
 
 interface IpAddressOptions {
@@ -96,6 +97,24 @@ export function validateNotIn(path: SchemaPath<string>, values: () => string[]):
     return {
       kind: 'forbidden',
       message: translate.instant('The name "{value}" is already in use.', { value: current }),
+    };
+  });
+}
+
+/**
+ * `bwlimitValidator`: every entry is an rclone bandwidth limit (`HH:MM, <rate>`). Same message as the
+ * Reactive `invalidRcloneBandwidthLimit` error, naming the first entry that is not.
+ */
+export function validateBwlimit(path: SchemaPath<string[]>): void {
+  const translate = inject(TranslateService);
+  validate(path, ({ value }) => {
+    const invalid = findInvalidBwlimit(value());
+    if (invalid === null) {
+      return null;
+    }
+    return {
+      kind: 'invalidRcloneBandwidthLimit',
+      message: translate.instant('Invalid Rclone bandwidth limit: {value}', { value: invalid }),
     };
   });
 }

@@ -1,16 +1,13 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
 import {
   TnBannerHarness,
   TnCheckboxHarness,
   TnChipInputHarness,
-  TnInputHarness,
   TnSelectHarness,
   TnSpriteLoaderService,
-  TnFilePickerHarness,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
@@ -22,8 +19,10 @@ import { DialogService } from 'app/modules/dialog/dialog.service';
 import {
   CloudCredentialsSelectComponent,
 } from 'app/modules/forms/custom-selects/cloud-credentials-select/cloud-credentials-select.component';
-import { addNewSelectOptionValueType } from 'app/modules/forms/custom-selects/ix-select-with-new-option.directive';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
+import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
+import { SlideInResult } from 'app/modules/slide-ins/slide-in-result';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import {
@@ -92,7 +91,6 @@ describe('CloudBackupFormComponent', () => {
     component: CloudBackupFormComponent,
     imports: [
       CloudCredentialsSelectComponent,
-      ReactiveFormsModule,
       TransferModeExplanationComponent,
     ],
     providers: [
@@ -109,8 +107,8 @@ describe('CloudBackupFormComponent', () => {
         ]),
       ]),
       ...ixFormTestingProviders(),
-      // ix-cloud-credentials-select's "Add new" directive opens a SlideIn and reads its result;
-      // override the bare SlideIn mock from ixFormTestingProviders() to supply `open`.
+      // ix-cloud-credentials-select's "Add New" option opens the credential form in a side panel.
+      mockProvider(FormSidePanelService, { open: jest.fn(() => SlideInResult.cancel()) }),
       mockProvider(CloudCredentialService, {
         getCloudSyncCredentials: jest.fn(() => of([googlePhotosCreds, storjCreds])),
         getProviders: jest.fn(() => of([storjProvider, googlePhotosProvider])),
@@ -127,20 +125,15 @@ describe('CloudBackupFormComponent', () => {
     ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getField = (label: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
   );
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getCheckbox = (label: string): Promise<TnCheckboxHarness> => loader.getHarness(
+    TnCheckboxHarness.with({ label }),
   );
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  // The explorers render inside a `tn-form-field` that owns their label, so they are located by
-  // control name rather than through `IxFormHarness`'s label index.
-  const getExplorer = (name: string): Promise<TnFilePickerHarness> => loader.getHarness(
-    TnFilePickerHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
+  const selectCredentials = async (label: string): Promise<void> => {
+    await (await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-cloud-credentials-select' }))).selectOption(label);
+  };
 
   describe('adds a new cloud backup', () => {
     beforeEach(() => {
@@ -155,38 +148,35 @@ describe('CloudBackupFormComponent', () => {
     });
 
     it('disables absolute paths when snapshot is enabled and resets to false', async () => {
-      await (await getCheckbox('absolute_paths')).check();
-      await (await getCheckbox('snapshot')).check();
+      await (await getCheckbox('Use Absolute Paths')).check();
+      await (await getCheckbox('Use Snapshot')).check();
 
-      const useAbsolutePathsControl = await getCheckbox('absolute_paths');
+      const useAbsolutePathsControl = await getCheckbox('Use Absolute Paths');
 
       expect(await useAbsolutePathsControl.isDisabled()).toBe(true);
       expect(await useAbsolutePathsControl.isChecked()).toBe(false);
     });
 
-    it('does not call getBuckets when credentials value is ADD_NEW', async () => {
-      const cloudCredentialService = spectator.inject(CloudCredentialService);
-      cloudCredentialService.getBuckets = jest.fn(() => of([]));
+    it('does not load buckets when Add New is chosen in the credentials select', async () => {
+      await selectCredentials('Add New');
 
-      spectator.component.form.controls.credentials.setValue(addNewSelectOptionValueType as unknown as number);
-      await spectator.fixture.whenStable();
-
-      expect(cloudCredentialService.getBuckets).not.toHaveBeenCalled();
+      expect(spectator.inject(FormSidePanelService).open).toHaveBeenCalled();
+      expect(spectator.inject(CloudCredentialService).getBuckets).not.toHaveBeenCalled();
     });
 
     it('adds a new cloud backup task and creates a new bucket', async () => {
-      await (await loader.getHarness(TnSelectHarness.with({ ancestor: '[formControlName="credentials"]' }))).selectOption('Storj (Storj)');
+      await selectCredentials('Storj (Storj)');
 
-      await (await getExplorer('path')).setValue('/mnt/my pool 2');
-      await (await getExplorer('cache_path')).setValue('/mnt/path');
-      await (await getExplorer('folder')).setValue('/');
+      await (await getField('Source Path')).setValue('/mnt/my pool 2');
+      await (await getField('Cache Path')).setValue('/mnt/path');
+      await (await getField('Folder')).setValue('/');
 
-      await (await getInput('description')).setValue('Cloud Backup Task With New Bucket');
-      await (await getInput('password')).setValue('qwerty');
-      await (await getInput('keep_last')).setValue('5');
-      await (await getInput('rate_limit')).setValue('1000');
-      await (await getSelect('bucket')).selectOption('Add new');
-      await (await getInput('bucket_input')).setValue('brand-new-bucket');
+      await (await getField('Name')).setValue('Cloud Backup Task With New Bucket');
+      await (await getField('Password')).setValue('qwerty');
+      await (await getField('Keep Last')).setValue('5');
+      await (await getField('Rate Limit')).setValue('1000');
+      await (await getField('Bucket')).setValue('Add new');
+      await (await getField('New Bucket Name')).setValue('brand-new-bucket');
 
       // Panel-hosted form: the `<tn-side-panel>` footer owns Save and calls `submit()`.
 
@@ -225,21 +215,21 @@ describe('CloudBackupFormComponent', () => {
     });
 
     it('adds a new cloud backup task when new form is saved', async () => {
-      await (await loader.getHarness(TnSelectHarness.with({ ancestor: '[formControlName="credentials"]' }))).selectOption('Storj (Storj)');
+      await selectCredentials('Storj (Storj)');
 
-      await (await getExplorer('path')).setValue('/mnt/my pool 2');
-      await (await getExplorer('folder')).setValue('/');
+      await (await getField('Source Path')).setValue('/mnt/my pool 2');
+      await (await getField('Folder')).setValue('/');
 
-      await (await getInput('description')).setValue('New Cloud Backup Task');
-      await (await getInput('password')).setValue('qwerty');
-      await (await getInput('keep_last')).setValue('3');
-      await (await getInput('rate_limit')).setValue('500');
-      await (await getCheckbox('enabled')).uncheck();
-      await (await getSelect('bucket')).selectOption('bucket1');
-      await (await getCheckbox('snapshot')).uncheck();
-      await (await getCheckbox('absolute_paths')).check();
-      await (await loader.getHarness(TnChipInputHarness.with({ selector: '[formControlName="exclude"]' }))).addChip('/test');
-      await (await getSelect('transfer_setting')).selectOption('Fast Storage');
+      await (await getField('Name')).setValue('New Cloud Backup Task');
+      await (await getField('Password')).setValue('qwerty');
+      await (await getField('Keep Last')).setValue('3');
+      await (await getField('Rate Limit')).setValue('500');
+      await (await getCheckbox('Enabled')).uncheck();
+      await (await getField('Bucket')).setValue('bucket1');
+      await (await getCheckbox('Use Snapshot')).uncheck();
+      await (await getCheckbox('Use Absolute Paths')).check();
+      await (await loader.getHarness(TnChipInputHarness)).addChip('/test');
+      await (await getField('Transfer Setting')).setValue('Fast Storage');
 
       // Panel-hosted form: the `<tn-side-panel>` footer owns Save and calls `submit()`.
 
@@ -290,27 +280,27 @@ describe('CloudBackupFormComponent', () => {
     });
 
     it('shows values for an existing cloud backup task when it is open for edit', async () => {
-      expect(await (await getInput('description')).getValue()).toBe('sdf');
-      expect(await (await getInput('password')).getValue()).toBe('1234');
-      expect(await (await getInput('keep_last')).getValue()).toBe('2');
-      expect(await (await getInput('rate_limit')).getValue()).toBe('');
-      expect(await (await getInput('pre_script')).getValue()).toBe('');
-      expect(await (await getInput('post_script')).getValue()).toBe('');
-      expect(await (await getCheckbox('enabled')).isChecked()).toBe(true);
-      expect(await (await getCheckbox('snapshot')).isChecked()).toBe(false);
-      expect(await (await getSelect('transfer_setting')).getDisplayText()).toBe('Performance');
+      expect(await (await getField('Name')).getValue()).toBe('sdf');
+      expect(await (await getField('Password')).getValue()).toBe('1234');
+      expect(await (await getField('Keep Last')).getValue()).toBe('2');
+      expect(await (await getField('Rate Limit')).getValue()).toBe('');
+      expect(await (await getField('Pre-script')).getValue()).toBe('');
+      expect(await (await getField('Post-script')).getValue()).toBe('');
+      expect(await (await getCheckbox('Enabled')).isChecked()).toBe(true);
+      expect(await (await getCheckbox('Use Snapshot')).isChecked()).toBe(false);
+      expect(await (await getField('Transfer Setting')).getValue()).toBe('Performance');
 
-      expect(await (await getExplorer('path')).getValue()).toBe('/mnt/my pool');
+      expect(await (await getField('Source Path')).getValue()).toBe('/mnt/my pool');
     });
 
     it('saves updated cloud backup task when form opened for edit is saved', async () => {
-      await (await getExplorer('path')).setValue('/mnt/path1');
+      await (await getField('Source Path')).setValue('/mnt/path1');
 
-      await (await getInput('description')).setValue('Edited description');
-      await (await getInput('password')).setValue('qwerty123');
-      await (await getSelect('bucket')).selectOption('bucket1');
+      await (await getField('Name')).setValue('Edited description');
+      await (await getField('Password')).setValue('qwerty123');
+      await (await getField('Bucket')).setValue('bucket1');
 
-      const useAbsolutePathsControl = await getCheckbox('absolute_paths');
+      const useAbsolutePathsControl = await getCheckbox('Use Absolute Paths');
       expect(await useAbsolutePathsControl.isDisabled()).toBe(true);
       expect(await useAbsolutePathsControl.isChecked()).toBe(true);
 
@@ -367,7 +357,7 @@ describe('CloudBackupFormComponent', () => {
     it('emits the saved record through closed when saved via the host submit() entry point', async () => {
       closedSpy = jest.spyOn(spectator.component.closed, 'emit');
 
-      await (await getSelect('bucket')).selectOption('bucket1');
+      await (await getField('Bucket')).setValue('bucket1');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
