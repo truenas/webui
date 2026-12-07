@@ -21,6 +21,8 @@ import {
 } from 'app/modules/forms/custom-selects/cloud-credentials-select/cloud-credentials-select.component';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
 import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
+import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
+import { SlideInResult } from 'app/modules/slide-ins/slide-in-result';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import {
@@ -105,8 +107,8 @@ describe('CloudBackupFormComponent', () => {
         ]),
       ]),
       ...ixFormTestingProviders(),
-      // ix-cloud-credentials-select's "Add new" directive opens a SlideIn and reads its result;
-      // override the bare SlideIn mock from ixFormTestingProviders() to supply `open`.
+      // ix-cloud-credentials-select's "Add New" option opens the credential form in a side panel.
+      mockProvider(FormSidePanelService, { open: jest.fn(() => SlideInResult.cancel()) }),
       mockProvider(CloudCredentialService, {
         getCloudSyncCredentials: jest.fn(() => of([googlePhotosCreds, storjCreds])),
         getProviders: jest.fn(() => of([storjProvider, googlePhotosProvider])),
@@ -153,6 +155,13 @@ describe('CloudBackupFormComponent', () => {
 
       expect(await useAbsolutePathsControl.isDisabled()).toBe(true);
       expect(await useAbsolutePathsControl.isChecked()).toBe(false);
+    });
+
+    it('does not load buckets when Add New is chosen in the credentials select', async () => {
+      await selectCredentials('Add New');
+
+      expect(spectator.inject(FormSidePanelService).open).toHaveBeenCalled();
+      expect(spectator.inject(CloudCredentialService).getBuckets).not.toHaveBeenCalled();
     });
 
     it('adds a new cloud backup task and creates a new bucket', async () => {
