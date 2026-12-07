@@ -274,21 +274,6 @@
       "count": 1
     }
   },
-  "src/app/pages/data-protection/cloud-backup/cloud-backup-details/cloud-backup-restore-form-snapshot-form/cloud-backup-restore-from-snapshot-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/data-protection/cloud-backup/cloud-backup-form/cloud-backup-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/data-protection/cloudsync/cloudsync-form/cloudsync-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/data-protection/cloudsync/cloudsync-restore-dialog/cloudsync-restore-dialog.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
