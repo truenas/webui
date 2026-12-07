@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { FieldTree, form } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import {
-  requiredList, validateEmail, validateIpAddress, validateNotIn, validateRange,
+  requiredList, validateBwlimit, validateEmail, validateIpAddress, validateNotIn, validateRange,
 } from 'app/modules/forms/signal-forms/signal-validators';
 
 interface Model {
@@ -16,6 +16,7 @@ interface Model {
   email: string;
   ports: string[];
   name: string;
+  limits: string[];
 }
 
 describe('signal validators', () => {
@@ -28,7 +29,7 @@ describe('signal validators', () => {
 
   function build(value: Partial<Model>): FieldTree<Model> {
     const model = signal<Model>({
-      tag: null, ip: '', cidr: '', v4: '', v6: '', v4cidr: '', email: '', ports: [], name: '', ...value,
+      tag: null, ip: '', cidr: '', v4: '', v6: '', v4cidr: '', email: '', ports: [], name: '', limits: [], ...value,
     });
     return form(model, (path) => {
       validateRange(path.tag, 1, 4094);
@@ -40,6 +41,7 @@ describe('signal validators', () => {
       validateEmail(path.email);
       requiredList(path.ports);
       validateNotIn(path.name, () => takenNames());
+      validateBwlimit(path.limits);
     });
   }
 
@@ -131,5 +133,16 @@ describe('signal validators', () => {
 
     tree.name().value.set('');
     expect(kinds(tree.name)).toEqual([]);
+  });
+
+  it('checks that every entry is an rclone bandwidth limit', () => {
+    const tree = createForm({ limits: ['9:00', '12:30, 2048', '15:00, off'] });
+    expect(kinds(tree.limits)).toEqual([]);
+
+    tree.limits().value.set(['9:00, 512', '25:00, 1']);
+    expect(kinds(tree.limits)).toEqual(['invalidRcloneBandwidthLimit']);
+
+    tree.limits().value.set(['12:00, 1o0']);
+    expect(kinds(tree.limits)).toEqual(['invalidRcloneBandwidthLimit']);
   });
 });

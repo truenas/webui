@@ -1,12 +1,13 @@
 // cspell:ignore ngneat cloudsync bwlimit
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
+import { WritableSignal } from '@angular/core';
+import { FieldTree } from '@angular/forms/signals';
 import {
   byRole, createComponentFactory, mockProvider, Spectator,
 } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
-import { TnFilePickerHarness, TnInputHarness, TnSelectHarness } from '@truenas/ui-components';
+import { TnSelectHarness } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -24,6 +25,8 @@ import {
   CloudCredentialsSelectComponent,
 } from 'app/modules/forms/custom-selects/cloud-credentials-select/cloud-credentials-select.component';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
+import { activeValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { CloudSyncFormComponent } from 'app/pages/data-protection/cloudsync/cloudsync-form/cloudsync-form.component';
@@ -143,7 +146,6 @@ describe('CloudSyncFormComponent', () => {
     component: CloudSyncFormComponent,
     imports: [
       CloudCredentialsSelectComponent,
-      ReactiveFormsModule,
       TransferModeExplanationComponent,
     ],
     providers: [
@@ -215,6 +217,22 @@ describe('CloudSyncFormComponent', () => {
     ],
   });
 
+  const getField = (label: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
+  );
+
+  /** The form's own state, for what a spec has no reason to enter through the controls. */
+  interface FormInternals {
+    model: WritableSignal<Record<string, unknown>>;
+    form: FieldTree<Record<string, unknown>>;
+    bucketMode: WritableSignal<string>;
+  }
+  const internals = (): FormInternals => spectator.component as unknown as FormInternals;
+
+  const patchModel = (values: Record<string, unknown>): void => {
+    internals().model.update((model) => ({ ...model, ...values }));
+  };
+
   describe('adds a new cloudsync', () => {
     beforeEach(async () => {
       spectator = createComponent();
@@ -226,7 +244,7 @@ describe('CloudSyncFormComponent', () => {
     });
 
     it('adds a new cloudsync task when new form is saved', async () => {
-      spectator.component.form.patchValue({
+      patchModel({
         description: 'New Cloud Sync Task',
         credentials: 1,
       });
@@ -272,7 +290,7 @@ describe('CloudSyncFormComponent', () => {
     });
 
     it('sends the bucket root as the folder when a push task is saved with an empty Folder', async () => {
-      spectator.component.form.patchValue({
+      patchModel({
         description: 'New Cloud Sync Task',
         credentials: 1,
         direction: Direction.Push,
@@ -296,23 +314,14 @@ describe('CloudSyncFormComponent', () => {
         TnSelectHarness.with({ ancestor: 'ix-cloud-credentials-select' }),
       );
       await credentialsSelect.selectOption('test3 (Amazon S3)');
-      const directionSelect = await loader.getHarness(
-        TnSelectHarness.with({ selector: '[formControlName="direction"]' }),
-      );
-      await directionSelect.selectOption('PUSH');
+      await (await getField('Direction')).setValue('PUSH');
       await spectator.fixture.whenStable();
 
-      const folderPicker = await loader.getHarness(
-        TnFilePickerHarness.with({ selector: '[formControlName="folder_destination"]' }),
-      );
-      expect(await folderPicker.isDisabled()).toBe(true);
+      expect(await (await getField('Folder')).isDisabled()).toBe(true);
 
-      const bucketSelect = await loader.getHarness(
-        TnSelectHarness.with({ selector: '[formControlName="bucket"]' }),
-      );
-      await bucketSelect.selectOption('my-bucket');
+      await (await getField('Bucket')).setValue('my-bucket');
 
-      expect(await folderPicker.isDisabled()).toBe(false);
+      expect(await (await getField('Folder')).isDisabled()).toBe(false);
     });
 
     it('sends the bucket root as the folder when a pull task with no bucket is saved', async () => {
@@ -320,10 +329,7 @@ describe('CloudSyncFormComponent', () => {
         TnSelectHarness.with({ ancestor: 'ix-cloud-credentials-select' }),
       );
       await credentialsSelect.selectOption('test3 (Amazon S3)');
-      const descriptionInput = await loader.getHarness(
-        TnInputHarness.with({ selector: '[formControlName="description"]' }),
-      );
-      await descriptionInput.setValue('New Cloud Sync Task');
+      await (await getField('Description')).setValue('New Cloud Sync Task');
       await spectator.fixture.whenStable();
 
       spectator.component.submit();
@@ -360,8 +366,8 @@ describe('CloudSyncFormComponent', () => {
     });
 
     it('shows values for an existing cloudsync task when it is open for edit', () => {
-      expect(spectator.component.form.value).toEqual({
-        acknowledge_abuse: false,
+      // Only the fields that apply to this task: a push through a credential with no buckets.
+      expect(activeValue(internals().form)).toEqual({
         bwlimit: ['13:00, 1 KiB/s', '15:00, off'],
         cloudsync_picker: '0 0 * * 0',
         create_empty_src_dirs: true,
@@ -374,7 +380,7 @@ describe('CloudSyncFormComponent', () => {
         encryption_salt: 'salt',
         exclude: [],
         filename_encryption: true,
-        folder_destination: ['/test/'],
+        folder_destination: '/test/',
         follow_symlinks: true,
         path_source: ['/mnt/my pool'],
         post_script: 'test post-script',
@@ -387,7 +393,7 @@ describe('CloudSyncFormComponent', () => {
 
     it('saves updated cloudsync task when form opened for edit is saved', async () => {
       // TODO: Rewrite to interact with controls instead of setting form directly.
-      spectator.component.form.patchValue({
+      patchModel({
         description: 'Edited description',
         direction: Direction.Pull,
         folder_source: ['/mnt/path1', '/mnt/path2'],
@@ -440,12 +446,11 @@ describe('CloudSyncFormComponent', () => {
     });
 
     it('checks payload when use invalid s3 credentials', async () => {
-      spectator.component.isCredentialInvalid$.next(true);
+      // What a failed `cloudsync.list_buckets` leaves the form in: the bucket is typed in.
+      internals().bucketMode.set('input');
       spectator.detectChanges();
 
-      const bucketInput = await loader.getHarness(
-        TnInputHarness.with({ selector: '[formControlName="bucket_input"]' }),
-      );
+      const bucketInput = await getField('Bucket');
       await bucketInput.setValue('selected');
 
       expect(spectator.component.getPayload()).toEqual(expect.objectContaining({
@@ -464,7 +469,7 @@ describe('CloudSyncFormComponent', () => {
 
     it('throws an error if `getPayload` is called when invalid values are present', () => {
       const bwlimitStr = '9:00, abc';
-      spectator.component.form.patchValue({
+      patchModel({
         bwlimit: [bwlimitStr],
       });
 
@@ -473,7 +478,7 @@ describe('CloudSyncFormComponent', () => {
 
     it('throws an error if `getPayload` is called with a typo value (i.e. "1o0")', () => {
       const bwlimitStr = '12:00, 1o0';
-      spectator.component.form.patchValue({
+      patchModel({
         bwlimit: [bwlimitStr],
       });
 
@@ -583,9 +588,7 @@ describe('CloudSyncFormComponent', () => {
     });
 
     it('doesnt load buckets', async () => {
-      const buckets = await loader.getHarness(
-        TnSelectHarness.with({ selector: '[formControlName="bucket"]' }),
-      );
+      const buckets = await loader.getHarness(TnSelectHarness.with({ displayText: 'test3' }));
       await buckets.open();
       const options = await buckets.getOptions();
       expect(options).toEqual(['test3']);

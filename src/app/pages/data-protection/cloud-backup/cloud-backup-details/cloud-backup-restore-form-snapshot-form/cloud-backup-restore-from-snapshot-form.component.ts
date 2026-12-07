@@ -1,11 +1,13 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, input, output, OnInit, signal, viewChild, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Validators, ReactiveFormsModule, NonNullableFormBuilder } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, computed, input, output, OnInit, signal, viewChild, inject,
+} from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { form, hidden, required } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnRadioComponent, TnFilePickerComponent,
 } from '@truenas/ui-components';
-import { defaultIfEmpty, map } from 'rxjs';
+import { defaultIfEmpty, map, skip } from 'rxjs';
 import { datasetsRootNode, slashRootNode } from 'app/constants/basic-root-nodes.constant';
 import { ExplorerNodeType } from 'app/enums/explorer-type.enum';
 import { mntPath } from 'app/enums/mnt-path.enum';
@@ -29,9 +31,21 @@ import { TreeNodeProvider } from 'app/modules/forms/file-picker/tree-node-provid
 import {
   IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { activeValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
+import { requiredList } from 'app/modules/forms/signal-forms/signal-validators';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { FilesystemService } from 'app/services/filesystem.service';
+
+interface RestoreFromSnapshotFormModel {
+  target: string | null;
+  includeExclude: SnapshotIncludeExclude;
+  excludedPaths: string[];
+  excludePattern: string | null;
+  subFolder: string;
+  includedPaths: string[];
+}
 
 @Component({
   selector: 'ix-cloud-backup-restore-from-snapshot-form',
@@ -41,7 +55,7 @@ import { FilesystemService } from 'app/services/filesystem.service';
     TnFilePickerComponent,
     FilePickerSourcePipe,
     CreateDatasetActionPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -50,16 +64,14 @@ import { FilesystemService } from 'app/services/filesystem.service';
     TranslateModule,
     FormatDateTimePipe,
   ],
+  providers: [SignalFormErrors],
 })
 export class CloudBackupRestoreFromSnapshotFormComponent implements OnInit {
   private translate = inject(TranslateService);
-  private fb = inject(NonNullableFormBuilder);
   private api = inject(ApiService);
-  private cdr = inject(ChangeDetectorRef);
-  private errorHandler = inject(FormErrorHandlerService);
+  private serverErrors = inject(SignalFormErrors);
   private filesystemService = inject(FilesystemService);
   private dialogService = inject(DialogService);
-  private destroyRef = inject(DestroyRef);
 
   /**
    * The backup + snapshot to restore, supplied by the `<tn-side-panel>` host (via
@@ -87,34 +99,64 @@ export class CloudBackupRestoreFromSnapshotFormComponent implements OnInit {
 
   protected readonly includeExcludeOptions = mapToOptions(snapshotIncludeExcludeOptions, this.translate);
 
-  form = this.fb.group({
-    target: [null as string | null, Validators.required],
-    includeExclude: [SnapshotIncludeExclude.IncludeEverything, Validators.required],
-    excludedPaths: [[] as string[], Validators.required],
-    excludePattern: [null as string | null, Validators.required],
-    subFolder: [''],
-    includedPaths: [[] as string[]],
+  private readonly model = signal<RestoreFromSnapshotFormModel>({
+    target: null,
+    includeExclude: SnapshotIncludeExclude.IncludeEverything,
+    excludedPaths: [],
+    excludePattern: null,
+    subFolder: '',
+    includedPaths: [],
   });
 
-  protected readonly includedPathsRootNodes = signal<ExplorerNodeData[]>([]);
+  protected readonly isExcludePathsSelected = computed(() => {
+    return this.model().includeExclude === SnapshotIncludeExclude.ExcludePaths;
+  });
+
+  protected readonly isExcludeByPatternSelected = computed(() => {
+    return this.model().includeExclude === SnapshotIncludeExclude.ExcludeByPattern;
+  });
+
+  protected readonly isIncludeFromSubfolderSelected = computed(() => {
+    return this.model().includeExclude === SnapshotIncludeExclude.IncludeFromSubFolder;
+  });
+
+  /** Fields of the options that are not selected are hidden, so they skip validation and stay out of the params. */
+  protected readonly form = form(this.model, (path) => {
+    required(path.target);
+    required(path.includeExclude);
+
+    hidden(path.excludedPaths, { when: () => !this.isExcludePathsSelected() });
+    requiredList(path.excludedPaths);
+
+    hidden(path.excludePattern, { when: () => !this.isExcludeByPatternSelected() });
+    required(path.excludePattern);
+
+    hidden(path.subFolder, { when: () => !this.isIncludeFromSubfolderSelected() });
+    hidden(path.includedPaths, { when: () => !this.isIncludeFromSubfolderSelected() });
+
+    this.serverErrors.apply(path);
+  });
+
+  private readonly subFolder = computed(() => this.model().subFolder);
+
+  protected readonly includedPathsRootNodes = computed<ExplorerNodeData[]>(() => {
+    const path = this.subFolder() || this.backupMntPath;
+    return [{ ...this.slashRootNode, path, name: path }];
+  });
 
   protected readonly rootDatasetNode: ExplorerNodeData = datasetsRootNode;
   protected readonly slashRootNode: ExplorerNodeData = slashRootNode;
 
+  constructor() {
+    // Included Paths are picked under the subfolder, so they do not survive a change of it. The first value is
+    // the backup's own path, set on init, which is not a change.
+    toObservable(this.subFolder).pipe(skip(1), takeUntilDestroyed()).subscribe(() => {
+      this.form.includedPaths().value.set([]);
+    });
+  }
+
   get backupMntPath(): string {
     return this.data.backup.absolute_paths ? this.data.backup.path : '/';
-  }
-
-  get isExcludePathsSelected(): boolean {
-    return this.form.controls.includeExclude.value === SnapshotIncludeExclude.ExcludePaths;
-  }
-
-  get isExcludeByPatternSelected(): boolean {
-    return this.form.controls.includeExclude.value === SnapshotIncludeExclude.ExcludeByPattern;
-  }
-
-  get isIncludeFromSubfolderSelected(): boolean {
-    return this.form.controls.includeExclude.value === SnapshotIncludeExclude.IncludeFromSubFolder;
   }
 
   /** Host entry point (`<tn-side-panel>` footer Save) to trigger submission. */
@@ -134,22 +176,17 @@ export class CloudBackupRestoreFromSnapshotFormComponent implements OnInit {
 
   /** Host hook (`<tn-side-panel>` closeGuard) to confirm before discarding unsaved edits. */
   hasUnsavedChanges(): boolean {
-    return this.form.dirty;
+    return this.form().dirty();
   }
 
   ngOnInit(): void {
     // The `<tn-side-panel>` host sets `restoreData` before this hook runs.
     this.data = this.restoreData();
 
-    this.form.patchValue({
-      subFolder: this.backupMntPath,
-    });
-    this.updateIncludedPathsRootNodes();
+    this.model.update((model) => ({ ...model, subFolder: this.backupMntPath }));
 
     this.setFileNodeProvider();
     this.setSnapshotNodeProvider();
-    this.disableHiddenFields();
-    this.listenForFormChanges();
   }
 
   protected handleSubmit = (): SubmitResult => {
@@ -167,7 +204,7 @@ export class CloudBackupRestoreFromSnapshotFormComponent implements OnInit {
       ).afterClosed().pipe(defaultIfEmpty(true)),
       successMessage: this.translate.instant('Cloud Backup Restored Successfully'),
       onError: (error: unknown): boolean => {
-        this.errorHandler.handleValidationErrors(error, this.form);
+        this.serverErrors.handleValidationErrors(error);
         return true;
       },
     };
@@ -210,15 +247,16 @@ export class CloudBackupRestoreFromSnapshotFormComponent implements OnInit {
   }
 
   private prepareParams(): CloudBackupRestoreParams {
-    const subfolder = this.isIncludeFromSubfolderSelected ? this.form.controls.subFolder.value : this.backupMntPath;
+    // Hidden fields are already out, so each list is only there while its option is selected.
+    const active = activeValue(this.form);
+    const subfolder = active.subFolder ?? this.backupMntPath;
+    const relativeTo = (path: string): string => path.replace(subfolder, '') || '/';
 
     const options = {
-      exclude: this.isExcludeByPatternSelected
-        ? [this.form.controls.excludePattern.value]
-        : this.form.controls.excludedPaths.value.map((path) => path.replace(subfolder, '') || '/'),
-      include: this.isIncludeFromSubfolderSelected
-        ? this.form.getRawValue().includedPaths.map((path) => path.replace(subfolder, '') || '/')
-        : null,
+      exclude: this.isExcludeByPatternSelected()
+        ? [active.excludePattern]
+        : (active.excludedPaths ?? []).map(relativeTo),
+      include: active.includedPaths ? active.includedPaths.map(relativeTo) : null,
     };
 
     if (!options.exclude?.length) delete options.exclude;
@@ -228,36 +266,9 @@ export class CloudBackupRestoreFromSnapshotFormComponent implements OnInit {
       this.data.backup.id,
       this.data.snapshot.id,
       subfolder,
-      this.form.controls.target.value,
+      this.model().target,
       options,
     ];
-  }
-
-  private listenForFormChanges(): void {
-    this.form.controls.includeExclude.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.disableHiddenFields();
-
-        if (this.isExcludePathsSelected) {
-          this.form.controls.excludedPaths.enable();
-        } else if (this.isExcludeByPatternSelected) {
-          this.form.controls.excludePattern.enable();
-        } else if (this.isIncludeFromSubfolderSelected) {
-          this.form.controls.subFolder.enable();
-          this.form.controls.includedPaths.enable();
-        }
-
-        this.cdr.markForCheck();
-        this.form.updateValueAndValidity();
-      },
-    });
-
-    this.form.controls.subFolder.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.form.controls.includedPaths.setValue([]);
-        this.updateIncludedPathsRootNodes();
-      },
-    });
   }
 
   private setFileNodeProvider(): void {
@@ -267,20 +278,5 @@ export class CloudBackupRestoreFromSnapshotFormComponent implements OnInit {
   private setSnapshotNodeProvider(): void {
     this.snapshotNodeProvider = this.getSnapshotNodeProvider();
     this.subFolderNodeProvider = this.getSnapshotNodeProvider(true);
-  }
-
-  private disableHiddenFields(): void {
-    this.form.controls.excludePattern.disable();
-    this.form.controls.excludedPaths.disable();
-    this.form.controls.includedPaths.disable();
-    this.form.controls.subFolder.disable();
-  }
-
-  private updateIncludedPathsRootNodes(): void {
-    const subfolderValue = this.form.controls.subFolder.value;
-    const rootNodes = subfolderValue
-      ? [{ ...this.slashRootNode, path: subfolderValue, name: subfolderValue }]
-      : [{ ...this.slashRootNode, path: this.backupMntPath, name: this.backupMntPath }];
-    this.includedPathsRootNodes.set(rootNodes);
   }
 }

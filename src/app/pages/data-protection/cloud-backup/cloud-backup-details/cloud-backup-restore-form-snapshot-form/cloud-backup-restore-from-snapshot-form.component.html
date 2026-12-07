@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [title]="'Restore from Snapshot' | translate"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
@@ -18,7 +18,7 @@
         @for (option of includeExcludeOptions; track option.value) {
           <tn-radio
             name="includeExclude"
-            formControlName="includeExclude"
+            [formField]="form.includeExclude"
             [testId]="['include-exclude', option.value]"
             [value]="option.value"
             [label]="option.label"
@@ -27,14 +27,13 @@
       </div>
     </tn-form-field>
 
-    @if (isExcludePathsSelected) {
+    @if (isExcludePathsSelected()) {
       <tn-form-field
         [label]="'Excluded Paths' | translate"
         [tooltip]="helptext.tooltips.excludedPaths | translate"
-        [required]="true"
       >
         <tn-file-picker
-          formControlName="excludedPaths"
+          [formField]="form.excludedPaths"
           [source]="snapshotNodeProvider | filePickerSource : data?.backup.absolute_paths ? [rootDatasetNode] : [slashRootNode]"
           [multiSelect]="true"
           [openOnClick]="true"
@@ -43,28 +42,24 @@
       </tn-form-field>
     }
 
-    @if (isExcludeByPatternSelected) {
+    @if (isExcludeByPatternSelected()) {
       <tn-form-field
         [label]="'Pattern' | translate"
         [tooltip]="helptext.tooltips.pattern | translate"
-        [required]="true"
       >
         <tn-input
-          name="excludePattern"
-          formControlName="excludePattern"
-          [required]="true"
+          [formField]="form.excludePattern"
         ></tn-input>
       </tn-form-field>
     }
 
-    @if (isIncludeFromSubfolderSelected) {
+    @if (isIncludeFromSubfolderSelected()) {
       <tn-form-field
         [label]="'Subfolder' | translate"
         [tooltip]="helptext.tooltips.subFolder | translate"
-        [required]="true"
       >
         <tn-file-picker
-          formControlName="subFolder"
+          [formField]="form.subFolder"
           [source]="snapshotNodeProvider | filePickerSource : data?.backup.absolute_paths ? [rootDatasetNode] : [slashRootNode]"
           [openOnClick]="true"
           [allowFreeText]="true"
@@ -72,13 +67,13 @@
       </tn-form-field>
     }
 
-    @if (isIncludeFromSubfolderSelected) {
+    @if (isIncludeFromSubfolderSelected()) {
       <tn-form-field
         [label]="'Included Paths' | translate"
         [tooltip]="helptext.tooltips.includedPaths | translate"
       >
         <tn-file-picker
-          formControlName="includedPaths"
+          [formField]="form.includedPaths"
           [source]="snapshotNodeProvider | filePickerSource : includedPathsRootNodes()"
           [multiSelect]="true"
           [openOnClick]="true"
@@ -96,7 +91,7 @@
     >
       @let targetSource = fileNodeProvider | filePickerSource;
       <tn-file-picker
-        formControlName="target"
+        [formField]="form.target"
         [source]="targetSource"
         [createActions]="[targetSource | createDatasetAction]"
         [openOnClick]="true"
