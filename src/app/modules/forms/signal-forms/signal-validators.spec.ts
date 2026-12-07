@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { FieldTree, form } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import {
-  requiredList, validateEmail, validateIpAddress, validateNotIn, validateRange,
+  requiredList, validateEmail, validateIpAddress, validateNamingSchema, validateNotIn, validateRange, validateRegex,
 } from 'app/modules/forms/signal-forms/signal-validators';
 
 interface Model {
@@ -16,6 +16,8 @@ interface Model {
   email: string;
   ports: string[];
   name: string;
+  schema: string;
+  regex: string;
 }
 
 describe('signal validators', () => {
@@ -28,7 +30,18 @@ describe('signal validators', () => {
 
   function build(value: Partial<Model>): FieldTree<Model> {
     const model = signal<Model>({
-      tag: null, ip: '', cidr: '', v4: '', v6: '', v4cidr: '', email: '', ports: [], name: '', ...value,
+      tag: null,
+      ip: '',
+      cidr: '',
+      v4: '',
+      v6: '',
+      v4cidr: '',
+      email: '',
+      ports: [],
+      name: '',
+      schema: '',
+      regex: '',
+      ...value,
     });
     return form(model, (path) => {
       validateRange(path.tag, 1, 4094);
@@ -40,6 +53,8 @@ describe('signal validators', () => {
       validateEmail(path.email);
       requiredList(path.ports);
       validateNotIn(path.name, () => takenNames());
+      validateNamingSchema(path.schema);
+      validateRegex(path.regex);
     });
   }
 
@@ -131,5 +146,35 @@ describe('signal validators', () => {
 
     tree.name().value.set('');
     expect(kinds(tree.name)).toEqual([]);
+  });
+
+  it('checks a snapshot naming schema, with the message for each problem', () => {
+    const tree = createForm({ schema: 'auto-%Y-%m-%d_%H-%M' });
+    expect(kinds(tree.schema)).toEqual([]);
+
+    const messages: Record<string, string> = {
+      'auto/%Y': 'Forward slashes are not allowed',
+      'auto<%Y': 'Contains invalid characters',
+      '   ': 'Value cannot be empty or whitespace only',
+      'auto-%Q': 'Invalid format specifier: {specifier}',
+      'auto-%Y%': 'Percent sign at end must be escaped as %%',
+    };
+    Object.entries(messages).forEach(([schema, message]) => {
+      tree.schema().value.set(schema);
+      expect(tree.schema().errors()).toEqual([expect.objectContaining({ message })]);
+    });
+
+    tree.schema().value.set('');
+    expect(kinds(tree.schema)).toEqual([]);
+  });
+
+  it('checks a regular expression compiles', () => {
+    const tree = createForm({ regex: 'auto-.*' });
+    expect(kinds(tree.regex)).toEqual([]);
+
+    tree.regex().value.set('auto-(');
+    expect(tree.regex().errors()).toEqual([
+      expect.objectContaining({ kind: 'invalidRegex', message: 'Invalid regular expression' }),
+    ]);
   });
 });

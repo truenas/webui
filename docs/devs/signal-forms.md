@@ -141,6 +141,10 @@ protected readonly form = form(this.model, (path) => {
 - **React to a change, not to the load.** A section that did something on `valueChanges` should watch the value and
   skip the first emission (`toObservable(computed(...)).pipe(skip(1))`): the loaded record is in the model before the
   section starts, and loading it is not an edit.
+- **Many resets that chain** (the replication wizard: picking a source location clears the source, which renames the
+  task) fit one effect better than a watcher per field. It compares the model with the value it last saw, reacts to
+  what changed, and its own writes come back as the next run's changes. Something that writes a whole state at once
+  (loading a previous task) marks that state as seen, so it is not reacted to.
 
 ## Rules
 

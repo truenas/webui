@@ -314,16 +314,6 @@
       "count": 1
     }
   },
-  "src/app/pages/data-protection/replication/replication-wizard/steps/replication-what-and-where/replication-what-and-where.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/data-protection/replication/replication-wizard/steps/replication-when/replication-when.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/datasets/components/dataset-capacity-management-card/dataset-capacity-settings/dataset-capacity-settings.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
