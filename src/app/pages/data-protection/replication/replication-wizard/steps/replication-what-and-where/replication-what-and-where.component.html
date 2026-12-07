@@ -1,11 +1,11 @@
-<form [formGroup]="form">
+<form (keydown.enter)="$event.preventDefault()" (submit)="$event.preventDefault()">
   <tn-form-field
     [label]="helptext.existReplicationLabel | translate"
     [tooltip]="helptext.existReplicationTooltip | translate"
   >
     <tn-select
-      formControlName="exist_replication"
-      [options]="(existReplicationOptions$ | async) ?? []"
+      [formField]="form().exist_replication"
+      [options]="existReplicationOptions()"
     ></tn-select>
   </tn-form-field>
 
@@ -17,29 +17,28 @@
         [required]="true"
       >
         <tn-select
-          formControlName="source_datasets_from"
-          [options]="(datasetFromOptions$ | async) ?? []"
+          [formField]="form().source_datasets_from"
+          [options]="datasetFromOptions"
         ></tn-select>
       </tn-form-field>
-      @if (form.controls.ssh_credentials_source.enabled) {
+      @if (!form().ssh_credentials_source().disabled()) {
         <ix-ssh-credentials-select
-          formControlName="ssh_credentials_source"
+          [formField]="form().ssh_credentials_source"
           [label]="helptext.sshCredentialsSourceLabel | translate"
           [tooltip]="helptext.sshCredentialsSourceTooltip | translate"
-          [required]="true"
         ></ix-ssh-credentials-select>
       }
-      @if (form.controls.source_datasets.enabled) {
+      @if (!form().source_datasets().disabled()) {
         <tn-form-field
           [label]="helptext.sourceDatasetsLabel | translate"
           [tooltip]="helptext.sourceDatasetsTooltip | translate"
           [required]="true"
         >
-          @let sourceDatasetsSource = sourceNodeProvider | filePickerSource : sourceDatasetsRootNodes;
+          @let sourceDatasetsSource = sourceNodeProvider() | filePickerSource : sourceDatasetsRootNodes;
           <tn-file-picker
-            formControlName="source_datasets"
+            [formField]="form().source_datasets"
             [source]="sourceDatasetsSource"
-            [createActions]="isSourceLocal ? [sourceDatasetsSource | createDatasetAction] : []"
+            [createActions]="!isRemoteSource() ? [sourceDatasetsSource | createDatasetAction] : []"
             [multiSelect]="true"
             [openOnClick]="true"
             [allowFreeText]="true"
@@ -47,34 +46,34 @@
         </tn-form-field>
       }
 
-      @if (form.controls.recursive.enabled) {
+      @if (!form().recursive().disabled()) {
         <tn-form-field [tooltip]="helptext.recursiveTooltip | translate">
           <tn-checkbox
-            formControlName="recursive"
+            [formField]="form().recursive"
             [label]="helptext.recursiveLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
       }
-      @if (snapshotsText) {
+      @if (snapshotsText()) {
         <span
           class="snapshots-text"
           tnTestId="snapshots"
           tnTestIdType="text"
-          [class.warning]="isSnapshotsWarning"
-        >{{ snapshotsText }}</span>
+          [class.warning]="isSnapshotsWarning()"
+        >{{ snapshotsText() }}</span>
       }
-      @if (form.controls.custom_snapshots.enabled) {
+      @if (!form().custom_snapshots().disabled()) {
         <tn-form-field [tooltip]="helptext.customSnapshotsTooltip | translate">
           <tn-checkbox
-            formControlName="custom_snapshots"
+            [formField]="form().custom_snapshots"
             [label]="helptext.customSnapshotsLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
       }
-      @if (form.controls.schema_or_regex.enabled) {
-        <tn-form-field [label]="schemaOrRegexLabel | translate" [required]="true">
-          <tn-radio-group formControlName="schema_or_regex" [required]="true">
-            @for (option of (schemaOrRegexOptions$ | async) ?? []; track option.value) {
+      @if (!form().schema_or_regex().disabled()) {
+        <tn-form-field [label]="schemaOrRegexLabel() | translate" [required]="true">
+          <tn-radio-group [formField]="form().schema_or_regex">
+            @for (option of schemaOrRegexOptions; track option.value) {
               <!-- `radio-button` in the base is absorbed by composeTestId's idempotent guard, keeping the
                    legacy `radio-button-*` option ids that the legacy radio group produced. -->
               <tn-radio
@@ -86,29 +85,25 @@
           </tn-radio-group>
         </tn-form-field>
       }
-      @if (form.controls.naming_schema.enabled) {
+      @if (!form().naming_schema().disabled()) {
         <tn-form-field
           [label]="helptext.namingSchemaLabel | translate"
           [tooltip]="helptext.namingSchemaTooltip | translate"
           [required]="true"
         >
           <tn-input
-            name="naming_schema"
-            formControlName="naming_schema"
-            [required]="true"
+            [formField]="form().naming_schema"
           ></tn-input>
         </tn-form-field>
       }
-      @if (form.controls.name_regex.enabled) {
+      @if (!form().name_regex().disabled()) {
         <tn-form-field
           [label]="helptext.nameRegexLabel | translate"
           [tooltip]="helptext.nameRegexTooltip | translate"
           [required]="true"
         >
           <tn-input
-            name="name_regex"
-            formControlName="name_regex"
-            [required]="true"
+            [formField]="form().name_regex"
           ></tn-input>
         </tn-form-field>
       }
@@ -120,131 +115,124 @@
         [required]="true"
       >
         <tn-select
-          formControlName="target_dataset_from"
-          [options]="(datasetFromOptions$ | async) ?? []"
+          [formField]="form().target_dataset_from"
+          [options]="datasetFromOptions"
         ></tn-select>
       </tn-form-field>
-      @if (form.controls.ssh_credentials_target.enabled) {
+      @if (!form().ssh_credentials_target().disabled()) {
         <ix-ssh-credentials-select
-          formControlName="ssh_credentials_target"
+          [formField]="form().ssh_credentials_target"
           [label]="helptext.sshCredentialsTargetLabel | translate"
           [tooltip]="helptext.sshCredentialsTargetTooltip | translate"
-          [required]="true"
         ></ix-ssh-credentials-select>
       }
-      @if (form.controls.target_dataset.enabled) {
+      @if (!form().target_dataset().disabled()) {
         <tn-form-field
           [label]="helptext.targetDatasetLabel | translate"
           [tooltip]="helptext.targetDatasetTooltip | translate"
           [required]="true"
         >
-          @let targetDatasetSource = targetNodeProvider | filePickerSource : targetDatasetsRootNodes;
+          @let targetDatasetSource = targetNodeProvider() | filePickerSource : targetDatasetsRootNodes;
           <tn-file-picker
-            formControlName="target_dataset"
+            [formField]="form().target_dataset"
             [source]="targetDatasetSource"
-            [createActions]="isTargetLocal ? [targetDatasetSource | createDatasetAction] : []"
+            [createActions]="!isRemoteTarget() ? [targetDatasetSource | createDatasetAction] : []"
             [openOnClick]="true"
             [allowFreeText]="true"
           ></tn-file-picker>
         </tn-form-field>
       }
-      @if (form.controls.encryption.enabled) {
+      @if (!form().encryption().disabled()) {
         <tn-form-field [tooltip]="helptext.encryptionTooltip | translate">
           <tn-checkbox
-            formControlName="encryption"
+            [formField]="form().encryption"
             [label]="helptext.encryptionLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
       }
-      @if (form.controls.encryption.enabled && form.controls.encryption.value) {
+      @if (!form().encryption().disabled() && form().encryption().value()) {
         <tn-form-field [tooltip]="helptext.encryptionInheritTooltip | translate">
           <tn-checkbox
-            formControlName="encryption_inherit"
+            [formField]="form().encryption_inherit"
             [label]="helptext.encryptionInheritLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
       }
-      @if (form.controls.encryption_key_format.enabled) {
+      @if (!form().encryption_key_format().disabled()) {
         <tn-form-field
           [label]="helptext.encryptionKeyFormatLabel | translate"
           [tooltip]="helptext.encryptionKeyFormatTooltip | translate"
           [required]="true"
         >
           <tn-select
-            formControlName="encryption_key_format"
-            [options]="(encryptionKeyFormatOptions$ | async) ?? []"
+            [formField]="form().encryption_key_format"
+            [options]="encryptionKeyFormatOptions"
           ></tn-select>
         </tn-form-field>
       }
-      @if (form.controls.encryption_key_generate.enabled) {
+      @if (!form().encryption_key_generate().disabled()) {
         <tn-form-field [tooltip]="helptext.encryptionKeyGenerateTooltip | translate">
           <tn-checkbox
-            formControlName="encryption_key_generate"
+            [formField]="form().encryption_key_generate"
             [label]="helptext.encryptionKeyGenerateLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
       }
-      @if (form.controls.encryption_key_hex.enabled) {
+      @if (!form().encryption_key_hex().disabled()) {
         <tn-form-field
           [label]="helptext.encryptionKeyHexLabel | translate"
           [tooltip]="helptext.encryptionKeyHexTooltip | translate"
           [required]="true"
         >
           <tn-input
-            name="encryption_key_hex"
-            formControlName="encryption_key_hex"
-            [required]="true"
+            [formField]="form().encryption_key_hex"
           ></tn-input>
         </tn-form-field>
       }
-      @if (form.controls.encryption_key_passphrase.enabled) {
+      @if (!form().encryption_key_passphrase().disabled()) {
         <tn-form-field
           [label]="helptext.encryptionKeyPassphraseLabel | translate"
           [tooltip]="helptext.encryptionKeyPassphraseTooltip | translate"
           [required]="true"
         >
           <tn-input
-            name="encryption_key_passphrase"
             testId="encryption-key-passphrase"
-            formControlName="encryption_key_passphrase"
+            [formField]="form().encryption_key_passphrase"
             [inputType]="InputType.Password"
             [showPasswordToggle]="true"
-            [required]="true"
           ></tn-input>
         </tn-form-field>
       }
-      @if (form.controls.encryption_key_location_truenasdb.enabled) {
+      @if (!form().encryption_key_location_truenasdb().disabled()) {
         <tn-form-field [tooltip]="helptext.encryptionKeyLocationTruenasdbTooltip | translate">
           <tn-checkbox
-            formControlName="encryption_key_location_truenasdb"
+            [formField]="form().encryption_key_location_truenasdb"
             [label]="helptext.encryptionKeyLocationTruenasdbLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
       }
-      @if (form.controls.encryption_key_location.enabled) {
+      @if (!form().encryption_key_location().disabled()) {
         <tn-form-field
           [label]="helptext.encryptionKeyLocationLabel | translate"
           [tooltip]="helptext.encryptionKeyLocationTooltip | translate"
           [required]="true"
         >
           <tn-input
-            name="encryption_key_location"
-            formControlName="encryption_key_location"
-            [required]="true"
+            [formField]="form().encryption_key_location"
           ></tn-input>
         </tn-form-field>
       }
     </tn-form-section>
   </div>
 
-  @if (form.controls.transport.enabled) {
+  @if (!form().transport().disabled()) {
     <tn-form-field
       [label]="helptext.transportLabel | translate"
       [tooltip]="helptext.transportTooltip | translate"
       [required]="true"
     >
-      <tn-radio-group formControlName="transport" [required]="true">
-        @for (option of (transportOptions$ | async) ?? []; track option.value) {
+      <tn-radio-group [formField]="form().transport">
+        @for (option of transportOptions; track option.value) {
           <tn-radio
             [value]="option.value"
             [label]="option.label"
@@ -254,19 +242,17 @@
       </tn-radio-group>
     </tn-form-field>
   }
-  @if (form.controls.sudo.enabled) {
+  @if (!form().sudo().disabled()) {
     <tn-form-field [tooltip]="helptext.sudoTooltip | translate">
       <tn-checkbox
-        formControlName="sudo"
+        [formField]="form().sudo"
         [label]="'Use Sudo For ZFS Commands' | translate"
       ></tn-checkbox>
     </tn-form-field>
   }
   <tn-form-field [label]="helptext.nameLabel | translate" [required]="true">
     <tn-input
-      name="name"
-      formControlName="name"
-      [required]="true"
+      [formField]="form().name"
     ></tn-input>
   </tn-form-field>
   <ix-form-actions>

@@ -1,15 +1,14 @@
 <tn-stepper orientation="vertical" [linear]="true">
-  <tn-step [label]="'What and Where' | translate" [completed]="whatAndWhere().completed()">
+  <tn-step [label]="'What and Where' | translate" [completed]="form.whatAndWhere().valid()">
     <ix-replication-what-and-where
-      (customRetentionVisibleChange)="isCustomRetentionVisible = $event"
-      (sourceLocalChange)="isSourceLocal = $event"
+      [form]="form.whatAndWhere"
     ></ix-replication-what-and-where>
   </tn-step>
 
-  <tn-step [label]="'When' | translate" [completed]="when().completed()">
+  <tn-step [label]="'When' | translate" [completed]="form.when().valid()">
     <ix-replication-when
-      [isCustomRetentionVisible]="isCustomRetentionVisible"
-      [isSourceLocal]="isSourceLocal"
+      [form]="form.when"
+      [isCustomRetentionVisible]="isCustomRetentionVisible()"
       [isLoading]="isLoading"
       (save)="onSubmit()"
     ></ix-replication-when>

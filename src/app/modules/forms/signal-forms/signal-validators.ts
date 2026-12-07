@@ -7,6 +7,9 @@ import ipRegex from 'ip-regex';
 import * as isCidr from 'is-cidr';
 import { findInvalidBwlimit } from 'app/modules/forms/ix-forms/validators/bwlimit-validation/bwlimit-validation';
 import { isEmailAddress } from 'app/modules/forms/ix-forms/validators/email-validation/email-validation';
+import {
+  findNamingSchemaProblem,
+} from 'app/modules/forms/ix-forms/validators/naming-schema-validation/naming-schema-validation';
 
 interface IpAddressOptions {
   cidr?: boolean;
@@ -98,6 +101,54 @@ export function validateNotIn(path: SchemaPath<string>, values: () => string[]):
       kind: 'forbidden',
       message: translate.instant('The name "{value}" is already in use.', { value: current }),
     };
+  });
+}
+
+/**
+ * `namingSchemaValidator`: a snapshot naming schema ZFS takes (no `/`, only known strftime specifiers), with
+ * the messages the Reactive error keys had.
+ */
+export function validateNamingSchema(path: SchemaPath<string>): void {
+  const translate = inject(TranslateService);
+  validate(path, ({ value }) => {
+    const problem = findNamingSchemaProblem(value());
+    if (!problem) {
+      return null;
+    }
+    switch (problem.kind) {
+      case 'containsSlash':
+        return { kind: problem.kind, message: translate.instant('Forward slashes are not allowed') };
+      case 'invalidCharacters':
+        return { kind: problem.kind, message: translate.instant('Contains invalid characters') };
+      case 'empty':
+        return { kind: problem.kind, message: translate.instant('Value cannot be empty or whitespace only') };
+      case 'invalidStrftimeSpecifier':
+        return {
+          kind: problem.kind,
+          message: translate.instant('Invalid format specifier: {specifier}', { specifier: problem.specifier }),
+        };
+      case 'orphanedPercent':
+        return { kind: problem.kind, message: translate.instant('Percent sign at end must be escaped as %%') };
+      default:
+        return null;
+    }
+  });
+}
+
+/** `regexValidator`: a value JavaScript compiles as a regular expression. */
+export function validateRegex(path: SchemaPath<string>): void {
+  const translate = inject(TranslateService);
+  validate(path, ({ value }) => {
+    const pattern = value();
+    if (!pattern) {
+      return null;
+    }
+    try {
+      new RegExp(pattern);
+      return null;
+    } catch {
+      return { kind: 'invalidRegex', message: translate.instant('Invalid regular expression') };
+    }
   });
 }
 
