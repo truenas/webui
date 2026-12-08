@@ -1,16 +1,14 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import {
-  TnButtonHarness, TnCheckboxHarness, TnFormFieldHarness, TnInputHarness, TnSelectHarness,
-} from '@truenas/ui-components';
+import { TnButtonHarness, TnCheckboxHarness, TnFormFieldHarness } from '@truenas/ui-components';
 import { of, Subject, throwError } from 'rxjs';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { SnapshotAddFormComponent } from 'app/pages/datasets/modules/snapshots/snapshot-add-form/snapshot-add-form.component';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { StorageService } from 'app/services/storage.service';
@@ -24,9 +22,6 @@ describe('SnapshotAddFormComponent', () => {
 
   const createComponent = createComponentFactory({
     component: SnapshotAddFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockAuth(),
       mockApi([
@@ -40,14 +35,19 @@ describe('SnapshotAddFormComponent', () => {
     ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    dataset: 'Dataset',
+    name: 'Name',
+    naming_schema: 'Naming Schema',
+    recursive: 'Recursive',
+    vmware_sync: 'VMware Sync',
+  };
+  const getControl = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
+  const setValue = async (name: string, value: string): Promise<void> => (await getControl(name)).setValue(value);
   const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+    TnCheckboxHarness.with({ label: labels[name] }),
   );
   // The `<tn-side-panel>` host owns the Save button and drives submission through `submit()`.
   const save = (): void => spectator.component.submit();
@@ -59,15 +59,15 @@ describe('SnapshotAddFormComponent', () => {
   });
 
   it('presets name with current date and time', async () => {
-    const defaultName = await (await getInput('name')).getValue();
+    const defaultName = await (await getControl('name')).getValue();
 
     // Use regex to avoid flaky test when minute boundary is crossed during test execution
     expect(defaultName).toMatch(/^manual-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}$/);
   });
 
   it('sends an update payload to websocket and closes modal when save is pressed', async () => {
-    await (await getSelect('dataset')).selectOption('APPS');
-    await (await getInput('name')).setValue('test-snapshot-name');
+    await setValue('dataset', 'APPS');
+    await setValue('name', 'test-snapshot-name');
 
     expect(api.call).toHaveBeenCalledWith('vmware.dataset_has_vms', ['APPS', false]);
 
@@ -92,10 +92,10 @@ describe('SnapshotAddFormComponent', () => {
   });
 
   it('checks when form is submitted with naming schema', async () => {
-    await (await getSelect('dataset')).selectOption('APPS');
-    spectator.component.form.controls.name.setValue('');
+    await setValue('dataset', 'APPS');
+    await setValue('name', '');
     await (await getCheckbox('recursive')).check();
-    await (await getSelect('naming_schema')).selectOption('%Y %H %d %M %m');
+    await setValue('naming_schema', '%Y %H %d %M %m');
 
     expect(api.call).toHaveBeenCalledWith('vmware.dataset_has_vms', ['APPS', true]);
 
@@ -112,15 +112,28 @@ describe('SnapshotAddFormComponent', () => {
   });
 
   it('should raise error when name and naming schema has values', async () => {
-    await (await getSelect('dataset')).selectOption('APPS');
-    await (await getInput('name')).setValue('snapshot-name');
-    await (await getSelect('naming_schema')).selectOption('%Y %H %d %M %m');
+    await setValue('dataset', 'APPS');
+    await setValue('name', 'snapshot-name');
+    await setValue('naming_schema', '%Y %H %d %M %m');
 
     save();
 
     expect(spectator.component.canSubmit()).toBe(false);
     expect(api.call).not.toHaveBeenCalledWith('pool.snapshot.create', expect.anything());
     expect(api.call).not.toHaveBeenCalledWith('zfs.resource.snapshot.create', expect.anything());
+  });
+
+  it('explains on the Name field that a name or a naming schema is needed, but not both', async () => {
+    await setValue('name', '');
+
+    const nameField = await loader.getHarness(TnFormFieldHarness.with({ label: 'Name' }));
+
+    expect(await nameField.getErrorMessage()).toBe('Name or Naming Schema must be provided.');
+
+    await setValue('name', 'snapshot-name');
+    await setValue('naming_schema', '%Y %H %d %M %m');
+
+    expect(await nameField.getErrorMessage()).toBe('Name and Naming Schema cannot be provided at the same time.');
   });
 
   it('blocks saving while the VM check is in flight', async () => {
@@ -133,8 +146,8 @@ describe('SnapshotAddFormComponent', () => {
       method === 'vmware.dataset_has_vms' ? pendingVmCheck$ : respondNormally(method, params)
     ));
 
-    await (await getSelect('dataset')).selectOption('APPS');
-    await (await getInput('name')).setValue('test-snapshot-name');
+    await setValue('dataset', 'APPS');
+    await setValue('name', 'test-snapshot-name');
 
     expect(spectator.component.canSubmit()).toBe(false);
 
@@ -154,7 +167,7 @@ describe('SnapshotAddFormComponent', () => {
       method === 'vmware.dataset_has_vms' ? (checks.shift() ?? of(false)) : respondNormally(method, params)
     ));
 
-    await (await getSelect('dataset')).selectOption('APPS');
+    await setValue('dataset', 'APPS');
     await (await getCheckbox('recursive')).check();
 
     // The first lookup answers late, after its change was superseded.
@@ -167,7 +180,7 @@ describe('SnapshotAddFormComponent', () => {
     spectator.detectChanges();
 
     expect(spectator.component.canSubmit()).toBe(true);
-    await (await getInput('name')).setValue('test-snapshot-name');
+    await setValue('name', 'test-snapshot-name');
     save();
 
     // `vmware_sync` is only sent when the newest lookup found VMs — the stale `true` must not leak, so the
@@ -179,8 +192,8 @@ describe('SnapshotAddFormComponent', () => {
   });
 
   it('takes a snapshot with a plain name through zfs.resource.snapshot.create', async () => {
-    await (await getSelect('dataset')).selectOption('APPS');
-    await (await getInput('name')).setValue('plain-name');
+    await setValue('dataset', 'APPS');
+    await setValue('name', 'plain-name');
 
     const closed = jest.fn();
     spectator.component.closed.subscribe(closed);
@@ -197,9 +210,9 @@ describe('SnapshotAddFormComponent', () => {
   it('re-checks for VMs in dataset when recursive checkbox is toggled or dataset changed', async () => {
     jest.clearAllMocks();
 
-    await (await getSelect('dataset')).selectOption('POOL');
+    await setValue('dataset', 'POOL');
     await (await getCheckbox('recursive')).check();
-    await (await getSelect('dataset')).selectOption('APPS');
+    await setValue('dataset', 'APPS');
     await (await getCheckbox('recursive')).uncheck();
 
     expect(api.call).toHaveBeenNthCalledWith(1, 'vmware.dataset_has_vms', ['POOL', false]);
@@ -219,8 +232,8 @@ describe('SnapshotAddFormComponent', () => {
     expect(spectator.inject(ErrorHandlerService).showErrorModal).not.toHaveBeenCalled();
 
     // The skipped lookup must still clear the Save gate it opened.
-    await (await getSelect('dataset')).selectOption('APPS');
-    await (await getInput('name')).setValue('test-snapshot-name');
+    await setValue('dataset', 'APPS');
+    await setValue('name', 'test-snapshot-name');
 
     expect(spectator.component.canSubmit()).toBe(true);
   });
@@ -240,8 +253,8 @@ describe('SnapshotAddFormComponent', () => {
     it('blocks Save when the lookup fails, rather than silently taking an unsynced snapshot', async () => {
       failVmChecks();
 
-      await (await getSelect('dataset')).selectOption('APPS');
-      await (await getInput('name')).setValue('test-snapshot-name');
+      await setValue('dataset', 'APPS');
+      await setValue('name', 'test-snapshot-name');
 
       // Unanswered means `vmware_sync` cannot be decided — the save must not go through as `false`.
       expect(spectator.component.canSubmit()).toBe(false);
@@ -255,7 +268,7 @@ describe('SnapshotAddFormComponent', () => {
     it('explains the block on the dataset field', async () => {
       failVmChecks();
 
-      await (await getSelect('dataset')).selectOption('APPS');
+      await setValue('dataset', 'APPS');
 
       const datasetField = await loader.getHarness(TnFormFieldHarness.with({ label: 'Dataset' }));
 
@@ -265,24 +278,10 @@ describe('SnapshotAddFormComponent', () => {
       );
     });
 
-    it('keeps Save blocked even if the field error is cleared from elsewhere', async () => {
-      failVmChecks();
-
-      await (await getSelect('dataset')).selectOption('APPS');
-      await (await getInput('name')).setValue('test-snapshot-name');
-
-      // The control error only explains the block; Save is gated on the signal, so a stray
-      // `setErrors`/`updateValueAndValidity` elsewhere can't quietly let an unsynced snapshot out.
-      spectator.component.form.controls.dataset.setErrors(null);
-      spectator.detectChanges();
-
-      expect(spectator.component.canSubmit()).toBe(false);
-    });
-
     it('lets auto re-checks fail quietly into the field, and only reports an explicit retry', async () => {
       failVmChecks();
 
-      await (await getSelect('dataset')).selectOption('APPS');
+      await setValue('dataset', 'APPS');
       await (await getCheckbox('recursive')).check();
       await (await getCheckbox('recursive')).uncheck();
 
@@ -300,8 +299,8 @@ describe('SnapshotAddFormComponent', () => {
     it('retries the lookup on demand, and clears the block once it succeeds', async () => {
       failVmChecks();
 
-      await (await getSelect('dataset')).selectOption('APPS');
-      await (await getInput('name')).setValue('test-snapshot-name');
+      await setValue('dataset', 'APPS');
+      await setValue('name', 'test-snapshot-name');
 
       const retry = await loader.getHarness(TnButtonHarness.with({ label: 'Retry VM Check' }));
       (api.call as jest.Mock).mockImplementation(() => of(true));
@@ -321,7 +320,7 @@ describe('SnapshotAddFormComponent', () => {
 
     it('keeps the retry button in place through the check it starts, and reports the outcome', async () => {
       failVmChecks();
-      await (await getSelect('dataset')).selectOption('APPS');
+      await setValue('dataset', 'APPS');
 
       const pendingCheck$ = new Subject<boolean>();
       (api.call as jest.Mock).mockImplementation(() => pendingCheck$);
@@ -347,8 +346,8 @@ describe('SnapshotAddFormComponent', () => {
     it('does not submit the form when clicked with the gate already clear', async () => {
       failVmChecks();
 
-      await (await getSelect('dataset')).selectOption('APPS');
-      await (await getInput('name')).setValue('test-snapshot-name');
+      await setValue('dataset', 'APPS');
+      await setValue('name', 'test-snapshot-name');
 
       const retry = await loader.getHarness(TnButtonHarness.with({ label: 'Retry VM Check' }));
       (api.call as jest.Mock).mockImplementation(() => of(true));
@@ -367,7 +366,7 @@ describe('SnapshotAddFormComponent', () => {
     it('takes the retry button away once another dataset is picked', async () => {
       failVmChecks();
 
-      await (await getSelect('dataset')).selectOption('APPS');
+      await setValue('dataset', 'APPS');
 
       expect(await loader.getHarnessOrNull(TnButtonHarness.with({ label: 'Retry VM Check' }))).not.toBeNull();
 
@@ -375,11 +374,43 @@ describe('SnapshotAddFormComponent', () => {
       // leaving a "Retry VM Check" (and a live region saying saving is blocked) behind would just
       // describe a state the form is no longer in.
       (api.call as jest.Mock).mockImplementation(() => of(true));
-      await (await getSelect('dataset')).selectOption('POOL');
+      await setValue('dataset', 'POOL');
 
       expect(await loader.getHarnessOrNull(TnButtonHarness.with({ label: 'Retry VM Check' }))).toBeNull();
       expect(spectator.query('[role="status"]')).toHaveText('');
     });
+  });
+});
+
+describe('SnapshotAddFormComponent with a preset dataset', () => {
+  const createComponent = createComponentFactory({
+    component: SnapshotAddFormComponent,
+    providers: [
+      mockAuth(),
+      mockApi([
+        mockCall('pool.filesystem_choices', ['APPS', 'POOL']),
+        mockCall('zfs.resource.snapshot.create', null),
+        mockCall('replication.list_naming_schemas', mockNamingSchema),
+        mockCall('vmware.dataset_has_vms', false),
+      ]),
+      ...ixFormTestingProviders(),
+    ],
+  });
+
+  it('checks the preset dataset for VMs once and saves it', async () => {
+    const spectator = createComponent({ props: { presetDatasetId: 'POOL' } });
+    await spectator.fixture.whenStable();
+    const api = spectator.inject(MockApiService);
+
+    expect(api.call).toHaveBeenCalledTimes(3);
+    expect(api.call).toHaveBeenCalledWith('vmware.dataset_has_vms', ['POOL', false]);
+    expect(spectator.component.canSubmit()).toBe(true);
+
+    spectator.component.submit();
+
+    expect(api.call).toHaveBeenCalledWith('zfs.resource.snapshot.create', [
+      { dataset: 'POOL', name: expect.stringMatching(/^manual-/), recursive: false },
+    ]);
   });
 });
 
@@ -388,7 +419,6 @@ describe('SnapshotAddFormComponent', () => {
 describe('SnapshotAddFormComponent option loading failures', () => {
   const createComponent = createComponentFactory({
     component: SnapshotAddFormComponent,
-    imports: [ReactiveFormsModule],
     providers: [
       mockAuth(),
       mockApi([

@@ -1,7 +1,4 @@
-<tn-form-section
-  [heading]="'Name and Options' | translate"
-  [formGroup]="form"
->
+<tn-form-section [heading]="'Name and Options' | translate">
   @if (parent() && !existing()) {
     <ix-details-table>
       <ix-details-item [label]="'Parent Path:' | translate">
@@ -15,7 +12,7 @@
     [tooltip]="helptext.nameTooltip | translate"
     [required]="true"
   >
-    <tn-input formControlName="name"></tn-input>
+    <tn-input [formField]="form().name"></tn-input>
   </tn-form-field>
 
   @if (!existing()) {
@@ -24,57 +21,57 @@
       [required]="true"
     >
       <tn-select
-        formControlName="share_type"
-        [options]="(datasetPresetOptions$ | async) ?? []"
+        [formField]="form().share_type"
+        [options]="datasetPresetOptions"
       ></tn-select>
     </tn-form-field>
   }
 </tn-form-section>
 
 @if (!existing()) {
-  <tn-form-section [formGroup]="datasetPresetForm">
+  <tn-form-section>
     <div class="preset-container">
-      @if (form.value.share_type) {
+      @if (shareType()) {
         <div class="comments">
-          @if (form.value.share_type === DatasetPreset.Generic) {
+          @if (shareType() === DatasetPreset.Generic) {
             {{ helptext.preset.generic| translate }}
           }
-          @if (form.value.share_type === DatasetPreset.Smb) {
+          @if (shareType() === DatasetPreset.Smb) {
             <div class="smb-comment">
               <div>{{ helptext.preset.smb | translate }}</div>
               <div>{{ helptext.preset.smbDescription | translate }}</div>
             </div>
           }
-          @if (form.value.share_type === DatasetPreset.Apps) {
+          @if (shareType() === DatasetPreset.Apps) {
             {{ helptext.preset.apps | translate }}
           }
-          @if (form.value.share_type === DatasetPreset.Multiprotocol) {
+          @if (shareType() === DatasetPreset.Multiprotocol) {
             {{ helptext.preset.multiprotocol| translate }}
           }
         </div>
       }
 
-      @if (canCreateNfs || canCreateSmb) {
+      @if (canCreateNfs() || canCreateSmb()) {
         <div class="controls">
-          @if (canCreateNfs) {
+          @if (canCreateNfs()) {
             <tn-form-field>
               <tn-checkbox
-                formControlName="create_nfs"
+                [formField]="presetForm().create_nfs"
                 [label]="'Create NFS Share' | translate"
               ></tn-checkbox>
             </tn-form-field>
           }
-          @if (canCreateSmb) {
+          @if (canCreateSmb()) {
             <tn-form-field>
               <tn-checkbox
-                formControlName="create_smb"
+                [formField]="presetForm().create_smb"
                 [label]="'Create SMB Share' | translate"
               ></tn-checkbox>
             </tn-form-field>
           }
-          @if (canCreateSmb && datasetPresetForm.value.create_smb) {
+          @if (!presetForm().smb_name().hidden()) {
             <tn-form-field [label]="'SMB Name' | translate">
-              <tn-input formControlName="smb_name"></tn-input>
+              <tn-input [formField]="presetForm().smb_name"></tn-input>
             </tn-form-field>
           }
         </div>

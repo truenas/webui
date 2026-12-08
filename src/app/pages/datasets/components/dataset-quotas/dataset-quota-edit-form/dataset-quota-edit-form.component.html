@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="true"
   [requiredRoles]="requiredRoles"
   [externalLoading]="isFormLoading()"
@@ -9,7 +9,7 @@
   <tn-form-section>
     <tn-form-field [label]="nameLabel">
       <tn-input
-        formControlName="name"
+        [formField]="form.name"
         [readonly]="true"
       ></tn-input>
     </tn-form-field>
@@ -19,7 +19,7 @@
       [tooltip]="dataQuotaTooltip"
     >
       <tn-input
-        formControlName="data_quota"
+        [formField]="form.data_quota"
         [inputType]="InputType.Size"
       ></tn-input>
     </tn-form-field>
@@ -29,7 +29,7 @@
       [tooltip]="objectQuotaTooltip"
     >
       <tn-input
-        formControlName="obj_quota"
+        [formField]="form.obj_quota"
         [inputType]="InputType.Number"
       ></tn-input>
     </tn-form-field>

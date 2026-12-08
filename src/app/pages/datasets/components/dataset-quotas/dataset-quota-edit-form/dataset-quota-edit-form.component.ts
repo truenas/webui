@@ -2,7 +2,7 @@ import {
   ChangeDetectionStrategy, Component, DestroyRef, OnInit, signal, inject, input,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ReactiveFormsModule, FormBuilder, FormControl } from '@angular/forms';
+import { form } from '@angular/forms/signals';
 import { TranslateService } from '@ngx-translate/core';
 import {
   InputType, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent,
@@ -21,28 +21,37 @@ import { DatasetQuota, SetDatasetQuota } from 'app/interfaces/dataset-quota.inte
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import {
-  FormSubmitEvent, IxFormComponent, SubmitResult,
+  IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { DatasetQuotaService } from 'app/services/dataset/dataset-quota.service';
+
+interface DatasetQuotaEditFormModel {
+  name: string;
+  data_quota: number | null;
+  obj_quota: number | null;
+}
 
 @Component({
   selector: 'ix-dataset-quota-edit-form',
   templateUrl: './dataset-quota-edit-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnInputComponent,
   ],
+  providers: [SignalFormErrors],
 })
-export class DatasetQuotaEditFormComponent extends IxFormHostForm implements OnInit {
-  private formBuilder = inject(FormBuilder);
+export class DatasetQuotaEditFormComponent
+  extends IxFormHostForm<boolean, DatasetQuotaEditFormModel>
+  implements OnInit {
   private quotaService = inject(DatasetQuotaService);
   private translate = inject(TranslateService);
-  private errorHandler = inject(FormErrorHandlerService);
+  private serverErrors = inject(SignalFormErrors);
   protected dialogService = inject(DialogService);
   private destroyRef = inject(DestroyRef);
 
@@ -107,10 +116,14 @@ export class DatasetQuotaEditFormComponent extends IxFormHostForm implements OnI
       : this.translate.instant(helptextQuotas.groups.objectQuota.tooltip);
   }
 
-  protected form = this.formBuilder.group({
-    name: [''],
-    data_quota: new FormControl(null as number | null),
-    obj_quota: new FormControl(null as number | null),
+  private readonly model = signal<DatasetQuotaEditFormModel>({
+    name: '',
+    data_quota: null,
+    obj_quota: null,
+  });
+
+  protected readonly form = form(this.model, (path) => {
+    this.serverErrors.apply(path);
   });
 
   ngOnInit(): void {
@@ -123,15 +136,15 @@ export class DatasetQuotaEditFormComponent extends IxFormHostForm implements OnI
       tap((quotas) => {
         this.datasetQuota = quotas[0];
         this.isFormLoading.set(false);
-        this.form.patchValue({
+        this.model.set({
           name: this.datasetQuota.name || '',
           data_quota: this.datasetQuota.quota || null,
-          obj_quota: this.datasetQuota.obj_quota,
+          obj_quota: this.datasetQuota.obj_quota ?? null,
         });
       }),
       catchError((error: unknown) => {
         this.isFormLoading.set(false);
-        this.errorHandler.handleValidationErrors(error, this.form);
+        this.serverErrors.handleValidationErrors(error);
         return EMPTY;
       }),
       takeUntilDestroyed(this.destroyRef),
@@ -142,8 +155,8 @@ export class DatasetQuotaEditFormComponent extends IxFormHostForm implements OnI
     return this.quotaService.getQuota(this.datasetId(), this.quotaType(), id);
   }
 
-  protected handleSubmit = (_: FormSubmitEvent): SubmitResult => {
-    const values = this.form.value;
+  protected handleSubmit = (): SubmitResult => {
+    const values = this.model();
     const payload: SetDatasetQuota[] = [];
     payload.push({
       quota_type: this.quotaType(),
@@ -173,7 +186,7 @@ export class DatasetQuotaEditFormComponent extends IxFormHostForm implements OnI
     };
   };
 
-  private isUnsettingQuota(values: typeof this.form.value): boolean {
+  private isUnsettingQuota(values: DatasetQuotaEditFormModel): boolean {
     return !values.data_quota && !values.obj_quota;
   }
 

@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
   (closed)="closed.emit($event)"
@@ -10,7 +10,7 @@
       [tooltip]="dataQuotaTooltip"
     >
       <tn-input
-        formControlName="data_quota"
+        [formField]="form.data_quota"
         [inputType]="InputType.Size"
       ></tn-input>
     </tn-form-field>
@@ -20,7 +20,7 @@
       [tooltip]="objectQuotaTooltip"
     >
       <tn-input
-        formControlName="obj_quota"
+        [formField]="form.obj_quota"
         [inputType]="InputType.Number"
       ></tn-input>
     </tn-form-field>
@@ -34,7 +34,7 @@
         [tooltip]="tooltips.users | translate"
       >
         <ix-user-chips
-          formControlName="users"
+          [formField]="form.users"
         ></ix-user-chips>
       </tn-form-field>
     </tn-form-section>
@@ -49,7 +49,7 @@
         [required]="true"
       >
         <ix-group-chips
-          formControlName="groups"
+          [formField]="form.groups"
         ></ix-group-chips>
       </tn-form-field>
     </tn-form-section>

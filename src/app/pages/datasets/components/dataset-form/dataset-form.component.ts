@@ -1,15 +1,15 @@
 import {
-  AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, OnInit, signal, viewChild, inject, input, computed,
+  ChangeDetectionStrategy, Component, DestroyRef, OnInit, signal, viewChild, inject, input, computed,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { apply, form, hidden } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import {
   catchError, combineLatest, filter, forkJoin, map, Observable, of, switchMap, throwError,
 } from 'rxjs';
-import { DatasetPreset } from 'app/enums/dataset.enum';
+import { DatasetEncryptionType, DatasetPreset } from 'app/enums/dataset.enum';
 import { mntPath } from 'app/enums/mnt-path.enum';
 import { Role } from 'app/enums/role.enum';
 import { ServiceName } from 'app/enums/service-name.enum';
@@ -19,40 +19,41 @@ import { SmbSharePurpose } from 'app/interfaces/smb-share.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import {
-  FormSubmitEvent, IxFormComponent, SubmitResult,
+  IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
+import { IxFormatterService } from 'app/modules/forms/ix-forms/services/ix-formatter.service';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { activeValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import {
   advancedModeFooterAction, SidePanelFooterAction,
 } from 'app/modules/slide-ins/form-side-panel/side-panel-footer-actions';
 import { ApiService } from 'app/modules/websocket/api.service';
 import {
-  EncryptionSectionComponent,
+  datasetFormFieldsMap, DatasetFormModel, editDatasetFormModel, newDatasetFormModel, newQuotasModel,
+} from 'app/pages/datasets/components/dataset-form/dataset-form.model';
+import { DatasetFormStore } from 'app/pages/datasets/components/dataset-form/dataset-form.store';
+import {
+  EncryptionSectionComponent, encryptionPayload, encryptionSchema, parentHasPassphrase,
 } from 'app/pages/datasets/components/dataset-form/sections/encryption-section/encryption-section.component';
 import {
-  NameAndOptionsSectionComponent,
+  canCreateNfs, canCreateSmb, datasetPresetSchema, NameAndOptionsSectionComponent, nameAndOptionsPayload,
+  nameAndOptionsSchema,
 } from 'app/pages/datasets/components/dataset-form/sections/name-and-options-section/name-and-options-section.component';
 import {
-  OtherOptionsSectionComponent,
+  OtherOptionsSectionComponent, otherOptionsPayload, otherOptionsSchema,
 } from 'app/pages/datasets/components/dataset-form/sections/other-options-section/other-options-section.component';
 import {
-  QuotasSectionComponent,
+  QuotasSectionComponent, quotasPayload, quotasSchema,
 } from 'app/pages/datasets/components/dataset-form/sections/quotas-section/quotas-section.component';
 import { DatasetFormService } from 'app/pages/datasets/components/dataset-form/utils/dataset-form.service';
 import { getDatasetLabel } from 'app/pages/datasets/utils/dataset.utils';
 import { DatasetApiService } from 'app/services/dataset/dataset-api.service';
-import { zfsResourceErrorFields } from 'app/services/dataset/zfs-resource.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { AppState } from 'app/store';
 import { checkIfServiceIsEnabled } from 'app/store/services/services.actions';
 
 /** The saved dataset, paired with whether the user accepted the post-save ACL-editor prompt. */
 type SaveDatasetResult = [Dataset, boolean];
-
-/** What {@link DatasetFormComponent.preparePayload} needs from a section, whichever one it is. */
-interface DatasetFormSection {
-  getPayload: () => Partial<DatasetCreate> | Partial<DatasetUpdate>;
-}
 
 /**
  * Closes with the saved dataset, or `null` on the name length/depth bail-out — `FormSidePanelService`
@@ -63,22 +64,24 @@ interface DatasetFormSection {
   templateUrl: './dataset-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
     IxFormComponent,
     NameAndOptionsSectionComponent,
     QuotasSectionComponent,
     EncryptionSectionComponent,
     OtherOptionsSectionComponent,
   ],
+  providers: [SignalFormErrors, DatasetFormStore],
 })
-export class DatasetFormComponent extends IxFormHostForm<Dataset | null> implements OnInit, AfterViewInit {
+export class DatasetFormComponent extends IxFormHostForm<Dataset | null, DatasetFormModel> implements OnInit {
   private api = inject(ApiService);
   private datasetApi = inject(DatasetApiService);
   private dialog = inject(DialogService);
   private datasetFormService = inject(DatasetFormService);
   private router = inject(Router);
   private errorHandler = inject(ErrorHandlerService);
-  private formErrorHandler = inject(FormErrorHandlerService);
+  private serverErrors = inject(SignalFormErrors);
+  private formStore = inject(DatasetFormStore);
+  private formatter = inject(IxFormatterService);
   private translate = inject(TranslateService);
   private store$ = inject<Store<AppState>>(Store);
 
@@ -87,34 +90,48 @@ export class DatasetFormComponent extends IxFormHostForm<Dataset | null> impleme
   /** Create/edit parameters supplied by the `<tn-side-panel>` host. */
   readonly params = input.required<{ datasetId: string; isNew: boolean }>();
 
-  private nameAndOptionsSection = viewChild.required(NameAndOptionsSectionComponent);
-  private encryptionSection = viewChild(EncryptionSectionComponent);
-  private quotasSection = viewChild(QuotasSectionComponent);
-  private otherOptionsSection = viewChild(OtherOptionsSectionComponent);
+  private otherOptionsSection = viewChild.required(OtherOptionsSectionComponent);
 
   readonly requiredRoles = [Role.DatasetWrite];
 
-  protected readonly isNameAndOptionsValid = signal(true);
-  protected readonly isQuotaValid = signal(true);
-  protected readonly isEncryptionValid = signal(true);
-  protected readonly isOtherOptionsValid = signal(true);
-
   protected isLoading = signal(false);
   protected readonly isAdvancedMode = signal(false);
-  protected readonly datasetPreset = signal(DatasetPreset.Generic);
 
-  form = new FormGroup({});
+  protected readonly parentDataset = signal<Dataset | undefined>(undefined);
+  protected readonly existingDataset = signal<Dataset | undefined>(undefined);
 
   /**
-   * A plain AND: each signal stays meaningful whether or not its section is on screen. Encryption
-   * counts even in basic mode, where its fields are hidden — its payload is part of every create.
+   * Taken from the host's params rather than `!existingDataset()`: that record only lands once the
+   * edit load resolves, so deriving from it would report "new" for the whole load and mount (then
+   * immediately tear down) the create-only sections.
    */
-  protected readonly areSubFormsValid = computed(() => {
-    return this.isNameAndOptionsValid()
-      && this.isQuotaValid()
-      && this.isEncryptionValid()
-      && this.isOtherOptionsValid();
+  protected readonly isNew = computed(() => this.params().isNew);
+
+  private readonly model = signal<DatasetFormModel>(newDatasetFormModel());
+
+  /**
+   * One model for every section (see `docs/devs/signal-forms.md`, "A form split into sections"). Quotas
+   * count only while their section is on screen (create, advanced mode); Encryption counts on every create,
+   * even in basic mode where its fields are not shown, since its payload is part of every create.
+   */
+  protected readonly form = form(this.model, (path) => {
+    apply(path.nameAndOptions, (group) => nameAndOptionsSchema(group, {
+      parent: () => this.parentDataset(),
+      existing: () => this.existingDataset(),
+    }));
+    hidden(path.preset, { when: () => !this.isNew() });
+    apply(path.preset, (group) => datasetPresetSchema(group, {
+      shareType: () => this.model().nameAndOptions.share_type,
+    }));
+    hidden(path.quotas, { when: () => !this.isNew() || !this.isAdvancedMode() });
+    apply(path.quotas, quotasSchema);
+    hidden(path.encryption, { when: () => !this.isNew() });
+    apply(path.encryption, (group) => encryptionSchema(group, { parent: () => this.parentDataset() }));
+    apply(path.otherOptions, (group) => otherOptionsSchema(group, this.formStore));
+    this.serverErrors.apply(path);
   });
+
+  protected readonly datasetPreset = computed(() => this.model().nameAndOptions.share_type);
 
   /**
    * The Advanced/Basic toggle rendered in the `<tn-side-panel>` footer (before Save). `testId`
@@ -124,10 +141,9 @@ export class DatasetFormComponent extends IxFormHostForm<Dataset | null> impleme
     testId: 'toggle-advanced',
     onToggle: (isAdvanced) => {
       if (!isAdvanced) {
-        // Leaving advanced unmounts the quotas section, so its last verdict goes with it. A stale
-        // `false` left parked here would be flipped by the remounted section's on-mount emission
-        // during the same CD pass that already read it — NG0100 in dev mode.
-        this.isQuotaValid.set(true);
+        // Leaving advanced unmounts the quotas section; coming back starts it afresh, as the Reactive
+        // section did when it remounted with its own new group.
+        this.form.quotas().value.set(newQuotasModel());
       }
     },
   });
@@ -141,18 +157,8 @@ export class DatasetFormComponent extends IxFormHostForm<Dataset | null> impleme
     return this.isNew() ? this.advancedToggle() : [];
   }
 
-  protected readonly parentDataset = signal<Dataset | undefined>(undefined);
-  protected readonly existingDataset = signal<Dataset | undefined>(undefined);
-
   /** Mountpoint to open the ACL editor at, set only when the post-save ACL prompt was accepted. */
   private aclEditorPath: string | undefined;
-
-  /**
-   * Taken from the host's params rather than `!existingDataset()`: that record only lands once the
-   * edit load resolves, so deriving from it would report "new" for the whole load and mount (then
-   * immediately tear down) the create-only sections.
-   */
-  protected readonly isNew = computed(() => this.params().isNew);
 
   /**
    * An edit panel whose load in {@link setForEdit} failed. Blocks Save: the Name field stays enabled
@@ -167,51 +173,6 @@ export class DatasetFormComponent extends IxFormHostForm<Dataset | null> impleme
    */
   protected readonly isMissingParent = computed(() => this.isNew() && !this.parentDataset());
 
-  /** Filtered, not positional: three of the four section view queries are optional. */
-  private get createSections(): DatasetFormSection[] {
-    return this.toSections([
-      this.nameAndOptionsSection(),
-      this.encryptionSection(),
-      this.otherOptionsSection(),
-      this.isAdvancedMode() ? this.quotasSection() : undefined,
-    ]);
-  }
-
-  private get updateSections(): DatasetFormSection[] {
-    return this.toSections([
-      this.nameAndOptionsSection(),
-      this.otherOptionsSection(),
-    ]);
-  }
-
-  private toSections(sections: (DatasetFormSection | undefined)[]): DatasetFormSection[] {
-    return sections.filter((section): section is DatasetFormSection => Boolean(section));
-  }
-
-  /**
-   * The `FormGroup`s that actually hold fields, for backend validation errors to be resolved
-   * against. An unmounted section has no field on screen to carry an error, so it is skipped and
-   * the handler falls back to a modal for that message.
-   */
-  private sectionForms(): FormGroup[] {
-    const nameAndOptions = this.nameAndOptionsSection();
-
-    return [
-      nameAndOptions.form,
-      // Its own group (SMB/NFS share presets), sibling to the section's main one.
-      nameAndOptions.datasetPresetForm,
-      this.quotasSection()?.form,
-      this.encryptionSection()?.form,
-      this.otherOptionsSection()?.form,
-    ].filter((form): form is FormGroup => Boolean(form));
-  }
-
-  override hasUnsavedChanges(): boolean {
-    // The root group holds no fields, so the sections' own groups are what carries edits — including
-    // the share-preset one, whose "Create SMB Share" toggle would otherwise discard silently.
-    return this.form.dirty || this.sectionForms().some((form) => form.dirty);
-  }
-
   ngOnInit(): void {
     const { isNew } = this.params();
 
@@ -220,13 +181,6 @@ export class DatasetFormComponent extends IxFormHostForm<Dataset | null> impleme
     } else {
       this.setForEdit();
     }
-  }
-
-  ngAfterViewInit(): void {
-    this.nameAndOptionsSection().form.controls.share_type.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe((datasetPreset) => {
-        this.datasetPreset.set(datasetPreset);
-      });
   }
 
   private setForNew(): void {
@@ -247,6 +201,10 @@ export class DatasetFormComponent extends IxFormHostForm<Dataset | null> impleme
     ).subscribe({
       next: (dataset) => {
         this.parentDataset.set(dataset);
+        if (parentHasPassphrase(dataset)) {
+          // A passphrase-encrypted parent takes passphrase-encrypted children only.
+          this.form.encryption.encryption_type().value.set(DatasetEncryptionType.Passphrase);
+        }
         this.isLoading.set(false);
       },
       error: (error: unknown) => {
@@ -274,6 +232,12 @@ export class DatasetFormComponent extends IxFormHostForm<Dataset | null> impleme
 
     forkJoin(requests).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ([existingDataset, parent]) => {
+        this.model.update((model) => editDatasetFormModel(
+          model,
+          existingDataset,
+          parent,
+          (size) => this.formatter.convertHumanStringToNum(size),
+        ));
         this.existingDataset.set(existingDataset);
         this.parentDataset.set(parent);
         this.isLoading.set(false);
@@ -289,7 +253,7 @@ export class DatasetFormComponent extends IxFormHostForm<Dataset | null> impleme
     this.isAdvancedMode.set(true);
   }
 
-  protected handleSubmit = (_: FormSubmitEvent): SubmitResult<Dataset, SaveDatasetResult> => {
+  protected handleSubmit = (): SubmitResult<Dataset, SaveDatasetResult> => {
     const payload = this.preparePayload();
     const existingDataset = this.existingDataset();
 
@@ -321,12 +285,11 @@ export class DatasetFormComponent extends IxFormHostForm<Dataset | null> impleme
       },
       onSuccess: ([savedDataset, shouldGoToAclEditor]) => this.onSaved(savedDataset, shouldGoToAclEditor),
       closeWith: ([savedDataset]) => savedDataset,
-      // `<ix-form>`'s default handler maps errors against its own `[formGroup]`, which here is the
-      // empty root — every field lives in a section's own group. Run the same handler over those
-      // instead, so a duplicate name or an out-of-range quota lands on the control that caused it;
-      // anything it can't place still falls back to an error modal inside the handler.
+      // Middleware names fields by their leaf (`pool_dataset_create.quota`); each lives in a section's group,
+      // so a duplicate name or an out-of-range quota is mapped to the field that caused it. Anything that
+      // can't be placed still falls back to an error modal.
       onError: (error: unknown) => {
-        this.formErrorHandler.handleValidationErrors(error, this.sectionForms(), zfsResourceErrorFields);
+        this.serverErrors.handleValidationErrors(error, datasetFormFieldsMap);
         return true;
       },
     };
@@ -348,11 +311,11 @@ export class DatasetFormComponent extends IxFormHostForm<Dataset | null> impleme
   }
 
   private onSaved(savedDataset: Dataset, shouldGoToAclEditor: boolean): void {
-    const datasetPresetFormValue = this.nameAndOptionsSection().datasetPresetForm.value;
-    if (this.nameAndOptionsSection().canCreateSmb && datasetPresetFormValue.create_smb) {
+    const { nameAndOptions, preset } = this.model();
+    if (canCreateSmb(nameAndOptions.share_type) && preset.create_smb) {
       this.store$.dispatch(checkIfServiceIsEnabled({ serviceName: ServiceName.Cifs }));
     }
-    if (this.nameAndOptionsSection().canCreateNfs && datasetPresetFormValue.create_nfs) {
+    if (canCreateNfs(nameAndOptions.share_type) && preset.create_nfs) {
       this.store$.dispatch(checkIfServiceIsEnabled({ serviceName: ServiceName.Nfs }));
     }
 
@@ -376,11 +339,26 @@ export class DatasetFormComponent extends IxFormHostForm<Dataset | null> impleme
   }
 
   private preparePayload(): DatasetCreate | DatasetUpdate {
-    const sections = this.isNew() ? this.createSections : this.updateSections;
+    const value = this.model();
+    const parent = this.parentDataset();
+    const otherOptions = otherOptionsPayload(
+      activeValue(this.form.otherOptions),
+      this.otherOptionsSection().tierEnabled(),
+    );
 
-    return sections.reduce((payload, section) => {
-      return { ...payload, ...section.getPayload() } as DatasetCreate | DatasetUpdate;
-    }, {} as DatasetCreate | DatasetUpdate);
+    if (!this.isNew()) {
+      return {
+        ...nameAndOptionsPayload(value.nameAndOptions, parent, this.existingDataset()),
+        ...otherOptions,
+      } as DatasetUpdate;
+    }
+
+    return {
+      ...nameAndOptionsPayload(value.nameAndOptions, parent, undefined),
+      ...encryptionPayload(value.encryption),
+      ...otherOptions,
+      ...(this.isAdvancedMode() ? quotasPayload(value.quotas) : {}),
+    } as DatasetCreate;
   }
 
   private checkForAclOnParent(): Observable<boolean> {
@@ -404,13 +382,13 @@ export class DatasetFormComponent extends IxFormHostForm<Dataset | null> impleme
   }
 
   private createSmb(dataset: Dataset): Observable<Dataset> {
-    const datasetPresetFormValue = this.nameAndOptionsSection().datasetPresetForm.value;
-    if (!this.isNew() || !datasetPresetFormValue.create_smb || !this.nameAndOptionsSection().canCreateSmb) {
+    const { nameAndOptions, preset } = this.model();
+    if (!this.isNew() || !preset.create_smb || !canCreateSmb(nameAndOptions.share_type)) {
       return of(dataset);
     }
-    const isMultiprotocol = this.nameAndOptionsSection().form.value.share_type === DatasetPreset.Multiprotocol;
+    const isMultiprotocol = nameAndOptions.share_type === DatasetPreset.Multiprotocol;
     return this.api.call('sharing.smb.create', [{
-      name: datasetPresetFormValue.smb_name,
+      name: preset.smb_name,
       path: `${mntPath}/${dataset.id}`,
       ...(isMultiprotocol ? { purpose: SmbSharePurpose.MultiProtocolShare } : {}),
     }]).pipe(
@@ -420,8 +398,8 @@ export class DatasetFormComponent extends IxFormHostForm<Dataset | null> impleme
   }
 
   private createNfs(dataset: Dataset): Observable<Dataset> {
-    const datasetPresetFormValue = this.nameAndOptionsSection().datasetPresetForm.value;
-    if (!this.isNew() || !datasetPresetFormValue.create_nfs || !this.nameAndOptionsSection().canCreateNfs) {
+    const { nameAndOptions, preset } = this.model();
+    if (!this.isNew() || !preset.create_nfs || !canCreateNfs(nameAndOptions.share_type)) {
       return of(dataset);
     }
     return this.api.call('sharing.nfs.create', [{

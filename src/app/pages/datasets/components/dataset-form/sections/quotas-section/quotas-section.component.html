@@ -1,19 +1,19 @@
-<div class="columns" [formGroup]="form">
+<div class="columns">
   <tn-form-section [heading]="'This Dataset' | translate">
     <tn-form-field
       [label]="'Quota for this dataset' | translate"
       [tooltip]="helptext.refquotaTooltip | translate"
     >
-      <tn-input formControlName="refquota" [inputType]="InputType.Size"></tn-input>
+      <tn-input [formField]="form().refquota" [inputType]="InputType.Size"></tn-input>
     </tn-form-field>
 
     <div class="with-inherit-field">
       <tn-form-field [label]="'Quota warning alert at, %' | translate">
-        <tn-input formControlName="refquota_warning" [inputType]="InputType.Number"></tn-input>
+        <tn-input [formField]="form().refquota_warning" [inputType]="InputType.Number"></tn-input>
       </tn-form-field>
       <tn-form-field class="inherit-field" [tooltip]="helptext.refquotaWarningTooltip | translate">
         <tn-checkbox
-          formControlName="refquota_warning_inherit"
+          [formField]="form().refquota_warning_inherit"
           [label]="'Inherit' | translate"
         ></tn-checkbox>
       </tn-form-field>
@@ -21,11 +21,11 @@
 
     <div class="with-inherit-field">
       <tn-form-field [label]="'Quota critical alert at, %' | translate">
-        <tn-input formControlName="refquota_critical" [inputType]="InputType.Number"></tn-input>
+        <tn-input [formField]="form().refquota_critical" [inputType]="InputType.Number"></tn-input>
       </tn-form-field>
       <tn-form-field class="inherit-field" [tooltip]="helptext.refquotaCriticalTooltip | translate">
         <tn-checkbox
-          formControlName="refquota_critical_inherit"
+          [formField]="form().refquota_critical_inherit"
           [label]="'Inherit' | translate"
         ></tn-checkbox>
       </tn-form-field>
@@ -35,7 +35,7 @@
       [label]="'Reserved space for this dataset' | translate"
       [tooltip]="helptext.refreservationTooltip | translate"
     >
-      <tn-input formControlName="refreservation" [inputType]="InputType.Size"></tn-input>
+      <tn-input [formField]="form().refreservation" [inputType]="InputType.Size"></tn-input>
     </tn-form-field>
   </tn-form-section>
 
@@ -44,16 +44,16 @@
       [label]="'Quota for this dataset and all children' | translate"
       [tooltip]="helptext.quotaTooltip | translate"
     >
-      <tn-input formControlName="quota" [inputType]="InputType.Size"></tn-input>
+      <tn-input [formField]="form().quota" [inputType]="InputType.Size"></tn-input>
     </tn-form-field>
 
     <div class="with-inherit-field">
       <tn-form-field [label]="'Quota warning alert at, %' | translate">
-        <tn-input formControlName="quota_warning" [inputType]="InputType.Number"></tn-input>
+        <tn-input [formField]="form().quota_warning" [inputType]="InputType.Number"></tn-input>
       </tn-form-field>
       <tn-form-field class="inherit-field" [tooltip]="helptext.quotaWarningTooltip | translate">
         <tn-checkbox
-          formControlName="quota_warning_inherit"
+          [formField]="form().quota_warning_inherit"
           [label]="'Inherit' | translate"
         ></tn-checkbox>
       </tn-form-field>
@@ -61,11 +61,11 @@
 
     <div class="with-inherit-field">
       <tn-form-field [label]="'Quota critical alert at, %' | translate">
-        <tn-input formControlName="quota_critical" [inputType]="InputType.Number"></tn-input>
+        <tn-input [formField]="form().quota_critical" [inputType]="InputType.Number"></tn-input>
       </tn-form-field>
       <tn-form-field class="inherit-field" [tooltip]="helptext.quotaCriticalTooltip | translate">
         <tn-checkbox
-          formControlName="quota_critical_inherit"
+          [formField]="form().quota_critical_inherit"
           [label]="'Inherit' | translate"
         ></tn-checkbox>
       </tn-form-field>
@@ -74,7 +74,7 @@
     <tn-form-field
       [label]="'Reserved space for this dataset and all children' | translate"
     >
-      <tn-input formControlName="reservation" [inputType]="InputType.Size"></tn-input>
+      <tn-input [formField]="form().reservation" [inputType]="InputType.Size"></tn-input>
     </tn-form-field>
   </tn-form-section>
 </div>
