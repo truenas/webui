@@ -1,6 +1,5 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { TnButtonHarness, TnDialog, TnSelectHarness, TnStepperComponent } from '@truenas/ui-components';
 import { of } from 'rxjs';
@@ -30,7 +29,6 @@ describe('CloudSyncProviderComponent', () => {
   const createComponent = createComponentFactory({
     component: CloudSyncProviderComponent,
     imports: [
-      ReactiveFormsModule,
       CloudSyncProviderDescriptionComponent,
       CloudCredentialsSelectComponent,
       GooglePhotosProviderFormComponent,
@@ -78,7 +76,7 @@ describe('CloudSyncProviderComponent', () => {
 
   it('emits the value of credentials when credentials value changes', async () => {
     setup();
-    await (await loader.getHarness(TnSelectHarness.with({ ancestor: '[formControlName="exist_credential"]' })))
+    await (await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-cloud-credentials-select' })))
       .selectOption('Google Photos (Google Photos)');
 
     const verifyButton = await loader.getHarness(TnButtonHarness.with({ label: 'Verify Credential' }));
@@ -89,7 +87,7 @@ describe('CloudSyncProviderComponent', () => {
 
   it('verifies entered values when user presses Verify', async () => {
     setup();
-    await (await loader.getHarness(TnSelectHarness.with({ ancestor: '[formControlName="exist_credential"]' })))
+    await (await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-cloud-credentials-select' })))
       .selectOption('Google Photos (Google Photos)');
 
     const verifyButton = await loader.getHarness(TnButtonHarness.with({ label: 'Verify Credential' }));
@@ -115,7 +113,7 @@ describe('CloudSyncProviderComponent', () => {
         .mockReturnValue(of([googlePhotosCreds])), // populated by the time it re-fetches
     );
 
-    await (await loader.getHarness(TnSelectHarness.with({ ancestor: '[formControlName="exist_credential"]' })))
+    await (await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-cloud-credentials-select' })))
       .selectOption('Google Photos (Google Photos)');
 
     expect(save.emit).toHaveBeenCalledWith(googlePhotosCreds);
