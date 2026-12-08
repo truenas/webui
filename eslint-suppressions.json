@@ -289,52 +289,7 @@
       "count": 1
     }
   },
-  "src/app/pages/datasets/components/dataset-capacity-management-card/dataset-capacity-settings/dataset-capacity-settings.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/datasets/components/dataset-form/dataset-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/datasets/components/dataset-form/sections/encryption-section/encryption-section.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/datasets/components/dataset-form/sections/name-and-options-section/name-and-options-section.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/datasets/components/dataset-form/sections/other-options-section/other-options-section.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/datasets/components/dataset-form/sections/quotas-section/quotas-section.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/datasets/components/dataset-quotas/dataset-quota-add-form/dataset-quota-add-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/datasets/components/dataset-quotas/dataset-quota-edit-form/dataset-quota-edit-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/datasets/components/delete-dataset-dialog/delete-dataset-dialog.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/datasets/components/zvol-form/zvol-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }
@@ -380,11 +335,6 @@
     }
   },
   "src/app/pages/datasets/modules/permissions/containers/dataset-trivial-permissions/dataset-trivial-permissions.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/datasets/modules/snapshots/snapshot-add-form/snapshot-add-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }

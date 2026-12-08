@@ -31,14 +31,22 @@ export class SmbValidationService {
             return of(null);
           }
 
-          return this.runPreCheck(value).pipe(
-            switchMap((response) => this.handleError(response)),
-            catchError((error: unknown) => this.handleError(error)),
-          );
+          return this.checkName(value);
         }),
       );
     };
   };
+
+  /**
+   * The share-name check {@link validate} runs, for a signal form's `validateAsync`: the error the name
+   * gets, or `null` when the name is free.
+   */
+  checkName(name: string): Observable<ValidationErrors | null> {
+    return this.runPreCheck(name).pipe(
+      switchMap((response) => this.handleError(response)),
+      catchError((error: unknown) => this.handleError(error)),
+    );
+  }
 
   checkForSmbUsersWarning(): Observable<boolean> {
     return this.runPreCheck().pipe(

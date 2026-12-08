@@ -1,30 +1,116 @@
-import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, input, OnChanges, OnInit, output, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input,
+} from '@angular/core';
+import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import {
+  disabled, FieldTree, hidden, pattern, required, SchemaPathTree, validateAsync,
+} from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnSelectComponent,
   TnTestIdDirective,
 } from '@truenas/ui-components';
-import {
-  delay, merge, of,
-} from 'rxjs';
+import { delay, of, skip } from 'rxjs';
 import { nameValidatorInvalidMessage, nameValidatorRegex } from 'app/constants/name-validator.constant';
 import {
   DatasetCaseSensitivity, DatasetPreset, datasetPresetLabels,
 } from 'app/enums/dataset.enum';
 import { mapToOptions } from 'app/helpers/options.helper';
 import { helptextDatasetForm } from 'app/helptext/storage/volumes/datasets/dataset-form';
-import { Dataset, DatasetCreate, DatasetUpdate } from 'app/interfaces/dataset.interface';
+import { Dataset, DatasetCreate } from 'app/interfaces/dataset.interface';
 import { DetailsItemComponent } from 'app/modules/details-table/details-item/details-item.component';
 import { DetailsTableComponent } from 'app/modules/details-table/details-table.component';
-import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
+import { defaultDebounceTimeMs } from 'app/modules/forms/ix-forms/ix-forms.constants';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { validateNotIn } from 'app/modules/forms/signal-forms/signal-validators';
 import {
-  forbiddenValues,
-} from 'app/modules/forms/ix-forms/validators/forbidden-values-validation/forbidden-values-validation';
-import { datasetNameTooLong } from 'app/pages/datasets/components/dataset-form/utils/name-length-validation';
+  DatasetPresetModel, NameAndOptionsModel,
+} from 'app/pages/datasets/components/dataset-form/dataset-form.model';
+import { validateDatasetNameLength } from 'app/pages/datasets/components/dataset-form/utils/name-length-validation';
 import { SmbValidationService } from 'app/pages/sharing/smb/smb-form/smb-validator.service';
+
+interface NameAndOptionsSchemaContext {
+  parent: () => Dataset | undefined;
+  existing: () => Dataset | undefined;
+}
+
+/** Whether the preset can create an SMB share along with the dataset. */
+export function canCreateSmb(shareType: DatasetPreset): boolean {
+  return shareType === DatasetPreset.Smb || shareType === DatasetPreset.Multiprotocol;
+}
+
+/** Whether the preset can create an NFS share along with the dataset. */
+export function canCreateNfs(shareType: DatasetPreset): boolean {
+  return shareType === DatasetPreset.Multiprotocol;
+}
+
+/** The names already taken under `parent`: a new dataset's name may not repeat a sibling's. */
+function siblingNames(parent: Dataset | undefined): string[] {
+  return (parent?.children?.map((child) => /[^/]*$/.exec(child.name)?.[0]) ?? [])
+    .filter((name): name is string => name !== undefined);
+}
+
+export function nameAndOptionsSchema(
+  path: SchemaPathTree<NameAndOptionsModel>,
+  context: NameAndOptionsSchemaContext,
+): void {
+  const translate = inject(TranslateService);
+
+  disabled(path.name, { when: () => Boolean(context.existing()) });
+  required(path.name);
+  pattern(path.name, nameValidatorRegex, { message: translate.instant(nameValidatorInvalidMessage) });
+  validateDatasetNameLength(path.name, () => context.parent()?.name ?? '');
+  validateNotIn(path.name, () => siblingNames(context.parent()), {
+    caseInsensitive: () => context.parent()?.casesensitivity.value !== DatasetCaseSensitivity.Sensitive,
+  });
+}
+
+/**
+ * The share checkboxes and the SMB name, shown for the presets that can create them. The SMB name is
+ * checked against middleware's share precheck only while an SMB share is going to be created.
+ */
+export function datasetPresetSchema(
+  path: SchemaPathTree<DatasetPresetModel>,
+  context: { shareType: () => DatasetPreset },
+): void {
+  const smbValidation = inject(SmbValidationService);
+
+  hidden(path.create_nfs, { when: () => !canCreateNfs(context.shareType()) });
+  hidden(path.create_smb, { when: () => !canCreateSmb(context.shareType()) });
+  hidden(path.smb_name, {
+    when: ({ valueOf }) => !canCreateSmb(context.shareType()) || !valueOf(path.create_smb),
+  });
+  required(path.smb_name);
+  validateAsync(path.smb_name, {
+    params: ({ value }) => value() || undefined,
+    debounce: defaultDebounceTimeMs,
+    factory: (name) => rxResource({
+      params: name,
+      stream: ({ params }) => (params ? smbValidation.checkName(params) : of(null)),
+    }),
+    onSuccess: (errors) => {
+      const message = (errors?.customValidator as { message?: string } | undefined)?.message;
+      return message ? { kind: 'customValidator', message } : null;
+    },
+    onError: () => null,
+  });
+}
+
+/** Name and Options' part of the payload: the full path and preset on create, nothing on edit. */
+export function nameAndOptionsPayload(
+  value: NameAndOptionsModel,
+  parent: Dataset | undefined,
+  existing: Dataset | undefined,
+): Partial<DatasetCreate> {
+  if (existing) {
+    return {};
+  }
+
+  return {
+    name: value.name ? `${parent?.name}/${value.name}` : '',
+    share_type: value.share_type,
+  };
+}
 
 @Component({
   selector: 'ix-name-and-options',
@@ -32,7 +118,7 @@ import { SmbValidationService } from 'app/pages/sharing/smb/smb-form/smb-validat
   styleUrls: ['./name-and-options-section.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     DetailsTableComponent,
     DetailsItemComponent,
     TnFormSectionComponent,
@@ -41,167 +127,54 @@ import { SmbValidationService } from 'app/pages/sharing/smb/smb-form/smb-validat
     TnSelectComponent,
     TnCheckboxComponent,
     TranslateModule,
-    AsyncPipe,
     TnTestIdDirective,
   ],
 })
-export class NameAndOptionsSectionComponent implements OnInit, OnChanges {
-  private formBuilder = inject(NonNullableFormBuilder);
+export class NameAndOptionsSectionComponent {
   private translate = inject(TranslateService);
-  private validators = inject(IxValidatorsService);
-  private smbValidationService = inject(SmbValidationService);
-  private cdr = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
 
+  readonly form = input.required<FieldTree<NameAndOptionsModel>>();
+  readonly presetForm = input.required<FieldTree<DatasetPresetModel>>();
   readonly existing = input<Dataset>();
   readonly parent = input<Dataset>();
 
-  readonly formValidityChange = output<boolean>();
+  protected readonly datasetPresetOptions = mapToOptions(datasetPresetLabels, this.translate);
 
-  datasetPresetOptions$ = of(mapToOptions(datasetPresetLabels, this.translate));
-
-  readonly form = this.formBuilder.group({
-    parent: [''],
-    name: ['', [
-      Validators.required,
-      this.validators.withMessage(
-        Validators.pattern(nameValidatorRegex),
-        this.translate.instant(nameValidatorInvalidMessage),
-      ),
-    ]],
-    share_type: [DatasetPreset.Generic],
-  });
-
-  readonly datasetPresetForm = this.formBuilder.group({
-    create_smb: [true],
-    create_nfs: [true],
-    smb_name: [''],
-  });
+  protected readonly shareType = computed(() => this.form().share_type().value());
+  protected readonly canCreateSmb = computed(() => canCreateSmb(this.shareType()));
+  protected readonly canCreateNfs = computed(() => canCreateNfs(this.shareType()));
 
   readonly helptext = helptextDatasetForm;
   readonly DatasetPreset = DatasetPreset;
 
-  get canCreateSmb(): boolean {
-    return this.form.value.share_type === DatasetPreset.Smb
-      || this.form.value.share_type === DatasetPreset.Multiprotocol;
+  constructor() {
+    // In the constructor: `toObservable` needs an injection context.
+    this.prefillSmbName();
   }
 
-  get canCreateNfs(): boolean {
-    return this.form.value.share_type === DatasetPreset.Multiprotocol;
-  }
+  /**
+   * Picking a preset that creates an SMB share, or ticking Create SMB Share, fills SMB Name with the dataset
+   * name; leaving it clears it. Only on a change, not on open, as the Reactive `valueChanges` did.
+   */
+  private prefillSmbName(): void {
+    const smbTrigger = computed(() => ({
+      shareType: this.shareType(),
+      createSmb: this.presetForm().create_smb().value(),
+    }));
 
-  ngOnChanges(): void {
-    const parent = this.parent();
-    if (parent) {
-      this.form.controls.parent.setValue(parent.name);
-      this.addNameValidators(parent);
-    }
-
-    this.setFormValues();
-    this.setNameDisabledStatus();
-
-    // Force validation to run after validators are added
-    this.form.controls.name.updateValueAndValidity();
-
-    // Reset touched state when inputs change (e.g., when form is opened for a new dataset)
-    // Must be done AFTER updateValueAndValidity to prevent showing errors immediately
-    if (!this.existing()) {
-      this.form.controls.name.markAsUntouched();
-      this.form.controls.name.markAsPristine();
-    }
-
-    this.emitValidity();
-  }
-
-  ngOnInit(): void {
-    this.form.controls.parent.disable();
-
-    this.listenForSmbNameValidation();
-
-    merge(this.form.statusChanges, this.datasetPresetForm.statusChanges)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.emitValidity());
-
-    // Ensure form starts in untouched state to prevent validation errors from showing immediately
-    this.form.markAsUntouched();
-
-    // Emit initial validity state
-    this.emitValidity();
-  }
-
-  getPayload(): Partial<DatasetCreate> | Partial<DatasetUpdate> {
-    const payload = this.form.value;
-
-    if (this.existing()) {
-      delete payload.share_type;
-      return payload;
-    }
-
-    return {
-      ...payload,
-      name: payload.name ? `${this.parent()?.name}/${payload.name}` : '',
-    };
-  }
-
-  private setFormValues(): void {
-    const existing = this.existing();
-    if (!existing) {
-      return;
-    }
-
-    this.form.patchValue({
-      name: existing.name,
+    toObservable(smbTrigger).pipe(
+      skip(1),
+      delay(0),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(({ shareType, createSmb }) => {
+      const smbName = this.presetForm().smb_name;
+      if (canCreateSmb(shareType) && createSmb) {
+        smbName().value.set(this.form().name().value());
+        smbName().markAsTouched();
+      } else {
+        smbName().value.set('');
+      }
     });
-  }
-
-  private setNameDisabledStatus(): void {
-    if (this.existing()) {
-      this.form.controls.name.disable();
-    } else {
-      this.form.controls.name.enable();
-    }
-  }
-
-  private addNameValidators(parent: Dataset): void {
-    const isNameCaseInsensitive = parent.casesensitivity.value !== DatasetCaseSensitivity.Sensitive;
-    const namesInUse = (parent.children?.map((child) => {
-      return /[^/]*$/.exec(child.name)?.[0];
-    }) || []).filter((name): name is string => name !== undefined);
-
-    this.form.controls.name.addValidators([
-      datasetNameTooLong(parent.name, this.translate),
-      forbiddenValues(namesInUse, isNameCaseInsensitive),
-    ]);
-  }
-
-  private listenForSmbNameValidation(): void {
-    merge(
-      this.form.controls.share_type.valueChanges,
-      this.datasetPresetForm.controls.create_smb.valueChanges,
-    )
-      .pipe(delay(0), takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        const smbNameControl = this.datasetPresetForm.controls.smb_name;
-
-        if (this.canCreateSmb && !!this.datasetPresetForm.controls.create_smb.value) {
-          smbNameControl.addValidators(Validators.required);
-          smbNameControl.addAsyncValidators(this.smbValidationService.validate());
-          smbNameControl.patchValue(this.form.controls.name.value);
-          smbNameControl.markAsTouched();
-        } else {
-          smbNameControl.clearAsyncValidators();
-          smbNameControl.clearValidators();
-          smbNameControl.patchValue('');
-        }
-
-        // Update validity after changing validators
-        smbNameControl.updateValueAndValidity();
-        this.cdr.markForCheck();
-      });
-  }
-
-  private emitValidity(): void {
-    const isValid = this.form.valid && this.datasetPresetForm.valid;
-    this.formValidityChange.emit(isValid);
   }
 }

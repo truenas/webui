@@ -1,34 +1,33 @@
 <!-- Panel-hosted only: the title, Save and role gating live on the <tn-side-panel> host. -->
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [externalLoading]="isLoading()"
-  [extraDisabled]="!areSubFormsValid() || isMissingEditRecord() || isMissingParent()"
+  [extraDisabled]="isMissingEditRecord() || isMissingParent()"
   [submitHandler]="handleSubmit"
   (closed)="onFormClosed($event)"
 >
   <ix-name-and-options
+    [form]="form.nameAndOptions"
+    [presetForm]="form.preset"
     [existing]="existingDataset()"
     [parent]="parentDataset()"
-    (formValidityChange)="isNameAndOptionsValid.set($event)"
   ></ix-name-and-options>
   @if (isAdvancedMode() && isNew()) {
-    <ix-quotas-section
-      (formValidityChange)="isQuotaValid.set($event)"
-    ></ix-quotas-section>
+    <ix-quotas-section [form]="form.quotas"></ix-quotas-section>
   }
   @if (isNew()) {
     <ix-encryption-section
+      [form]="form.encryption"
       [parent]="parentDataset()"
       [advancedMode]="isAdvancedMode()"
-      (formValidityChange)="isEncryptionValid.set($event)"
     ></ix-encryption-section>
   }
   <ix-other-options-section
+    [form]="form.otherOptions"
     [existing]="existingDataset()"
     [parent]="parentDataset()"
     [datasetPreset]="datasetPreset()"
     [advancedMode]="isAdvancedMode()"
     (advancedModeChange)="onSwitchToAdvanced()"
-    (formValidityChange)="isOtherOptionsValid.set($event)"
   ></ix-other-options-section>
 </ix-form>

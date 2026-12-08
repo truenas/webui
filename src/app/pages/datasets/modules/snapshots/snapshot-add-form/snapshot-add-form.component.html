@@ -1,6 +1,6 @@
 <!-- Panel-hosted only: the title, Save and role gating live on the <tn-side-panel> host. -->
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [externalLoading]="isFormLoading()"
   [extraDisabled]="isCheckingVms() || vmCheckFailed()"
   [submitHandler]="handleSubmit"
@@ -13,11 +13,10 @@
       [label]="helptext.datasetLabel | translate"
       [required]="true"
       [hint]="isCheckingVms() ? (helptext.checkingForVms | translate) : ''"
-      [errorMessages]="datasetErrorMessages"
     >
       <tn-select
-        formControlName="dataset"
-        [options]="(datasetOptions$ | async) ?? []"
+        [formField]="form.dataset"
+        [options]="datasetOptions()"
       ></tn-select>
     </tn-form-field>
 
@@ -45,7 +44,7 @@
       [label]="helptext.nameLabel | translate"
       [tooltip]="helptext.nameTooltip | translate"
     >
-      <tn-input formControlName="name"></tn-input>
+      <tn-input [formField]="form.name"></tn-input>
     </tn-form-field>
 
     <tn-form-field
@@ -53,14 +52,14 @@
       [tooltip]="helptext.namingSchemaTooltip | translate"
     >
       <tn-select
-        formControlName="naming_schema"
-        [options]="(namingSchemaOptions$ | async) ?? []"
+        [formField]="form.naming_schema"
+        [options]="namingSchemaOptions()"
       ></tn-select>
     </tn-form-field>
 
     <tn-form-field [tooltip]="helptext.recursiveTooltip | translate">
       <tn-checkbox
-        formControlName="recursive"
+        [formField]="form.recursive"
         [label]="helptext.recursiveLabel | translate"
       ></tn-checkbox>
     </tn-form-field>
@@ -68,7 +67,7 @@
     @if (hasVmsInDataset()) {
       <tn-form-field>
         <tn-checkbox
-          formControlName="vmware_sync"
+          [formField]="form.vmware_sync"
           [label]="'VMware Sync' | translate"
         ></tn-checkbox>
       </tn-form-field>

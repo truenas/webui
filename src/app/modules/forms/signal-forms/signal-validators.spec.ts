@@ -1,7 +1,7 @@
 import { Injector, runInInjectionContext, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FieldTree, form } from '@angular/forms/signals';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   requiredList, validateBwlimit, validateEmail, validateIpAddress, validateNamingSchema, validateNotIn, validateRange,
   validateRegex,
@@ -150,6 +150,22 @@ describe('signal validators', () => {
 
     tree.name().value.set('');
     expect(kinds(tree.name)).toEqual([]);
+  });
+
+  it('compares names regardless of case while caseInsensitive holds, quoting the name already taken', () => {
+    const caseInsensitive = signal(false);
+    TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+    const instant = jest.spyOn(TestBed.inject(TranslateService), 'instant');
+    const tree = runInInjectionContext(TestBed.inject(Injector), () => {
+      return form(signal({ name: ' backup' }), (path) => {
+        validateNotIn(path.name, () => ['Backup'], { caseInsensitive: () => caseInsensitive() });
+      });
+    });
+    expect(kinds(tree.name)).toEqual([]);
+
+    caseInsensitive.set(true);
+    expect(kinds(tree.name)).toEqual(['forbidden']);
+    expect(instant).toHaveBeenCalledWith('The name "{value}" is already in use.', { value: 'Backup' });
   });
 
   it('checks a snapshot naming schema, with the message for each problem', () => {

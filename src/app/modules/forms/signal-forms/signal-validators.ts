@@ -88,18 +88,29 @@ export function requiredList(path: SchemaPath<unknown[]>): void {
 /**
  * `forbiddenValues` / `forbiddenAsyncValues`: the value may not be one of `values()`, which is read on every
  * check, so a list that loads later (or changes) applies as soon as it arrives. Same message as the
- * Reactive `forbidden` error.
+ * Reactive `forbidden` error. While `caseInsensitive()` holds, names are compared trimmed and lowercased, and the
+ * message quotes the name already taken, as `forbiddenValues(values, true)` did.
  */
-export function validateNotIn(path: SchemaPath<string>, values: () => string[]): void {
+export function validateNotIn(
+  path: SchemaPath<string>,
+  values: () => string[],
+  options: { caseInsensitive?: () => boolean } = {},
+): void {
   const translate = inject(TranslateService);
   validate(path, ({ value }) => {
     const current = value();
-    if (!current || !values().includes(current)) {
+    if (!current) {
+      return null;
+    }
+    const taken = options.caseInsensitive?.()
+      ? values().find((name) => name.toLowerCase().trim() === current.toLowerCase().trim())
+      : values().find((name) => name === current);
+    if (taken === undefined) {
       return null;
     }
     return {
       kind: 'forbidden',
-      message: translate.instant('The name "{value}" is already in use.', { value: current }),
+      message: translate.instant('The name "{value}" is already in use.', { value: taken }),
     };
   });
 }

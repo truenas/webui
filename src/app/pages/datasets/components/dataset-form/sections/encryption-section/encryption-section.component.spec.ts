@@ -1,186 +1,226 @@
-import { HarnessLoader } from '@angular/cdk/testing';
-import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
-import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
-import { TnCheckboxHarness, TnInputHarness, TnSelectHarness } from '@truenas/ui-components';
+import { TnCheckboxHarness, TnSelectHarness } from '@truenas/ui-components';
+import { DatasetEncryptionType } from 'app/enums/dataset.enum';
 import { EncryptionKeyFormat } from 'app/enums/encryption-key-format.enum';
 import { Dataset } from 'app/interfaces/dataset.interface';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
-  EncryptionSectionComponent,
-} from 'app/pages/datasets/components/dataset-form/sections/encryption-section/encryption-section.component';
+  DatasetFormTestbed, mockPropertiesParentDataset, setupDatasetForm,
+} from 'app/pages/datasets/components/dataset-form/dataset-form.testing';
 
 describe('EncryptionSectionComponent', () => {
-  let spectator: Spectator<EncryptionSectionComponent>;
-  let loader: HarnessLoader;
+  let testbed: DatasetFormTestbed;
+
   const keyEncryptedDataset = {
+    ...mockPropertiesParentDataset,
     encrypted: true,
-    key_format: {
-      value: EncryptionKeyFormat.Hex,
-    },
+    key_format: { value: EncryptionKeyFormat.Hex },
   } as Dataset;
   const passphraseEncryptedDataset = {
+    ...mockPropertiesParentDataset,
     encrypted: true,
-    key_format: {
-      value: EncryptionKeyFormat.Passphrase,
-    },
+    key_format: { value: EncryptionKeyFormat.Passphrase },
   } as Dataset;
 
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
+  const getCheckbox = (label: string | RegExp): Promise<TnCheckboxHarness> => {
+    return testbed.loader.getHarness(TnCheckboxHarness.with({ ancestor: 'ix-encryption-section', label }));
+  };
+  const getField = (label: string): Promise<TnFormControlHarness> => {
+    return testbed.loader.getHarness(TnFormControlHarness.with({ ancestor: 'ix-encryption-section', label }));
+  };
+  const hasField = (label: string): Promise<boolean> => {
+    return testbed.loader.hasHarness(TnFormControlHarness.with({ ancestor: 'ix-encryption-section', label }));
+  };
 
-  const createComponent = createComponentFactory({
-    component: EncryptionSectionComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
-  });
+  async function setUp(parent: Dataset = mockPropertiesParentDataset): Promise<void> {
+    testbed = await setupDatasetForm({ parent });
+    await (await testbed.loader.getHarness(TnFormControlHarness.with({ label: 'Name' }))).setValue('new');
+  }
 
-  beforeEach(() => {
-    spectator = createComponent({
-      props: {
-        parent: {
-          encrypted: false,
-        } as Dataset,
-        advancedMode: true,
-      },
-    });
-
-    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
-  });
+  /** Unticks Inherit, whose label names the parent's encryption. */
+  async function stopInheriting(): Promise<void> {
+    await (await getCheckbox(/^Inherit/)).uncheck();
+  }
 
   describe('inheriting encryption', () => {
-    it('shows label explaining encryption status of the parent', async () => {
-      const inherit = await getCheckbox('inherit_encryption');
-      expect(await inherit.getLabelText()).toBe('Inherit (non-encrypted)');
+    it('says the parent is not encrypted in the Inherit label', async () => {
+      await setUp();
+      expect(await (await getCheckbox('Inherit (non-encrypted)')).isChecked()).toBe(true);
+    });
 
-      spectator.setInput('parent', keyEncryptedDataset);
-      expect(await inherit.getLabelText()).toBe('Inherit (encrypted)');
+    it('says the parent is encrypted in the Inherit label', async () => {
+      await setUp(keyEncryptedDataset);
+      expect(await (await getCheckbox('Inherit (encrypted)')).isChecked()).toBe(true);
     });
 
     it('does not show other encryption fields when Inherit is true', async () => {
-      const checkboxes = await loader.getAllHarnesses(TnCheckboxHarness);
-      expect(checkboxes).toHaveLength(1);
-      expect(await checkboxes[0].getLabelText()).toBe('Inherit (non-encrypted)');
+      await setUp();
 
-      const selects = await loader.getAllHarnesses(TnSelectHarness);
-      expect(selects).toHaveLength(0);
+      const checkboxes = await testbed.loader.getAllHarnesses(TnCheckboxHarness.with({ ancestor: 'ix-encryption-section' }));
+      expect(checkboxes).toHaveLength(1);
+      expect(await testbed.loader.getAllHarnesses(TnSelectHarness.with({ ancestor: 'ix-encryption-section' })))
+        .toHaveLength(0);
+    });
+
+    it('is not shown in basic mode, but still part of the create', async () => {
+      testbed = await setupDatasetForm({ advanced: false });
+
+      expect(await testbed.loader.hasHarness(TnCheckboxHarness.with({ ancestor: 'ix-encryption-section' })))
+        .toBe(false);
+      expect(testbed.tree().encryption().hidden()).toBe(false);
+    });
+
+    it('is not part of an edit', async () => {
+      testbed = await setupDatasetForm({ existing: { ...mockPropertiesParentDataset, id: 'root/parent/child' } as Dataset });
+
+      expect(testbed.spectator.query('ix-encryption-section')).not.toExist();
+      expect(testbed.tree().encryption().hidden()).toBe(true);
     });
   });
 
   describe('not inheriting encryption', () => {
     it('shows Encryption Type select when parent is key encrypted', async () => {
-      spectator.setInput('parent', keyEncryptedDataset);
+      await setUp(keyEncryptedDataset);
+      await stopInheriting();
 
-      await (await getCheckbox('inherit_encryption')).uncheck();
-
-      const encryptionType = await getSelect('encryption_type');
-      expect(await encryptionType.getDisplayText()).toBe('Key');
+      expect(await (await getField('Encryption Type')).getValue()).toBe('Key');
     });
 
-    it('does not show Encryption Type select when parent is passphrase encrypted', async () => {
-      spectator.setInput('parent', passphraseEncryptedDataset);
+    it('switches to passphrase and hides Encryption Type when parent is passphrase encrypted', async () => {
+      await setUp(passphraseEncryptedDataset);
+      await stopInheriting();
 
-      await (await getCheckbox('inherit_encryption')).uncheck();
-
-      const encryptionTypeSelects = await loader.getAllHarnesses(
-        TnSelectHarness.with({ selector: '[formControlName="encryption_type"]' }),
-      );
-      expect(encryptionTypeSelects).toHaveLength(0);
+      expect(await hasField('Encryption Type')).toBe(false);
+      expect(testbed.model().encryption.encryption_type).toBe(DatasetEncryptionType.Passphrase);
+      expect(await hasField('Passphrase')).toBe(true);
     });
 
-    it('shows a warning when parent is encrypted, but user is unchecking Encryption checkbox', async () => {
-      spectator.setInput('parent', keyEncryptedDataset);
+    it('locks the Encryption checkbox when the parent is encrypted', async () => {
+      await setUp(keyEncryptedDataset);
+      await stopInheriting();
 
-      await (await getCheckbox('inherit_encryption')).uncheck();
-
-      const encryption = await getCheckbox('encryption');
-      expect(await encryption.isDisabled()).toBe(true);
+      expect(await (await getCheckbox('Encryption')).isDisabled()).toBe(true);
     });
   });
 
   describe('key encryption', () => {
-    it('shows Key specific fields when Key encryption is used', async () => {
-      await (await getCheckbox('inherit_encryption')).uncheck();
+    beforeEach(async () => {
+      await setUp();
+      await stopInheriting();
+    });
 
-      expect(await (await getCheckbox('encryption')).isChecked()).toBe(true);
-      expect(await (await getCheckbox('generate_key')).isChecked()).toBe(true);
-      expect(await (await getSelect('encryption_type')).getDisplayText()).toBe('Key');
+    it('shows Key specific fields when Key encryption is used', async () => {
+      expect(await (await getCheckbox('Encryption')).isChecked()).toBe(true);
+      expect(await (await getCheckbox('Generate Key')).isChecked()).toBe(true);
+      expect(await (await getField('Encryption Type')).getValue()).toBe('Key');
+      expect(await hasField('Key')).toBe(false);
     });
 
     it('shows Key field when Generate Key checkbox is unticked', async () => {
-      await (await getCheckbox('inherit_encryption')).uncheck();
-      await (await getCheckbox('generate_key')).uncheck();
+      await (await getCheckbox('Generate Key')).uncheck();
 
-      const keyInput = await getInput('key');
-      expect(keyInput).toBeTruthy();
-      expect(await keyInput.getValue()).toBe('');
+      expect(await (await getField('Key')).getValue()).toBe('');
+    });
+
+    it('requires a key of exactly 64 characters', async () => {
+      await (await getCheckbox('Generate Key')).uncheck();
+      await (await getField('Key')).setValue('short');
+
+      expect(testbed.tree().encryption.key().errors()).toEqual([expect.objectContaining({ kind: 'exactLength' })]);
+      expect(testbed.spectator.component.canSubmit()).toBe(false);
     });
   });
 
   describe('passphrase encryption', () => {
-    it('shows Passphrase specific fields when Passphrase encryption is used', async () => {
-      await (await getCheckbox('inherit_encryption')).uncheck();
-      await (await getSelect('encryption_type')).selectOption('Passphrase');
+    beforeEach(async () => {
+      await setUp();
+      await stopInheriting();
+      await (await getField('Encryption Type')).setValue('Passphrase');
+    });
 
-      expect(await (await getInput('passphrase')).getValue()).toBe('');
-      expect(await (await getInput('confirm_passphrase')).getValue()).toBe('');
-      expect(await (await getInput('pbkdf2iters')).getValue()).toBe('1300000');
+    it('shows Passphrase specific fields when Passphrase encryption is used', async () => {
+      expect(await (await getField('Passphrase')).getValue()).toBe('');
+      expect(await (await getField('Confirm Passphrase')).getValue()).toBe('');
+      expect(await (await getField('pbkdf2iters')).getValue()).toBe('1300000');
+      expect(await hasField('Generate Key')).toBe(false);
+    });
+
+    it('requires the confirmation to match and the passphrase to be at least 8 characters', async () => {
+      await (await getField('Passphrase')).setValue('1234');
+      await (await getField('Confirm Passphrase')).setValue('4321');
+
+      expect(testbed.tree().encryption.passphrase().errors()).toEqual([expect.objectContaining({ kind: 'minLength' })]);
+      expect(testbed.tree().encryption.confirm_passphrase().errors()).toEqual([
+        expect.objectContaining({ kind: 'matchOther', message: 'Confirm Passphrase value must match Passphrase' }),
+      ]);
+      expect(testbed.spectator.component.canSubmit()).toBe(false);
+    });
+
+    it('stops blocking Save on a bad passphrase once the user switches back to a key', async () => {
+      await (await getField('Passphrase')).setValue('1234');
+      expect(testbed.spectator.component.canSubmit()).toBe(false);
+
+      await (await getField('Encryption Type')).setValue('Key');
+
+      expect(testbed.spectator.component.canSubmit()).toBe(true);
     });
   });
 
-  describe('getPayload', () => {
-    it('returns an empty payload when encryption is inherited', () => {
-      expect(spectator.component.getPayload()).toEqual({});
+  describe('payload', () => {
+    beforeEach(async () => {
+      await setUp();
+    });
+
+    it('sends nothing about encryption when it is inherited', async () => {
+      const payload = await testbed.save();
+
+      expect(payload).not.toHaveProperty('encryption');
+      expect(payload).not.toHaveProperty('encryption_options');
+      expect(payload).not.toHaveProperty('inherit_encryption');
     });
 
     it('only disables encryption when Encryption checkbox is unticked', async () => {
-      await (await getCheckbox('inherit_encryption')).uncheck();
-      await (await getCheckbox('encryption')).uncheck();
+      await stopInheriting();
+      await (await getCheckbox('Encryption')).uncheck();
 
-      expect(spectator.component.getPayload()).toEqual({ encryption: false });
+      const payload = await testbed.save();
+      expect(payload).toEqual(expect.objectContaining({ encryption: false }));
+      expect(payload).not.toHaveProperty('encryption_options');
     });
 
     it('sends encryption options without an algorithm when key is generated', async () => {
-      await (await getCheckbox('inherit_encryption')).uncheck();
+      await stopInheriting();
 
-      expect(spectator.component.getPayload()).toEqual({
+      expect(await testbed.save()).toEqual(expect.objectContaining({
         encryption: true,
         encryption_options: { generate_key: true },
         inherit_encryption: false,
-      });
+      }));
     });
 
     it('sends the key entered by the user when Generate Key is unticked', async () => {
       const key = 'k'.repeat(64);
-      await (await getCheckbox('inherit_encryption')).uncheck();
-      await (await getCheckbox('generate_key')).uncheck();
-      await (await getInput('key')).setValue(key);
+      await stopInheriting();
+      await (await getCheckbox('Generate Key')).uncheck();
+      await (await getField('Key')).setValue(key);
 
-      expect(spectator.component.getPayload()).toEqual({
+      expect(await testbed.save()).toEqual(expect.objectContaining({
         encryption: true,
         encryption_options: { key },
         inherit_encryption: false,
-      });
+      }));
     });
 
     it('sends passphrase options when Passphrase encryption is used', async () => {
-      await (await getCheckbox('inherit_encryption')).uncheck();
-      await (await getSelect('encryption_type')).selectOption('Passphrase');
-      await (await getInput('passphrase')).setValue('12345678');
-      await (await getInput('confirm_passphrase')).setValue('12345678');
+      await stopInheriting();
+      await (await getField('Encryption Type')).setValue('Passphrase');
+      await (await getField('Passphrase')).setValue('12345678');
+      await (await getField('Confirm Passphrase')).setValue('12345678');
 
-      expect(spectator.component.getPayload()).toEqual({
+      expect(await testbed.save()).toEqual(expect.objectContaining({
         encryption: true,
         encryption_options: { passphrase: '12345678', pbkdf2iters: 1300000 },
         inherit_encryption: false,
-      });
+      }));
     });
   });
 });

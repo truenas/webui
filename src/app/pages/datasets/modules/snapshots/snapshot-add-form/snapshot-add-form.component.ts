@@ -1,20 +1,19 @@
-import { AsyncPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy, Component, computed, DestroyRef, OnInit, signal, inject, input,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import {
-  AbstractControl, FormBuilder, ReactiveFormsModule, Validators,
-} from '@angular/forms';
+  form, required, validate,
+} from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent,
   TnSelectComponent, TnTestIdDirective,
 } from '@truenas/ui-components';
 import { format } from 'date-fns';
-import { isEmpty, omit } from 'lodash-es';
+import { isEqual } from 'lodash-es';
 import {
-  catchError, combineLatest, map, merge, Observable, of, Subject, switchMap, tap,
+  catchError, combineLatest, map, merge, Observable, of, pairwise, startWith, Subject, switchMap, tap,
 } from 'rxjs';
 import { Role } from 'app/enums/role.enum';
 import { singleArrayToOptions } from 'app/helpers/operators/options.operators';
@@ -24,18 +23,29 @@ import { CreateZfsSnapshot, toCreateZfsSnapshotArgs } from 'app/interfaces/zfs-s
 import { AuthService } from 'app/modules/auth/auth.service';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import {
-  FormSubmitEvent, IxFormComponent, SubmitResult,
+  IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
-import { atLeastOne } from 'app/modules/forms/ix-forms/validators/at-least-one-validation';
-import { requiredEmpty } from 'app/modules/forms/ix-forms/validators/required-empty-validation';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { activeValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { DatasetTreeStore } from 'app/pages/datasets/store/dataset-store.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { StorageService } from 'app/services/storage.service';
 
-/** Validation error key the failed VM lookup parks on the `dataset` control. */
-const vmCheckError = 'vmCheckFailed';
+interface SnapshotAddFormModel {
+  dataset: string;
+  name: string;
+  naming_schema: string;
+  recursive: boolean;
+  vmware_sync: boolean;
+}
+
+/** The fields whose change asks `vmware.dataset_has_vms` again. */
+interface VmCheckQuestion {
+  dataset: string;
+  recursive: boolean;
+}
 
 @Component({
   selector: 'ix-snapshot-add-form',
@@ -43,7 +53,7 @@ const vmCheckError = 'vmCheckFailed';
   styleUrls: ['./snapshot-add-form.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -52,17 +62,16 @@ const vmCheckError = 'vmCheckFailed';
     TnCheckboxComponent,
     TnButtonComponent,
     TranslateModule,
-    AsyncPipe,
     TnTestIdDirective,
   ],
+  providers: [SignalFormErrors],
 })
-export class SnapshotAddFormComponent extends IxFormHostForm implements OnInit {
-  private fb = inject(FormBuilder);
+export class SnapshotAddFormComponent extends IxFormHostForm<boolean, SnapshotAddFormModel> implements OnInit {
+  private serverErrors = inject(SignalFormErrors);
   private api = inject(ApiService);
   private translate = inject(TranslateService);
   private authService = inject(AuthService);
   private errorHandler = inject(ErrorHandlerService);
-  private validatorsService = inject(IxValidatorsService);
   private datasetStore = inject(DatasetTreeStore);
   private storageService = inject(StorageService);
   private destroyRef = inject(DestroyRef);
@@ -112,25 +121,44 @@ export class SnapshotAddFormComponent extends IxFormHostForm implements OnInit {
   /** Dataset to preset, supplied by the `<tn-side-panel>` host. */
   readonly presetDatasetId = input<string | undefined>(undefined);
 
-  form = this.fb.nonNullable.group({
-    dataset: ['', Validators.required],
-    name: [this.getDefaultSnapshotName(), [this.validatorsService.withMessage(
-      atLeastOne('naming_schema', [helptextSnapshots.nameLabel, helptextSnapshots.namingSchemaLabel]),
-      this.translate.instant('Name or Naming Schema must be provided.'),
-    ), this.validatorsService.validateOnCondition(
-      (control: AbstractControl) => control.value && control.parent?.get('naming_schema')?.value,
-      this.validatorsService.withMessage(
-        requiredEmpty(),
-        this.translate.instant('Name and Naming Schema cannot be provided at the same time.'),
-      ),
-    )]],
-    naming_schema: [''],
-    recursive: [false],
-    vmware_sync: [false],
+  private readonly model = signal<SnapshotAddFormModel>({
+    dataset: '',
+    name: this.getDefaultSnapshotName(),
+    naming_schema: '',
+    recursive: false,
+    vmware_sync: false,
   });
 
-  datasetOptions$: Observable<Option[]>;
-  namingSchemaOptions$: Observable<Option[]>;
+  protected readonly form = form(this.model, (path) => {
+    required(path.dataset);
+    // Only explains the block: Save is gated on `vmCheckFailed` itself through `[extraDisabled]`.
+    validate(path.dataset, () => (this.vmCheckFailed()
+      ? { kind: 'vmCheckFailed', message: this.translate.instant(helptextSnapshots.vmCheckFailed) }
+      : null));
+    validate(path.name, ({ value, valueOf }) => {
+      const namingSchema = valueOf(path.naming_schema);
+      if (!value() && !namingSchema) {
+        return { kind: 'atLeastOne', message: this.translate.instant('Name or Naming Schema must be provided.') };
+      }
+      if (value() && namingSchema) {
+        return {
+          kind: 'requiredEmpty',
+          message: this.translate.instant('Name and Naming Schema cannot be provided at the same time.'),
+        };
+      }
+      return null;
+    });
+    this.serverErrors.apply(path);
+  });
+
+  /** The dataset and Recursive pair; a new value is a new VM lookup. */
+  private readonly vmCheckQuestion$ = toObservable(computed<VmCheckQuestion>(
+    () => ({ dataset: this.model().dataset, recursive: this.model().recursive }),
+    { equal: isEqual },
+  ));
+
+  protected readonly datasetOptions = signal<Option[]>([]);
+  protected readonly namingSchemaOptions = signal<Option[]>([]);
 
   /**
    * Whether the selected dataset holds VMs, which decides both the VMware Sync checkbox's
@@ -140,20 +168,20 @@ export class SnapshotAddFormComponent extends IxFormHostForm implements OnInit {
 
   readonly helptext = helptextSnapshots;
 
-  /** Renders {@link vmCheckError} on the dataset field instead of the raw error key. */
-  protected readonly datasetErrorMessages = {
-    [vmCheckError]: this.translate.instant(helptextSnapshots.vmCheckFailed),
-  };
-
   ngOnInit(): void {
-    // Subscribed before the preset below sets `dataset`, so that first check isn't dropped.
-    // `switchMap` cancels an in-flight lookup when either field changes again, so only the newest
-    // response can clear the Save gate or set `hasVmsInDataset` — an earlier, slower response can
-    // neither re-enable Save early nor leave a stale flag behind (which would silently drop
-    // `vmware_sync` from the payload).
+    // The first question is the one the form opens with — the preset dataset below, or none at all —
+    // and every later one says which field changed. `switchMap` cancels an in-flight lookup when either
+    // field changes again, so only the newest response can clear the Save gate or set `hasVmsInDataset`
+    // — an earlier, slower response can neither re-enable Save early nor leave a stale flag behind
+    // (which would silently drop `vmware_sync` from the payload).
     merge(
-      this.form.controls.recursive.valueChanges.pipe(map(() => 'recursive' as const)),
-      this.form.controls.dataset.valueChanges.pipe(map(() => 'dataset' as const)),
+      this.vmCheckQuestion$.pipe(
+        startWith(null),
+        pairwise(),
+        map(([previous, current]) => {
+          return previous?.dataset === current.dataset ? 'recursive' as const : 'dataset' as const;
+        }),
+      ),
       this.retryVmCheck$.pipe(map(() => 'retry' as const)),
     ).pipe(
       tap((trigger) => {
@@ -171,7 +199,7 @@ export class SnapshotAddFormComponent extends IxFormHostForm implements OnInit {
       // dataset there is nothing to ask about — toggling Recursive first would otherwise call
       // `vmware.dataset_has_vms` with ''.
       switchMap((trigger) => {
-        return this.form.controls.dataset.value ? this.queryVmsInDataset(trigger === 'retry') : of(false);
+        return this.model().dataset ? this.queryVmsInDataset(trigger === 'retry') : of(false);
       }),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((hasVmsInDataset) => {
@@ -186,10 +214,10 @@ export class SnapshotAddFormComponent extends IxFormHostForm implements OnInit {
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: ([datasetOptions, namingSchemaOptions]) => {
-        this.datasetOptions$ = of(datasetOptions);
-        this.namingSchemaOptions$ = of(namingSchemaOptions);
+        this.datasetOptions.set(datasetOptions);
+        this.namingSchemaOptions.set(namingSchemaOptions);
         this.isFormLoading.set(false);
-        this.form.controls.name.markAsTouched();
+        this.form.name().markAsTouched();
       },
       error: (error: unknown) => {
         // Both are read-only option lookups, so a failure can't map onto a control — surface it
@@ -202,12 +230,12 @@ export class SnapshotAddFormComponent extends IxFormHostForm implements OnInit {
 
     const presetDatasetId = this.presetDatasetId();
     if (presetDatasetId) {
-      this.form.controls.dataset.setValue(presetDatasetId);
+      this.model.update((model) => ({ ...model, dataset: presetDatasetId }));
     }
   }
 
-  protected handleSubmit = (_: FormSubmitEvent): SubmitResult => {
-    const values = this.form.getRawValue();
+  protected handleSubmit = (): SubmitResult => {
+    const values = activeValue(this.form);
     const params: CreateZfsSnapshot = {
       dataset: values.dataset,
       recursive: values.recursive,
@@ -276,7 +304,7 @@ export class SnapshotAddFormComponent extends IxFormHostForm implements OnInit {
    */
   private queryVmsInDataset(reportFailure: boolean): Observable<boolean> {
     return this.api
-      .call('vmware.dataset_has_vms', [this.form.controls.dataset.value, this.form.controls.recursive.value])
+      .call('vmware.dataset_has_vms', [this.model().dataset, this.model().recursive])
       .pipe(
         // Caught inside the switchMap projection so a failed lookup doesn't kill the outer stream
         // and stop every later check. The modal carries the backend's own wording; the blocking
@@ -292,31 +320,22 @@ export class SnapshotAddFormComponent extends IxFormHostForm implements OnInit {
   }
 
   /**
-   * Records the lookup's failure and mirrors it onto the `dataset` control. With VMs unanswered,
-   * `vmware_sync` cannot be decided — falling through to `false` would silently take an
-   * unsynchronised snapshot of a dataset that does hold VMs — so the failure blocks Save.
+   * Records the lookup's failure. With VMs unanswered, `vmware_sync` cannot be decided — falling through
+   * to `false` would silently take an unsynchronised snapshot of a dataset that does hold VMs — so the
+   * failure blocks Save.
    *
-   * The block is the {@link vmCheckFailed} signal, read by `[extraDisabled]`; the control error is
-   * only how the field says why, so a stray `updateValueAndValidity()` can't unblock Save.
+   * The block is the {@link vmCheckFailed} signal, read by `[extraDisabled]`; the `vmCheckFailed` rule on
+   * the dataset field is only how the field says why.
    */
   private setVmCheckFailed(failed: boolean): void {
     this.vmCheckFailed.set(failed);
-    const dataset = this.form.controls.dataset;
-
     if (failed) {
       // Not cleared on a later success — see {@link canRetryVmCheck}.
       this.canRetryVmCheck.set(true);
-      dataset.setErrors({ ...dataset.errors, [vmCheckError]: true });
-      // `tn-form-field` only renders an error on an interacted control, and a preset dataset is
-      // never touched by the user — without this the block would be silent on the very path that
-      // opens the form with a dataset already chosen.
-      dataset.markAsTouched();
-    } else if (dataset.hasError(vmCheckError)) {
-      // Drops our key alone. `setErrors(null)` would take any other error with it and doesn't re-run
-      // validators to restore it, while `updateValueAndValidity()` re-emits `valueChanges` and would
-      // retrigger the very stream that calls this.
-      const remaining = omit(dataset.errors, vmCheckError);
-      dataset.setErrors(isEmpty(remaining) ? null : remaining);
+      // `tn-form-field` only renders an error on an interacted field, and a preset dataset is never
+      // touched by the user — without this the block would be silent on the very path that opens the
+      // form with a dataset already chosen.
+      this.form.dataset().markAsTouched();
     }
   }
 }
