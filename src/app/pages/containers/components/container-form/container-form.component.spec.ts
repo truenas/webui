@@ -104,6 +104,7 @@ describe('ContainerFormComponent', () => {
           } as AvailableUsb,
         }),
         mockCall('container.device.create'),
+        mockCall('container.start'),
       ]),
       mockProvider(SlideInRef, {
         getData: jest.fn(() => undefined as Container | undefined),
@@ -125,6 +126,8 @@ describe('ContainerFormComponent', () => {
         jobDialog: jest.fn(() => ({
           afterClosed: () => of({ result: createdContainer }),
         })),
+        // "Not Now" on the start prompt, unless a test answers otherwise.
+        confirm: jest.fn(() => of(false)),
       }),
       mockProvider(Router, {
         navigate: jest.fn(),
@@ -435,6 +438,62 @@ describe('ContainerFormComponent', () => {
         },
       }]);
       expect(spectator.inject(Router).navigate).toHaveBeenCalledWith(['/containers', 'view', 1]);
+    });
+
+    describe('start prompt', () => {
+      const createContainer = async (): Promise<void> => {
+        const nameInput = await loader.getHarness(IxInputHarness.with({ label: 'Name' }));
+        await nameInput.setValue('new-container');
+
+        // eslint-disable-next-line @typescript-eslint/dot-notation
+        spectator.component['form'].patchValue({
+          pool: 'pool1',
+          image: 'ubuntu:22.04',
+        });
+        spectator.detectChanges();
+
+        const submitButton = await loader.getHarness(MatButtonHarness.with({ text: 'Create' }));
+        await submitButton.click();
+      };
+
+      it('asks whether to start the new container and leaves it stopped on Not Now', async () => {
+        await createContainer();
+
+        expect(spectator.inject(DialogService).confirm).toHaveBeenCalledWith({
+          title: 'Start Container',
+          message: 'Container «new-container» was created and is stopped. Start it now?',
+          hideCheckbox: true,
+          buttonText: 'Start',
+          cancelText: 'Not Now',
+        });
+        expect(spectator.inject(ApiService).call).not.toHaveBeenCalledWith('container.start', expect.anything());
+        expect(spectator.inject(Router).navigate).toHaveBeenCalledWith(['/containers', 'view', 1]);
+      });
+
+      it('starts the new container when the prompt is confirmed', async () => {
+        jest.spyOn(spectator.inject(DialogService), 'confirm').mockReturnValue(of(true));
+
+        await createContainer();
+
+        expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('container.start', [1]);
+        expect(spectator.inject(SnackbarService).success).toHaveBeenCalledWith('Container created');
+        expect(spectator.inject(Router).navigate).toHaveBeenCalledWith(['/containers', 'view', 1]);
+      });
+
+      it('still opens the new container when starting it fails', async () => {
+        jest.spyOn(spectator.inject(DialogService), 'confirm').mockReturnValue(of(true));
+        const startError = new Error('No free memory');
+        when(spectator.inject(ApiService).call)
+          .calledWith('container.start', [1])
+          .mockReturnValue(throwError(() => startError));
+        const errorHandler = spectator.inject(ErrorHandlerService);
+        jest.spyOn(errorHandler, 'showErrorModal').mockImplementation();
+
+        await createContainer();
+
+        expect(errorHandler.showErrorModal).toHaveBeenCalledWith(startError);
+        expect(spectator.inject(Router).navigate).toHaveBeenCalledWith(['/containers', 'view', 1]);
+      });
     });
   });
 
@@ -759,6 +818,7 @@ describe('ContainerFormComponent', () => {
           jobDialog: jest.fn(() => ({
             afterClosed: () => of({ result: createdContainer }),
           })),
+          confirm: jest.fn(() => of(false)),
         }),
         mockProvider(Router, {
           navigate: jest.fn(),
