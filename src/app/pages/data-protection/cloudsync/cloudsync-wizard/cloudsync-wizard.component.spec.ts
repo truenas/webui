@@ -1,15 +1,14 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnButtonHarness, TnInputHarness, TnSelectHarness } from '@truenas/ui-components';
+import { TnButtonHarness, TnSelectHarness } from '@truenas/ui-components';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { Direction } from 'app/enums/direction.enum';
 import { TransferMode } from 'app/enums/transfer-mode.enum';
 import { CloudSyncCredentialEntry } from 'app/interfaces/cloudsync-credential.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
-import { IxFormHarness } from 'app/modules/forms/ix-forms/testing/ix-form.harness';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { StorjProviderFormComponent } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/storj-provider-form/storj-provider-form.component';
@@ -19,12 +18,10 @@ import { CloudSyncWizardComponent } from './cloudsync-wizard.component';
 describe('CloudSyncWizardComponent', () => {
   let spectator: Spectator<CloudSyncWizardComponent>;
   let loader: HarnessLoader;
-  let form: IxFormHarness | null;
   let nextButton: TnButtonHarness | null;
   const createComponent = createComponentFactory({
     component: CloudSyncWizardComponent,
     imports: [
-      ReactiveFormsModule,
       StorjProviderFormComponent,
     ],
     providers: [
@@ -51,8 +48,7 @@ describe('CloudSyncWizardComponent', () => {
 
   async function updateStepHarnesses(): Promise<void> {
     // tn-stepper renders only the active step's content, so the single visible
-    // form and Next button resolve straight from the document-root loader.
-    form = await loader.getHarnessOrNull(IxFormHarness);
+    // Next button resolves straight from the document-root loader.
     nextButton = await loader.getHarnessOrNull(TnButtonHarness.with({ label: 'Next' }));
   }
 
@@ -71,7 +67,7 @@ describe('CloudSyncWizardComponent', () => {
     });
 
     it('reports unsaved changes once a step is dirty', () => {
-      spectator.component.cloudSyncProvider().form.markAsDirty();
+      spectator.component.cloudSyncProvider().form().markAsDirty();
 
       expect(spectator.component.hasUnsavedChanges()).toBe(true);
     });
@@ -79,18 +75,17 @@ describe('CloudSyncWizardComponent', () => {
 
   it('creates objects when wizard is submitted', async () => {
     // The first step holds only the Credentials picker, and it starts unpicked.
-    expect(await form!.getValues()).toEqual({ Credentials: '' });
+    const credentials = await loader.getHarness(TnFormControlHarness.with({ label: 'Credentials' }));
+    expect(await credentials.getValue()).toBe('');
 
-    await (await loader.getHarness(TnSelectHarness.with({ ancestor: '[formControlName="exist_credential"]' })))
+    await (await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-cloud-credentials-select' })))
       .selectOption('Google Photos (Google Photos)');
 
     await goToNextStep();
 
-    // `form` is re-resolved per step, so the Description on the next one is reached through its
-    // own harness rather than by holding on to a stale form-wide index.
-    const descriptionInput = await loader.getHarness(
-      TnInputHarness.with({ selector: '[formControlName="description"]' }),
-    );
+    const descriptionInput = await loader.getHarness(TnFormControlHarness.with({ label: 'Description' }));
+    // Picking the credential named the task after its provider and the default path.
+    expect(await descriptionInput.getValue()).toBe('Google Photos - /mnt');
     await descriptionInput.setValue('Sync Google Photos - TestUser');
 
     const saveButton = await loader.getHarness(TnButtonHarness.with({ label: 'Save' }));

@@ -5,7 +5,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
-  SchemaPath, disabled, form, hidden, min, required, validate,
+  disabled, form, hidden, min, required,
 } from '@angular/forms/signals';
 import { NavigationExtras, Router, RouterLink } from '@angular/router';
 import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
@@ -77,6 +77,7 @@ import { CloudSyncWizardComponent } from 'app/pages/data-protection/cloudsync/cl
 import { CreateStorjBucketDialog } from 'app/pages/data-protection/cloudsync/create-storj-bucket-dialog/create-storj-bucket-dialog.component';
 import { CustomTransfersDialog } from 'app/pages/data-protection/cloudsync/custom-transfers-dialog/custom-transfers-dialog.component';
 import { TransferModeExplanationComponent } from 'app/pages/data-protection/cloudsync/transfer-mode-explanation/transfer-mode-explanation.component';
+import { validateSameParent } from 'app/pages/data-protection/cloudsync/utils/validate-same-parent';
 import { CloudCredentialService } from 'app/services/cloud-credential.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { FilesystemService } from 'app/services/filesystem.service';
@@ -329,7 +330,7 @@ export class CloudSyncFormComponent implements OnInit {
     required(path.path_destination);
     hidden(path.path_source, { when: () => this.isPull() });
     requiredList(path.path_source);
-    this.validateSameParent(path.path_source);
+    validateSameParent(path.path_source);
 
     hidden(path.bucket, { when: () => this.bucketMode() !== 'select' });
     hidden(path.bucket_input, { when: () => this.bucketMode() !== 'input' });
@@ -337,7 +338,7 @@ export class CloudSyncFormComponent implements OnInit {
 
     hidden(path.folder_source, { when: () => !this.credentials() || !this.isPull() });
     disabled(path.folder_source, { when: () => this.isBucketMissing() });
-    this.validateSameParent(path.folder_source);
+    validateSameParent(path.folder_source);
     hidden(path.folder_destination, { when: () => !this.credentials() || this.isPull() });
     disabled(path.folder_destination, { when: () => this.isBucketMissing() });
 
@@ -487,28 +488,6 @@ export class CloudSyncFormComponent implements OnInit {
 
   private hasTaskOption(option: TaskSchemaOption): boolean {
     return Boolean(this.targetProvider()?.task_schema?.some((item) => item.property === option));
-  }
-
-  /** Several picked directories are sent as one parent and an include list, so they must share a parent. */
-  private validateSameParent(path: SchemaPath<string[]>): void {
-    validate(path, ({ value }) => {
-      const sources = value();
-      if (!Array.isArray(sources) || !sources.length) {
-        return null;
-      }
-
-      const parents = sources.map((source) => source.split('/').slice(0, -1).join('/'));
-      if (parents.every((parent) => parent === parents[0])) {
-        return null;
-      }
-
-      return {
-        kind: 'misMatchDirectories',
-        message: this.translate.instant(
-          'All selected directories must be at the same level, i.e., must have the same parent directory.',
-        ),
-      };
-    });
   }
 
   private onCredentialsChange(credentials: number | null): void {
