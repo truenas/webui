@@ -1,6 +1,7 @@
 /**
  * Stories: an admin is refused an invalid container name, creates one from the image browser with a description,
- * CPU set and environment variable, and deletes one. Creating downloads the rootfs from `images.sys.truenas.net`,
+ * CPU set and environment variable and declines to start it, creates one and starts it from the same prompt, and
+ * deletes one. Creating downloads the rootfs from `images.sys.truenas.net`,
  * so the appliance needs internet (see `docs/05-ci.md`); only the first create in a run pays for it. Each test
  * starts with the worker's `pool` preferred and no `e2e-ct`; teardown deletes it and restores the settings. After
  * the file, `<pool>/.truenas_containers`, which no container removes, goes before the worker exports the pool.
@@ -13,6 +14,7 @@ import {
 import { ensureDatasetAbsent } from '../fixtures/storage';
 import { chooseImage, openContainerDetails, openCreateContainerForm } from '../flows/containers';
 import { containersLocators } from '../locators/containers';
+import { confirmDialogLocators } from '../locators/dialogs';
 import { leavingTestData, runCleanupSteps } from '../support/cleanup';
 import { expect, test } from '../support/fixtures';
 import { slowCallTimeoutMs } from '../support/timeouts';
@@ -114,11 +116,17 @@ test('an admin creates a container from a Debian image with a CPU set and an env
   await page.locator(variable.value).fill('1');
   await page.locator(containersLocators.save).click();
 
-  // The form opens the new container's details once the create job finishes.
-  await expect(page.locator(details.description)).toContainText(description, {
+  // Once the create job finishes the form asks whether to start the container. Declined here, so
+  // it stays stopped, Autostart being ticked notwithstanding.
+  await expect(page.locator(confirmDialogLocators.title)).toHaveText('Start Container', {
     timeout: containerCreateTimeoutMs,
   });
+  await page.locator(confirmDialogLocators.cancel).click();
+
+  // Then it opens the new container's details.
+  await expect(page.locator(details.description)).toContainText(description);
   await expect(page.locator(containersLocators.list.name(containerName))).toHaveText(containerName);
+  await expect(page.locator(containersLocators.list.status(containerName))).toHaveText('Stopped');
   await expect(page.locator(details.autostart)).toContainText('Yes');
   await expect(page.locator(details.cpuset)).toContainText(cpuset);
   await expect(page.locator(details.dataset)).toContainText(dataset);
@@ -141,6 +149,27 @@ test('an admin creates a container from a Debian image with a CPU set and an env
   }
   await expect.poll(async () => (await findNicDevices(api, created.id)).length, { timeout: slowCallTimeoutMs })
     .toBe(1);
+});
+
+test('an admin starts a new container from the prompt the Create form ends with', async ({ page, api }) => {
+  const form = containersLocators.create;
+
+  await openCreateContainerForm(page);
+  await page.locator(form.name).fill(containerName);
+  await chooseImage(page, await firstRegistryImage(api, imageOs));
+  await page.locator(containersLocators.save).click();
+
+  await expect(page.locator(confirmDialogLocators.title)).toHaveText('Start Container', {
+    timeout: containerCreateTimeoutMs,
+  });
+  await page.locator(confirmDialogLocators.confirm).click();
+
+  await expect(page.locator(containersLocators.list.status(containerName))).toHaveText('Running', {
+    timeout: slowCallTimeoutMs,
+  });
+  await expect.poll(async () => (await findContainer(api, containerName))?.status?.state, {
+    timeout: slowCallTimeoutMs,
+  }).toBe('RUNNING');
 });
 
 test('an admin deletes a stopped container', async ({ page, api, pool }) => {
