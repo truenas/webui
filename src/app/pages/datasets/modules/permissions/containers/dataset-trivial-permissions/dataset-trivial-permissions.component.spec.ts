@@ -1,10 +1,9 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { createRoutingFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { TnButtonHarness, TnCheckboxHarness } from '@truenas/ui-components';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import {
   mockApi, mockCall, mockJob, settleApi,
 } from 'app/core/testing/utils/mock-api.utils';
@@ -29,9 +28,6 @@ describe('DatasetTrivialPermissionsComponent', () => {
   let saveButton: TnButtonHarness;
   const createComponent = createRoutingFactory({
     component: DatasetTrivialPermissionsComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     params: {
       datasetId: 'pool/trivial',
     },
@@ -93,14 +89,9 @@ describe('DatasetTrivialPermissionsComponent', () => {
     expect(datasetPath).toHaveText('Dataset: /mnt/pool/trivial');
   });
 
-  // The user/group fields are their own CVAs, so the ix-* form harness — which resolves
-  // only ix-* controls — cannot reach them by label; they are addressed by control name.
-  const getOwner = (): Promise<IxUserComboboxHarness> => loader.getHarness(
-    IxUserComboboxHarness.with({ selector: '[formControlName="owner"]' }),
-  );
-  const getOwnerGroup = (): Promise<IxGroupComboboxHarness> => loader.getHarness(
-    IxGroupComboboxHarness.with({ selector: '[formControlName="ownerGroup"]' }),
-  );
+  // The user/group fields are their own CVAs, which `TnFormControlHarness` doesn't read; the form has one of each.
+  const getOwner = (): Promise<IxUserComboboxHarness> => loader.getHarness(IxUserComboboxHarness);
+  const getOwnerGroup = (): Promise<IxGroupComboboxHarness> => loader.getHarness(IxGroupComboboxHarness);
 
   it('shows current setting owner and access information', async () => {
     expect(await (await getOwner()).getInputValue()).toBe('root');
@@ -198,6 +189,38 @@ describe('DatasetTrivialPermissionsComponent', () => {
         traverse: true,
       },
     }]);
+  });
+
+  it('requires a user and a group only while they are going to be applied', async () => {
+    // The combobox harness can't type an empty value, so the field is cleared directly.
+    spectator.component.form.owner().value.set(null);
+    spectator.detectChanges();
+
+    expect(spectator.component.canSubmit()).toBe(true);
+
+    await (await loader.getHarness(TnCheckboxHarness.with({ label: 'Apply User' }))).check();
+
+    expect(spectator.component.canSubmit()).toBe(false);
+
+    await (await loader.getHarness(TnCheckboxHarness.with({ label: 'Apply User' }))).uncheck();
+
+    expect(spectator.component.canSubmit()).toBe(true);
+  });
+
+  it('unticks Recursive again when the warning is cancelled', async () => {
+    // Answered after the tick, as the real dialog is.
+    const answer$ = new Subject<boolean>();
+    jest.spyOn(spectator.inject(DialogService), 'confirm').mockReturnValueOnce(answer$);
+
+    const recursive = await loader.getHarness(TnCheckboxHarness.with({ label: 'Apply permissions recursively' }));
+    await recursive.check();
+    answer$.next(false);
+    await spectator.fixture.whenStable();
+
+    expect(await recursive.isChecked()).toBe(false);
+    expect(await loader.getHarnessOrNull(
+      TnCheckboxHarness.with({ label: 'Apply permissions to child datasets' }),
+    )).toBeNull();
   });
 
   it('goes to ACL editor when Set ACL is pressed', async () => {
