@@ -106,6 +106,9 @@ describe('TableActionsCellComponent', () => {
     expect(await menu.getItemLabels()).toEqual(['Edit', 'Delete']);
     expect(await menu.isItemDisabled({ label: 'Edit' })).toBe(false);
     expect(await menu.isItemDisabled({ label: 'Delete' })).toBe(true);
+    expect(await menu.getItemSuffixIcon({ label: 'Delete' })).toBe('mdi-lock');
+    expect(await menu.getItemTooltip({ label: 'Delete' })).toBe('Missing permissions for this action');
+    expect(await menu.getItemSuffixIcon({ label: 'Edit' })).toBeNull();
 
     await menu.clickItem({ label: 'Delete' });
     expect(onDelete).not.toHaveBeenCalled();
@@ -118,6 +121,8 @@ describe('TableActionsCellComponent', () => {
     const menu = await TnMenuTesting.rootLoader(spectator.fixture).getHarness(TnMenuHarness);
 
     expect(await menu.isItemDisabled({ label: 'Delete' })).toBe(false);
+    expect(await menu.getItemSuffixIcon({ label: 'Delete' })).toBeNull();
+    expect(await menu.getItemTooltip({ label: 'Delete' })).toBeNull();
   });
 
   it('renders a single action inline (no menu) and invokes it on click', async () => {

@@ -9,8 +9,8 @@ import {
   TnMenuTriggerDirective, TnTooltipDirective,
 } from '@truenas/ui-components';
 import { customAppTrain, customApp } from 'app/constants/catalog.constants';
-import { HasRolesPipe } from 'app/directives/requires-roles/has-roles.pipe';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
+import { RoleLockPipe } from 'app/directives/requires-roles/role-lock.pipe';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { Role } from 'app/enums/role.enum';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
@@ -33,7 +33,7 @@ import { DockerStore } from 'app/pages/apps/store/docker.store';
     TnMenuItemComponent,
     TnIconButtonComponent,
     TnMenuTriggerDirective,
-    HasRolesPipe,
+    RoleLockPipe,
     AsyncPipe,
   ],
 })

@@ -12,7 +12,7 @@ import {
 import {
   filter, forkJoin,
 } from 'rxjs';
-import { HasRolesPipe } from 'app/directives/requires-roles/has-roles.pipe';
+import { RoleLockPipe } from 'app/directives/requires-roles/role-lock.pipe';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { Role } from 'app/enums/role.enum';
 import { helptextApps } from 'app/helptext/apps/apps';
@@ -39,7 +39,7 @@ import { DockerStore } from 'app/pages/apps/store/docker.store';
     TnMenuComponent,
     TnMenuItemComponent,
     TnTooltipDirective,
-    HasRolesPipe,
+    RoleLockPipe,
     AsyncPipe,
   ],
 })

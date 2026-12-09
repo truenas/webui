@@ -11,8 +11,8 @@ import {
   TnTableComponent,
 } from '@truenas/ui-components';
 import { Subscription } from 'rxjs';
-import { HasRolesPipe } from 'app/directives/requires-roles/has-roles.pipe';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
+import { RoleLockPipe } from 'app/directives/requires-roles/role-lock.pipe';
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
 import { stopRowActivationKeys } from 'app/modules/tn-table-cells/stop-row-activation-keys';
 
@@ -32,7 +32,7 @@ import { stopRowActivationKeys } from 'app/modules/tn-table-cells/stop-row-activ
   imports: [
     AsyncPipe,
     TranslateModule,
-    HasRolesPipe,
+    RoleLockPipe,
     RequiresRolesDirective,
     TnIconButtonComponent,
     TnMenuComponent,

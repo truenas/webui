@@ -1,5 +1,6 @@
+import { AsyncPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import {
@@ -10,10 +11,10 @@ import {
   TnMenuTriggerDirective,
 } from '@truenas/ui-components';
 import { filter } from 'rxjs/operators';
+import { RoleLockPipe } from 'app/directives/requires-roles/role-lock.pipe';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { Role } from 'app/enums/role.enum';
 import { helptextTopbar } from 'app/helptext/topbar';
-import { AuthService } from 'app/modules/auth/auth.service';
 import { powerMenuElements } from 'app/modules/layout/topbar/power-menu/power-menu.elements';
 import { RebootOrShutdownDialog } from 'app/modules/layout/topbar/reboot-or-shutdown-dialog/reboot-or-shutdown-dialog.component';
 
@@ -22,6 +23,8 @@ import { RebootOrShutdownDialog } from 'app/modules/layout/topbar/reboot-or-shut
   templateUrl: './power-menu.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AsyncPipe,
+    RoleLockPipe,
     TnIconButtonComponent,
     TnMenuComponent,
     TnMenuItemComponent,
@@ -34,11 +37,9 @@ export class PowerMenuComponent {
   private tnDialog = inject(TnDialog);
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
-  private authService = inject(AuthService);
 
   protected readonly tooltips = helptextTopbar.tooltips;
-  private readonly requiredRoles = [Role.FullAdmin];
-  protected readonly hasRequiredRoles = toSignal(this.authService.hasRole(this.requiredRoles), { initialValue: false });
+  protected readonly requiredRoles = [Role.FullAdmin];
   protected searchableElements = powerMenuElements;
 
   onReboot(): void {

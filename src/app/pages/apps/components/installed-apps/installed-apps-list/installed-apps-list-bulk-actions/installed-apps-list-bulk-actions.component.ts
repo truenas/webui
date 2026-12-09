@@ -10,8 +10,8 @@ import {
   TnButtonComponent, TnIconComponent, TnMenuComponent, TnMenuItemComponent, TnMenuTriggerDirective,
   TnTestIdDirective,
 } from '@truenas/ui-components';
-import { HasRolesPipe } from 'app/directives/requires-roles/has-roles.pipe';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
+import { RoleLockPipe } from 'app/directives/requires-roles/role-lock.pipe';
 import { AppState } from 'app/enums/app-state.enum';
 import { Role } from 'app/enums/role.enum';
 import { App } from 'app/interfaces/app.interface';
@@ -30,7 +30,7 @@ import { App } from 'app/interfaces/app.interface';
     TnIconComponent,
     TranslateModule,
     TnTestIdDirective,
-    HasRolesPipe,
+    RoleLockPipe,
     AsyncPipe,
   ],
 })

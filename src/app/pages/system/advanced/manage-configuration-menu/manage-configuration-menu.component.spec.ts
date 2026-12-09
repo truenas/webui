@@ -102,6 +102,10 @@ describe('ManageConfigurationMenuComponent', () => {
     expect(await menu.isItemDisabled({ label: 'Download File' })).toBe(false);
     expect(await menu.isItemDisabled({ label: 'Upload File' })).toBe(false);
     expect(await menu.isItemDisabled({ label: 'Reset to Defaults' })).toBe(false);
+    expect(await menu.getItemSuffixIcon({ label: 'Download File' })).toBeNull();
+    expect(await menu.getItemSuffixIcon({ label: 'Upload File' })).toBeNull();
+    expect(await menu.getItemSuffixIcon({ label: 'Reset to Defaults' })).toBeNull();
+    expect(await menu.getItemTooltip({ label: 'Download File' })).toBeNull();
   });
 
   it('disables the menu items for a user without the Full Admin role', async () => {
@@ -113,5 +117,9 @@ describe('ManageConfigurationMenuComponent', () => {
     expect(await menu.isItemDisabled({ label: 'Download File' })).toBe(true);
     expect(await menu.isItemDisabled({ label: 'Upload File' })).toBe(true);
     expect(await menu.isItemDisabled({ label: 'Reset to Defaults' })).toBe(true);
+    expect(await menu.getItemSuffixIcon({ label: 'Download File' })).toBe('mdi-lock');
+    expect(await menu.getItemSuffixIcon({ label: 'Upload File' })).toBe('mdi-lock');
+    expect(await menu.getItemSuffixIcon({ label: 'Reset to Defaults' })).toBe('mdi-lock');
+    expect(await menu.getItemTooltip({ label: 'Download File' })).toBe('Missing permissions for this action');
   });
 });
