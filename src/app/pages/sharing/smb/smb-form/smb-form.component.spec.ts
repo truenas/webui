@@ -1,6 +1,5 @@
-import { HarnessLoader } from '@angular/cdk/testing';
+import { ContentContainerComponentHarness, HarnessLoader, HarnessPredicate } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { Store } from '@ngrx/store';
@@ -19,7 +18,6 @@ import {
 } from '@truenas/ui-components';
 import { MockComponent, ngMocks } from 'ng-mocks';
 import { of, Subject } from 'rxjs';
-import type { Observable } from 'rxjs';
 import { GiB, MiB } from 'app/constants/bytes.constant';
 import {
   provideTnFormFieldDismissibleErrors,
@@ -29,6 +27,7 @@ import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall, mockQuery, mockJob } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { mockEntitlements } from 'app/core/testing/utils/mock-entitlements.utils';
+import { ApiErrorName } from 'app/enums/api.enum';
 import { EntitlementFeature } from 'app/enums/entitlement-feature.enum';
 import { JobState } from 'app/enums/job-state.enum';
 import { ServiceName } from 'app/enums/service-name.enum';
@@ -43,12 +42,9 @@ import {
   SmbShare,
 } from 'app/interfaces/smb-share.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
-import {
-  ixManualValidateErrorKey, manualValidateErrorKey, manualValidateErrorMsgKey,
-} from 'app/modules/forms/ix-forms/manual-validate-error.constants';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
 import { IxGroupChipsHarness } from 'app/modules/forms/ix-forms/testing/user-group-picker.harnesses';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -56,7 +52,6 @@ import { WebUiApiDirectory, WebUiQueryEntity } from 'app/modules/websocket/typed
 import { RestartSmbDialog } from 'app/pages/sharing/smb/smb-form/restart-smb-dialog/restart-smb-dialog.component';
 import { SmbUsersWarningComponent } from 'app/pages/sharing/smb/smb-form/smb-users-warning/smb-users-warning.component';
 import { EntitlementsService } from 'app/services/entitlements.service';
-import { ApiCallError } from 'app/services/errors/error.classes';
 import { FilesystemService } from 'app/services/filesystem.service';
 import { UserService } from 'app/services/user.service';
 import { AppState } from 'app/store';
@@ -64,6 +59,65 @@ import { checkIfServiceIsEnabled } from 'app/store/services/services.actions';
 import { selectServices } from 'app/store/services/services.selectors';
 import { selectIsEnterprise } from 'app/store/system-info/system-info.selectors';
 import { SmbFormComponent } from './smb-form.component';
+
+/**
+ * A `tn-form-field` found by its label, to reach the control inside with that control's own harness.
+ * `[formField]` leaves no `formControlName` attribute to select a control by.
+ */
+class LabelledFieldHarness extends ContentContainerComponentHarness {
+  static readonly hostSelector = 'tn-form-field';
+
+  private label = this.locatorForOptional('.tn-form-field-label');
+
+  static with(label: string): HarnessPredicate<LabelledFieldHarness> {
+    return new HarnessPredicate(LabelledFieldHarness, {})
+      .add(`label "${label}"`, async (harness) => (await harness.getLabel()) === label);
+  }
+
+  async getLabel(): Promise<string> {
+    const label = await this.label();
+    return label ? (await label.text()).replace(/\s*\*\s*$/, '').trim() : '';
+  }
+}
+
+/** The label each field renders, by the model key the spec names it with. */
+const fieldLabels: Record<string, string> = {
+  name: helptextSharingSmb.nameLabel,
+  comment: helptextSharingSmb.commentLabel,
+  path_suffix: helptextSharingSmb.pathSuffixLabel,
+  auxsmbconf: helptextSharingSmb.auxsmbconfLabel,
+  vuid: 'VUID',
+  dataset_naming_schema: helptextSharingSmb.datasetNamingSchemaLabel,
+  grace_period: helptextSharingSmb.gracePeriodLabel,
+  auto_quota: helptextSharingSmb.autoQuotaLabel,
+  timemachine_quota: helptextSharingSmb.timemachineQuotaLabel,
+  remote_path: 'Remote Paths',
+  hostsallow: helptextSharingSmb.hostsallowLabel,
+  hostsdeny: helptextSharingSmb.hostsdenyLabel,
+  watch_list: 'Watch List',
+  ignore_list: 'Ignore List',
+};
+
+/** Checkboxes carry their own label rather than the field's. */
+const checkboxLabels: Record<string, string> = {
+  enabled: helptextSharingSmb.enabledLabel,
+  readonly: helptextSharingSmb.readOnlyLabel,
+  browsable: helptextSharingSmb.browsableLabel,
+  access_based_share_enumeration: helptextSharingSmb.abeLabel,
+  acl: helptextSharingSmb.aclLabel,
+  guestok: helptextSharingSmb.guestokLabel,
+  home: helptextSharingSmb.homeLabel,
+  timemachine: helptextSharingSmb.timemachineLabel,
+  afp: helptextSharingSmb.afpLabel,
+  shadowcopy: helptextSharingSmb.shadowcopyLabel,
+  recyclebin: helptextSharingSmb.recyclebinLabel,
+  aapl_name_mangling: helptextSharingSmb.aaplNameManglingLabel,
+  durablehandle: helptextSharingSmb.durablehandleLabel,
+  fsrvp: helptextSharingSmb.fsrvpLabel,
+  auto_snapshot: 'Auto Snapshot',
+  auto_dataset_creation: helptextSharingSmb.autoDatasetCreationLabel,
+  enable: 'Enable Logging',
+};
 
 // `MockComponent(SmbUsersWarningComponent)` deep-mocks that child's import graph, which now
 // includes `tn-banner` — and that mock leaks onto the banner this form renders itself.
@@ -104,27 +158,33 @@ describe('SmbFormComponent', () => {
     .filter(Boolean)
     .join('\n');
 
-  const getTnInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
+  const getField = (name: string): Promise<LabelledFieldHarness> => {
+    return loader.getHarness(LabelledFieldHarness.with(fieldLabels[name]));
+  };
+  const getFields = (name: string): Promise<LabelledFieldHarness[]> => {
+    return loader.getAllHarnesses(LabelledFieldHarness.with(fieldLabels[name]));
+  };
+  const getTnInput = async (name: string): Promise<TnInputHarness> => {
+    return (await getField(name)).getHarness(TnInputHarness);
+  };
   const getTnCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+    TnCheckboxHarness.with({ label: checkboxLabels[name] }),
   );
   const getTnCheckboxes = (name: string): Promise<TnCheckboxHarness[]> => loader.getAllHarnesses(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+    TnCheckboxHarness.with({ label: checkboxLabels[name] }),
   );
-  const getTnSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getTnChipInput = (name: string): Promise<TnChipInputHarness> => loader.getHarness(
-    TnChipInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
+  // Purpose is the form's only select.
+  const getTnSelect = (_: 'purpose'): Promise<TnSelectHarness> => loader.getHarness(TnSelectHarness);
+  const getTnChipInput = async (name: string): Promise<TnChipInputHarness> => {
+    return (await getField(name)).getHarness(TnChipInputHarness);
+  };
+  // Path is the form's only file picker.
+  const getPathPicker = (): Promise<TnFilePickerHarness> => loader.getHarness(TnFilePickerHarness);
 
-  // The audit Watch/Ignore lists are `ix-group-chips`, so the control name sits on
-  // that wrapper — its own harness reaches the chip input nested inside.
-  const getGroupChips = (name: string): Promise<IxGroupChipsHarness> => loader.getHarness(
-    IxGroupChipsHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
+  // The audit Watch/Ignore lists are `ix-group-chips`; its own harness reaches the chip input nested inside.
+  const getGroupChips = async (name: 'watch_list' | 'ignore_list'): Promise<IxGroupChipsHarness> => {
+    return (await getField(name)).getHarness(IxGroupChipsHarness);
+  };
   // tn-select fires a value change even when re-selecting the currently displayed option,
   // which re-runs the purpose presets and wipes edit-loaded values. Mirror the Material
   // dedupe by only selecting when the displayed purpose actually differs.
@@ -146,7 +206,6 @@ describe('SmbFormComponent', () => {
   const createComponent = createComponentFactory({
     component: SmbFormComponent,
     imports: [
-      ReactiveFormsModule,
       MockComponent(SmbUsersWarningComponent),
     ],
     providers: [
@@ -201,15 +260,13 @@ describe('SmbFormComponent', () => {
           value: true,
         }],
       }),
-      mockProvider(FormErrorHandlerService, {
-        handleValidationErrors: jest.fn(),
-      }),
       provideTnFormFieldErrors(),
       provideTnFormFieldDismissibleErrors(),
     ],
   });
 
-  async function setupTest(share?: Partial<SmbShare>): Promise<void> {
+  /** `beforeInit` runs before the form first renders, for mocks the form must see from the start. */
+  async function setupTest(share?: Partial<SmbShare>, beforeInit?: () => void): Promise<void> {
     spectator = createComponent({
       props: {
         smbShareData: {
@@ -218,7 +275,10 @@ describe('SmbFormComponent', () => {
             : null,
         },
       },
+      detectChanges: false,
     });
+    beforeInit?.();
+    spectator.detectChanges();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     mockStore$ = spectator.inject(MockStore);
     api = spectator.inject(ApiService);
@@ -238,7 +298,7 @@ describe('SmbFormComponent', () => {
    * `Path` is a tn-file-picker; the rest are tn-* controls driven via their harnesses.
    */
   async function applyCommonValues(): Promise<void> {
-    const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+    const pathControl = await getPathPicker();
     await withDebounces(() => pathControl.setValue('/mnt/pool123/ds222'));
     await setName('Default');
     await (await getTnInput('comment')).setValue('Description');
@@ -250,8 +310,8 @@ describe('SmbFormComponent', () => {
   }
 
   /**
-   * Runs a harness action under fake timers, then lets the form's debounces elapse: path changes
-   * (50ms) and the name's async validator (SmbValidationService, 300ms). whenStable() does not wait
+   * Runs a harness action under fake timers, then lets the form's debounces elapse: the strip-ACL check
+   * (100ms) and the name's async validator (SmbValidationService, 300ms). whenStable() does not wait
    * for timers, so without this the form is still PENDING when the test reads or submits it.
    */
   async function withDebounces(action: () => Promise<void>): Promise<void> {
@@ -265,8 +325,13 @@ describe('SmbFormComponent', () => {
         await jest.advanceTimersByTimeAsync(10);
       }
       await result;
-      // Covers a path debounce that then sets the name and starts the name's 300ms debounce.
-      await jest.advanceTimersByTimeAsync(500);
+      // Debounces chain here: the path's strip-ACL check, then the name the path sets and that name's own
+      // check. Run timers until none are left rather than guessing how long the chain is.
+      let rounds = 0;
+      do {
+        await jest.advanceTimersByTimeAsync(100);
+        rounds++;
+      } while (jest.getTimerCount() > 0 && rounds < 100);
     } finally {
       jest.useRealTimers();
     }
@@ -318,7 +383,7 @@ describe('SmbFormComponent', () => {
         state: ServiceStatus.Running,
       } as Service]);
 
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool123/new'));
 
       await clickSave();
@@ -344,7 +409,7 @@ describe('SmbFormComponent', () => {
         state: ServiceStatus.Running,
       } as Service]);
 
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool123/new'));
 
       await clickSave();
@@ -358,7 +423,7 @@ describe('SmbFormComponent', () => {
     });
 
     it('should show strip acl warning if acl is trivial when path changes', async () => {
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool2/ds22'));
 
       // Wait for path change to be processed and ACL checkbox to appear
@@ -682,7 +747,7 @@ describe('SmbFormComponent', () => {
       expect(await (await getTnChipInput('hostsdeny')).getChips()).toEqual([]);
       expect(await (await getTnCheckbox('aapl_name_mangling')).isChecked()).toBe(true);
 
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       expect(await pathControl.getValue()).toBe('/mnt/pool123/ds222');
     });
 
@@ -730,6 +795,31 @@ describe('SmbFormComponent', () => {
       await spectator.fixture.whenStable();
 
       expect(spectator.component.canSubmit()).toBe(false);
+    });
+  });
+
+  describe('edit share whose audit group was deleted', () => {
+    it('saves the share as loaded, without flagging a group the user did not edit', async () => {
+      await setupTest({
+        purpose: SmbSharePurpose.DefaultShare,
+        audit: {
+          enable: true,
+          watch_list: ['deleted_group'],
+          ignore_list: [],
+        },
+        // An empty result is what the directory reads as "no such group".
+      }, () => spectator.inject(MockApiService).mockQuery('group.query', []));
+
+      // Past the existence check's 300ms debounce, had it started.
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 400);
+      });
+      spectator.detectChanges();
+      await spectator.fixture.whenStable();
+
+      const watchListField = await loader.getHarness(TnFormFieldHarness.with({ label: 'Watch List' }));
+      expect(await watchListField.hasError()).toBe(false);
+      expect(spectator.component.canSubmit()).toBe(true);
     });
   });
 
@@ -793,7 +883,7 @@ describe('SmbFormComponent', () => {
     it('toggle between Basic/Advanced fields when corresponding buttons are pressed', async () => {
       // Start with advanced options visible because we opened it in beforeEach
       expect(await (await getTnSelect('purpose')).getDisplayText()).toBe('Default Share');
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       expect(pathControl).toBeTruthy();
       expect(await getTnInput('name')).toBeTruthy();
       expect(await getTnInput('comment')).toBeTruthy();
@@ -815,9 +905,7 @@ describe('SmbFormComponent', () => {
       expect(await getTnCheckboxes('readonly')).toHaveLength(0);
       expect(await getTnCheckboxes('access_based_share_enumeration')).toHaveLength(0);
       expect(await getTnCheckboxes('aapl_name_mangling')).toHaveLength(0);
-      expect(await loader.getAllHarnesses(
-        TnChipInputHarness.with({ selector: '[formControlName="hostsallow"]' }),
-      )).toHaveLength(0);
+      expect(await getFields('hostsallow')).toHaveLength(0);
 
       // Basic controls remain.
       expect(await getTnSelect('purpose')).toBeTruthy();
@@ -857,10 +945,10 @@ describe('SmbFormComponent', () => {
 
     it('should autofill name from path if name is empty', async () => {
       // Verify name is initially empty
-      expect(spectator.component.form.controls.name.value).toBeFalsy();
-      expect(spectator.component.form.controls.name.dirty).toBeFalsy();
+      expect(spectator.component.form.name().value()).toBeFalsy();
+      expect(spectator.component.form.name().dirty()).toBeFalsy();
 
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool2/ds22'));
 
       // Wait for debounced changes to trigger autofill
@@ -871,7 +959,7 @@ describe('SmbFormComponent', () => {
       await spectator.fixture.whenStable();
 
       // Form control should be updated
-      expect(spectator.component.form.controls.name.value).toBe('ds22');
+      expect(spectator.component.form.name().value()).toBe('ds22');
     });
 
     it('should dispatch', async () => {
@@ -891,7 +979,7 @@ describe('SmbFormComponent', () => {
     });
 
     it('should change purpose to External when path contains IP address/share format', async () => {
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       const purposeControl = await getTnSelect('purpose');
 
       // Initially should be Default Share
@@ -911,7 +999,7 @@ describe('SmbFormComponent', () => {
     });
 
     it('should change purpose to External when path starts with EXTERNAL prefix', async () => {
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       const purposeControl = await getTnSelect('purpose');
 
       expect(await purposeControl.getDisplayText()).toBe('Default Share');
@@ -928,7 +1016,7 @@ describe('SmbFormComponent', () => {
     });
 
     it('should change purpose to External when path starts with EXTERNAL only', async () => {
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       const purposeControl = await getTnSelect('purpose');
 
       expect(await purposeControl.getDisplayText()).toBe('Default Share');
@@ -979,46 +1067,50 @@ describe('SmbFormComponent', () => {
     beforeEach(() => {
       spectator = createComponent();
       api = spectator.inject(ApiService);
-      spectator.inject(MockApiService).mockCallError('sharing.smb.create', {
-        reason: '[EINVAL] sharingsmb_create.afp: Apple SMB2/3 protocol extension support is required by this parameter.',
-      });
       loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     });
 
-    it('calls handleValidationErrors when an error occurs during save', async () => {
-      jest.spyOn(console, 'warn').mockImplementation();
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+    async function fillAndSave(): Promise<void> {
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool123/ds222'));
       await setName('test-share');
       await selectPurpose('Default Share');
 
       await clickSave();
+      spectator.detectChanges();
+      await spectator.fixture.whenStable();
+    }
 
-      // Wait for async operations to complete
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, 100);
+    it('sends an error that is not a validation error to the form error handler', async () => {
+      jest.spyOn(console, 'warn').mockImplementation();
+      spectator.inject(MockApiService).mockCallError('sharing.smb.create', {
+        reason: '[EINVAL] sharingsmb_create.afp: Apple SMB2/3 protocol extension support is required by this parameter.',
       });
+      const handleValidationErrors = jest.spyOn(spectator.inject(SignalFormErrors, true), 'handleValidationErrors');
+
+      await fillAndSave();
+
+      expect(handleValidationErrors).toHaveBeenCalledTimes(1);
+      expect(await getTnCheckboxes('readonly')).toHaveLength(0);
+    });
+
+    it('opens Advanced Settings and shows a validation error under the advanced field it names', async () => {
+      const message = 'Name mangling cannot be changed for this share.';
+      spectator.inject(MockApiService).mockCallError('sharing.smb.create', {
+        errname: ApiErrorName.Validation,
+        reason: message,
+        extra: [['sharingsmb_create.options.aapl_name_mangling', message]],
+      });
+      // Starts in basic mode — advanced-only controls are absent.
+      expect(await getTnCheckboxes('aapl_name_mangling')).toHaveLength(0);
+
+      await fillAndSave();
       spectator.detectChanges();
       await spectator.fixture.whenStable();
 
-      expect(spectator.inject(FormErrorHandlerService).handleValidationErrors).toHaveBeenCalledWith(
-        expect.any(ApiCallError),
-        expect.any(FormGroup),
-        {},
-        'smb-form-toggle-advanced-options',
-      );
-    });
-
-    it('opens the advanced section when the hidden trigger anchor is clicked', async () => {
-      // Starts in basic mode — advanced-only controls are absent.
-      expect(await getTnCheckboxes('readonly')).toHaveLength(0);
-
-      const anchor = spectator.query<HTMLButtonElement>('#smb-form-toggle-advanced-options');
-      expect(anchor).toBeTruthy();
-      anchor.click();
-      spectator.detectChanges();
-
-      expect(await getTnCheckbox('readonly')).toBeTruthy();
+      expect(await getTnCheckbox('aapl_name_mangling')).toBeTruthy();
+      const errors = spectator.component.form.aapl_name_mangling().errors();
+      expect(errors.map((error) => error.message)).toEqual([message]);
     });
   });
 
@@ -1063,7 +1155,7 @@ describe('SmbFormComponent', () => {
 
       await selectPurpose('Legacy Share');
 
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool2/ds22'));
 
       // Wait for path change to be processed
@@ -1092,7 +1184,7 @@ describe('SmbFormComponent', () => {
 
       await selectPurpose('Default Share');
 
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool2/ds22'));
 
       // Default shares don't have ACL checkbox, so this simulates the scenario
@@ -1159,7 +1251,7 @@ describe('SmbFormComponent', () => {
 
     it('should disable save button when audit logging is enabled without groups', async () => {
       // Fill in required fields first
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool123/test'));
       await setName('TestShare');
       await selectPurpose('Default Share');
@@ -1174,7 +1266,7 @@ describe('SmbFormComponent', () => {
 
     it('should enable save button when group is added to watch list', async () => {
       // Fill in required fields and enable audit logging
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool123/test'));
       await setName('TestShare');
       await selectPurpose('Default Share');
@@ -1188,10 +1280,8 @@ describe('SmbFormComponent', () => {
 
       // Add a group to watch list
       const watchListChips = await getGroupChips('watch_list');
-      await watchListChips.addChip('test');
-
-      spectator.detectChanges();
-      await spectator.fixture.whenStable();
+      // The group's existence check is debounced.
+      await withDebounces(() => watchListChips.addChip('test'));
 
       // User should now see save button enabled
       expect(spectator.component.canSubmit()).toBe(true);
@@ -1199,7 +1289,7 @@ describe('SmbFormComponent', () => {
 
     it('should enable save button when group is added to ignore list', async () => {
       // Fill in required fields and enable audit logging
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool123/test'));
       await setName('TestShare');
       await selectPurpose('Default Share');
@@ -1213,10 +1303,8 @@ describe('SmbFormComponent', () => {
 
       // Add a group to ignore list
       const ignoreListChips = await getGroupChips('ignore_list');
-      await ignoreListChips.addChip('test');
-
-      spectator.detectChanges();
-      await spectator.fixture.whenStable();
+      // The group's existence check is debounced.
+      await withDebounces(() => ignoreListChips.addChip('test'));
 
       // User should now see save button enabled
       expect(spectator.component.canSubmit()).toBe(true);
@@ -1224,7 +1312,7 @@ describe('SmbFormComponent', () => {
 
     it('should enable save button when audit logging is disabled', async () => {
       // Fill in required fields and enable audit logging
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool123/test'));
       await setName('TestShare');
       await selectPurpose('Default Share');
@@ -1248,7 +1336,7 @@ describe('SmbFormComponent', () => {
 
     it('should display error message when audit logging is enabled without groups', async () => {
       // Fill in required fields and enable audit logging
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool123/test'));
       await setName('TestShare');
       await selectPurpose('Default Share');
@@ -1263,7 +1351,7 @@ describe('SmbFormComponent', () => {
 
     it('should re-validate and show error when group is added then removed (reactivity)', async () => {
       // Fill in required fields and enable audit logging
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool123/test'));
       await setName('TestShare');
       await selectPurpose('Default Share');
@@ -1301,7 +1389,7 @@ describe('SmbFormComponent', () => {
       spectator.inject(MockApiService).mockQuery('group.query', []);
 
       // Fill in required fields and enable audit logging
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool123/test'));
       await setName('TestShare');
       await selectPurpose('Default Share');
@@ -1311,10 +1399,10 @@ describe('SmbFormComponent', () => {
       await spectator.fixture.whenStable();
 
       // Manually add a non-existent group using the form control
-      const auditGroup = (spectator.component as unknown as { form: FormGroup }).form.controls.audit as FormGroup;
-      auditGroup.controls.watch_list.setValue(['nonexistent']);
-      auditGroup.controls.watch_list.markAsTouched();
-      auditGroup.controls.watch_list.updateValueAndValidity();
+      const watchList = spectator.component.form.audit.watch_list;
+      watchList().value.set(['nonexistent']);
+      watchList().markAsDirty();
+      watchList().markAsTouched();
 
       // Wait for async validation and debounce (300ms)
       await new Promise<void>((resolve) => {
@@ -1337,7 +1425,7 @@ describe('SmbFormComponent', () => {
       spectator.inject(MockApiService).mockQuery('group.query', []);
 
       // Fill in required fields and enable audit logging
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool123/test'));
       await setName('TestShare');
       await selectPurpose('Default Share');
@@ -1347,10 +1435,10 @@ describe('SmbFormComponent', () => {
       await spectator.fixture.whenStable();
 
       // Manually add a non-existent group using the form control
-      const auditGroup = (spectator.component as unknown as { form: FormGroup }).form.controls.audit as FormGroup;
-      auditGroup.controls.ignore_list.setValue(['nonexistent']);
-      auditGroup.controls.ignore_list.markAsTouched();
-      auditGroup.controls.ignore_list.updateValueAndValidity();
+      const ignoreList = spectator.component.form.audit.ignore_list;
+      ignoreList().value.set(['nonexistent']);
+      ignoreList().markAsDirty();
+      ignoreList().markAsTouched();
 
       // Wait for async validation and debounce (300ms)
       await new Promise<void>((resolve) => {
@@ -1379,7 +1467,7 @@ describe('SmbFormComponent', () => {
       } as Group));
 
       // Fill in required fields and enable audit logging
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool123/test'));
       await setName('TestShare');
       await selectPurpose('Default Share');
@@ -1389,10 +1477,10 @@ describe('SmbFormComponent', () => {
       await spectator.fixture.whenStable();
 
       // Add an existing group
-      const auditGroup = (spectator.component as unknown as { form: FormGroup }).form.controls.audit as FormGroup;
-      auditGroup.controls.watch_list.setValue(['test']);
-      auditGroup.controls.watch_list.markAsTouched();
-      auditGroup.controls.watch_list.updateValueAndValidity();
+      const watchList = spectator.component.form.audit.watch_list;
+      watchList().value.set(['test']);
+      watchList().markAsDirty();
+      watchList().markAsTouched();
 
       // Wait for async validation and debounce (300ms)
       await new Promise<void>((resolve) => {
@@ -1414,14 +1502,9 @@ describe('SmbFormComponent', () => {
         isGroupInAutocompleteCache: jest.Mock;
         isGroupCachedAsNonExistent: jest.Mock;
       };
-      const delayedObservable$ = new Subject<Group[]>();
-      jest.spyOn(spectator.inject(ApiService), 'call')
-        .mockReturnValue(delayedObservable$.asObservable() as Observable<never>);
-      userService.isGroupInAutocompleteCache = jest.fn(() => false);
-      userService.isGroupCachedAsNonExistent = jest.fn(() => false);
 
       // Fill in required fields and enable audit logging
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool123/test'));
       await setName('TestShare');
       await selectPurpose('Default Share');
@@ -1430,11 +1513,17 @@ describe('SmbFormComponent', () => {
       spectator.detectChanges();
       await spectator.fixture.whenStable();
 
+      // Stall the group lookup only now, once the share name's own check has answered.
+      const delayedCount$ = new Subject<number>();
+      jest.spyOn(spectator.inject(ApiService), 'queryCount').mockReturnValue(delayedCount$.asObservable());
+      userService.isGroupInAutocompleteCache = jest.fn(() => false);
+      userService.isGroupCachedAsNonExistent = jest.fn(() => false);
+
       // Add a group to trigger async validation
-      const auditGroup = (spectator.component as unknown as { form: FormGroup }).form.controls.audit as FormGroup;
-      auditGroup.controls.watch_list.setValue(['test']);
-      auditGroup.controls.watch_list.markAsTouched();
-      auditGroup.controls.watch_list.updateValueAndValidity();
+      const watchList = spectator.component.form.audit.watch_list;
+      watchList().value.set(['test']);
+      watchList().markAsDirty();
+      watchList().markAsTouched();
 
       // Wait for debounce (300ms + buffer)
       await new Promise<void>((resolve) => {
@@ -1446,14 +1535,8 @@ describe('SmbFormComponent', () => {
       expect(spectator.component.canSubmit()).toBe(false);
 
       // Complete the async validation
-      delayedObservable$.next([{
-        id: 1,
-        gid: 1000,
-        name: 'test',
-        group: 'test',
-        builtin: false,
-      } as Group]);
-      delayedObservable$.complete();
+      delayedCount$.next(1);
+      delayedCount$.complete();
 
       spectator.detectChanges();
       await spectator.fixture.whenStable();
@@ -1468,7 +1551,7 @@ describe('SmbFormComponent', () => {
       await setupTest();
 
       await selectPurpose('Time Machine Share');
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool/time-machine'));
       await setName('time-machine');
       await (await getTnCheckbox('auto_dataset_creation')).check();
@@ -1483,7 +1566,7 @@ describe('SmbFormComponent', () => {
       await setupTest();
 
       await selectPurpose('Time Machine Share');
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool/time-machine'));
       await setName('time-machine');
       await (await getTnCheckbox('auto_dataset_creation')).check();
@@ -1496,9 +1579,7 @@ describe('SmbFormComponent', () => {
       await spectator.fixture.whenStable();
 
       // dataset_naming_schema field is hidden once auto_dataset_creation is off.
-      expect(await loader.getAllHarnesses(
-        TnInputHarness.with({ selector: '[formControlName="dataset_naming_schema"]' }),
-      )).toHaveLength(0);
+      expect(await getFields('dataset_naming_schema')).toHaveLength(0);
     });
 
     it('should send null to API when dataset_naming_schema is empty', async () => {
@@ -1506,7 +1587,7 @@ describe('SmbFormComponent', () => {
       await setupTest();
 
       await selectPurpose('Time Machine Share');
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool/time-machine'));
       await setName('time-machine');
       await (await getTnCheckbox('auto_dataset_creation')).check();
@@ -1532,7 +1613,7 @@ describe('SmbFormComponent', () => {
       await setupTest();
 
       await selectPurpose('Time Machine Share');
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool/time-machine'));
       await setName('time-machine');
       await (await getTnCheckbox('auto_dataset_creation')).check();
@@ -1542,7 +1623,7 @@ describe('SmbFormComponent', () => {
 
       // The tn-input harness can't sendKeys an empty string; clear via the control to
       // mirror the user emptying the field (the component converts '' to null on submit).
-      spectator.component.form.controls.dataset_naming_schema.setValue('');
+      spectator.component.form.dataset_naming_schema().value.set('');
       spectator.detectChanges();
 
       await spectator.fixture.whenStable();
@@ -1564,7 +1645,7 @@ describe('SmbFormComponent', () => {
       await setupTest();
 
       await selectPurpose('Time Machine Share');
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool/time-machine'));
       await setName('time-machine');
       await (await getTnCheckbox('auto_dataset_creation')).check();
@@ -1576,9 +1657,7 @@ describe('SmbFormComponent', () => {
       await (await getTnCheckbox('auto_dataset_creation')).uncheck();
 
       await spectator.fixture.whenStable();
-      expect(await loader.getAllHarnesses(
-        TnInputHarness.with({ selector: '[formControlName="dataset_naming_schema"]' }),
-      )).toHaveLength(0);
+      expect(await getFields('dataset_naming_schema')).toHaveLength(0);
 
       // Re-enable auto-creation (field should stay null/empty, allowing server defaults)
       await (await getTnCheckbox('auto_dataset_creation')).check();
@@ -1610,7 +1689,7 @@ describe('SmbFormComponent', () => {
       await setupTest();
 
       await selectPurpose('Time Machine Share');
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool/time-machine'));
       await setName('time-machine');
       await (await getTnCheckbox('auto_dataset_creation')).check();
@@ -1648,7 +1727,7 @@ describe('SmbFormComponent', () => {
 
     it('saves a Time Machine share without asking to turn anything on in the SMB service', async () => {
       await selectPurpose('Time Machine Share');
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool/timemachine'));
       await setName('timemachine');
 
@@ -1664,7 +1743,7 @@ describe('SmbFormComponent', () => {
 
     it('should disable save button when grace_period is below minimum (60)', async () => {
       await selectPurpose('Time Locked Share');
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool123/locked'));
       await setName('locked-share');
       await (await getTnInput('grace_period')).setValue('59');
@@ -1674,7 +1753,7 @@ describe('SmbFormComponent', () => {
 
     it('should disable save button when grace_period is above maximum (15552000)', async () => {
       await selectPurpose('Time Locked Share');
-      const pathControl = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+      const pathControl = await getPathPicker();
       await withDebounces(() => pathControl.setValue('/mnt/pool123/locked'));
       await setName('locked-share');
       await (await getTnInput('grace_period')).setValue('15552001');
@@ -1685,27 +1764,22 @@ describe('SmbFormComponent', () => {
 
   describe('server-side validation errors', () => {
     /**
-     * Exactly what FormErrorHandlerService leaves on a control when the API rejects a
-     * save. The name is filled in first because that is the only way the API ever sees
-     * one: a share whose name is empty never gets submitted. It also matters for the
-     * dismissal — closing the message re-runs the control's own validators rather than
-     * asserting VALID on their behalf, so a name that is still `required` stays in error.
+     * A save the API rejects with an error on the name. An existing share is edited, so the form is valid
+     * and Save really reaches `sharing.smb.update`: a share whose name is empty never gets submitted.
      */
     async function rejectNameFromServer(message: string): Promise<void> {
-      spectator.component.form.controls.name.setValue('ds222');
-      await spectator.fixture.whenStable();
-
-      spectator.component.form.controls.name.setErrors({
-        [manualValidateErrorKey]: true,
-        [manualValidateErrorMsgKey]: message,
-        [ixManualValidateErrorKey]: { message },
+      spectator.inject(MockApiService).mockCallError('sharing.smb.update', {
+        errname: ApiErrorName.Validation,
+        reason: message,
+        extra: [['sharingsmb_update.name', message]],
       });
-      spectator.component.form.controls.name.markAsTouched();
+      await clickSave();
       spectator.detectChanges();
+      await spectator.fixture.whenStable();
     }
 
     beforeEach(async () => {
-      await setupTest();
+      await setupTest({});
     });
 
     it('shows the message the server sent under the field it belongs to', async () => {
@@ -1728,13 +1802,13 @@ describe('SmbFormComponent', () => {
       spectator.detectChanges();
 
       expect(await nameField.hasError()).toBe(false);
-      // All three sibling keys go together — leave one and the message returns.
-      expect(spectator.component.form.controls.name.errors).toBeNull();
+      // Dismissed, not just hidden: the error no longer holds Save.
+      expect(spectator.component.form.name().errors()).toEqual([]);
     });
 
     it('leaves an ordinary validation error unclosable', async () => {
-      spectator.component.form.controls.name.setValue('');
-      spectator.component.form.controls.name.markAsTouched();
+      spectator.component.form.name().value.set('');
+      spectator.component.form.name().markAsTouched();
       spectator.detectChanges();
 
       const nameField = await loader.getHarness(TnFormFieldHarness.with({ label: 'Name' }));

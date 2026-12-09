@@ -14,17 +14,22 @@ import { PrincipalValue, UserDirectoryService } from 'app/services/user-director
  * `formControlName`, written as a signal form rule. `[formField]` gives those fields no control to attach
  * a validator to, so a field bound that way is unchecked until its schema calls this. Call it inside the
  * `form()` schema, which runs in an injection context: it injects the directory and translations itself.
+ * `editedOnly` checks only a value the user edited, as the comboboxes and chips did, so a share naming a deleted
+ * user or group still saves as loaded. Leave it off where a loaded name must be checked, as the ACL editors need.
  */
 export function validatePrincipalExists(
   path: SchemaPath<PrincipalValue | PrincipalValue[] | null>,
-  options: { kind: PrincipalKind; debounce?: number },
+  options: { kind: PrincipalKind; debounce?: number; editedOnly?: boolean },
 ): void {
   const directory = inject(UserDirectoryService);
   const translate = inject(TranslateService);
 
   validateAsync(path, {
     // `undefined` keeps the resource idle, so an empty or id-valued field never asks.
-    params: ({ value }) => {
+    params: ({ value, state }) => {
+      if (options.editedOnly && !state.dirty()) {
+        return undefined;
+      }
       const current = value();
       const names = principalNamesToCheck(current, Array.isArray(current));
       return names.length ? names : undefined;

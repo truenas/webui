@@ -4,8 +4,8 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  ReactiveFormsModule, FormBuilder, FormControl, FormGroup,
-} from '@angular/forms';
+  applyEach, form, hidden,
+} from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnFormErrorsComponent, TnFormFieldComponent, TnFormListComponent, TnFormListItemComponent, TnFormSectionComponent,
@@ -21,18 +21,19 @@ import { Role } from 'app/enums/role.enum';
 import { SmbSharesecPermission, SmbSharesecType } from 'app/enums/smb-sharesec.enum';
 import { mapToOptions } from 'app/helpers/options.helper';
 import { helptextSharingSmb } from 'app/helptext/sharing';
-import { ControlsOf } from 'app/interfaces/controls-of.interface';
 import { Group, toGroup } from 'app/interfaces/group.interface';
 import { Option } from 'app/interfaces/option.interface';
 import { SmbSharesecAce } from 'app/interfaces/smb-share.interface';
 import { toUser, User } from 'app/interfaces/user.interface';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import {
-  FormSubmitEvent, IxFormComponent, SubmitResult,
+  IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
 import { IxGroupComboboxComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-group-combobox.component';
 import { IxUserComboboxComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-user-combobox.component';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { validatePrincipalExists } from 'app/modules/forms/signal-forms/validate-principal-exists';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { DirectoryQueryOptions, PrincipalOption } from 'app/services/user-directory.service';
@@ -50,6 +51,22 @@ interface FormAclEntry {
   both: NameOrId;
 }
 
+interface SmbAclFormModel {
+  entries: FormAclEntry[];
+}
+
+function emptyEntry(): FormAclEntry {
+  return {
+    ae_who_sid: '',
+    ae_who: null,
+    both: null,
+    user: null,
+    group: null,
+    ae_perm: null,
+    ae_type: null,
+  };
+}
+
 @Component({
   selector: 'ix-smb-acl',
   templateUrl: './smb-acl.component.html',
@@ -57,7 +74,7 @@ interface FormAclEntry {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormFieldComponent,
     TnFormSectionComponent,
@@ -69,11 +86,11 @@ interface FormAclEntry {
     IxGroupComboboxComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class SmbAclComponent extends IxFormHostForm implements OnInit {
-  private formBuilder = inject(FormBuilder);
+export class SmbAclComponent extends IxFormHostForm<boolean, SmbAclFormModel> implements OnInit {
   private api = inject(ApiService);
-  private formErrorHandler = inject(FormErrorHandlerService);
+  private serverErrors = inject(SignalFormErrors);
   private errorHandler = inject(ErrorHandlerService);
   private translate = inject(TranslateService);
   private userService = inject(UserService);
@@ -82,8 +99,18 @@ export class SmbAclComponent extends IxFormHostForm implements OnInit {
   /** Share name supplied by the `<tn-side-panel>` host. */
   readonly shareName = input<string | undefined>(undefined);
 
-  form = this.formBuilder.group({
-    entries: this.formBuilder.array<FormGroup<ControlsOf<FormAclEntry>>>([]),
+  private readonly model = signal<SmbAclFormModel>({ entries: [] });
+
+  // The Who, Permission and Type fields only show an asterisk: as before, nothing here makes them required,
+  // and an incomplete entry is the server's to refuse.
+  readonly form = form(this.model, (path) => {
+    applyEach(path.entries, (entry) => {
+      hidden(entry.user, { when: ({ valueOf }) => valueOf(entry.ae_who) !== NfsAclTag.User });
+      hidden(entry.group, { when: ({ valueOf }) => valueOf(entry.ae_who) !== NfsAclTag.UserGroup });
+      validatePrincipalExists(entry.user, { kind: 'user', editedOnly: true });
+      validatePrincipalExists(entry.group, { kind: 'group', editedOnly: true });
+    });
+    this.serverErrors.apply(path);
   });
 
   protected isLoading = signal(false);
@@ -120,7 +147,6 @@ export class SmbAclComponent extends IxFormHostForm implements OnInit {
   ] as Option[]);
 
   readonly helptext = helptextSharingSmb;
-  readonly nfsAclTag = NfsAclTag;
 
   /**
    * Names for the ids already on the ACL, resolved once when it loads. The
@@ -151,24 +177,14 @@ export class SmbAclComponent extends IxFormHostForm implements OnInit {
   }
 
   addAce(): void {
-    this.form.controls.entries.push(
-      this.formBuilder.group({
-        ae_who_sid: [''],
-        ae_who: new FormControl(null as FormAclEntry['ae_who']),
-        both: new FormControl(null as NameOrId),
-        user: new FormControl(null as NameOrId),
-        group: new FormControl(null as NameOrId),
-        ae_perm: new FormControl(null as SmbSharesecPermission | null),
-        ae_type: new FormControl(null as SmbSharesecType | null),
-      }),
-    );
+    this.model.update((model) => ({ entries: [...model.entries, emptyEntry()] }));
   }
 
   removeAce(index: number): void {
-    this.form.controls.entries.removeAt(index);
+    this.model.update((model) => ({ entries: model.entries.filter((_, i) => i !== index) }));
   }
 
-  protected handleSubmit = (_: FormSubmitEvent): SubmitResult => {
+  protected handleSubmit = (): SubmitResult => {
     const request$ = of(undefined).pipe(
       mergeMap(() => this.getAclEntriesFromForm()),
       mergeMap((acl) => this.api.call('sharing.smb.setacl', [{ share_name: this.shareAclName, share_acl: acl }])),
@@ -177,10 +193,6 @@ export class SmbAclComponent extends IxFormHostForm implements OnInit {
     return {
       request$,
       successMessage: this.translate.instant('Share ACL updated'),
-      onError: (error: unknown) => {
-        this.formErrorHandler.handleValidationErrors(error, this.form);
-        return true;
-      },
     };
   };
 
@@ -192,19 +204,19 @@ export class SmbAclComponent extends IxFormHostForm implements OnInit {
         next: (shareAcl) => {
           this.shareAclName = shareAcl.share_name;
           const shareAces = shareAcl.share_acl ?? [];
-          shareAces.forEach((ace, i) => {
-            this.addAce();
-
-            // An entry names a user or group through `ae_who_id`, and everyone without one.
-            this.form.controls.entries.at(i).patchValue({
-              ae_who_sid: ace.ae_who_sid,
-              ae_who: (ace.ae_who_id?.id_type || ace.ae_who_str) as FormAclEntry['ae_who'],
+          // An entry names a user or group through `ae_who_id`, and everyone without one. Fresh rows, so
+          // nothing frozen reaches the model.
+          this.model.set({
+            entries: shareAces.map((ace) => ({
+              ...emptyEntry(),
+              ae_who_sid: ace.ae_who_sid ?? '',
+              ae_who: ((ace.ae_who_id?.id_type || ace.ae_who_str) ?? null) as FormAclEntry['ae_who'],
               ae_perm: ace.ae_perm as SmbSharesecPermission,
               ae_type: ace.ae_type as SmbSharesecType,
-              both: ace.ae_who_id?.id,
-              group: ace.ae_who_id?.id,
-              user: ace.ae_who_id?.id,
-            });
+              both: ace.ae_who_id?.id ?? null,
+              group: ace.ae_who_id?.id ?? null,
+              user: ace.ae_who_id?.id ?? null,
+            })),
           });
           this.extractOptionFromAcl(shareAces);
         },
@@ -217,7 +229,7 @@ export class SmbAclComponent extends IxFormHostForm implements OnInit {
 
   private async getAclEntriesFromForm(): Promise<SmbSharesecAce[]> {
     const results = [] as SmbSharesecAce[];
-    for (const ace of this.form.value.entries) {
+    for (const ace of this.model().entries) {
       let whoIdOrName = ace.both;
       if (ace.ae_who === NfsAclTag.User) {
         whoIdOrName = ace.user;

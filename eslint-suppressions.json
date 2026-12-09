@@ -464,11 +464,6 @@
       "count": 2
     }
   },
-  "src/app/pages/sharing/nfs/nfs-form/nfs-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/sharing/s3/s3-bucket-form/s3-bucket-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
@@ -485,21 +480,6 @@
     }
   },
   "src/app/pages/sharing/s3/s3-grants-list/s3-grants-list.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/sharing/smb/smb-acl/smb-acl.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
-    }
-  },
-  "src/app/pages/sharing/smb/smb-form/smb-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/sharing/webshare/webshare-shares-form/webshare-shares-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }
