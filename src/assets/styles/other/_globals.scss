@@ -248,12 +248,6 @@ body {
 table {
   overflow: auto;
 
-  @media(max-width: $breakpoint-md) {
-    tr th {
-      width: 78px;
-    }
-  }
-
   ul li {
     white-space: pre-wrap;
     word-wrap: break-word;
