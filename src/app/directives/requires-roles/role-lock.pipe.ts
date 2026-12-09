@@ -2,7 +2,9 @@ import { Pipe, PipeTransform, inject } from '@angular/core';
 import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { TranslateService } from '@ngx-translate/core';
 import { TnMenuItem, tnIconMarker } from '@truenas/ui-components';
-import { Observable, map, of } from 'rxjs';
+import {
+  Observable, map, of, switchMap,
+} from 'rxjs';
 import { Role } from 'app/enums/role.enum';
 import { AuthService } from 'app/modules/auth/auth.service';
 
@@ -30,16 +32,19 @@ export class RoleLockPipe implements PipeTransform {
       return of(unlocked);
     }
     return this.authService.hasRole(roles).pipe(
-      map((hasRole) => (hasRole ? unlocked : this.locked())),
+      switchMap((hasRole) => (hasRole ? of(unlocked) : this.locked())),
     );
   }
 
-  private locked(): RoleLock {
-    return {
-      disabled: true,
-      suffixIcon: tnIconMarker('lock', 'mdi'),
-      suffixIconLibrary: 'mdi',
-      tooltip: this.translate.instant(T('Missing permissions for this action')),
-    };
+  /** Streams the tooltip, so a menu already on screen follows a language switch. */
+  private locked(): Observable<RoleLock> {
+    return this.translate.stream(T('Missing permissions for this action')).pipe(
+      map((tooltip: string) => ({
+        disabled: true,
+        suffixIcon: tnIconMarker('lock', 'mdi'),
+        suffixIconLibrary: 'mdi',
+        tooltip,
+      })),
+    );
   }
 }

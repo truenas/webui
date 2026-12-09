@@ -1,5 +1,6 @@
 import { AsyncPipe, JsonPipe } from '@angular/common';
 import { createPipeFactory, mockProvider, SpectatorPipe } from '@ngneat/spectator/jest';
+import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { RoleLock, RoleLockPipe } from 'app/directives/requires-roles/role-lock.pipe';
 import { Role } from 'app/enums/role.enum';
@@ -38,6 +39,18 @@ describe('RoleLockPipe', () => {
       tooltip: 'Missing permissions for this action',
     });
     expect(spectator.inject(AuthService).hasRole).toHaveBeenCalledWith([Role.FullAdmin]);
+  });
+
+  it('translates the tooltip again when the language changes', () => {
+    spectator = createPipe('{{ (roles | roleLock | async) | json }}', {
+      hostProps: { roles: [Role.FullAdmin] },
+    });
+    const translate = spectator.inject(TranslateService);
+    translate.setTranslation('fr', { 'Missing permissions for this action': 'Autorisations manquantes' });
+    translate.use('fr');
+    spectator.detectChanges();
+
+    expect(renderedLock().tooltip).toBe('Autorisations manquantes');
   });
 
   it('leaves the item unlocked when the user holds any one of the roles', () => {
