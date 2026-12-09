@@ -304,37 +304,12 @@
       "count": 1
     }
   },
-  "src/app/pages/datasets/modules/permissions/components/edit-nfs-ace/edit-nfs-ace.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
-    }
-  },
-  "src/app/pages/datasets/modules/permissions/components/edit-posix-ace/edit-posix-ace.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/datasets/modules/permissions/components/save-as-preset-modal/save-as-preset-modal.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }
   },
   "src/app/pages/datasets/modules/permissions/components/select-preset-modal/select-preset-modal.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/datasets/modules/permissions/containers/dataset-acl-editor/acl-editor-save-controls/acl-editor-save-controls.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/datasets/modules/permissions/containers/dataset-acl-editor/dataset-acl-editor.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/datasets/modules/permissions/containers/dataset-trivial-permissions/dataset-trivial-permissions.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }

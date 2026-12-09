@@ -1,4 +1,4 @@
-<form [formGroup]="form">
+<div class="ace-form">
   <tn-form-section
     class="general-fields"
     [heading]="'Access Control Entry' | translate"
@@ -9,33 +9,33 @@
       [required]="true"
     >
       <tn-select
-        formControlName="tag"
+        [formField]="form.tag"
         [ariaLabel]="'Who' | translate"
         [options]="tags"
         [optionTestIdKey]="tagOptionTestId"
       ></tn-select>
     </tn-form-field>
 
-    @if (isUserTag) {
+    @if (isUserTag()) {
       <tn-form-field
         [label]="'User' | translate"
         [tooltip]="tooltips.user | translate"
         [required]="true"
       >
         <ix-user-combobox
-          formControlName="user"
+          [formField]="form.user"
         ></ix-user-combobox>
       </tn-form-field>
     }
 
-    @if (isGroupTag) {
+    @if (isGroupTag()) {
       <tn-form-field
         [label]="'Group' | translate"
         [tooltip]="tooltips.group | translate"
         [required]="true"
       >
         <ix-group-combobox
-          formControlName="group"
+          [formField]="form.group"
         ></ix-group-combobox>
       </tn-form-field>
     }
@@ -46,7 +46,7 @@
       [required]="true"
     >
       <tn-radio-group
-        formControlName="type"
+        [formField]="form.type"
         [options]="aclTypes"
         [inline]="true"
       ></tn-radio-group>
@@ -61,25 +61,25 @@
         [required]="true"
       >
         <tn-radio-group
-          formControlName="permissionType"
+          [formField]="form.permissionType"
           [options]="permissionTypes"
           [inline]="true"
         ></tn-radio-group>
       </tn-form-field>
-      @if (arePermissionsBasic) {
+      @if (arePermissionsBasic()) {
         <tn-form-field
           [label]="'Permissions' | translate"
           [tooltip]="tooltips.basicPermission | translate"
           [required]="true"
         >
           <tn-select
-            formControlName="basicPermission"
+            [formField]="form.basicPermission"
             [ariaLabel]="'Permissions' | translate"
             [options]="basicPermissions"
           ></tn-select>
         </tn-form-field>
       }
-      @if (!arePermissionsBasic) {
+      @if (!arePermissionsBasic()) {
         <tn-form-field
           [label]="'Permissions' | translate"
           [tooltip]="tooltips.advancedPermissions | translate"
@@ -87,12 +87,11 @@
           <div
             class="checkbox-list"
             role="group"
-            formGroupName="advancedPermissions"
             [attr.aria-label]="'Permissions' | translate"
           >
             @for (option of advancedPermissionOptions; track option.value) {
               <tn-checkbox
-                [formControlName]="option.value"
+                [formField]="form.advancedPermissions[option.value]"
                 [label]="option.label"
                 [testId]="['advanced-permissions', option.label]"
               ></tn-checkbox>
@@ -108,25 +107,25 @@
         [required]="true"
       >
         <tn-radio-group
-          formControlName="flagsType"
+          [formField]="form.flagsType"
           [options]="flagTypes"
           [inline]="true"
         ></tn-radio-group>
       </tn-form-field>
-      @if (areFlagsBasic) {
+      @if (areFlagsBasic()) {
         <tn-form-field
           [label]="'Flags' | translate"
           [tooltip]="tooltips.basicFlag | translate"
           [required]="true"
         >
           <tn-radio-group
-            formControlName="basicFlag"
+            [formField]="form.basicFlag"
             [options]="basicFlags"
             [inline]="true"
           ></tn-radio-group>
         </tn-form-field>
       }
-      @if (!areFlagsBasic) {
+      @if (!areFlagsBasic()) {
         <tn-form-field
           [label]="'Flags' | translate"
           [tooltip]="tooltips.advancedFlags | translate"
@@ -134,12 +133,11 @@
           <div
             class="checkbox-list"
             role="group"
-            formGroupName="advancedFlags"
             [attr.aria-label]="'Flags' | translate"
           >
             @for (option of advancedFlagOptions; track option.value) {
               <tn-checkbox
-                [formControlName]="option.value"
+                [formField]="form.advancedFlags[option.value]"
                 [label]="option.label"
                 [testId]="['advanced-flags', option.label]"
               ></tn-checkbox>
@@ -149,4 +147,4 @@
       }
     </tn-form-section>
   </div>
-</form>
+</div>

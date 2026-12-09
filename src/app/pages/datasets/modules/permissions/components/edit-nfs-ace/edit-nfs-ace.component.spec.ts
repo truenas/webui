@@ -1,6 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ReactiveFormsModule } from '@angular/forms';
+import { FieldTree } from '@angular/forms/signals';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { TnCheckboxHarness, TnRadioHarness, TnSelectHarness } from '@truenas/ui-components';
 import { of, ReplaySubject } from 'rxjs';
@@ -55,13 +56,12 @@ describe('EditNfsAceComponent', () => {
     ],
   });
 
-  // The user/group fields are their own CVAs, addressed by control name — the
-  // control name sits on the wrapper, not on the tn-autocomplete inside it.
+  // At most one of the user/group pickers is on screen at a time.
   const getUserField = (): Promise<IxUserComboboxHarness> => loader.getHarness(
-    IxUserComboboxHarness.with({ selector: '[formControlName="user"]' }),
+    IxUserComboboxHarness,
   );
   const getGroupField = (): Promise<IxGroupComboboxHarness> => loader.getHarness(
-    IxGroupComboboxHarness.with({ selector: '[formControlName="group"]' }),
+    IxGroupComboboxHarness,
   );
 
   beforeEach(() => {
@@ -89,7 +89,7 @@ describe('EditNfsAceComponent', () => {
   });
 
   it('shows current ace values from ace input', async () => {
-    const whoSelect = await loader.getHarness(TnSelectHarness.with({ selector: '[formControlName="tag"]' }));
+    const whoSelect = await loader.getHarness(TnSelectHarness.with({ ancestor: '.general-fields' }));
     expect(await whoSelect.getDisplayText()).toBe('User');
 
     const userCombobox = await getUserField();
@@ -125,7 +125,7 @@ describe('EditNfsAceComponent', () => {
     await (await loader.getHarness(TnRadioHarness.with({ testId: 'radio-button-flags-type-basic' }))).check();
 
     const basicPermissionSelect = await loader.getHarness(
-      TnSelectHarness.with({ selector: '[formControlName="basicPermission"]' }),
+      TnSelectHarness.with({ ancestor: '.permissions-and-flags' }),
     );
     await basicPermissionSelect.selectOption('Full Control');
 
@@ -151,6 +151,10 @@ describe('EditNfsAceComponent', () => {
       const userCombobox = await getUserField();
       await userCombobox.setInputValue('AD\\administrator');
       await userCombobox.blur();
+      // The entry is reported valid once the name's existence check has had its debounce.
+      await new Promise((resolve) => {
+        setTimeout(resolve, defaultDebounceTimeMs + 100);
+      });
 
       expect(spectator.inject(DatasetAclEditorStore).updateSelectedAce).toHaveBeenLastCalledWith(
         expect.objectContaining({ who: 'AD\\administrator' }),
@@ -179,7 +183,7 @@ describe('EditNfsAceComponent', () => {
 
   describe('group ace', () => {
     it('shows group combobox when Who is group', async () => {
-      const whoSelect = await loader.getHarness(TnSelectHarness.with({ selector: '[formControlName="tag"]' }));
+      const whoSelect = await loader.getHarness(TnSelectHarness.with({ ancestor: '.general-fields' }));
       await whoSelect.selectOption(/^Group$/);
 
       const groupSelect = await getGroupField();
@@ -187,12 +191,16 @@ describe('EditNfsAceComponent', () => {
     });
 
     it('allows custom values in Group combobox', async () => {
-      const whoSelect = await loader.getHarness(TnSelectHarness.with({ selector: '[formControlName="tag"]' }));
+      const whoSelect = await loader.getHarness(TnSelectHarness.with({ ancestor: '.general-fields' }));
       await whoSelect.selectOption(/^Group$/);
 
       const userCombobox = await getGroupField();
       await userCombobox.setInputValue('AD\\domain users');
       await userCombobox.blur();
+      // The entry is reported valid once the name's existence check has had its debounce.
+      await new Promise((resolve) => {
+        setTimeout(resolve, defaultDebounceTimeMs + 100);
+      });
 
       expect(spectator.inject(DatasetAclEditorStore).updateSelectedAce).toHaveBeenLastCalledWith(
         expect.objectContaining({ who: 'AD\\domain users' }),
@@ -205,7 +213,7 @@ describe('EditNfsAceComponent', () => {
     await (await loader.getHarness(TnRadioHarness.with({ testId: 'radio-button-permission-type-basic' }))).check();
 
     const basicPermSelect = await loader.getHarnessOrNull(
-      TnSelectHarness.with({ selector: '[formControlName="basicPermission"]' }),
+      TnSelectHarness.with({ ancestor: '.permissions-and-flags' }),
     );
     expect(basicPermSelect).not.toBeNull();
     const advancedPermCheckbox = await loader.getHarnessOrNull(TnCheckboxHarness.with({ label: 'Read Data' }));
@@ -363,7 +371,7 @@ describe('EditNfsAceComponent leaving an entry while its user is still being che
     renderSelectedAce();
 
     const userField = await loader.getHarness(
-      IxUserComboboxHarness.with({ selector: '[formControlName="user"]' }),
+      IxUserComboboxHarness,
     );
     await userField.setInputValue('trunk');
     await userField.blur();
@@ -373,7 +381,7 @@ describe('EditNfsAceComponent leaving an entry while its user is still being che
 
   it('clears the error on the earlier entry once its check passes after Add Item', async () => {
     expect(store.acesWithError()).toEqual([0]);
-    expect(spectator.component.form.pending).toBe(true);
+    expect((spectator.component as unknown as { form: FieldTree<unknown> }).form().pending()).toBe(true);
 
     store.addAce();
     renderSelectedAce();
