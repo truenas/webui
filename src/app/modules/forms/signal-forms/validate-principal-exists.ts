@@ -24,7 +24,12 @@ export function validatePrincipalExists(
 
   validateAsync(path, {
     // `undefined` keeps the resource idle, so an empty or id-valued field never asks.
-    params: ({ value }) => {
+    // Only a value the user edited is checked, as the comboboxes and chips did: a share or task that still
+    // names a since-deleted user or group must open and save as loaded, not block Save with no visible field.
+    params: ({ value, state }) => {
+      if (!state.dirty()) {
+        return undefined;
+      }
       const current = value();
       const names = principalNamesToCheck(current, Array.isArray(current));
       return names.length ? names : undefined;

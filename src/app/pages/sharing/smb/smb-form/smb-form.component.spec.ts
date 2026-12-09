@@ -265,7 +265,8 @@ describe('SmbFormComponent', () => {
     ],
   });
 
-  async function setupTest(share?: Partial<SmbShare>): Promise<void> {
+  /** `beforeInit` runs before the form first renders, for mocks the form must see from the start. */
+  async function setupTest(share?: Partial<SmbShare>, beforeInit?: () => void): Promise<void> {
     spectator = createComponent({
       props: {
         smbShareData: {
@@ -274,7 +275,10 @@ describe('SmbFormComponent', () => {
             : null,
         },
       },
+      detectChanges: false,
     });
+    beforeInit?.();
+    spectator.detectChanges();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     mockStore$ = spectator.inject(MockStore);
     api = spectator.inject(ApiService);
@@ -791,6 +795,31 @@ describe('SmbFormComponent', () => {
       await spectator.fixture.whenStable();
 
       expect(spectator.component.canSubmit()).toBe(false);
+    });
+  });
+
+  describe('edit share whose audit group was deleted', () => {
+    it('saves the share as loaded, without flagging a group the user did not edit', async () => {
+      await setupTest({
+        purpose: SmbSharePurpose.DefaultShare,
+        audit: {
+          enable: true,
+          watch_list: ['deleted_group'],
+          ignore_list: [],
+        },
+        // An empty result is what the directory reads as "no such group".
+      }, () => spectator.inject(MockApiService).mockQuery('group.query', []));
+
+      // Past the existence check's 300ms debounce, had it started.
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 400);
+      });
+      spectator.detectChanges();
+      await spectator.fixture.whenStable();
+
+      const watchListField = await loader.getHarness(TnFormFieldHarness.with({ label: 'Watch List' }));
+      expect(await watchListField.hasError()).toBe(false);
+      expect(spectator.component.canSubmit()).toBe(true);
     });
   });
 
@@ -1372,6 +1401,7 @@ describe('SmbFormComponent', () => {
       // Manually add a non-existent group using the form control
       const watchList = spectator.component.form.audit.watch_list;
       watchList().value.set(['nonexistent']);
+      watchList().markAsDirty();
       watchList().markAsTouched();
 
       // Wait for async validation and debounce (300ms)
@@ -1407,6 +1437,7 @@ describe('SmbFormComponent', () => {
       // Manually add a non-existent group using the form control
       const ignoreList = spectator.component.form.audit.ignore_list;
       ignoreList().value.set(['nonexistent']);
+      ignoreList().markAsDirty();
       ignoreList().markAsTouched();
 
       // Wait for async validation and debounce (300ms)
@@ -1448,6 +1479,7 @@ describe('SmbFormComponent', () => {
       // Add an existing group
       const watchList = spectator.component.form.audit.watch_list;
       watchList().value.set(['test']);
+      watchList().markAsDirty();
       watchList().markAsTouched();
 
       // Wait for async validation and debounce (300ms)
@@ -1490,6 +1522,7 @@ describe('SmbFormComponent', () => {
       // Add a group to trigger async validation
       const watchList = spectator.component.form.audit.watch_list;
       watchList().value.set(['test']);
+      watchList().markAsDirty();
       watchList().markAsTouched();
 
       // Wait for debounce (300ms + buffer)
