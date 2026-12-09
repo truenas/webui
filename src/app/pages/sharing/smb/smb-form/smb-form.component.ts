@@ -378,6 +378,11 @@ export class SmbFormComponent extends IxFormHostForm<boolean, SmbFormModel> impl
 
   /** The path the strip-ACL check last asked about, debounced so typing a path doesn't stat every keystroke. */
   private readonly stripAclCheck$ = new Subject<{ path: string; acl: boolean }>();
+  /**
+   * A path change is reacted to 50ms later, as the old `valueChanges` debounce did. The picker commits a typed
+   * path on blur, so moving straight on to type a name would otherwise race the name the path suggests.
+   */
+  private readonly pathChanged$ = new Subject<void>();
 
   get isNew(): boolean {
     return !this.existingSmbShare;
@@ -448,6 +453,11 @@ export class SmbFormComponent extends IxFormHostForm<boolean, SmbFormModel> impl
       debounceTime(100),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(({ path, acl }) => this.checkAndShowStripAclWarning(path, acl));
+
+    this.pathChanged$.pipe(
+      debounceTime(50),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(() => this.onPathChanged(this.model()));
   }
 
   /**
@@ -549,7 +559,7 @@ export class SmbFormComponent extends IxFormHostForm<boolean, SmbFormModel> impl
     }
 
     if (previous.path !== model.path) {
-      this.onPathChanged(model);
+      this.pathChanged$.next();
       return;
     }
 
