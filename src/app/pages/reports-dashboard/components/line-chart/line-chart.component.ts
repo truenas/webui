@@ -17,7 +17,7 @@ import { ThemeService } from 'app/modules/theme/theme.service';
 import { Report, LegendDataWithStackedTotalHtml } from 'app/pages/reports-dashboard/interfaces/report.interface';
 import { ReportsService } from 'app/pages/reports-dashboard/reports.service';
 import { PlotterService } from 'app/pages/reports-dashboard/services/plotter.service';
-import { determineTimeUnit, isUpsRuntimeWithData } from '../../utils/report.utils';
+import { determineTimeUnit, isUpsRuntimeWithData } from 'app/pages/reports-dashboard/utils/report.utils';
 
 interface Conversion {
   value: number;
