@@ -619,12 +619,18 @@ describe('webui composite ControlValueAccessors under [formField] (NAS-145112)',
       expect(() => spectator.fixture.destroy()).not.toThrow();
     });
 
-    it('validatePrincipalExists flags a typed name the directory does not know, and clears it', async () => {
+    it('validatePrincipalExists flags an edited name the directory does not know, and clears it', async () => {
       const spectator = createValidated();
       spectator.detectChanges();
       const { owner } = spectator.component.fields;
 
+      // A value the field was loaded with is left alone, as the comboboxes did under formControlName.
       spectator.component.model.set({ owner: 'ghost' });
+      await settleAsyncValidation();
+      expect(owner().errors()).toEqual([]);
+
+      // Typing marks the field dirty; from then on its value is checked.
+      owner().markAsDirty();
       await settleAsyncValidation();
       expect(owner().errors()).toEqual([
         expect.objectContaining({ kind: 'userDoesNotExist', message: 'User "ghost" does not exist' }),
