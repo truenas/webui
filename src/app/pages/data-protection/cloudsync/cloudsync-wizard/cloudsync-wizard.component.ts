@@ -55,7 +55,7 @@ export class CloudSyncWizardComponent {
 
   /** Host hook (`<tn-side-panel>` closeGuard) — dirty across either step. */
   hasUnsavedChanges(): boolean {
-    return Boolean(this.whatAndWhen()?.form?.dirty || this.cloudSyncProvider()?.isDirty());
+    return Boolean(this.whatAndWhen()?.form().dirty() || this.cloudSyncProvider()?.isDirty());
   }
 
   /** Whether the form is currently submitting; the host shows a progress bar while true. */
@@ -72,7 +72,7 @@ export class CloudSyncWizardComponent {
     if (!credential) {
       return;
     }
-    this.whatAndWhen()?.form.patchValue({ credentials: credential.id });
+    // What and When takes the credential itself, through `[credentialId]`.
     this.updateDescriptionValue();
     this.cdr.markForCheck();
   }
@@ -107,10 +107,11 @@ export class CloudSyncWizardComponent {
     const provider = this.existingCredential.provider.type;
 
     const whatAndWhen = this.whatAndWhen();
-    const sourcePath = whatAndWhen?.form.controls.path_source.value.join(', ');
-    whatAndWhen?.form.patchValue({
-      description: `${cloudSyncProviderNameMap.get(provider)} - ${sourcePath}`,
-    });
+    if (!whatAndWhen) {
+      return;
+    }
+    const sourcePath = whatAndWhen.form.path_source().value().join(', ');
+    whatAndWhen.form.description().value.set(`${cloudSyncProviderNameMap.get(provider)} - ${sourcePath}`);
     this.cdr.markForCheck();
   }
 }

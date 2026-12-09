@@ -3,7 +3,6 @@ import { tapResponse } from '@ngrx/operators';
 import { patchState, signalState } from '@ngrx/signals';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { TnDialog } from '@truenas/ui-components';
-import { isEqual, merge } from 'lodash-es';
 import {
   map, Observable, of, pipe, switchMap,
 } from 'rxjs';
@@ -24,39 +23,19 @@ export const defaultHomePath = '/var/empty';
 export const defaultRole = 'prompt' as Role;
 
 export interface UserFormSetupDetails {
-  allowedAccess: AllowedAccessConfig;
-  defaultPermissions: boolean;
   role: Role | null;
   stigPassword: UserStigPasswordOption;
   homeModeOldValue: string;
 }
 
-export interface AllowedAccessConfig {
-  smbAccess: boolean;
-  webshareAccess: boolean;
-  truenasAccess: boolean;
-  sshAccess: boolean;
-  shellAccess: boolean;
-}
-
 export interface UserFormState {
   isStigMode: boolean;
-  userConfig: UserUpdate;
   setupDetails: UserFormSetupDetails;
 }
 
 const initialState: UserFormState = {
   isStigMode: false,
-  userConfig: null,
   setupDetails: {
-    allowedAccess: {
-      smbAccess: true,
-      webshareAccess: false,
-      truenasAccess: false,
-      sshAccess: false,
-      shellAccess: false,
-    },
-    defaultPermissions: true,
     role: null,
     stigPassword: UserStigPasswordOption.DisablePassword,
     homeModeOldValue: '',
@@ -72,19 +51,22 @@ export class UserFormStore {
   private readonly state = signalState(initialState);
 
   readonly isStigMode = this.state.isStigMode;
-  readonly userConfig = this.state.userConfig;
   readonly setupDetails = this.state.setupDetails;
   readonly homeModeOldValue = computed(() => this.setupDetails().homeModeOldValue);
+  /**
+   * The role the form acts on: the picked one while TrueNAS Access is on. Additional Details adds its
+   * group to the auxiliary groups, and drops it again when that group is taken out.
+   */
   readonly role = computed(() => this.setupDetails().role);
-  readonly username = computed(() => this.userConfig()?.username);
 
-  /** Compared by value: every access-section change writes a fresh object, even when no flag moved. */
-  readonly allowedAccess = computed<AllowedAccessConfig>(() => this.setupDetails().allowedAccess, { equal: isEqual });
-  readonly smbAccess = computed(() => this.allowedAccess().smbAccess);
-  readonly webshareAccess = computed(() => this.allowedAccess().webshareAccess);
-  readonly shellAccess = computed(() => this.allowedAccess().shellAccess);
-  readonly truenasAccess = computed(() => this.allowedAccess().truenasAccess);
-  readonly sshAccess = computed(() => this.allowedAccess().sshAccess);
+  /**
+   * Whether the Home Directory editable is open. Its rules live in the form's schema, which the
+   * Additional Details section does not own, so the section reports it here.
+   */
+  readonly homeEditorOpen = signal(false);
+
+  /** Whether Home Directory Permissions can be changed; see the Additional Details section. */
+  readonly homeModeLocked = signal(false);
 
   readonly isNewUser = signal<boolean>(true);
 
@@ -98,9 +80,9 @@ export class UserFormStore {
     )),
   ));
 
-  private generateOneTimePasswordIfNeeded(user: User): Observable<User> {
+  private generateOneTimePasswordIfNeeded(user: User, username: string): Observable<User> {
     if (this.isNewUser() && this.setupDetails().stigPassword === UserStigPasswordOption.OneTimePassword) {
-      return this.api.call('auth.generate_onetime_password', [{ username: this.userConfig()?.username }]).pipe(
+      return this.api.call('auth.generate_onetime_password', [{ username }]).pipe(
         switchMap((password) => {
           this.tnDialog.open(OneTimePasswordCreatedDialog, { data: password });
           return of(user);
@@ -110,9 +92,9 @@ export class UserFormStore {
     return of(user);
   }
 
-  createUser(): Observable<User> {
+  createUser(userConfig: UserUpdate): Observable<User> {
     const oneTimePassword = this.setupDetails().stigPassword === UserStigPasswordOption.OneTimePassword;
-    let payload = { ...this.userConfig() };
+    let payload = { ...userConfig };
     payload = {
       ...payload,
       full_name: payload.full_name || payload.username,
@@ -128,7 +110,7 @@ export class UserFormStore {
     }
 
     return this.api.call('user.create', [toUserCreateArgs(payload)]).pipe(
-      switchMap((user) => this.generateOneTimePasswordIfNeeded(toUser(user))),
+      switchMap((user) => this.generateOneTimePasswordIfNeeded(toUser(user), payload.username)),
     );
   }
 
@@ -150,22 +132,6 @@ export class UserFormStore {
       );
     }
     return this.api.call('user.update', [id, payload]).pipe(map(toUser));
-  }
-
-  updateUserConfig(userConfig: UserUpdate): void {
-    patchState(this.state, (state) => ({
-      userConfig: { ...state.userConfig, ...userConfig },
-    }));
-  }
-
-  setAllowedAccessConfig(config: AllowedAccessConfig): void {
-    patchState(this.state, (state) => ({
-      setupDetails: {
-        ...state.setupDetails,
-        // `merge` skips `undefined`, so a partial config never blanks a flag that is already known.
-        allowedAccess: merge({}, state.setupDetails.allowedAccess, config),
-      },
-    }));
   }
 
   updateSetupDetails(setupDetails: Partial<UserFormSetupDetails>): void {

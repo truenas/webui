@@ -4,7 +4,7 @@ import {
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
-  TnCardComponent, TnCardHeaderDirective, TnCellDefDirective, TnHeaderCellDefDirective, TnTableColumnDirective,
+  TnCardComponent, TnCardHeaderDirective, TnCellDefDirective, TnTableColumnDirective,
   TnTableComponent, TnTablePagerComponent,
   TnTestIdDirective,
 } from '@truenas/ui-components';
@@ -29,7 +29,6 @@ import {
     TnTestIdDirective,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnTablePagerComponent,
     TranslateModule,

@@ -6,7 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
 import { TranslateModule } from '@ngx-translate/core';
 import {
-  TnCardComponent, TnCellDefDirective, TnHeaderCellDefDirective, TnRowActionsDefDirective,
+  TnCardComponent, TnCellDefDirective, TnRowActionsDefDirective,
   TnSlideToggleComponent, TnTableColumnDirective, TnTableComponent, TnTestIdDirective,
   TnTooltipDirective, type TnSortEvent,
 } from '@truenas/ui-components';
@@ -57,7 +57,6 @@ import { waitForServices } from 'app/store/services/services.selectors';
     TnCardComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnRowActionsDefDirective,
     TnSlideToggleComponent,

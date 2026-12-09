@@ -1,12 +1,13 @@
-import { HarnessLoader } from '@angular/cdk/testing';
-import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { signal } from '@angular/core';
-import { ReactiveFormsModule, Validators } from '@angular/forms';
-import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnCheckboxHarness, TnFormFieldHarness, TnInputHarness, TnRadioHarness } from '@truenas/ui-components';
+import {
+  TnCheckboxHarness, TnFormFieldHarness, TnInputHarness, TnRadioHarness,
+} from '@truenas/ui-components';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
+import { settleApi } from 'app/core/testing/utils/mock-api.utils';
 import { helptextUsers } from 'app/helptext/account/user-form';
-import { AuthSectionComponent } from 'app/pages/credentials/users/user-form/auth-section/auth-section.component';
-import { UserFormStore } from 'app/pages/credentials/users/user-form/user.store';
+import { User } from 'app/interfaces/user.interface';
+import {
+  mockEditUser, setupUserForm, UserFormTestbed,
+} from 'app/pages/credentials/users/user-form/user-form.testing';
 
 /**
  * `getTooltip()` reads the help button's `aria-label`, which the library strips of markup, so compare
@@ -18,105 +19,88 @@ function asAccessibleName(helpText: string): string {
 }
 
 describe('AuthSectionComponent', () => {
-  let spectator: Spectator<AuthSectionComponent>;
-  let loader: HarnessLoader;
+  let testbed: UserFormTestbed;
 
-  const smbAccess = signal(false);
-  const sshAccess = signal(false);
-  const isStigMode = signal(false);
+  /** The section-wide SSH messages, which render under the SSH fields rather than on one field. */
+  function sshErrors(): string[] {
+    return testbed.spectator.queryAll('.ssh-access-error').map((error) => error.textContent.trim());
+  }
 
-  const createComponent = createComponentFactory({
-    component: AuthSectionComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
-    providers: [
-      mockProvider(UserFormStore, {
-        smbAccess,
-        sshAccess,
-        isStigMode,
-        updateUserConfig: jest.fn(),
-        setAllowedAccessConfig: jest.fn(),
-      }),
-    ],
-  });
+  const getInput = (name: string): Promise<TnInputHarness> => {
+    return testbed.loader.getHarness(TnInputHarness.with({ name }));
+  };
+  const getInputOrNull = (name: string): Promise<TnInputHarness | null> => {
+    return testbed.loader.getHarnessOrNull(TnInputHarness.with({ name }));
+  };
+  const getCheckbox = (label: string): Promise<TnCheckboxHarness> => {
+    return testbed.loader.getHarness(TnCheckboxHarness.with({ label }));
+  };
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(TnInputHarness.with({ name }));
-  const getInputOrNull = (name: string): Promise<TnInputHarness | null> => loader.getHarnessOrNull(
-    TnInputHarness.with({ name }),
-  );
-  const getCheckbox = (label: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ label }),
-  );
+  /** `TnInputHarness.setValue('')` sends no keys, which the CDK rejects; type into the native input instead. */
+  async function clearPassword(): Promise<void> {
+    testbed.spectator.typeInElement('', testbed.spectator.query('tn-input[name="password"] input'));
+    await testbed.spectator.fixture.whenStable();
+  }
 
-  beforeEach(() => {
-    spectator = createComponent();
-    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
-
-    smbAccess.set(false);
-    sshAccess.set(false);
-    isStigMode.set(false);
-  });
+  async function turnStigOn(): Promise<void> {
+    testbed.spectator.inject(MockApiService).mockCall('system.security.config', { enable_gpos_stig: true } as never);
+    testbed.store().loadStigMode();
+    await settleApi();
+    testbed.spectator.detectChanges();
+  }
 
   describe('when a create flow presets the section', () => {
     it('ticks Disable Password once SMB access is off', async () => {
-      spectator.setInput('preset', { values: { password_disabled: true } });
+      testbed = await setupUserForm({ preset: { values: { smb: false, password_disabled: true } } });
 
       expect(await (await getCheckbox('Disable Password')).isChecked()).toBe(true);
     });
 
     it('waits for SMB access to go off, which is what makes the tick stick', async () => {
-      smbAccess.set(true);
-      spectator.setInput('preset', { values: { password_disabled: true } });
+      testbed = await setupUserForm({ preset: { values: { password_disabled: true } } });
 
-      // The section forces the box off and disabled while SMB access is on, so
-      // a tick applied here would be undone rather than honoured.
+      // SMB access holds the box off, so a tick applied now would be undone rather than honoured.
       expect(await (await getCheckbox('Disable Password')).isChecked()).toBe(false);
 
-      smbAccess.set(false);
-      spectator.detectChanges();
+      await (await getCheckbox('SMB Access')).uncheck();
 
       expect(await (await getCheckbox('Disable Password')).isChecked()).toBe(true);
     });
 
     it('leaves it a starting point: unticking it stays unticked', async () => {
-      spectator.setInput('preset', { values: { password_disabled: true } });
+      testbed = await setupUserForm({ preset: { values: { smb: false, password_disabled: true } } });
 
       const checkbox = await getCheckbox('Disable Password');
       await checkbox.uncheck();
-      spectator.detectChanges();
 
       expect(await checkbox.isChecked()).toBe(false);
     });
 
     it('leaves it untouched without a preset', async () => {
-      spectator.setInput('preset', undefined);
+      testbed = await setupUserForm();
 
       expect(await (await getCheckbox('Disable Password')).isChecked()).toBe(false);
     });
   });
 
   describe('password fields', () => {
-    it('shows Password, Confirm Password and "Disable Password" fields when creating a new user', async () => {
+    beforeEach(async () => {
+      testbed = await setupUserForm();
+      await (await getCheckbox('SMB Access')).uncheck();
+    });
+
+    it('shows Password, Confirm Password and "Disable Password" when creating a new user', async () => {
       expect(await (await getInput('password')).getValue()).toBe('');
       expect(await (await getInput('password_confirm')).getValue()).toBe('');
       expect(await (await getCheckbox('Disable Password')).isChecked()).toBe(false);
     });
 
-    it('updates the store when password fields are changed', async () => {
-      await (await getInput('password')).setValue('new-password');
-
-      expect(spectator.inject(UserFormStore).updateUserConfig).toHaveBeenCalledWith(expect.objectContaining({
-        password: 'new-password',
-      }));
-
-      await (await getCheckbox('Disable Password')).check();
-      expect(spectator.inject(UserFormStore).updateUserConfig).toHaveBeenCalledWith(expect.objectContaining({
-        password_disabled: true,
-      }));
+    it('requires a password and its confirmation for a new user', () => {
+      expect(testbed.tree().auth.password().required()).toBe(true);
+      expect(testbed.tree().auth.password_confirm().required()).toBe(true);
     });
 
-    it('disables password fields when Disable Password is ticked', async () => {
+    it('disables the password fields when Disable Password is ticked', async () => {
       await (await getCheckbox('Disable Password')).check();
 
       expect(await (await getInput('password')).isDisabled()).toBe(true);
@@ -124,89 +108,106 @@ describe('AuthSectionComponent', () => {
       expect(await (await getCheckbox('Disable Password')).isDisabled()).toBe(false);
     });
 
-    it('shows validation error when passwords do not match', async () => {
+    it('shows an error when the passwords do not match', async () => {
       await (await getInput('password')).setValue('password123');
       await (await getInput('password_confirm')).setValue('different-password');
-      spectator.detectChanges();
+      await (await getInput('password_confirm')).blur();
 
-      // Check that the validator sets the correct error
-      expect(spectator.component.form.controls.password_confirm.hasError('matchOther')).toBe(true);
-      expect(spectator.component.form.controls.password_confirm.errors?.['matchOther']).toEqual({
-        message: 'Passwords do not match',
-      });
+      const field = await testbed.loader.getHarness(TnFormFieldHarness.with({ label: 'Confirm Password' }));
+      expect(await field.getErrorMessage()).toBe('Passwords do not match');
     });
 
-    it('does not show validation error when passwords match', async () => {
+    it('does not show an error when the passwords match', async () => {
       await (await getInput('password')).setValue('password123');
       await (await getInput('password_confirm')).setValue('password123');
-      spectator.detectChanges();
 
-      expect(spectator.component.form.controls.password_confirm.hasError('matchOther')).toBe(false);
+      expect(testbed.tree().auth.password_confirm().errors()).toEqual([]);
     });
 
-    it('shows password confirmation field only when password is entered for editing user', async () => {
-      spectator.setInput('editingUser', { id: 1, username: 'test' });
-      spectator.detectChanges();
+    it('enables "Disable Password" when SMB access is off, and locks it off when SMB is on', async () => {
+      const disablePassword = await getCheckbox('Disable Password');
+      await disablePassword.check();
+      expect(await disablePassword.isChecked()).toBe(true);
 
-      // Initially, no confirmation field should be visible
+      await (await getCheckbox('SMB Access')).check();
+
+      expect(await disablePassword.isDisabled()).toBe(true);
+      expect(await disablePassword.isChecked()).toBe(false);
+    });
+  });
+
+  describe('editing a user', () => {
+    it('shows Confirm Password only once a new password is typed', async () => {
+      testbed = await setupUserForm({ editUser: mockEditUser });
+
       expect(await getInputOrNull('password_confirm')).toBeNull();
+      expect(testbed.tree().auth.password().required()).toBe(false);
 
-      // After entering password, confirmation field should appear
       await (await getInput('password')).setValue('newpassword');
+
       expect(await getInputOrNull('password_confirm')).not.toBeNull();
     });
 
-    it('does not leave the hidden Confirm Password invalid when an editing user clears the new password', async () => {
-      spectator.setInput('editingUser', { id: 1, username: 'test' });
-      spectator.detectChanges();
-
+    it('does not leave the hidden Confirm Password invalid when the new password is cleared', async () => {
+      testbed = await setupUserForm({ editUser: mockEditUser });
       await (await getInput('password')).setValue('newpassword');
-      expect(spectator.component.form.controls.password_confirm.hasError('required')).toBe(true);
+      expect(testbed.tree().auth.password_confirm().errors()).toEqual([
+        expect.objectContaining({ kind: 'required' }),
+        expect.objectContaining({ kind: 'matchOther' }),
+      ]);
 
-      // `TnInputHarness.setValue('')` sends no keys, which the CDK rejects.
-      spectator.typeInElement('', spectator.query('tn-input[name="password"] input')!);
-      await spectator.fixture.whenStable();
+      await clearPassword();
+
       expect(await getInputOrNull('password_confirm')).toBeNull();
-      expect(spectator.component.form.valid).toBe(true);
+      expect(testbed.tree().auth().valid()).toBe(true);
     });
 
-    it('does not leave a filled, hidden Confirm Password failing the match when the new password is cleared', async () => {
-      spectator.setInput('editingUser', { id: 1, username: 'test' });
-      spectator.detectChanges();
-
+    it('drops a filled Confirm Password when the new password is cleared', async () => {
+      testbed = await setupUserForm({ editUser: mockEditUser });
       await (await getInput('password')).setValue('abc');
       await (await getInput('password_confirm')).setValue('abc');
 
-      spectator.typeInElement('', spectator.query('tn-input[name="password"] input')!);
-      await spectator.fixture.whenStable();
-      expect(await getInputOrNull('password_confirm')).toBeNull();
-      expect(spectator.component.form.controls.password_confirm.value).toBe('');
-      expect(spectator.component.form.valid).toBe(true);
+      await clearPassword();
+
+      expect(testbed.model().auth.password_confirm).toBe('');
+      expect(testbed.tree().auth().valid()).toBe(true);
     });
 
-    it('validates password confirmation is required for new users', () => {
-      // For new users, password_confirm should be required
-      expect(spectator.component.form.controls.password_confirm.hasValidator(Validators.required)).toBe(true);
+    it('shows Disable Password ticked for a user whose password is disabled', async () => {
+      testbed = await setupUserForm({
+        editUser: {
+          ...mockEditUser, smb: false, password_disabled: true, sshpubkey: 'ssh-rsa AAAAB3...',
+        } as User,
+      });
 
-      spectator.component.form.controls.password_confirm.markAsTouched();
-      spectator.detectChanges();
-
-      expect(spectator.component.form.controls.password_confirm.hasError('required')).toBe(true);
+      expect(await (await getCheckbox('Disable Password')).isChecked()).toBe(true);
+      expect(await (await getCheckbox('Allow SSH Login with Password (not recommended)')).isChecked()).toBe(false);
     });
 
-    it('does not require password confirmation for editing users initially', () => {
-      spectator.setInput('editingUser', { id: 1, username: 'test' });
-      spectator.detectChanges();
+    it('locks Disable Password while SSH password login is on', async () => {
+      testbed = await setupUserForm({
+        editUser: { ...mockEditUser, smb: false, ssh_password_enabled: true } as User,
+      });
 
-      // For editing users, password_confirm should not be required initially
-      expect(spectator.component.form.controls.password_confirm.hasValidator(Validators.required)).toBe(false);
+      const disablePassword = await getCheckbox('Disable Password');
+      expect(await disablePassword.isDisabled()).toBe(true);
+
+      await (await getCheckbox('Allow SSH Login with Password (not recommended)')).uncheck();
+
+      expect(await disablePassword.isDisabled()).toBe(false);
+    });
+  });
+
+  describe('on a STIG system', () => {
+    beforeEach(async () => {
+      testbed = await setupUserForm();
+      await turnStigOn();
     });
 
-    it('checks stig mode fields when "STIG Mode" is true', async () => {
-      isStigMode.set(true);
-      spectator.detectChanges();
+    it('replaces the password inputs with the STIG password options', async () => {
+      expect(await getInputOrNull('password')).toBeNull();
 
-      const option = await loader.getHarness(
+      const option = await testbed.loader.getHarness(
         TnRadioHarness.with({ label: 'Generate Temporary One-Time Password' }),
       );
       await option.check();
@@ -214,320 +215,101 @@ describe('AuthSectionComponent', () => {
       expect(await option.isChecked()).toBe(true);
     });
 
-    it('shows "Disable Password" as disabled and unchecked when smbAccess is enabled', async () => {
-      smbAccess.set(true);
-      spectator.detectChanges();
+    it('keeps the form valid, though the password inputs are gone', async () => {
+      await (await getInput('username')).setValue('stiguser');
 
-      const disablePasswordCheckbox = await getCheckbox('Disable Password');
-      expect(await disablePasswordCheckbox.isDisabled()).toBe(true);
-      expect(await disablePasswordCheckbox.isChecked()).toBe(false);
-    });
-
-    it('enables "Disable Password" checkbox when smbAccess is disabled', async () => {
-      // Start with SMB enabled
-      smbAccess.set(true);
-      spectator.detectChanges();
-
-      expect(await (await getCheckbox('Disable Password')).isDisabled()).toBe(true);
-
-      // Disable SMB access
-      smbAccess.set(false);
-      spectator.detectChanges();
-
-      // Checkbox should now be enabled
-      const disablePasswordCheckbox = await getCheckbox('Disable Password');
-      expect(await disablePasswordCheckbox.isDisabled()).toBe(false);
-
-      // Should be able to toggle the checkbox
-      await disablePasswordCheckbox.check();
-      expect(await disablePasswordCheckbox.isChecked()).toBe(true);
-    });
-
-    // TODO: it shows "Change Password" field when editing a user that has a password
-
-    it('shows Disable Password ticked when editing a user that has password disabled', async () => {
-      sshAccess.set(true);
-      spectator.setInput('editingUser', {
-        password_disabled: true,
-        ssh_password_enabled: false,
-        sshpubkey: 'ssh-rsa AAAAB3...',
-      });
-      spectator.detectChanges();
-
-      expect(await (await getCheckbox('Disable Password')).isChecked()).toBe(true);
-      expect(await (await getCheckbox('Disable Password')).isDisabled()).toBe(false);
-      expect(await (await getCheckbox('Allow SSH Login with Password (not recommended)')).isDisabled()).toBe(true);
-    });
-
-    it('shows Disable Password ticked when editing a user with password disabled and ssh_password_enabled inconsistency', async () => {
-      sshAccess.set(true);
-      spectator.setInput('editingUser', {
-        password_disabled: true,
-        ssh_password_enabled: true,
-        sshpubkey: '',
-      });
-      spectator.detectChanges();
-
-      expect(await (await getCheckbox('Disable Password')).isChecked()).toBe(true);
-      expect(await (await getCheckbox('Disable Password')).isDisabled()).toBe(false);
-      expect(await (await getCheckbox('Allow SSH Login with Password (not recommended)')).isDisabled()).toBe(true);
-    });
-
-    it('shows different set of fields when system is in STIG mode', async () => {
-      isStigMode.set(true);
-      spectator.detectChanges();
-
-      const radios = await loader.getAllHarnesses(TnRadioHarness);
-      const labels = await Promise.all(radios.map((radio) => radio.getLabelText()));
-      expect(labels).toEqual([
-        'Disable Password',
-        'Generate Temporary One-Time Password',
-      ]);
-    });
-
-    it('keeps the form valid on a STIG system, where the password inputs are replaced by options', async () => {
-      isStigMode.set(true);
-      spectator.detectChanges();
-
-      expect(await getInputOrNull('password')).toBeNull();
-      expect(spectator.component.form.valid).toBe(true);
-    });
-
-    it('keeps the form valid on a STIG system after Disable Password was preset off', () => {
-      isStigMode.set(true);
-      spectator.setInput('preset', { values: { password_disabled: false } });
-      spectator.detectChanges();
-
-      expect(spectator.component.form.valid).toBe(true);
+      expect(testbed.spectator.component.canSubmit()).toBe(true);
     });
 
     it('shows a per-option tooltip for the STIG password options', async () => {
-      isStigMode.set(true);
-      spectator.detectChanges();
+      const fields = await testbed.loader.getAllHarnesses(TnFormFieldHarness.with({ ancestor: 'ix-auth-section' }));
+      const tooltips = await Promise.all(fields.map(async (field) => {
+        return await field.hasTooltip() ? field.getTooltip() : null;
+      }));
 
-      // Each radio is wrapped in a label-less tn-form-field whose tooltip renders as
-      // an inline help icon; collect the tooltips those wrappers expose.
-      const fields = await loader.getAllHarnesses(TnFormFieldHarness);
-      const tooltips = await Promise.all(fields.map((field) => field.getTooltip()));
-      expect(tooltips).toContain(asAccessibleName(helptextUsers.oneTimePasswordTooltip));
-      expect(tooltips).toContain(asAccessibleName(helptextUsers.disablePasswordTooltip));
+      expect(tooltips).toEqual(expect.arrayContaining([
+        asAccessibleName(helptextUsers.disablePasswordTooltip),
+        asAccessibleName(helptextUsers.oneTimePasswordTooltip),
+      ]));
     });
-
-    // TODO: Expand on test case for Generate Temporary One-Time Password.
   });
 
   describe('SSH fields', () => {
-    beforeEach(() => {
-      sshAccess.set(true);
+    beforeEach(async () => {
+      testbed = await setupUserForm();
+      await (await getCheckbox('SSH Access')).check();
     });
 
-    it('shows SSH fields when SSH Access is enabled', async () => {
-      expect(await getInputOrNull('sshpubkey')).not.toBeNull();
-      expect(await loader.getHarnessOrNull(
-        TnCheckboxHarness.with({ label: 'Allow SSH Login with Password (not recommended)' }),
-      )).not.toBeNull();
+    it('shows the SSH fields when SSH access is on', async () => {
+      expect(await getCheckbox('Allow SSH Login with Password (not recommended)')).toBeTruthy();
+      expect(await getInput('sshpubkey')).toBeTruthy();
     });
 
-    it('provides SSH access through key-based authentication when password is disabled', async () => {
-      // When password is disabled, users can still get SSH access via SSH keys
+    it('asks for a key or a password login, and holds Save until it has one', async () => {
+      expect(sshErrors()).toEqual(['SSH access requires either password authentication or an SSH public key']);
+      expect(testbed.tree().auth().errors()).toEqual([expect.objectContaining({ kind: 'sshAccessRequired' })]);
+
+      await (await getInput('sshpubkey')).setValue('ssh-rsa AAAAB3...');
+
+      expect(sshErrors()).toEqual([]);
+      expect(testbed.tree().auth().errors()).toEqual([]);
+    });
+
+    it('provides key-based SSH access when the password is disabled', async () => {
+      await (await getCheckbox('SMB Access')).uncheck();
+      await (await getInput('sshpubkey')).setValue('ssh-rsa AAAAB3...');
       await (await getCheckbox('Disable Password')).check();
 
-      // SSH key field should still be available for SSH access
-      expect(await getInputOrNull('sshpubkey')).not.toBeNull();
-
-      // User can enter an SSH key to enable SSH access
-      await (await getInput('sshpubkey')).setValue('ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ...');
-
-      expect(spectator.inject(UserFormStore).updateUserConfig).toHaveBeenCalledWith(expect.objectContaining({
-        sshpubkey: 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ...',
-      }));
+      const sshPassword = await getCheckbox('Allow SSH Login with Password (not recommended)');
+      expect(await sshPassword.isChecked()).toBe(false);
+      expect(await sshPassword.isDisabled()).toBe(true);
+      expect(testbed.tree().auth().valid()).toBe(true);
     });
 
-    it('disables Disable Password when "Allow SSH Login with Password" is set', async () => {
-      await (await getCheckbox('Allow SSH Login with Password (not recommended)')).check();
+    it('clears the key and the password login when SSH access is turned off', async () => {
+      await (await getInput('sshpubkey')).setValue('ssh-rsa AAAAB3...');
 
-      expect(await (await getCheckbox('Disable Password')).isDisabled()).toBe(true);
-    });
+      await (await getCheckbox('SSH Access')).uncheck();
 
-    it('requires validation when SSH access is enabled but no authentication method is provided', async () => {
-      // SSH password should not be automatically enabled - users need to choose
-      expect(await (await getCheckbox('Allow SSH Login with Password (not recommended)')).isChecked()).toBe(false);
-
-      // Without any authentication method, form should have validation error
-      expect(spectator.component.form.hasError('sshAccessRequired')).toBe(true);
-    });
-
-    it('updates the store when SSH fields are changed', async () => {
-      await (await getInput('sshpubkey')).setValue('ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ...');
-
-      expect(spectator.inject(UserFormStore).updateUserConfig).toHaveBeenCalledWith(expect.objectContaining({
-        sshpubkey: 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ...',
-      }));
-
-      await (await getCheckbox('Allow SSH Login with Password (not recommended)')).check();
-
-      expect(spectator.inject(UserFormStore).updateUserConfig).toHaveBeenCalledWith(expect.objectContaining({
-        ssh_password_enabled: true,
-      }));
-    });
-
-    it('shows current user SSH settings when editing a user', async () => {
-      spectator.setInput('editingUser', {
-        sshpubkey: 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ...',
-        ssh_password_enabled: true,
-      });
-
-      expect(await (await getInput('sshpubkey')).getValue()).toBe('ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ...');
-      expect(await (await getCheckbox('Allow SSH Login with Password (not recommended)')).isChecked()).toBe(true);
-    });
-
-    it('validates that SSH access requires at least one authentication method', async () => {
-      // Without auto-enable logic, SSH password should be false by default
-      expect(spectator.component.form.value.ssh_password_enabled).toBe(false);
-
-      // Form should have SSH access validation error since no authentication method is configured
-      expect(spectator.component.form.hasError('sshAccessRequired')).toBe(true);
-
-      // Enable SSH password authentication should remove the error
-      await (await getCheckbox('Allow SSH Login with Password (not recommended)')).check();
-      expect(spectator.component.form.hasError('sshAccessRequired')).toBe(false);
-
-      // Disable SSH password authentication should bring back the error
-      await (await getCheckbox('Allow SSH Login with Password (not recommended)')).uncheck();
-      expect(spectator.component.form.hasError('sshAccessRequired')).toBe(true);
-
-      // Adding SSH key should remove SSH access error
-      await (await getInput('sshpubkey')).setValue('ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ...');
-      expect(spectator.component.form.hasError('sshAccessRequired')).toBe(false);
+      expect(testbed.model().auth).toEqual(expect.objectContaining({ sshpubkey: '', ssh_password_enabled: false }));
     });
   });
 
-  describe('SSH password enabled validation', () => {
-    beforeEach(() => {
-      sshAccess.set(true);
-    });
-
-    it('shows validation error when SSH password enabled without valid home directory', async () => {
-      spectator.setInput('homeDirectory', '');
-      spectator.setInput('shell', '/usr/bin/bash');
-      spectator.detectChanges();
-
+  describe('SSH password login validation', () => {
+    beforeEach(async () => {
+      testbed = await setupUserForm();
+      await (await getCheckbox('SSH Access')).check();
       await (await getCheckbox('Allow SSH Login with Password (not recommended)')).check();
-
-      expect(spectator.component.form.hasError('ssh_password_enabled')).toBe(true);
-      expect(spectator.component.form.getError('ssh_password_enabled')).toEqual({
-        message: 'Cannot be enabled without a valid home path and login shell.',
-      });
     });
 
-    it('shows validation error when SSH password enabled without valid shell', async () => {
-      spectator.setInput('homeDirectory', '/mnt/tank/user');
-      spectator.setInput('shell', '/usr/sbin/nologin');
-      spectator.detectChanges();
+    it('needs a real home directory', () => {
+      testbed.tree().details.shell().value.set('/usr/bin/bash');
+      testbed.spectator.detectChanges();
 
-      await (await getCheckbox('Allow SSH Login with Password (not recommended)')).check();
-
-      expect(spectator.component.form.hasError('ssh_password_enabled')).toBe(true);
-      expect(spectator.component.form.getError('ssh_password_enabled')).toEqual({
-        message: 'Cannot be enabled without a valid home path and login shell.',
-      });
+      expect(sshErrors()).toEqual(['Cannot be enabled without a valid home path and login shell.']);
     });
 
-    it('does not show validation error when SSH password enabled with valid home and shell', async () => {
-      spectator.setInput('homeDirectory', '/mnt/tank/user');
-      spectator.setInput('shell', '/usr/bin/bash');
-      spectator.detectChanges();
+    it('needs a login shell', () => {
+      testbed.tree().details.home().value.set('/mnt/tank/home');
+      testbed.tree().details.shell().value.set('/usr/sbin/nologin');
+      testbed.spectator.detectChanges();
 
-      await (await getCheckbox('Allow SSH Login with Password (not recommended)')).check();
-
-      expect(spectator.component.form.hasError('ssh_password_enabled')).toBe(false);
+      expect(sshErrors()).toEqual(['Cannot be enabled without a valid home path and login shell.']);
     });
 
-    it('revalidates when home directory changes', async () => {
-      spectator.setInput('homeDirectory', '');
-      spectator.setInput('shell', '/usr/bin/bash');
-      await (await getCheckbox('Allow SSH Login with Password (not recommended)')).check();
-      spectator.detectChanges();
+    it('passes with a real home and a login shell', () => {
+      testbed.tree().details.home().value.set('/mnt/tank/home');
+      testbed.tree().details.shell().value.set('/usr/bin/bash');
+      testbed.spectator.detectChanges();
 
-      expect(spectator.component.form.hasError('ssh_password_enabled')).toBe(true);
-
-      spectator.setInput('homeDirectory', '/mnt/tank/user');
-      spectator.detectChanges();
-
-      expect(spectator.component.form.hasError('ssh_password_enabled')).toBe(false);
+      expect(sshErrors()).toEqual([]);
     });
 
-    it('revalidates when shell changes', async () => {
-      spectator.setInput('homeDirectory', '/mnt/tank/user');
-      spectator.setInput('shell', '/usr/sbin/nologin');
-      await (await getCheckbox('Allow SSH Login with Password (not recommended)')).check();
-      spectator.detectChanges();
+    it('does not check once SSH access is off', async () => {
+      await (await getCheckbox('SSH Access')).uncheck();
 
-      expect(spectator.component.form.hasError('ssh_password_enabled')).toBe(true);
-
-      spectator.setInput('shell', '/usr/bin/bash');
-      spectator.detectChanges();
-
-      expect(spectator.component.form.hasError('ssh_password_enabled')).toBe(false);
-    });
-
-    it('does not validate when SSH password is not enabled', async () => {
-      spectator.setInput('homeDirectory', '');
-      spectator.setInput('shell', '/usr/sbin/nologin');
-      spectator.detectChanges();
-
-      await (await getCheckbox('Allow SSH Login with Password (not recommended)')).uncheck();
-
-      expect(spectator.component.form.hasError('ssh_password_enabled')).toBe(false);
-    });
-
-    it('does not validate when SSH access is disabled even if password checkbox is checked', async () => {
-      // Setup initial state with SSH access enabled and valid home/shell
-      spectator.setInput('homeDirectory', '/mnt/tank/user');
-      spectator.setInput('shell', '/usr/bin/bash');
-      spectator.detectChanges();
-
-      // Fill in required password fields to make form valid
-      await (await getInput('password')).setValue('test-password');
-      await (await getInput('password_confirm')).setValue('test-password');
-      await (await getCheckbox('Allow SSH Login with Password (not recommended)')).check();
-      expect(spectator.component.form.hasError('ssh_password_enabled')).toBe(false);
-
-      // Now disable SSH access (simulating unchecking SSH Access in allowed-access-section)
-      sshAccess.set(false);
-      spectator.detectChanges();
-
-      // Change shell to nologin (which happens when shell access is disabled)
-      spectator.setInput('shell', '/usr/sbin/nologin');
-      spectator.detectChanges();
-
-      // The ssh_password_enabled validator should not run because SSH access is disabled
-      // This validates the fix for the reported bug https://ixsystems.atlassian.net/browse/NAS-138307
-      expect(spectator.component.form.hasError('ssh_password_enabled')).toBe(false);
-    });
-
-    it('clears SSH key and password fields when SSH access is disabled', async () => {
-      // Setup initial state with SSH access enabled
-      spectator.setInput('homeDirectory', '/mnt/tank/user');
-      spectator.setInput('shell', '/usr/bin/bash');
-      spectator.detectChanges();
-
-      // Set SSH key and enable SSH password login
-      await (await getInput('password')).setValue('test-password');
-      await (await getInput('password_confirm')).setValue('test-password');
-      await (await getInput('sshpubkey')).setValue('ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ...');
-      await (await getCheckbox('Allow SSH Login with Password (not recommended)')).check();
-
-      expect(spectator.component.form.value.sshpubkey).toBe('ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ...');
-      expect(spectator.component.form.value.ssh_password_enabled).toBe(true);
-
-      // Disable SSH access (simulating unchecking SSH Access checkbox in allowed-access-section)
-      sshAccess.set(false);
-      spectator.detectChanges();
-
-      // Both SSH fields should be cleared
-      expect(spectator.component.form.value.sshpubkey).toBe('');
-      expect(spectator.component.form.value.ssh_password_enabled).toBe(false);
+      expect(sshErrors()).toEqual([]);
+      expect(testbed.tree().auth().errors()).toEqual([]);
     });
   });
 });

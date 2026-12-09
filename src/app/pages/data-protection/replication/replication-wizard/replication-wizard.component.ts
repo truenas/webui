@@ -1,5 +1,8 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, output, viewChild, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, computed, output, inject, signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { apply, form } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { CallParams, CallResponse } from '@truenas/api-client';
 import { TnStepComponent, TnStepperComponent } from '@truenas/ui-components';
@@ -31,14 +34,23 @@ import {
 import { Schedule } from 'app/interfaces/schedule.interface';
 import { AuthService } from 'app/modules/auth/auth.service';
 import { DialogService } from 'app/modules/dialog/dialog.service';
+import { activeValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { crontabToSchedule } from 'app/modules/scheduler/utils/crontab-to-schedule.utils';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { ReplicationWizardData } from 'app/pages/data-protection/replication/replication-wizard/replication-wizard-data.interface';
-import { ReplicationWhatAndWhereComponent } from 'app/pages/data-protection/replication/replication-wizard/steps/replication-what-and-where/replication-what-and-where.component';
-import { ReplicationWhenComponent } from 'app/pages/data-protection/replication/replication-wizard/steps/replication-when/replication-when.component';
+import {
+  defaultNamingSchema, newReplicationWizardModel, ReplicationWizardModel,
+} from 'app/pages/data-protection/replication/replication-wizard/replication-wizard.model';
+import { ReplicationWizardStore } from 'app/pages/data-protection/replication/replication-wizard/replication-wizard.store';
+import {
+  ReplicationWhatAndWhereComponent, whatAndWhereSchema,
+} from 'app/pages/data-protection/replication/replication-wizard/steps/replication-what-and-where/replication-what-and-where.component';
+import {
+  ReplicationWhenComponent, whenSchema,
+} from 'app/pages/data-protection/replication/replication-wizard/steps/replication-when/replication-when.component';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { ReplicationService } from 'app/services/replication.service';
 
@@ -50,7 +62,7 @@ type CreatedSnapshot = CallResponse<WebUiApiDirectory, 'pool.snapshot.create'>;
   templateUrl: './replication-wizard.component.html',
   styleUrls: ['./replication-wizard.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [ReplicationService],
+  providers: [ReplicationService, ReplicationWizardStore],
   imports: [
     TnStepperComponent,
     TnStepComponent,
@@ -70,17 +82,35 @@ export class ReplicationWizardComponent {
   private snackbar = inject(SnackbarService);
   private authService = inject(AuthService);
   private destroyRef = inject(DestroyRef);
-
-  protected whatAndWhere = viewChild.required(ReplicationWhatAndWhereComponent);
-  protected when = viewChild.required(ReplicationWhenComponent);
+  private store = inject(ReplicationWizardStore);
 
   /** Fired on a successful submit when hosted in a `<tn-side-panel>` (true = saved). */
   readonly closed = output<boolean>();
 
   isLoading = false;
-  defaultNamingSchema = 'auto-%Y-%m-%d_%H-%M';
-  isCustomRetentionVisible = true;
-  isSourceLocal = false;
+  defaultNamingSchema = defaultNamingSchema;
+
+  private readonly model = signal<ReplicationWizardModel>(newReplicationWizardModel());
+
+  /** Whether What and Where picked a source on this system. */
+  protected readonly isSourceLocal = computed(() => {
+    return this.model().whatAndWhere.source_datasets_from === DatasetSource.Local;
+  });
+
+  /** Custom retention needs a naming schema, so a remote source picked by regular expression does without. */
+  protected readonly isCustomRetentionVisible = computed(() => {
+    const { source_datasets_from: sourceFrom, schema_or_regex: schemaOrRegex } = this.model().whatAndWhere;
+    return !(sourceFrom === DatasetSource.Remote && schemaOrRegex === SnapshotNamingOption.NameRegex);
+  });
+
+  /**
+   * One model for both steps. Each step renders its group and exports the rules for it; they are applied
+   * here, where what one step's rules read from the other is at hand.
+   */
+  protected readonly form = form(this.model, (path) => {
+    apply(path.whatAndWhere, (whatAndWhere) => whatAndWhereSchema(whatAndWhere, this.store));
+    apply(path.when, (when) => whenSchema(when, { isSourceLocal: this.isSourceLocal }));
+  });
 
   eligibleSnapshots = 0;
   existSnapshotTasks: number[] = [];
@@ -90,19 +120,12 @@ export class ReplicationWizardComponent {
 
   /** Host hook (`<tn-side-panel>` closeGuard) — dirty across either step. */
   hasUnsavedChanges(): boolean {
-    return Boolean(this.whatAndWhere()?.form?.dirty || this.when()?.form?.dirty);
+    return this.form().dirty();
   }
 
   /** Whether the form is currently submitting; the host shows a progress bar while true. */
   isBusy(): boolean {
     return this.isLoading;
-  }
-
-  private getSteps(): [
-    ReplicationWhatAndWhereComponent,
-    ReplicationWhenComponent,
-  ] {
-    return [this.whatAndWhere(), this.when()];
   }
 
   rollBack(): void {
@@ -193,11 +216,13 @@ export class ReplicationWizardComponent {
     );
   }
 
+  /** Both steps' values, leaving out what does not apply, as the Reactive steps' `form.value` did. */
   private preparePayload(): ReplicationWizardData {
-    const steps = this.getSteps();
-
-    const values = steps.map((step) => step.getPayload());
-    const payload = merge({}, ...values) as ReplicationWizardData;
+    const payload = merge(
+      {},
+      activeValue(this.form.whatAndWhere),
+      activeValue(this.form.when),
+    ) as unknown as ReplicationWizardData;
     payload.source_datasets = payload.source_datasets.map((item) => item.replace(`${mntPath}/`, ''));
     payload.target_dataset = payload.target_dataset.replace(`${mntPath}/`, '');
     return payload;

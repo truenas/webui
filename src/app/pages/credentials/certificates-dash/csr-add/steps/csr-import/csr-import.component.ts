@@ -1,25 +1,35 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, computed, inject, signal,
+} from '@angular/core';
+import {
+  form, FormRoot, required, validate,
+} from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   InputType, TnButtonComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent,
   TnStepperNextDirective, TnStepperPreviousDirective,
 } from '@truenas/ui-components';
-import { map, startWith } from 'rxjs/operators';
 import { helptextSystemCertificates } from 'app/helptext/system/certificates';
 import { FormActionsComponent } from 'app/modules/forms/ix-forms/components/form-actions/form-actions.component';
-import { matchOthersFgValidator } from 'app/modules/forms/ix-forms/validators/password-validation/password-validation';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { SummaryProvider, SummarySection } from 'app/modules/summary/summary.interface';
 import { getCertificatePreview } from 'app/pages/credentials/certificates-dash/utils/get-certificate-preview.utils';
 import { normalizeCertificateNewlines } from 'app/pages/credentials/certificates-dash/utils/normalize-certificate.utils';
+
+interface CsrImportModel {
+  CSR: string;
+  privatekey: string;
+  passphrase: string;
+  passphrase2: string;
+}
 
 @Component({
   selector: 'ix-csr-import',
   templateUrl: './csr-import.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
+    FormRoot,
     TnFormFieldComponent,
     TnFormSectionComponent,
     TnInputComponent,
@@ -31,36 +41,36 @@ import { normalizeCertificateNewlines } from 'app/pages/credentials/certificates
   ],
 })
 export class CsrImportComponent implements SummaryProvider {
-  private formBuilder = inject(FormBuilder);
   private translate = inject(TranslateService);
 
   protected readonly InputType = InputType;
 
-  form = this.formBuilder.nonNullable.group({
-    CSR: ['', Validators.required],
-    privatekey: ['', Validators.required],
-    passphrase: [''],
-    passphrase2: [''],
-  }, {
-    validators: [
-      matchOthersFgValidator(
-        'passphrase',
-        ['passphrase2'],
-        this.translate.instant('Passphrase value must match Confirm Passphrase'),
-      ),
-    ],
+  private readonly model = signal<CsrImportModel>({
+    CSR: '',
+    privatekey: '',
+    passphrase: '',
+    passphrase2: '',
   });
 
-  // Drives the stepper's linear gating (replaces mat's [stepControl]).
-  readonly completed = toSignal(
-    this.form.statusChanges.pipe(startWith(this.form.status), map(() => this.form.valid)),
-    { initialValue: this.form.valid },
-  );
+  readonly form = form(this.model, (path) => {
+    required(path.CSR);
+    required(path.privatekey);
+    // The error sits on Passphrase, where `matchOthersFgValidator` put it.
+    validate(path.passphrase, ({ value, valueOf }) => {
+      if (value() === valueOf(path.passphrase2)) {
+        return null;
+      }
+      return { kind: 'matchOther', message: this.translate.instant('Passphrase value must match Confirm Passphrase') };
+    });
+  });
+
+  // Drives the stepper's linear gating.
+  readonly completed = computed(() => this.form().valid());
 
   readonly helptext = helptextSystemCertificates;
 
   getSummary(): SummarySection {
-    const values = this.form.getRawValue();
+    const values = this.model();
     const csrPreview = getCertificatePreview(values.CSR);
 
     const summary: SummarySection = [
@@ -78,7 +88,7 @@ export class CsrImportComponent implements SummaryProvider {
   }
 
   getPayload(): { CSR: string; privatekey: string | null; passphrase: string | null } {
-    const values = this.form.getRawValue();
+    const values = this.model();
 
     return {
       CSR: normalizeCertificateNewlines(values.CSR) || '',

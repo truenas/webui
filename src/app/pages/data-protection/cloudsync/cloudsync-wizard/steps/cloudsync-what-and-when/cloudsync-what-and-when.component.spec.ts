@@ -1,26 +1,24 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import {
   TnButtonHarness,
   TnDialog,
-  TnInputHarness,
-  TnSelectHarness,
   TnStepperComponent,
-  TnFilePickerHarness,
 } from '@truenas/ui-components';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { CloudSyncProviderName } from 'app/enums/cloudsync-provider.enum';
 import { CloudSyncCredentialEntry } from 'app/interfaces/cloudsync-credential.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { CloudSyncFormComponent } from 'app/pages/data-protection/cloudsync/cloudsync-form/cloudsync-form.component';
 import { googlePhotosCreds, googlePhotosProvider, storjProvider } from 'app/pages/data-protection/cloudsync/cloudsync-wizard/cloudsync-wizard.testing.utils';
 import { CloudSyncWhatAndWhenComponent } from 'app/pages/data-protection/cloudsync/cloudsync-wizard/steps/cloudsync-what-and-when/cloudsync-what-and-when.component';
 import { TransferModeExplanationComponent } from 'app/pages/data-protection/cloudsync/transfer-mode-explanation/transfer-mode-explanation.component';
+import { CloudCredentialService } from 'app/services/cloud-credential.service';
 import { DatasetService } from 'app/services/dataset/dataset.service';
 
 const storjCreds = {
@@ -35,7 +33,6 @@ describe('CloudSyncWhatAndWhenComponent', () => {
   const createComponent = createComponentFactory({
     component: CloudSyncWhatAndWhenComponent,
     imports: [
-      ReactiveFormsModule,
       TransferModeExplanationComponent,
     ],
     providers: [
@@ -61,21 +58,21 @@ describe('CloudSyncWhatAndWhenComponent', () => {
     ],
   });
 
+  const getField = (label: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
+  );
+
+  async function selectDirection(direction: 'PUSH' | 'PULL'): Promise<void> {
+    await (await getField('Direction')).setValue(direction);
+  }
+
   beforeEach(async () => {
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
 
-    // The explorer sits inside a `tn-form-field` that owns its label, so it is located by control
-    // name rather than by label text. `Direction.Pull` (the default) enables `path_destination`.
-    const pathExplorer = await loader.getHarness(
-      TnFilePickerHarness.with({ selector: '[formControlName="path_destination"]' }),
-    );
-    await pathExplorer.setValue('/mnt/gphotos');
-
-    const descriptionInput = await loader.getHarness(
-      TnInputHarness.with({ selector: '[formControlName="description"]' }),
-    );
-    await descriptionInput.setValue('Sync Google Photos');
+    // `Direction.Pull` (the default) shows the single local Directory/Files picker.
+    await (await getField('Directory/Files')).setValue('/mnt/gphotos');
+    await (await getField('Description')).setValue('Sync Google Photos');
   });
 
   it('returns fields when getPayload() is called', () => {
@@ -110,10 +107,7 @@ describe('CloudSyncWhatAndWhenComponent', () => {
   });
 
   it('sends the bucket root as the folder for a push task with an empty Folder', async () => {
-    const directionSelect = await loader.getHarness(
-      TnSelectHarness.with({ selector: '[formControlName="direction"]' }),
-    );
-    await directionSelect.selectOption('PUSH');
+    await selectDirection('PUSH');
 
     expect(spectator.component.getPayload()).toEqual(expect.objectContaining({
       direction: 'PUSH',
@@ -124,14 +118,10 @@ describe('CloudSyncWhatAndWhenComponent', () => {
   it('when an required field is empty, the "Save" button is disabled', async () => {
     const saveButton = await loader.getHarness(TnButtonHarness.with({ label: 'Save' }));
 
-    spectator.component.form.controls.description.setValue('');
-    spectator.detectChanges();
+    await (await getField('Description')).setValue('');
     expect(await saveButton.isDisabled()).toBe(true);
 
-    const descriptionInput = await loader.getHarness(
-      TnInputHarness.with({ selector: '[formControlName="description"]' }),
-    );
-    await descriptionInput.setValue('Sync Google Photos');
+    await (await getField('Description')).setValue('Sync Google Photos');
     expect(await saveButton.isDisabled()).toBe(false);
   });
 
@@ -159,33 +149,20 @@ describe('CloudSyncWhatAndWhenComponent', () => {
     );
   });
 
-  it('checks payload when use invalid s3 credentials', async () => {
-    const bucketSelect = await loader.getHarness(
-      TnSelectHarness.with({ selector: '[formControlName="bucket"]' }),
+  it('sends a bucket typed in when the buckets of the credential cannot be listed', async () => {
+    jest.spyOn(spectator.inject(CloudCredentialService), 'getBuckets').mockReturnValue(
+      throwError(() => new Error('Invalid credentials')),
     );
-    await bucketSelect.open();
-    expect(await bucketSelect.getOptions()).toEqual([]);
-    await bucketSelect.close();
+    spectator.setInput('credentialId', storjCreds.id);
+    await spectator.fixture.whenStable();
 
-    spectator.component.isCredentialInvalid$.next(true);
-    spectator.detectChanges();
-
-    const bucketInput = await loader.getHarness(
-      TnInputHarness.with({ selector: '[formControlName="bucket_input"]' }),
-    );
-    await bucketInput.setValue('selected');
+    expect(await loader.getHarnessOrNull(TnFormControlHarness.with({ label: 'Bucket' })))
+      .toBeInstanceOf(TnFormControlHarness);
+    await (await getField('Bucket')).setValue('test-bucket');
 
     expect(spectator.component.getPayload()).toEqual(expect.objectContaining({
-      attributes: expect.objectContaining({
-        bucket: 'selected',
-      }),
-    }));
-
-    await bucketInput.setValue('test-bucket');
-    expect(spectator.component.getPayload()).toEqual(expect.objectContaining({
-      attributes: expect.objectContaining({
-        bucket: 'test-bucket',
-      }),
+      credentials: storjCreds.id,
+      attributes: { folder: '/', bucket: 'test-bucket' },
     }));
   });
 
@@ -193,21 +170,49 @@ describe('CloudSyncWhatAndWhenComponent', () => {
     spectator.setInput('credentialId', storjCreds.id);
     await spectator.fixture.whenStable();
 
-    const directionSelect = await loader.getHarness(
-      TnSelectHarness.with({ selector: '[formControlName="direction"]' }),
-    );
-    await directionSelect.selectOption('PUSH');
+    await selectDirection('PUSH');
 
-    const folderPicker = await loader.getHarness(
-      TnFilePickerHarness.with({ selector: '[formControlName="folder_destination"]' }),
-    );
-    expect(await folderPicker.isDisabled()).toBe(true);
+    expect(await (await getField('Folder')).isDisabled()).toBe(true);
 
-    const bucketSelect = await loader.getHarness(
-      TnSelectHarness.with({ selector: '[formControlName="bucket"]' }),
-    );
-    await bucketSelect.selectOption('my-bucket');
+    await (await getField('Bucket')).setValue('my-bucket');
 
-    expect(await folderPicker.isDisabled()).toBe(false);
+    expect(await (await getField('Folder')).isDisabled()).toBe(false);
+    expect(spectator.component.getPayload()).toEqual(expect.objectContaining({
+      attributes: { folder: '/', bucket: 'my-bucket' },
+    }));
+  });
+
+  it('sends several directories of a push as their parent and an include list, and no snapshot for Move', async () => {
+    await selectDirection('PUSH');
+    await (await getField('Transfer Mode')).setValue('MOVE');
+    await (await getField('Directory/Files')).setValue(['/mnt/pool/a', '/mnt/pool/b']);
+
+    const payload = spectator.component.getPayload();
+    expect(payload).toEqual(expect.objectContaining({
+      direction: 'PUSH',
+      transfer_mode: 'MOVE',
+      path: '/mnt/pool',
+      include: ['/a/**', '/b/**'],
+      snapshot: undefined,
+    }));
+  });
+
+  it('keeps Save disabled while picked directories do not share a parent', async () => {
+    await selectDirection('PUSH');
+    await (await getField('Directory/Files')).setValue(['/mnt/pool/a', '/mnt/other/b']);
+
+    const saveButton = await loader.getHarness(TnButtonHarness.with({ label: 'Save' }));
+    expect(await saveButton.isDisabled()).toBe(true);
+  });
+
+  it('follows the picked path in Description until Description is edited', async () => {
+    spectator = createComponent();
+    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    spectator.component.form.description().value.set('Storj - /mnt');
+
+    await (await getField('Directory/Files')).setValue('/mnt/photos');
+    await spectator.fixture.whenStable();
+
+    expect(await (await getField('Description')).getValue()).toBe('Storj - /mnt/photos');
   });
 });

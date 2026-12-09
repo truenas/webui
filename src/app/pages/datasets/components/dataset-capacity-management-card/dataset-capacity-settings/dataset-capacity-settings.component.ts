@@ -1,6 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, OnInit, inject, input } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, computed, OnInit, inject, input, signal,
+} from '@angular/core';
+import {
+  disabled, form, max, min, required, SchemaPathTree,
+} from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   InputType, TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent,
@@ -12,12 +15,42 @@ import { helptextDatasetForm } from 'app/helptext/storage/volumes/datasets/datas
 import { DatasetDetails, DatasetUpdate } from 'app/interfaces/dataset.interface';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import {
-  FormSubmitEvent, IxFormComponent, SubmitResult,
+  IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { ApiService } from 'app/modules/websocket/api.service';
-import { datasetQuotaValidator } from 'app/pages/datasets/utils/dataset-quota.validator';
+import { validateDatasetQuota } from 'app/pages/datasets/utils/dataset-quota.validator';
 import { getUserProperty, isPropertyInherited, isRootDataset } from 'app/pages/datasets/utils/dataset.utils';
 import { toZfsResourceSet } from 'app/services/dataset/zfs-resource.utils';
+
+interface CapacitySettingsModel {
+  refquota: number | null;
+  refquota_warning: number | null;
+  refquota_warning_inherit: boolean;
+  refquota_critical: number | null;
+  refquota_critical_inherit: boolean;
+  quota: number | null;
+  quota_warning: number | null;
+  quota_warning_inherit: boolean;
+  quota_critical: number | null;
+  quota_critical_inherit: boolean;
+  refreservation: number | null;
+  reservation: number | null;
+}
+
+const defaultQuotaWarning = 80;
+const defaultQuotaCritical = 95;
+
+/** Each alert threshold and the checkbox that inherits it (Default on a root dataset). */
+const inheritRelations = {
+  refquota_warning_inherit: 'refquota_warning',
+  refquota_critical_inherit: 'refquota_critical',
+  quota_warning_inherit: 'quota_warning',
+  quota_critical_inherit: 'quota_critical',
+} as const;
+
+type InheritField = keyof typeof inheritRelations;
 
 @Component({
   selector: 'ix-dataset-capacity-settings',
@@ -25,7 +58,7 @@ import { toZfsResourceSet } from 'app/services/dataset/zfs-resource.utils';
   styleUrls: ['./dataset-capacity-settings.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     TranslateModule,
     IxFormComponent,
     TnFormSectionComponent,
@@ -33,87 +66,66 @@ import { toZfsResourceSet } from 'app/services/dataset/zfs-resource.utils';
     TnInputComponent,
     TnCheckboxComponent,
   ],
+  providers: [SignalFormErrors],
 })
-export class DatasetCapacitySettingsComponent extends IxFormHostForm implements OnInit {
+export class DatasetCapacitySettingsComponent extends IxFormHostForm<boolean, CapacitySettingsModel> implements OnInit {
   private api = inject(ApiService);
-  private formBuilder = inject(NonNullableFormBuilder);
   private translate = inject(TranslateService);
-  private destroyRef = inject(DestroyRef);
-
-  private readonly quotaValidator = datasetQuotaValidator(this.translate.instant(helptextDatasetForm.quotaTooSmall));
+  private serverErrors = inject(SignalFormErrors);
 
   readonly requiredRoles = [Role.DatasetWrite];
   protected readonly InputType = InputType;
 
-  readonly defaultQuotaWarning = 80;
-  readonly defaultQuotaCritical = 95;
-
   /** Dataset to edit, supplied by the `<tn-side-panel>` host. */
   readonly datasetToEdit = input.required<DatasetDetails>();
 
-  form = this.formBuilder.group({
-    refquota: [null as number | null, this.quotaValidator],
-    refquota_warning: [this.defaultQuotaWarning, [
-      Validators.min(0),
-      Validators.max(100),
-    ]],
-    refquota_warning_inherit: [false],
-    refquota_critical: [this.defaultQuotaCritical, [
-      Validators.min(0),
-      Validators.max(100),
-    ]],
-    refquota_critical_inherit: [false],
+  private readonly model = signal<CapacitySettingsModel>({
+    refquota: null,
+    refquota_warning: defaultQuotaWarning,
+    refquota_warning_inherit: false,
+    refquota_critical: defaultQuotaCritical,
+    refquota_critical_inherit: false,
+    quota: null,
+    quota_warning: defaultQuotaWarning,
+    quota_warning_inherit: false,
+    quota_critical: defaultQuotaCritical,
+    quota_critical_inherit: false,
+    refreservation: null,
+    reservation: null,
+  });
 
-    quota: [null as number | null, this.quotaValidator],
-    quota_warning: [this.defaultQuotaWarning, [
-      Validators.min(0),
-      Validators.max(100),
-    ]],
-    quota_warning_inherit: [false],
-    quota_critical: [this.defaultQuotaCritical, [
-      Validators.min(0),
-      Validators.max(100),
-    ]],
-    quota_critical_inherit: [false],
-
-    refreservation: [null as number | null],
-    reservation: [null as number | null],
+  protected readonly form = form(this.model, (path) => {
+    const quotaTooSmall = this.translate.instant(helptextDatasetForm.quotaTooSmall);
+    validateDatasetQuota(path.refquota, quotaTooSmall);
+    validateDatasetQuota(path.quota, quotaTooSmall);
+    (Object.entries(inheritRelations) as [InheritField, (typeof inheritRelations)[InheritField]][])
+      .forEach(([inheritField, valueField]) => {
+        this.thresholdSchema(path, inheritField, valueField);
+      });
+    this.serverErrors.apply(path);
   });
 
   readonly helptext = helptextDatasetForm;
 
-  private oldValues: DatasetCapacitySettingsComponent['form']['value'];
-  private readonly inheritRelations = {
-    refquota_warning_inherit: 'refquota_warning',
-    refquota_critical_inherit: 'refquota_critical',
-    quota_warning_inherit: 'quota_warning',
-    quota_critical_inherit: 'quota_critical',
-  } as const;
-
-  constructor() {
-    super();
-    this.setFormRelations();
-  }
+  private oldValues: CapacitySettingsModel;
 
   ngOnInit(): void {
     this.setDatasetForEdit(this.datasetToEdit());
   }
 
-  private setFormRelations(): void {
-    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((values) => {
-      Object.entries(this.inheritRelations).forEach(([inheritField, valueField]) => {
-        if (values[inheritField as keyof DatasetCapacitySettingsComponent['inheritRelations']]) {
-          this.form.controls[valueField].disable({ emitEvent: false });
-          this.form.controls[valueField].removeValidators(Validators.required);
-        } else {
-          this.form.controls[valueField].enable({ emitEvent: false });
-          this.form.controls[valueField].addValidators(Validators.required);
-        }
-      });
-    });
-  }
-
   protected readonly isRoot = computed(() => isRootDataset(this.datasetToEdit()));
+
+  /** A threshold is a percentage, required unless its checkbox inherits it, which also disables it. */
+  private thresholdSchema(
+    path: SchemaPathTree<CapacitySettingsModel>,
+    inheritField: InheritField,
+    valueField: (typeof inheritRelations)[InheritField],
+  ): void {
+    disabled(path[valueField], { when: ({ valueOf }) => valueOf(path[inheritField]) });
+    required(path[valueField], { when: ({ valueOf }) => !valueOf(path[inheritField]) });
+    min(path[valueField], 0);
+    max(path[valueField], 100);
+  }
 
   private setDatasetForEdit(dataset: DatasetDetails): void {
     const refquotaWarning = getUserProperty<number>(dataset, 'refquota_warning');
@@ -123,22 +135,22 @@ export class DatasetCapacitySettingsComponent extends IxFormHostForm implements 
 
     this.oldValues = {
       refquota: dataset.refquota.parsed,
-      refquota_warning: refquotaWarning?.parsed ?? this.defaultQuotaWarning,
+      refquota_warning: refquotaWarning?.parsed ?? defaultQuotaWarning,
       refquota_warning_inherit: isPropertyInherited(refquotaWarning),
-      refquota_critical: refquotaCritical?.parsed ?? this.defaultQuotaCritical,
+      refquota_critical: refquotaCritical?.parsed ?? defaultQuotaCritical,
       refquota_critical_inherit: isPropertyInherited(refquotaCritical),
       quota: dataset.quota.parsed,
-      quota_warning: quotaWarning?.parsed ?? this.defaultQuotaWarning,
+      quota_warning: quotaWarning?.parsed ?? defaultQuotaWarning,
       quota_warning_inherit: isPropertyInherited(quotaWarning),
-      quota_critical: quotaCritical?.parsed ?? this.defaultQuotaCritical,
+      quota_critical: quotaCritical?.parsed ?? defaultQuotaCritical,
       quota_critical_inherit: isPropertyInherited(quotaCritical),
       refreservation: dataset.refreservation.parsed,
       reservation: dataset.reservation.parsed,
     };
-    this.form.patchValue(this.oldValues);
+    this.model.set({ ...this.oldValues });
   }
 
-  protected handleSubmit = (_: FormSubmitEvent): SubmitResult => {
+  protected handleSubmit = (): SubmitResult => {
     return {
       request$: this.api.call('zfs.resource.set', [
         toZfsResourceSet(this.datasetToEdit().id, this.getChangedFormValues()),
@@ -148,7 +160,9 @@ export class DatasetCapacitySettingsComponent extends IxFormHostForm implements 
   };
 
   private getChangedFormValues(): DatasetUpdate {
-    const newValues = this.form.getRawValue();
+    // The whole model, like the Reactive form's `getRawValue()`: an inherited threshold's own value still decides
+    // what is sent when its checkbox was toggled back to where it started.
+    const newValues = this.model();
     const oldValues = this.oldValues;
 
     const changedValues: DatasetUpdate = {};
@@ -164,8 +178,8 @@ export class DatasetCapacitySettingsComponent extends IxFormHostForm implements 
       }
     });
 
-    Object.entries(this.inheritRelations).forEach(([untypedInheritField, valueField]) => {
-      const inheritField = untypedInheritField as keyof DatasetCapacitySettingsComponent['inheritRelations'];
+    Object.entries(inheritRelations).forEach(([untypedInheritField, valueField]) => {
+      const inheritField = untypedInheritField as InheritField;
       if (newValues[inheritField] === oldValues[inheritField]) {
         if (newValues[valueField] !== oldValues[valueField]) {
           // Inherit checkbox wasn't changed, but value was.

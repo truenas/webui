@@ -31,8 +31,7 @@
       [trackBy]="trackByVar"
       [loading]="!!(dataProvider.isLoading$ | async)"
     >
-      <ng-container [tnColumnDef]="'var'">
-        <ng-template tnHeaderCellDef>{{ 'Var' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'var'" [label]="'Var' | translate">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.var"
@@ -42,8 +41,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'value'">
-        <ng-template tnHeaderCellDef>{{ 'Value' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'value'" [label]="'Value' | translate">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.value"
@@ -53,8 +51,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'enabled'">
-        <ng-template tnHeaderCellDef>{{ 'Enabled' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'enabled'" [label]="'Enabled' | translate">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.enabled | yesNo | translate"
@@ -65,8 +62,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'comment'">
-        <ng-template tnHeaderCellDef>{{ 'Description' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'comment'" [label]="'Description' | translate">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.comment"

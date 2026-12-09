@@ -1,217 +1,201 @@
-import { HarnessLoader } from '@angular/cdk/testing';
-import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
-import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import {
-  TnButtonHarness,
-  TnCheckboxHarness,
-  TnDialog,
-  TnInputHarness,
-  TnRadioHarness,
-  TnSelectHarness,
-  TnStepperComponent,
-  TnFilePickerHarness,
-} from '@truenas/ui-components';
-import { of } from 'rxjs';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
-import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
-import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { DatasetSource } from 'app/enums/dataset.enum';
-import { Direction } from 'app/enums/direction.enum';
 import { EncryptionKeyFormat } from 'app/enums/encryption-key-format.enum';
 import { mntPath } from 'app/enums/mnt-path.enum';
 import { TransportMode } from 'app/enums/transport-mode.enum';
 import { helptextReplicationWizard } from 'app/helptext/data-protection/replication/replication-wizard';
-import { KeychainCredential } from 'app/interfaces/keychain-credential.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
-import {
-  SshCredentialsSelectComponent,
-} from 'app/modules/forms/custom-selects/ssh-credentials-select/ssh-credentials-select.component';
 import { ixManualValidateErrorKey } from 'app/modules/forms/ix-forms/manual-validate-error.constants';
-import { LocaleService } from 'app/modules/language/locale.service';
+import { activeValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
-import { WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { ReplicationFormComponent } from 'app/pages/data-protection/replication/replication-form/replication-form.component';
-import { ReplicationWhatAndWhereComponent } from 'app/pages/data-protection/replication/replication-wizard/steps/replication-what-and-where/replication-what-and-where.component';
-import { DatasetService } from 'app/services/dataset/dataset.service';
-
-const existingTasks = [
-  {
-    id: 1,
-    name: 'task1',
-    direction: Direction.Push,
-    ssh_credentials: { id: 123 },
-    source_datasets: ['pool21', 'pool22'],
-    target_dataset: 'pool23',
-    transport: TransportMode.Ssh,
-  },
-];
+import { WhatAndWhereModel } from 'app/pages/data-protection/replication/replication-wizard/replication-wizard.model';
+import {
+  ReplicationWizardTestbed, setupReplicationWizard,
+} from 'app/pages/data-protection/replication/replication-wizard/replication-wizard.testing';
+import {
+  ReplicationWhatAndWhereComponent,
+} from 'app/pages/data-protection/replication/replication-wizard/steps/replication-what-and-where/replication-what-and-where.component';
 
 describe('ReplicationWhatAndWhereComponent', () => {
-  let spectator: Spectator<ReplicationWhatAndWhereComponent>;
-  let loader: HarnessLoader;
-  const createComponent = createComponentFactory({
-    component: ReplicationWhatAndWhereComponent,
-    imports: [
-      ReactiveFormsModule,
-      SshCredentialsSelectComponent,
-    ],
-    providers: [
-      mockProvider(TnStepperComponent),
-      mockAuth(),
-      mockApi([
-        mockQuery('keychaincredential.query', [
-          {
-            id: 123,
-            name: 'non-root-ssh-connection',
-            attributes: {
-              username: 'user1',
-            },
-          },
-        ] as KeychainCredential[]),
-        mockQuery('replication.query', existingTasks as unknown as WebUiQueryEntity<'replication.query'>[]),
-        mockCall('replication.count_eligible_manual_snapshots', { total: 0, eligible: 0 }),
-      ]),
-      mockProvider(DatasetService),
-      mockProvider(TnDialog, {
-        open: jest.fn(() => ({
-          closed: of(),
-        })),
-      }),
-      mockProvider(DialogService, {
-        confirm: jest.fn(() => of()),
-      }),
-      mockProvider(FormSidePanelService),
-      mockProvider(LocaleService),
-    ],
-  });
+  let testbed: ReplicationWizardTestbed;
 
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const setCheckbox = async (name: string, value: boolean): Promise<void> => {
-    const checkbox = await getCheckbox(name);
+  /** What the step sends: its values, leaving out the fields that do not apply. */
+  const payload = (): Partial<WhatAndWhereModel> => activeValue(testbed.tree().whatAndWhere);
+  const field = <K extends keyof WhatAndWhereModel>(name: K): ReturnType<ReplicationWizardTestbed['tree']>['whatAndWhere'][K] => {
+    return testbed.tree().whatAndWhere[name];
+  };
+  const isEnabled = (name: keyof WhatAndWhereModel): boolean => !field(name)().disabled();
+  const setCheckbox = async (label: string, value: boolean): Promise<void> => {
+    const checkbox = await testbed.checkbox(label);
     if (value) {
       await checkbox.check();
     } else {
       await checkbox.uncheck();
     }
   };
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getExplorer = (name: string): Promise<TnFilePickerHarness> => loader.getHarness(
-    TnFilePickerHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
   const setRadio = async (label: string): Promise<void> => {
-    await (await loader.getHarness(TnRadioHarness.with({ label }))).check();
+    await (await testbed.radio(label)).check();
   };
+  const pickRemoteSource = async (): Promise<void> => {
+    await (await testbed.control('Source Location')).setValue('On a Different System');
+    await (await testbed.sshConnection()).selectOption('non-root-ssh-connection');
+  };
+  const isNextDisabled = async (): Promise<boolean> => (await testbed.button('Next')).isDisabled();
 
   beforeEach(async () => {
-    spectator = createComponent();
-    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
-
-    await (await getSelect('source_datasets_from')).selectOption('On this System');
-    await (await getSelect('target_dataset_from')).selectOption('On this System');
-    await setCheckbox('recursive', true);
-    await setCheckbox('custom_snapshots', true);
-    await setCheckbox('encryption', true);
-    await (await getExplorer('source_datasets')).setValue(['pool1/', 'pool2/']);
-    await (await getExplorer('target_dataset')).setValue('pool3/');
-    await (await getSelect('encryption_key_format')).selectOption('HEX');
+    testbed = await setupReplicationWizard();
   });
 
-  it('generates payload which will inherit dataset encryption from its parent dataset', async () => {
-    await setCheckbox('encryption_inherit', true);
-    await setCheckbox('custom_snapshots', true);
-    await (await getInput('name_regex')).setValue('.*');
+  afterEach(() => {
+    jest.useRealTimers();
+  });
 
-    expect(spectator.component.getPayload()).toEqual({
-      exist_replication: null,
-      source_datasets_from: DatasetSource.Local,
-      target_dataset_from: DatasetSource.Local,
-      source_datasets: ['pool1/', 'pool2/'],
-      target_dataset: 'pool3/',
-      custom_snapshots: true,
-      recursive: true,
-      name_regex: '.*',
-      encryption: true,
-      encryption_inherit: true,
-      name: 'pool1/,pool2/ - pool3/',
+  describe('a local source with custom snapshots, to a local encrypted destination', () => {
+    beforeEach(async () => {
+      await (await testbed.control('Source Location')).setValue('On this System');
+      await (await testbed.control('Destination Location')).setValue('On this System');
+      await setCheckbox('Recursive', true);
+      await setCheckbox('Replicate Custom Snapshots', true);
+      await setCheckbox('Encryption', true);
+      await (await testbed.explorer('Source')).setValue(['pool1/', 'pool2/']);
+      await (await testbed.explorer('Destination')).setValue('pool3/');
+      await (await testbed.control('Encryption Key Format')).setValue('HEX');
+    });
+
+    it('generates payload which will inherit dataset encryption from its parent dataset', async () => {
+      await setCheckbox('Inherit Encryption', true);
+      await (await testbed.control('Snapshot Name Regular Expression')).setValue('.*');
+
+      expect(payload()).toEqual({
+        exist_replication: null,
+        source_datasets_from: DatasetSource.Local,
+        target_dataset_from: DatasetSource.Local,
+        source_datasets: ['pool1/', 'pool2/'],
+        target_dataset: 'pool3/',
+        custom_snapshots: true,
+        recursive: true,
+        name_regex: '.*',
+        encryption: true,
+        encryption_inherit: true,
+        name: 'pool1/,pool2/ - pool3/',
+      });
+    });
+
+    it('sends only the fields that apply', () => {
+      expect(payload()).toEqual({
+        exist_replication: null,
+        source_datasets_from: DatasetSource.Local,
+        target_dataset_from: DatasetSource.Local,
+        source_datasets: ['pool1/', 'pool2/'],
+        target_dataset: 'pool3/',
+        custom_snapshots: true,
+        recursive: true,
+        name_regex: '',
+        encryption: true,
+        encryption_inherit: false,
+        encryption_key_format: EncryptionKeyFormat.Hex,
+        encryption_key_generate: true,
+        encryption_key_location_truenasdb: true,
+        name: 'pool1/,pool2/ - pool3/',
+      });
+    });
+
+    it('returns summary when getSummary() is called', () => {
+      expect(testbed.spectator.query(ReplicationWhatAndWhereComponent)!.getSummary()).toEqual([
+        { label: 'Source', value: 'pool1/,pool2/' },
+        { label: 'Destination', value: 'pool3/' },
+      ]);
+    });
+
+    it('shows the key fields for the format picked, and the key location once it is not the database', async () => {
+      await setCheckbox('Generate Encryption Key', false);
+      expect(isEnabled('encryption_key_hex')).toBe(true);
+
+      await (await testbed.control('Encryption Key Format')).setValue('PASSPHRASE');
+      expect(isEnabled('encryption_key_generate')).toBe(false);
+      expect(isEnabled('encryption_key_hex')).toBe(false);
+      expect(isEnabled('encryption_key_passphrase')).toBe(true);
+      // Picking Passphrase ticks Generate again, ready for a switch back to HEX.
+      expect(testbed.model().whatAndWhere.encryption_key_generate).toBe(true);
+
+      expect(isEnabled('encryption_key_location')).toBe(false);
+      await setCheckbox('Store Encryption key in Sending TrueNAS database', false);
+      expect(isEnabled('encryption_key_location')).toBe(true);
+    });
+
+    it('when an existing name is entered, the "Next" button is disabled', async () => {
+      await (await testbed.control('Task Name')).setValue('task1');
+      expect(await isNextDisabled()).toBe(true);
+      expect(field('name')().errors()).toEqual([
+        expect.objectContaining({ kind: 'forbidden', message: 'The name "task1" is already in use.' }),
+      ]);
+
+      await (await testbed.control('Task Name')).setValue('task3');
+      await (await testbed.control('Snapshot Name Regular Expression')).setValue('.*');
+      expect(await isNextDisabled()).toBe(false);
+    });
+
+    it('counts by the name regex, not the default naming schema', async () => {
+      const api = testbed.spectator.inject(MockApiService);
+      api.call.mockClear();
+
+      await (await testbed.control('Snapshot Name Regular Expression')).setValue('nas145356 media-.*');
+      await testbed.settleCount();
+
+      expect(api.call).toHaveBeenLastCalledWith('replication.count_eligible_manual_snapshots', [{
+        datasets: ['pool1/', 'pool2/'],
+        transport: TransportMode.Local,
+        ssh_credentials: null,
+        name_regex: 'nas145356 media-.*',
+      }]);
+    });
+
+    it('names the task after its datasets as they change', async () => {
+      await (await testbed.explorer('Destination')).setValue('pool4/');
+      expect(testbed.model().whatAndWhere.name).toBe('pool1/,pool2/ - pool4/');
+
+      await (await testbed.explorer('Source')).setValue(['a', 'b', 'c', 'd']);
+      expect(testbed.model().whatAndWhere.name).toBe('a,...,d - pool4/');
     });
   });
 
-  it('returns fields when getPayload() is called', () => {
-    expect(spectator.component.getPayload()).toEqual({
-      exist_replication: null,
-      source_datasets_from: DatasetSource.Local,
-      target_dataset_from: DatasetSource.Local,
-      source_datasets: ['pool1/', 'pool2/'],
-      target_dataset: 'pool3/',
-      custom_snapshots: true,
-      recursive: true,
-      name_regex: '',
-      encryption: true,
-      encryption_inherit: false,
-      encryption_key_format: EncryptionKeyFormat.Hex,
-      encryption_key_generate: true,
-      encryption_key_location_truenasdb: true,
-      name: 'pool1/,pool2/ - pool3/',
-    });
-  });
+  it('starts with Transport and sudo shown, and hides them once both ends are on this system', async () => {
+    expect(isEnabled('transport')).toBe(true);
+    expect(isEnabled('sudo')).toBe(true);
 
-  it('returns summary when getSummary() is called', () => {
-    expect(spectator.component.getSummary()).toEqual([
-      { label: 'Source', value: 'pool1/,pool2/' },
-      { label: 'Destination', value: 'pool3/' },
-    ]);
+    await (await testbed.control('Source Location')).setValue('On this System');
+    await (await testbed.control('Destination Location')).setValue('On this System');
+    expect(isEnabled('transport')).toBe(false);
+    expect(isEnabled('sudo')).toBe(false);
+
+    await (await testbed.control('Destination Location')).setValue('On a Different System');
+    expect(isEnabled('transport')).toBe(true);
+    expect(isEnabled('sudo')).toBe(true);
   });
 
   it('opens sudo enabled dialog when choosing to existing ssh credential', async () => {
-    await (await getSelect('source_datasets_from')).selectOption('On a Different System');
-    await (await loader.getHarness(TnSelectHarness.with({ ancestor: '[formControlName="ssh_credentials_source"]' }))).selectOption('non-root-ssh-connection');
-    expect(spectator.inject(DialogService).confirm).toHaveBeenCalledWith({
+    await pickRemoteSource();
+
+    expect(testbed.spectator.inject(DialogService).confirm).toHaveBeenCalledWith({
       buttonText: 'Use Sudo For ZFS Commands',
       hideCheckbox: true,
       message: helptextReplicationWizard.sudoWarning,
       title: 'Sudo Enabled',
     });
-  });
-
-  it('when an existing name is entered, the "Next" button is disabled', async () => {
-    const nextButton = await loader.getHarness(TnButtonHarness.with({ label: 'Next' }));
-
-    await (await getInput('name')).setValue('task1');
-    expect(await nextButton.isDisabled()).toBe(true);
-
-    await (await getInput('name')).setValue('task3');
-    await (await getInput('name_regex')).setValue('.*'); // Fill required regex field
-    // Wait for async validation to complete
-    spectator.fixture.detectChanges();
-    await spectator.fixture.whenStable();
-    expect(await nextButton.isDisabled()).toBe(false);
-  });
-
-  it('keeps "Next" disabled while the name is still being checked', async () => {
-    const nextButton = await loader.getHarness(TnButtonHarness.with({ label: 'Next' }));
-    await (await getInput('name_regex')).setValue('.*');
-    spectator.fixture.detectChanges();
-    await spectator.fixture.whenStable();
-    expect(await nextButton.isDisabled()).toBe(false);
-
-    spectator.component.form.controls.name.markAsPending();
-
-    expect(spectator.component.completed()).toBe(false);
-    expect(await nextButton.isDisabled()).toBe(true);
+    expect(testbed.model().whatAndWhere.sudo).toBe(true);
   });
 
   it('loads from an existing replication task', async () => {
-    await (await getSelect('exist_replication')).selectOption('task1 (never ran)');
-    const payload = spectator.component.getPayload();
-    expect(payload).toEqual({
+    await (await testbed.control('Source Location')).setValue('On this System');
+    await (await testbed.control('Destination Location')).setValue('On this System');
+    await setCheckbox('Recursive', true);
+    await setCheckbox('Encryption', true);
+    await (await testbed.control('Encryption Key Format')).setValue('HEX');
+
+    await (await testbed.control('Load Previous Replication Task')).setValue('task1 (never ran)');
+
+    expect(payload()).toEqual({
       exist_replication: 1,
       source_datasets_from: DatasetSource.Local,
       target_dataset_from: DatasetSource.Remote,
@@ -226,174 +210,128 @@ describe('ReplicationWhatAndWhereComponent', () => {
       encryption_key_generate: true,
       encryption_key_location_truenasdb: true,
       name: 'task1',
-      sudo: false,
+      // The loaded connection does not log in as root, so sudo is offered, and taken here.
+      sudo: true,
       transport: TransportMode.Ssh,
     });
+    expect(testbed.spectator.inject(DialogService).confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the step when no previous task is picked any more', async () => {
+    await (await testbed.control('Load Previous Replication Task')).setValue('task1 (never ran)');
+    testbed.tree().whatAndWhere.exist_replication().value.set(null);
+    testbed.spectator.detectChanges();
+    await testbed.spectator.fixture.whenStable();
+
+    expect(testbed.model().whatAndWhere).toMatchObject({
+      source_datasets_from: null,
+      target_dataset_from: null,
+      source_datasets: [],
+      target_dataset: null,
+      name: '',
+    });
+    expect(isEnabled('transport')).toBe(false);
   });
 
   it('opens an advanced dialog when Advanced Replication Creation is pressed', async () => {
-    const advancedButton = await loader.getHarness(TnButtonHarness.with({ label: 'Advanced Replication Creation' }));
-    await advancedButton.click();
+    await (await testbed.button('Advanced Replication Creation')).click();
     expect(
-      spectator.inject(FormSidePanelService).swap,
+      testbed.spectator.inject(FormSidePanelService).swap,
     ).toHaveBeenCalledWith(ReplicationFormComponent, { title: 'Add Replication Task', wide: true });
   });
 
   describe('field availability based on source location', () => {
     it('for Local system: only name_regex is available when custom snapshots enabled', async () => {
-      await (await getSelect('source_datasets_from')).selectOption('On this System');
-      await (await getSelect('target_dataset_from')).selectOption('On this System');
-      await setCheckbox('custom_snapshots', true);
+      await (await testbed.control('Source Location')).setValue('On this System');
+      await setCheckbox('Replicate Custom Snapshots', true);
 
-      // For local sources with custom snapshots enabled, only name_regex should be enabled
-      expect(spectator.component.form.controls.schema_or_regex.disabled).toBe(true);
-      expect(spectator.component.form.controls.naming_schema.disabled).toBe(true);
-      expect(spectator.component.form.controls.name_regex.enabled).toBe(true);
+      expect(isEnabled('schema_or_regex')).toBe(false);
+      expect(isEnabled('naming_schema')).toBe(false);
+      expect(isEnabled('name_regex')).toBe(true);
     });
 
     it('for Local system: name_regex is disabled when custom snapshots disabled', async () => {
-      await (await getSelect('source_datasets_from')).selectOption('On this System');
-      await (await getSelect('target_dataset_from')).selectOption('On this System');
-      await setCheckbox('custom_snapshots', false);
+      await (await testbed.control('Source Location')).setValue('On this System');
+      await setCheckbox('Replicate Custom Snapshots', false);
 
-      // For local sources with custom snapshots disabled, name_regex should be disabled
-      expect(spectator.component.form.controls.schema_or_regex.disabled).toBe(true);
-      expect(spectator.component.form.controls.naming_schema.disabled).toBe(true);
-      expect(spectator.component.form.controls.name_regex.disabled).toBe(true);
+      expect(isEnabled('schema_or_regex')).toBe(false);
+      expect(isEnabled('naming_schema')).toBe(false);
+      expect(isEnabled('name_regex')).toBe(false);
     });
 
     it('for Remote system: schema_or_regex, naming_schema are available, name_regex depends on selection', async () => {
-      await (await getSelect('source_datasets_from')).selectOption('On a Different System');
-      await (await loader.getHarness(TnSelectHarness.with({ ancestor: '[formControlName="ssh_credentials_source"]' }))).selectOption('non-root-ssh-connection');
+      await pickRemoteSource();
 
-      // For remote sources, schema_or_regex and naming_schema should be enabled
-      expect(spectator.component.form.controls.schema_or_regex.enabled).toBe(true);
-      expect(spectator.component.form.controls.naming_schema.enabled).toBe(true);
+      expect(isEnabled('schema_or_regex')).toBe(true);
+      expect(isEnabled('naming_schema')).toBe(true);
+      expect(isEnabled('name_regex')).toBe(false);
+      // A pull lands on this system.
+      expect(testbed.model().whatAndWhere.target_dataset_from).toBe(DatasetSource.Local);
+      expect(isEnabled('target_dataset_from')).toBe(false);
 
-      // Default naming-schema mode leaves naming_schema enabled
-      expect(spectator.component.form.controls.naming_schema.enabled).toBe(true);
-
-      // When switching to regex mode, name_regex should be enabled and naming_schema disabled
       await setRadio('Snapshot Name Regular Expression');
 
-      expect(spectator.component.form.controls.name_regex.enabled).toBe(true);
-      expect(spectator.component.form.controls.naming_schema.disabled).toBe(true);
+      expect(isEnabled('name_regex')).toBe(true);
+      expect(isEnabled('naming_schema')).toBe(false);
     });
 
-    it('for Remote system: name_regex is disabled and hidden while Naming Schema is selected', async () => {
-      await (await getSelect('source_datasets_from')).selectOption('On a Different System');
+    it('clears a Destination picked for a local source once the source moves to another system', async () => {
+      await (await testbed.control('Source Location')).setValue('On this System');
+      await (await testbed.control('Destination Location')).setValue('On this System');
+      await (await testbed.explorer('Destination')).setValue('pool3/');
 
-      expect(spectator.component.form.controls.name_regex.disabled).toBe(true);
-      expect(await loader.getAllHarnesses(
-        TnInputHarness.with({ selector: '[formControlName="name_regex"]' }),
-      )).toHaveLength(0);
+      await (await testbed.control('Source Location')).setValue('On a Different System');
 
-      await setRadio('Snapshot Name Regular Expression');
-      expect(spectator.component.form.controls.name_regex.enabled).toBe(true);
-      expect(spectator.component.form.controls.naming_schema.disabled).toBe(true);
-
-      await setRadio('Naming Schema');
-      expect(spectator.component.form.controls.name_regex.disabled).toBe(true);
-      expect(spectator.component.form.controls.naming_schema.enabled).toBe(true);
+      expect(testbed.model().whatAndWhere.target_dataset).toBe('');
     });
 
     it('for Remote system: Next is enabled once source, target and name are filled', async () => {
-      await (await getSelect('source_datasets_from')).selectOption('On a Different System');
-      await (await loader.getHarness(TnSelectHarness.with({ ancestor: '[formControlName="ssh_credentials_source"]' }))).selectOption('non-root-ssh-connection');
-      await (await getExplorer('source_datasets')).setValue(['pool1']);
-      await (await getExplorer('target_dataset')).setValue('pool3/');
-      await (await getInput('name')).setValue('task3');
-      spectator.fixture.detectChanges();
-      await spectator.fixture.whenStable();
+      await pickRemoteSource();
+      await (await testbed.explorer('Source')).setValue(['pool1']);
+      await (await testbed.explorer('Destination')).setValue('pool3/');
+      await (await testbed.control('Task Name')).setValue('task3');
 
-      const nextButton = await loader.getHarness(TnButtonHarness.with({ label: 'Next' }));
-      expect(await nextButton.isDisabled()).toBe(false);
+      expect(await isNextDisabled()).toBe(false);
     });
 
-    it('switching from Local to Remote enables schema_or_regex and naming_schema', async () => {
-      // Start with Local system
-      await (await getSelect('source_datasets_from')).selectOption('On this System');
-      await (await getSelect('target_dataset_from')).selectOption('On this System');
-      await setCheckbox('custom_snapshots', true);
+    it('checks the naming schema a remote source is picked by', async () => {
+      await pickRemoteSource();
+      await (await testbed.control('Naming Schema')).setValue('auto/%Y');
 
-      // Verify Local system behavior
-      expect(spectator.component.form.controls.schema_or_regex.disabled).toBe(true);
-      expect(spectator.component.form.controls.naming_schema.disabled).toBe(true);
-      expect(spectator.component.form.controls.name_regex.enabled).toBe(true);
-
-      // Switch to Remote system
-      await (await getSelect('source_datasets_from')).selectOption('On a Different System');
-      await (await loader.getHarness(TnSelectHarness.with({ ancestor: '[formControlName="ssh_credentials_source"]' }))).selectOption('non-root-ssh-connection');
-
-      // Verify Remote system behavior - schema_or_regex and naming_schema enabled
-      expect(spectator.component.form.controls.schema_or_regex.enabled).toBe(true);
-      expect(spectator.component.form.controls.naming_schema.enabled).toBe(true);
+      expect(field('naming_schema')().errors()).toEqual([
+        expect.objectContaining({ message: 'Forward slashes are not allowed' }),
+      ]);
     });
 
     it('switching from Remote to Local disables schema_or_regex and naming_schema', async () => {
-      // Start with Remote system
-      await (await getSelect('source_datasets_from')).selectOption('On a Different System');
-      await (await loader.getHarness(TnSelectHarness.with({ ancestor: '[formControlName="ssh_credentials_source"]' }))).selectOption('non-root-ssh-connection');
+      await pickRemoteSource();
+      await setRadio('Snapshot Name Regular Expression');
 
-      // Verify Remote system behavior
-      expect(spectator.component.form.controls.schema_or_regex.enabled).toBe(true);
-      expect(spectator.component.form.controls.naming_schema.enabled).toBe(true);
+      await (await testbed.control('Source Location')).setValue('On this System');
+      await setCheckbox('Replicate Custom Snapshots', true);
 
-      // Switch to Local system
-      await (await getSelect('source_datasets_from')).selectOption('On this System');
-      await (await getSelect('target_dataset_from')).selectOption('On this System');
-      await setCheckbox('custom_snapshots', true);
-
-      // Verify Local system behavior - only name_regex should be enabled
-      expect(spectator.component.form.controls.schema_or_regex.disabled).toBe(true);
-      expect(spectator.component.form.controls.naming_schema.disabled).toBe(true);
-      expect(spectator.component.form.controls.name_regex.enabled).toBe(true);
+      expect(isEnabled('schema_or_regex')).toBe(false);
+      expect(isEnabled('naming_schema')).toBe(false);
+      expect(isEnabled('name_regex')).toBe(true);
+      expect(testbed.model().whatAndWhere.schema_or_regex).toBe('NAMING_SCHEMA');
     });
   });
 
-  // The setup has already started the 300 ms count debounce on real timers, so fake timers
-  // installed now would race it. A longer real wait lets every pending debounce fire first.
-  const enterAndWaitForCount = async (name: string, value: string): Promise<void> => {
-    await (await getInput(name)).setValue(value);
-    await new Promise((resolve) => {
-      setTimeout(resolve, 400);
-    });
-    await spectator.fixture.whenStable();
-  };
-
-  describe('counting snapshots on a local source with custom snapshots', () => {
-    it('counts by the name regex, not the default naming schema', async () => {
-      const api = spectator.inject(MockApiService);
-      api.call.mockClear();
-
-      await enterAndWaitForCount('name_regex', 'nas145356 media-.*');
-
-      expect(api.call).toHaveBeenLastCalledWith('replication.count_eligible_manual_snapshots', [{
-        datasets: ['pool1/', 'pool2/'],
-        transport: TransportMode.Local,
-        ssh_credentials: null,
-        name_regex: 'nas145356 media-.*',
-      }]);
-    });
-  });
-
-  describe('counting snapshots by naming schema', () => {
+  describe('counting snapshots of a remote source', () => {
     const spacedSchema = 'media weekly-%Y-%m-%d_%H-%M';
 
     beforeEach(async () => {
-      await (await getSelect('source_datasets_from')).selectOption('On a Different System');
-      await (await loader.getHarness(TnSelectHarness.with({ ancestor: '[formControlName="ssh_credentials_source"]' }))).selectOption('non-root-ssh-connection');
-      await (await getExplorer('source_datasets')).setValue(['pool1', 'pool2']);
+      await pickRemoteSource();
+      await (await testbed.explorer('Source')).setValue(['pool1', 'pool2']);
     });
 
-    const enterNamingSchema = (schema: string): Promise<void> => enterAndWaitForCount('naming_schema', schema);
-
     it('counts a remote source by the name regex when that option is selected', async () => {
-      const api = spectator.inject(MockApiService);
+      const api = testbed.spectator.inject(MockApiService);
       await setRadio('Snapshot Name Regular Expression');
       api.call.mockClear();
 
-      await enterAndWaitForCount('name_regex', 'media-.*');
+      await (await testbed.control('Snapshot Name Regular Expression')).setValue('media-.*');
+      await testbed.settleCount();
 
       expect(api.call).toHaveBeenLastCalledWith('replication.count_eligible_manual_snapshots', [{
         datasets: ['pool1', 'pool2'],
@@ -404,27 +342,31 @@ describe('ReplicationWhatAndWhereComponent', () => {
     });
 
     it('counts a naming schema with a space as one schema', async () => {
-      const api = spectator.inject(MockApiService);
+      const api = testbed.spectator.inject(MockApiService);
       api.call.mockClear();
 
-      await enterNamingSchema(spacedSchema);
+      await (await testbed.control('Naming Schema')).setValue(spacedSchema);
+      await testbed.settleCount();
 
       expect(api.call).toHaveBeenCalledWith('replication.count_eligible_manual_snapshots', [
         expect.objectContaining({ naming_schema: [spacedSchema] }),
       ]);
     });
 
-    it('clears the error of a failed count once a later count runs', async () => {
-      const api = spectator.inject(MockApiService);
-      const sourceDatasets = spectator.component.form.controls.source_datasets;
+    it('shows the error of a failed count under Source, until a later count runs', async () => {
+      const api = testbed.spectator.inject(MockApiService);
 
       api.mockCallError('replication.count_eligible_manual_snapshots', { reason: 'Invalid naming schema' });
-      await enterNamingSchema('media');
-      expect(sourceDatasets.hasError(ixManualValidateErrorKey)).toBe(true);
+      await (await testbed.control('Naming Schema')).setValue('media');
+      await testbed.settleCount();
+      expect(field('source_datasets')().errors()).toEqual([
+        expect.objectContaining({ kind: ixManualValidateErrorKey }),
+      ]);
 
       api.mockCall('replication.count_eligible_manual_snapshots', { total: 1, eligible: 1 });
-      await enterNamingSchema(spacedSchema);
-      expect(sourceDatasets.errors).toBeNull();
+      await (await testbed.control('Naming Schema')).setValue(spacedSchema);
+      await testbed.settleCount();
+      expect(field('source_datasets')().errors()).toEqual([]);
     });
   });
 });

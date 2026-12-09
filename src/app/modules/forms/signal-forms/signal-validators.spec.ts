@@ -1,9 +1,10 @@
 import { Injector, runInInjectionContext, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FieldTree, form } from '@angular/forms/signals';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
-  requiredList, validateEmail, validateIpAddress, validateRange,
+  requiredList, validateBwlimit, validateEmail, validateIpAddress, validateNamingSchema, validateNotIn, validateRange,
+  validateRegex,
 } from 'app/modules/forms/signal-forms/signal-validators';
 
 interface Model {
@@ -15,9 +16,15 @@ interface Model {
   v4cidr: string;
   email: string;
   ports: string[];
+  name: string;
+  schema: string;
+  regex: string;
+  limits: string[];
 }
 
 describe('signal validators', () => {
+  const takenNames = signal<string[]>([]);
+
   function createForm(value: Partial<Model> = {}): FieldTree<Model> {
     TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
     return runInInjectionContext(TestBed.inject(Injector), () => build(value));
@@ -25,7 +32,19 @@ describe('signal validators', () => {
 
   function build(value: Partial<Model>): FieldTree<Model> {
     const model = signal<Model>({
-      tag: null, ip: '', cidr: '', v4: '', v6: '', v4cidr: '', email: '', ports: [], ...value,
+      tag: null,
+      ip: '',
+      cidr: '',
+      v4: '',
+      v6: '',
+      v4cidr: '',
+      email: '',
+      ports: [],
+      name: '',
+      schema: '',
+      regex: '',
+      limits: [],
+      ...value,
     });
     return form(model, (path) => {
       validateRange(path.tag, 1, 4094);
@@ -36,6 +55,10 @@ describe('signal validators', () => {
       validateIpAddress(path.v4cidr, { version: 4, cidr: true });
       validateEmail(path.email);
       requiredList(path.ports);
+      validateNotIn(path.name, () => takenNames());
+      validateNamingSchema(path.schema);
+      validateRegex(path.regex);
+      validateBwlimit(path.limits);
     });
   }
 
@@ -113,5 +136,76 @@ describe('signal validators', () => {
   it('accepts a list with an item', () => {
     const tree = createForm({ ports: ['enp0s3'] });
     expect(kinds(tree.ports)).toEqual([]);
+  });
+
+  it('refuses a value from the forbidden list, read on every check', () => {
+    takenNames.set([]);
+    const tree = createForm({ name: 'backup' });
+    expect(kinds(tree.name)).toEqual([]);
+
+    takenNames.set(['backup']);
+    expect(tree.name().errors()).toEqual([
+      expect.objectContaining({ kind: 'forbidden' }),
+    ]);
+
+    tree.name().value.set('');
+    expect(kinds(tree.name)).toEqual([]);
+  });
+
+  it('compares names regardless of case while caseInsensitive holds, quoting the name already taken', () => {
+    const caseInsensitive = signal(false);
+    TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+    const instant = jest.spyOn(TestBed.inject(TranslateService), 'instant');
+    const tree = runInInjectionContext(TestBed.inject(Injector), () => {
+      return form(signal({ name: ' backup' }), (path) => {
+        validateNotIn(path.name, () => ['Backup'], { caseInsensitive: () => caseInsensitive() });
+      });
+    });
+    expect(kinds(tree.name)).toEqual([]);
+
+    caseInsensitive.set(true);
+    expect(kinds(tree.name)).toEqual(['forbidden']);
+    expect(instant).toHaveBeenCalledWith('The name "{value}" is already in use.', { value: 'Backup' });
+  });
+
+  it('checks a snapshot naming schema, with the message for each problem', () => {
+    const tree = createForm({ schema: 'auto-%Y-%m-%d_%H-%M' });
+    expect(kinds(tree.schema)).toEqual([]);
+
+    const messages: Record<string, string> = {
+      'auto/%Y': 'Forward slashes are not allowed',
+      'auto<%Y': 'Contains invalid characters',
+      '   ': 'Value cannot be empty or whitespace only',
+      'auto-%Q': 'Invalid format specifier: {specifier}',
+      'auto-%Y%': 'Percent sign at end must be escaped as %%',
+    };
+    Object.entries(messages).forEach(([schema, message]) => {
+      tree.schema().value.set(schema);
+      expect(tree.schema().errors()).toEqual([expect.objectContaining({ message })]);
+    });
+
+    tree.schema().value.set('');
+    expect(kinds(tree.schema)).toEqual([]);
+  });
+
+  it('checks a regular expression compiles', () => {
+    const tree = createForm({ regex: 'auto-.*' });
+    expect(kinds(tree.regex)).toEqual([]);
+
+    tree.regex().value.set('auto-(');
+    expect(tree.regex().errors()).toEqual([
+      expect.objectContaining({ kind: 'invalidRegex', message: 'Invalid regular expression' }),
+    ]);
+  });
+
+  it('checks that every entry is an rclone bandwidth limit', () => {
+    const tree = createForm({ limits: ['9:00', '12:30, 2048', '15:00, off'] });
+    expect(kinds(tree.limits)).toEqual([]);
+
+    tree.limits().value.set(['9:00, 512', '25:00, 1']);
+    expect(kinds(tree.limits)).toEqual(['invalidRcloneBandwidthLimit']);
+
+    tree.limits().value.set(['12:00, 1o0']);
+    expect(kinds(tree.limits)).toEqual(['invalidRcloneBandwidthLimit']);
   });
 });

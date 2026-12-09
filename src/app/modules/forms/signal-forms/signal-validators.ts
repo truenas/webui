@@ -5,7 +5,11 @@ import {
 import { TranslateService } from '@ngx-translate/core';
 import ipRegex from 'ip-regex';
 import * as isCidr from 'is-cidr';
+import { findInvalidBwlimit } from 'app/modules/forms/ix-forms/validators/bwlimit-validation/bwlimit-validation';
 import { isEmailAddress } from 'app/modules/forms/ix-forms/validators/email-validation/email-validation';
+import {
+  findNamingSchemaProblem,
+} from 'app/modules/forms/ix-forms/validators/naming-schema-validation/naming-schema-validation';
 
 interface IpAddressOptions {
   cidr?: boolean;
@@ -79,4 +83,100 @@ export function validateEmail(path: SchemaPath<string>): void {
 export function requiredList(path: SchemaPath<unknown[]>): void {
   required(path);
   validate(path, ({ value }) => (value().length ? null : requiredError()));
+}
+
+/**
+ * `forbiddenValues` / `forbiddenAsyncValues`: the value may not be one of `values()`, which is read on every
+ * check, so a list that loads later (or changes) applies as soon as it arrives. Same message as the
+ * Reactive `forbidden` error. While `caseInsensitive()` holds, names are compared trimmed and lowercased, and the
+ * message quotes the name already taken, as `forbiddenValues(values, true)` did.
+ */
+export function validateNotIn(
+  path: SchemaPath<string>,
+  values: () => string[],
+  options: { caseInsensitive?: () => boolean } = {},
+): void {
+  const translate = inject(TranslateService);
+  validate(path, ({ value }) => {
+    const current = value();
+    if (!current) {
+      return null;
+    }
+    const taken = options.caseInsensitive?.()
+      ? values().find((name) => name.toLowerCase().trim() === current.toLowerCase().trim())
+      : values().find((name) => name === current);
+    if (taken === undefined) {
+      return null;
+    }
+    return {
+      kind: 'forbidden',
+      message: translate.instant('The name "{value}" is already in use.', { value: taken }),
+    };
+  });
+}
+
+/**
+ * `namingSchemaValidator`: a snapshot naming schema ZFS takes (no `/`, only known strftime specifiers), with
+ * the messages the Reactive error keys had.
+ */
+export function validateNamingSchema(path: SchemaPath<string>): void {
+  const translate = inject(TranslateService);
+  validate(path, ({ value }) => {
+    const problem = findNamingSchemaProblem(value());
+    if (!problem) {
+      return null;
+    }
+    switch (problem.kind) {
+      case 'containsSlash':
+        return { kind: problem.kind, message: translate.instant('Forward slashes are not allowed') };
+      case 'invalidCharacters':
+        return { kind: problem.kind, message: translate.instant('Contains invalid characters') };
+      case 'empty':
+        return { kind: problem.kind, message: translate.instant('Value cannot be empty or whitespace only') };
+      case 'invalidStrftimeSpecifier':
+        return {
+          kind: problem.kind,
+          message: translate.instant('Invalid format specifier: {specifier}', { specifier: problem.specifier }),
+        };
+      case 'orphanedPercent':
+        return { kind: problem.kind, message: translate.instant('Percent sign at end must be escaped as %%') };
+      default:
+        return null;
+    }
+  });
+}
+
+/** `regexValidator`: a value JavaScript compiles as a regular expression. */
+export function validateRegex(path: SchemaPath<string>): void {
+  const translate = inject(TranslateService);
+  validate(path, ({ value }) => {
+    const pattern = value();
+    if (!pattern) {
+      return null;
+    }
+    try {
+      new RegExp(pattern);
+      return null;
+    } catch {
+      return { kind: 'invalidRegex', message: translate.instant('Invalid regular expression') };
+    }
+  });
+}
+
+/**
+ * `bwlimitValidator`: every entry is an rclone bandwidth limit (`HH:MM, <rate>`). Same message as the
+ * Reactive `invalidRcloneBandwidthLimit` error, naming the first entry that is not.
+ */
+export function validateBwlimit(path: SchemaPath<string[]>): void {
+  const translate = inject(TranslateService);
+  validate(path, ({ value }) => {
+    const invalid = findInvalidBwlimit(value());
+    if (invalid === null) {
+      return null;
+    }
+    return {
+      kind: 'invalidRcloneBandwidthLimit',
+      message: translate.instant('Invalid Rclone bandwidth limit: {value}', { value: invalid }),
+    };
+  });
 }

@@ -225,10 +225,11 @@ describe('WebShareListComponent', () => {
     expect(spectator.component.dataProvider.load).toHaveBeenCalled();
   });
 
-  it('should sort shares by name by default', () => {
+  it('should sort shares by name by default', async () => {
     const sorting = spectator.component.dataProvider.sorting;
     expect(sorting.propertyName).toBe('name');
     expect(sorting.direction).toBe('asc');
+    expect(await table.getSortDirection('name')).toBe('ascending');
   });
 
   it('should update columns when column selector changes', () => {

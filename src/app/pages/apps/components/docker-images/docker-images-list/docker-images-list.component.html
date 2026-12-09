@@ -41,8 +41,7 @@
   (selectionChange)="onSelectionChange($event)"
   (sortChange)="onSortChange($event)"
 >
-  <ng-container [tnColumnDef]="'id'" [sortable]="true">
-    <ng-template tnHeaderCellDef>{{ 'Image ID' | translate }}</ng-template>
+  <ng-container [tnColumnDef]="'id'" [label]="'Image ID' | translate" [sortable]="true">
     <ng-template let-row tnCellDef>
       <ix-table-text-cell
         [value]="row.id"
@@ -52,8 +51,7 @@
     </ng-template>
   </ng-container>
 
-  <ng-container [tnColumnDef]="'repo_tags'" [sortable]="true">
-    <ng-template tnHeaderCellDef>{{ 'Tags' | translate }}</ng-template>
+  <ng-container [tnColumnDef]="'repo_tags'" [label]="'Tags' | translate" [sortable]="true">
     <ng-template let-row tnCellDef>
       <ix-table-text-cell
         [value]="row.repo_tags.join(', ')"
@@ -63,8 +61,7 @@
     </ng-template>
   </ng-container>
 
-  <ng-container [tnColumnDef]="'size'" [sortable]="true">
-    <ng-template tnHeaderCellDef>{{ 'Image Size' | translate }}</ng-template>
+  <ng-container [tnColumnDef]="'size'" [label]="'Image Size' | translate" [sortable]="true">
     <ng-template let-row tnCellDef>
       <ix-table-text-cell
         [value]="row.size ? (row.size | ixFileSize) : ('Unknown' | translate)"

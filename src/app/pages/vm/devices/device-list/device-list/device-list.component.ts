@@ -10,7 +10,6 @@ import {
   TnButtonComponent,
   TnCellDefDirective,
   TnDialog,
-  TnHeaderCellDefDirective,
   TnIconButtonComponent,
   TnMenuComponent,
   TnMenuItemComponent,
@@ -37,7 +36,6 @@ import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/p
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
-import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
 import {
   dataProviderLoading, dataProviderRows, mapTnSortToTableSort, memoizedRowTag,
 } from 'app/modules/tn-table/utils';
@@ -65,7 +63,6 @@ import {
     TnButtonComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnRowActionsDefDirective,
     TnTestIdDirective,
@@ -100,6 +97,10 @@ export class DeviceListComponent implements OnInit {
   protected readonly isVmRunning = signal(false);
 
   protected readonly displayedColumns = ['id', 'dtype', 'order'];
+
+  private readonly defaultSort: TnSortEvent = { column: 'order', direction: 'asc' };
+  protected readonly sortColumn = signal(this.defaultSort.column);
+  protected readonly sortDirection = signal(this.defaultSort.direction);
 
   private readonly devices$ = this.api.query('vm.device.query', [['vm', '=', this.vmId]]).pipe(
     map((devices) => devices.map(toVmDevice)),
@@ -303,12 +304,7 @@ export class DeviceListComponent implements OnInit {
   }
 
   private setDefaultSort(): void {
-    // TODO: Simplify to not have to specify column index or property?
-    this.dataProvider.setSorting({
-      active: this.displayedColumns.indexOf('order'),
-      direction: SortDirection.Asc,
-      propertyName: 'order',
-    });
+    this.dataProvider.setSorting(mapTnSortToTableSort<VmDevice>(this.defaultSort, this.displayedColumns));
   }
 
   protected onSortChange(event: TnSortEvent): void {

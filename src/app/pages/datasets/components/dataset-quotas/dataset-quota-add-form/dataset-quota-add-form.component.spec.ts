@@ -1,15 +1,15 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
-import { TnInputHarness } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { DatasetQuotaType } from 'app/enums/dataset.enum';
 import { DialogService } from 'app/modules/dialog/dialog.service';
+import { defaultDebounceTimeMs } from 'app/modules/forms/ix-forms/ix-forms.constants';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
   IxGroupChipsHarness,
   IxUserChipsHarness,
@@ -24,15 +24,12 @@ describe('DatasetQuotaAddFormComponent', () => {
   let loader: HarnessLoader;
   let api: ApiService;
 
-  const getTnInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getField = (label: string | RegExp): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
   );
 
   const createComponent = createComponentFactory({
     component: DatasetQuotaAddFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockApi([
         mockCall('zfs.resource.userspace.set', null),
@@ -85,12 +82,10 @@ describe('DatasetQuotaAddFormComponent', () => {
     });
 
     it('adds user quotas when form is submitted', async () => {
-      await (await getTnInput('data_quota')).setValue('500M');
-      await (await getTnInput('obj_quota')).setValue('2000');
+      await (await getField(/Data Quota/)).setValue('500M');
+      await (await getField(/Object Quota/)).setValue('2000');
 
-      const usersInput = await loader.getHarness(
-        IxUserChipsHarness.with({ selector: '[formControlName="users"]' }),
-      );
+      const usersInput = await loader.getHarness(IxUserChipsHarness);
       await usersInput.selectSuggestion('john');
 
       const closed = jest.fn();
@@ -124,14 +119,12 @@ describe('DatasetQuotaAddFormComponent', () => {
     });
 
     it('adds group quotas when form is submitted', async () => {
-      const groupsInput = await loader.getHarness(
-        IxGroupChipsHarness.with({ selector: '[formControlName="groups"]' }),
-      );
+      const groupsInput = await loader.getHarness(IxGroupChipsHarness);
       await groupsInput.addChip('sys');
       await groupsInput.addChip('bin');
 
-      await (await getTnInput('data_quota')).setValue('500M');
-      await (await getTnInput('obj_quota')).setValue('2000');
+      await (await getField(/Data Quota/)).setValue('500M');
+      await (await getField(/Object Quota/)).setValue('2000');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -147,6 +140,21 @@ describe('DatasetQuotaAddFormComponent', () => {
           },
         ],
       }]);
+    });
+
+    it('blocks Save while a typed group does not exist', async () => {
+      const userService = spectator.inject(UserService);
+      jest.spyOn(userService, 'isGroupCachedAsNonExistent').mockImplementation((name) => name === 'ghost');
+
+      const groupsInput = await loader.getHarness(IxGroupChipsHarness);
+      await groupsInput.addChip('ghost');
+      // The existence check is debounced like the chips' own validator was.
+      await new Promise((resolve) => {
+        setTimeout(resolve, defaultDebounceTimeMs + 10);
+      });
+      await spectator.fixture.whenStable();
+
+      expect(spectator.component.canSubmit()).toBe(false);
     });
   });
 });

@@ -1,38 +1,42 @@
 import {
-  ChangeDetectionStrategy, Component, computed, DestroyRef, effect, input, Injector, OnInit, signal, untracked,
-  viewChild, inject,
+  ChangeDetectionStrategy, Component, computed, DestroyRef, input, OnInit, signal, inject,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  FormGroup, NonNullableFormBuilder, ReactiveFormsModule, ValidatorFn, Validators,
-} from '@angular/forms';
+  apply, disabled, form, maxLength, pattern, required,
+} from '@angular/forms/signals';
 import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TnFormFieldComponent, TnFormSectionComponent, TnInputComponent } from '@truenas/ui-components';
 import {
-  combineLatest, distinctUntilChanged, filter, map, Observable, of,
-  startWith,
-  switchMap,
+  filter, Observable, of, switchMap,
 } from 'rxjs';
+import { allCommands } from 'app/constants/all-commands.constant';
 import { Role } from 'app/enums/role.enum';
-import {
-  hasShellAccess, hasSshAccess, hasTrueNasAccess, isEmptyHomeDirectory,
-} from 'app/helpers/user.helper';
+import { isEmptyHomeDirectory } from 'app/helpers/user.helper';
 import { helptextUsers } from 'app/helptext/account/user-form';
 import { User, UserFormPreset, UserUpdate } from 'app/interfaces/user.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
-import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
-import { forbiddenValues } from 'app/modules/forms/ix-forms/validators/forbidden-values-validation/forbidden-values-validation';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { activeValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
+import { validateNotIn } from 'app/modules/forms/signal-forms/signal-validators';
 import { TranslatedString } from 'app/modules/translate/translate.helper';
 import { selectUsers } from 'app/pages/credentials/users/store/user.selectors';
-import { AdditionalDetailsSectionComponent } from 'app/pages/credentials/users/user-form/additional-details-section/additional-details-section.component';
-import { AllowedAccessSectionComponent } from 'app/pages/credentials/users/user-form/allowed-access-section/allowed-access-section.component';
-import { AuthSectionComponent } from 'app/pages/credentials/users/user-form/auth-section/auth-section.component';
 import {
-  AllowedAccessConfig, defaultHomePath, UserFormStore, UserStigPasswordOption,
+  additionalDetailsSchema, AdditionalDetailsSectionComponent,
+} from 'app/pages/credentials/users/user-form/additional-details-section/additional-details-section.component';
+import {
+  allowedAccessSchema, AllowedAccessSectionComponent,
+} from 'app/pages/credentials/users/user-form/allowed-access-section/allowed-access-section.component';
+import { authSchema, AuthSectionComponent } from 'app/pages/credentials/users/user-form/auth-section/auth-section.component';
+import {
+  editUserFormModel, newUserFormModel, UserFormModel, userFormFieldsMap,
+} from 'app/pages/credentials/users/user-form/user-form.model';
+import {
+  defaultHomePath, UserFormStore, UserStigPasswordOption,
 } from 'app/pages/credentials/users/user-form/user.store';
 import { UserService } from 'app/services/user.service';
 import { AppState } from 'app/store';
@@ -43,9 +47,9 @@ import { AppState } from 'app/store';
   styleUrls: ['./user-form.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
-    ReactiveFormsModule,
     TranslateModule,
     TnFormFieldComponent,
     TnInputComponent,
@@ -55,18 +59,16 @@ import { AppState } from 'app/store';
   ],
   providers: [
     UserFormStore,
+    SignalFormErrors,
   ],
 })
-export class UserFormComponent extends IxFormHostForm<User> implements OnInit {
-  private formBuilder = inject(NonNullableFormBuilder);
+export class UserFormComponent extends IxFormHostForm<User, UserFormModel> implements OnInit {
   private userFormStore = inject(UserFormStore);
-  private formErrorHandler = inject(FormErrorHandlerService);
+  private serverErrors = inject(SignalFormErrors);
   private store$ = inject<Store<AppState>>(Store);
   private dialog = inject(DialogService);
   private translate = inject(TranslateService);
-  private validators = inject(IxValidatorsService);
   private destroyRef = inject(DestroyRef);
-  private injector = inject(Injector);
 
   /** Record being edited, supplied by the `<tn-side-panel>` host via the `editUser` input. */
   readonly editUser = input<User | undefined>(undefined);
@@ -75,10 +77,8 @@ export class UserFormComponent extends IxFormHostForm<User> implements OnInit {
    * What a create flow wants this form to start as, for an account that is not
    * a general-purpose one — see {@link UserFormPreset}. Ignored while editing.
    *
-   * Handed straight to the sections that own the controls it names; this form
-   * holds only the username. The two halves coordinate through the store, as
-   * everything else here does: SMB access going off is what lets the auth
-   * section tick "Disable Password" at all.
+   * SMB access is part of the new model, and its lock is a rule; Disable Password waits in the auth
+   * section until SMB access is off, which is what lets it be ticked at all.
    */
   readonly preset = input<UserFormPreset | undefined>(undefined);
 
@@ -87,66 +87,59 @@ export class UserFormComponent extends IxFormHostForm<User> implements OnInit {
   // resolved in ngOnInit rather than eagerly here.
   protected editingUser = signal<User | undefined>(undefined);
 
-  protected allowedAccessSection = viewChild.required(AllowedAccessSectionComponent);
-  protected authSection = viewChild.required(AuthSectionComponent);
-  protected additionalDetailsSection = viewChild.required(AdditionalDetailsSectionComponent);
-
-  protected isFormInvalid = signal<boolean>(false);
-
-  // Signals to track home directory and shell for validation
-  protected homeDirectory = signal<string>(defaultHomePath);
-  protected shell = signal<string | null>(null);
-  protected password = signal<string>('');
-  protected passwordDisabled = signal<boolean>(false);
-
   protected readonly Role = Role;
   protected readonly helptext = helptextUsers;
   protected readonly requiredRoles = [Role.AccountWrite];
 
-  protected readonly form = this.formBuilder.group({
-    username: ['', [
-      Validators.required,
-      this.validators.withMessage(
-        Validators.pattern(UserService.usernamePattern),
-        this.translate.instant(UserService.usernameInvalidMessage),
-      ),
-      Validators.maxLength(32),
-    ]],
-  });
+  protected isNewUser = computed(() => !this.editingUser());
+  protected isStigCreate = computed(() => this.isStigMode() && this.isNewUser());
+
+  /** Names in use, which a new name may not take; an edited user's own name is left out. */
+  private readonly namesInUse = signal<string[]>([]);
+
+  private readonly model = signal<UserFormModel>(newUserFormModel());
 
   /**
-   * Widened: the inner `<ix-form>` only owns the username group, but Save must also wait on the
-   * three projected sub-forms tracked by {@link isFormInvalid}.
+   * One model for the whole form. Each section renders its group and exports the rules for it; they are
+   * applied here, where the values they read from other sections are at hand.
    */
-  override canSubmit(): boolean {
-    return !this.isFormInvalid() && super.canSubmit();
-  }
+  protected readonly form = form(this.model, (path) => {
+    required(path.username);
+    pattern(path.username, UserService.usernamePattern, {
+      message: this.translate.instant(UserService.usernameInvalidMessage),
+    });
+    maxLength(path.username, 32);
+    // Catches a clash with an existing name as you type instead of after a middleware round trip.
+    validateNotIn(path.username, () => this.namesInUse());
+    disabled(path.username, { when: () => Boolean(this.editingUser()?.immutable) });
 
-  protected isNewUser = computed(() => {
-    return !this.editingUser();
+    apply(path.access, (access) => allowedAccessSchema(access, {
+      editingUser: this.editingUser,
+      preset: this.preset,
+      password: () => this.model().auth.password,
+    }));
+    apply(path.auth, (auth) => authSchema(auth, {
+      editingUser: this.editingUser,
+      isStigCreate: this.isStigCreate,
+      smbAccess: () => this.model().access.smb,
+      sshAccess: () => this.model().access.ssh_access,
+      homeDirectory: () => this.model().details.home || defaultHomePath,
+      shell: () => this.model().details.shell,
+    }));
+    apply(path.details, (details) => additionalDetailsSchema(details, {
+      editingUser: this.editingUser,
+      homeEditorOpen: this.userFormStore.homeEditorOpen,
+      homeModeLocked: this.userFormStore.homeModeLocked,
+    }));
+
+    this.serverErrors.apply(path);
   });
 
-  protected get formValues(): UserUpdate & { stig_password?: UserStigPasswordOption } {
-    return {
-      ...this.form.getRawValue(),
-      ...this.allowedAccessSection().form.getRawValue(),
-      ...this.authSection().form.getRawValue(),
-      ...this.additionalDetailsSection().form.getRawValue(),
-    };
-  }
-
-  /**
-   * Get all form instances for error handling - allows FormErrorHandlerService
-   * to find the correct original form control instead of the combined one
-   */
-  protected get allForms(): FormGroup[] {
-    return [
-      this.form,
-      this.allowedAccessSection().form,
-      this.authSection().form,
-      this.additionalDetailsSection().form,
-    ];
-  }
+  /** The values the sections read from one another. */
+  protected readonly smbAccess = computed(() => this.form.access.smb().value());
+  protected readonly sshAccess = computed(() => this.form.access.ssh_access().value());
+  protected readonly shellAccess = computed(() => this.form.access.shell_access().value());
+  protected readonly username = computed(() => this.form.username().value());
 
   /**
    * Whether the edit form's home fields differ from what the record was loaded with.
@@ -158,9 +151,7 @@ export class UserFormComponent extends IxFormHostForm<User> implements OnInit {
    * re-permission the user's home.
    */
   private hasHomeDirectoryChanges(editingUser: User): boolean {
-    const homeCreate = this.formValues.home_create;
-    const home = this.formValues.home;
-    const homeMode = this.formValues.home_mode;
+    const { home_create: homeCreate, home, home_mode: homeMode } = this.model().details;
     // Empty while the directory's current mode is still being read (or could not be read at all):
     // permissions we never learned are not permissions the user changed.
     const loadedHomeMode = this.userFormStore.homeModeOldValue();
@@ -184,8 +175,7 @@ export class UserFormComponent extends IxFormHostForm<User> implements OnInit {
   }
 
   protected getHomeCreateWarning(): TranslatedString {
-    const homeCreate = this.formValues.home_create;
-    const home = this.formValues.home;
+    const { home_create: homeCreate, home } = this.model().details;
     const editingUser = this.editingUser();
     if (editingUser) {
       if (editingUser.immutable || isEmptyHomeDirectory(home) || homeCreate) {
@@ -209,206 +199,24 @@ export class UserFormComponent extends IxFormHostForm<User> implements OnInit {
   constructor() {
     super();
     this.userFormStore.loadStigMode();
-    this.setupUsernameUpdate();
-  }
-
-  /** Composite dirty across all four sub-forms; drives both hosts' discard confirmation. */
-  override hasUnsavedChanges(): boolean {
-    return super.hasUnsavedChanges()
-      || this.authSection().form.dirty
-      || this.allowedAccessSection().form.dirty
-      || this.additionalDetailsSection().form.dirty;
   }
 
   ngOnInit(): void {
     // The panel host applies `editUser` after construction; pick it up here.
-    this.editingUser.set(this.editUser());
-    this.setupForm();
-    this.setupAccessWatchers();
-    this.setupHomeAndShellWatchers();
+    const user = this.editUser();
+    this.editingUser.set(user);
+    this.model.set(user ? editUserFormModel(user) : newUserFormModel(this.preset()));
+    this.form().reset();
+    this.listenForNamesInUse(user?.username);
   }
 
-  private setupForm(): void {
-    this.listenForAllFormsValidity();
-
-    if (this.editingUser()) {
-      this.setupEditUserForm(this.editingUser());
-    } else {
-      // Catches a clash with an existing name as you type instead of after a middleware round trip.
-      // The list comes from `userPageEntered`, so opened from a picker it may be empty or stale; an
-      // async validator over `user.query` would cover both entry points.
-      this.setNamesInUseValidator();
-    }
-  }
-
-  private setupEditUserForm(user: User): void {
-    this.form.patchValue({
-      username: user.username,
-    });
-
-    if (user.immutable) {
-      this.form.controls.username.disable();
-    }
-
-    this.userFormStore.updateUserConfig({
-      username: user.username,
-      email: user.email,
-      full_name: user.full_name,
-      smb: user.smb,
-      webshare: user.webshare,
-      home: user.home,
-      uid: user.uid,
-      group: user.group.id,
-      groups: user.groups,
-      password_disabled: user.password_disabled,
-      sshpubkey: user.sshpubkey,
-      ssh_password_enabled: user.ssh_password_enabled,
-      shell: user.shell,
-      locked: user.locked,
-      sudo_commands: user.sudo_commands,
-      sudo_commands_nopasswd: user.sudo_commands_nopasswd,
-    });
-
-    this.userFormStore.setAllowedAccessConfig({
-      smbAccess: user.smb,
-      webshareAccess: user.webshare,
-      truenasAccess: hasTrueNasAccess(user),
-      shellAccess: hasShellAccess(user),
-      sshAccess: hasSshAccess(user),
-    });
-
-    this.setNamesInUseValidator(user.username);
-  }
-
-  /** The last names-in-use validator added, so the next emission can replace it. */
-  private namesInUseValidator: ValidatorFn | undefined;
-
-  private setNamesInUseValidator(currentName?: string): void {
+  /**
+   * The list comes from `userPageEntered`, so opened from a picker it may be empty or stale; an
+   * async validator over `user.query` would cover both entry points.
+   */
+  private listenForNamesInUse(currentName?: string): void {
     this.store$.select(selectUsers).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((users) => {
-      let forbiddenNames = users.map((user) => user.username);
-      if (currentName) {
-        forbiddenNames = forbiddenNames.filter((name) => name !== currentName);
-      }
-
-      const username = this.form.controls.username;
-
-      // Replace, don't append: the list re-emits on reload and a stacked validator would keep forbidding
-      // deleted names. Revalidate with events, since the list can land after a name is typed and the
-      // error message renders off `statusChanges`; the unchanged `valueChanges` is absorbed downstream.
-      if (this.namesInUseValidator) {
-        username.removeValidators(this.namesInUseValidator);
-      }
-      this.namesInUseValidator = forbiddenValues(forbiddenNames);
-      username.addValidators(this.namesInUseValidator);
-      username.updateValueAndValidity();
-    });
-  }
-
-  private setupUsernameUpdate(): void {
-    this.form.controls.username.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe({
-      next: (username) => {
-        this.userFormStore.updateUserConfig({
-          username,
-        });
-      },
-    });
-
-    effect(() => {
-      const username = this.userFormStore.username();
-      if (username) {
-        untracked(() => this.form.patchValue({ username }));
-      }
-    });
-  }
-
-  /**
-   * Setup watchers for all access types to reload form validation when access changes
-   */
-  private setupAccessWatchers(): void {
-    // `allowedAccess` only changes when one of the access flags does, so this reruns on real changes only.
-    effect(() => {
-      const allowedAccess = this.userFormStore.allowedAccess();
-      untracked(() => this.reloadFormValidationState(allowedAccess));
-    }, { injector: this.injector });
-  }
-
-  /**
-   * Setup watchers for home directory and shell to update signals for auth validation
-   */
-  private setupHomeAndShellWatchers(): void {
-    this.additionalDetailsSection().form.controls.home.valueChanges.pipe(
-      startWith(this.additionalDetailsSection().form.controls.home.value),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((home) => {
-      this.homeDirectory.set(home || defaultHomePath);
-    });
-
-    this.additionalDetailsSection().form.controls.shell.valueChanges.pipe(
-      startWith(this.additionalDetailsSection().form.controls.shell.value),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((shell) => {
-      this.shell.set(shell);
-    });
-
-    // Watch password and password_disabled for SMB validation
-    this.authSection().form.controls.password.valueChanges.pipe(
-      startWith(this.authSection().form.controls.password.value),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((pwd) => {
-      this.password.set(pwd || '');
-    });
-
-    this.authSection().form.controls.password_disabled.valueChanges.pipe(
-      startWith(this.authSection().form.controls.password_disabled.value),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((disabled) => {
-      this.passwordDisabled.set(disabled || false);
-    });
-  }
-
-  // Field names that need validation clearing based on access type
-  private readonly shellAccessFields = [
-    'shell',
-    'sudo_commands',
-    'sudo_commands_all',
-    'sudo_commands_nopasswd',
-    'sudo_commands_nopasswd_all',
-  ] as const;
-
-  private readonly sshAccessFields = [
-    'sshpubkey',
-    'ssh_password_enabled',
-  ] as const;
-
-  /**
-   * Reload validation state for all forms to ensure proper validation after access changes
-   */
-  private reloadFormValidationState(allowedAccess: AllowedAccessConfig): void {
-    // Collect field names that should have their validation errors cleared based on hidden sections
-    const fieldsToClear: string[] = [];
-
-    // Shell Access controls: shell field and all sudo command fields
-    if (!allowedAccess.shellAccess) {
-      fieldsToClear.push(...this.shellAccessFields);
-    }
-
-    // SSH Access controls: ssh-related fields
-    if (!allowedAccess.sshAccess) {
-      fieldsToClear.push(...this.sshAccessFields);
-    }
-
-    // SMB Access controls: password disable field (shown when SMB is disabled)
-    // Note: password_disabled is shown when smbAccess is FALSE
-
-    // Clear validation errors for fields that are no longer relevant
-    this.formErrorHandler.clearValidationErrorsForHiddenFields(this.allForms, fieldsToClear);
-
-    // Update validation for all forms to recalculate based on current access settings
-    // Use emitEvent: false to prevent unnecessary validation cascades
-    this.allForms.forEach((form) => {
-      form.updateValueAndValidity({ emitEvent: false });
+      this.namesInUse.set(users.map((user) => user.username).filter((name) => name !== currentName));
     });
   }
 
@@ -423,29 +231,59 @@ export class UserFormComponent extends IxFormHostForm<User> implements OnInit {
     return of(true);
   }
 
+  /**
+   * The `user.create` / `user.update` payload. Additional Details leaves out what it holds disabled (an
+   * edited user's UID, an immutable user's home), as a Reactive form's value did; the access and
+   * authentication values go out whole.
+   */
+  private buildPayload(): UserUpdate {
+    const { username, access, auth } = this.model();
+    const details = activeValue(this.form.details);
+
+    return {
+      username,
+      smb: access.smb,
+      webshare: access.webshare,
+      ssh_password_enabled: auth.ssh_password_enabled,
+      password_disabled: auth.password_disabled,
+      password: auth.password,
+      sshpubkey: auth.sshpubkey,
+      group_create: details.group_create,
+      home_create: details.home_create,
+      full_name: details.full_name,
+      groups: details.groups?.map((group) => +group),
+      group: details.group_create ? null : details.group,
+      home: details.home,
+      home_mode: details.home_mode,
+      email: details.email,
+      uid: details.uid,
+      shell: details.shell,
+      sudo_commands: details.sudo_commands_all ? [allCommands] : details.sudo_commands,
+      sudo_commands_nopasswd: details.sudo_commands_nopasswd_all ? [allCommands] : details.sudo_commands_nopasswd,
+      locked: this.editingUser()?.locked,
+    };
+  }
+
   private submitUserRequest(payload: UserUpdate): Observable<User> {
     const editingUser = this.editingUser();
     if (editingUser) {
       return this.userFormStore.updateUser(editingUser.id, payload);
     }
-
-    // `createUser()` builds its payload from the store, so hand it what this submit worked out.
-    this.userFormStore.updateUserConfig({ password_disabled: payload.password_disabled, locked: payload.locked });
-    return this.userFormStore.createUser();
+    return this.userFormStore.createUser(payload);
   }
 
   protected handleSubmit = (): SubmitResult<User, User> => {
-    const values = { ...this.formValues };
-    let payload = { ...this.userFormStore.userConfig() };
+    const { stig_password: stigPassword } = this.model().auth;
+    let payload = this.buildPayload();
 
-    const isStigCreate = this.isStigMode() && this.isNewUser();
+    const isStigCreate = this.isStigCreate();
     const disablePassword = isStigCreate
-      ? values.stig_password === UserStigPasswordOption.DisablePassword
-      : values.password_disabled;
+      ? stigPassword === UserStigPasswordOption.DisablePassword
+      : payload.password_disabled;
 
     if (isStigCreate) {
       // The store decides from this whether to ask for a one-time password once the user exists.
-      this.userFormStore.updateSetupDetails({ stigPassword: values.stig_password });
+      this.userFormStore.updateSetupDetails({ stigPassword });
     }
 
     payload = {
@@ -482,10 +320,9 @@ export class UserFormComponent extends IxFormHostForm<User> implements OnInit {
       successMessage: this.isNewUser()
         ? this.translate.instant('User created')
         : this.translate.instant('User updated'),
-      // Field errors can belong to any of the four sub-forms; the wrapper's default handler only
-      // knows the one group it owns, so map them across all of them here.
+      // Middleware names fields as `user_create.sshpubkey`; the field lives in a section's group.
       onError: (error) => {
-        this.formErrorHandler.handleValidationErrors(error, this.allForms);
+        this.serverErrors.handleValidationErrors(error, userFormFieldsMap);
         return true;
       },
       // Hand the created/updated record back to the opener. Most callers just reload, but some
@@ -493,24 +330,4 @@ export class UserFormComponent extends IxFormHostForm<User> implements OnInit {
       closeWith: (user) => user,
     };
   };
-
-  private listenForAllFormsValidity(): void {
-    const forms = [
-      this.form,
-      this.allowedAccessSection().form,
-      this.authSection().form,
-      this.additionalDetailsSection().form,
-    ];
-
-    const statusObservables = forms.map((formGroup) => formGroup.statusChanges.pipe(
-      startWith(formGroup.status),
-      distinctUntilChanged(),
-      map(() => formGroup.invalid),
-    ));
-
-    combineLatest(statusObservables).pipe(
-      map((invalidArray) => invalidArray.some(Boolean)),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((isInvalid) => this.isFormInvalid.set(isInvalid));
-  }
 }

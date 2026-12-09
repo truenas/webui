@@ -8,6 +8,7 @@ import {
   TnMenuComponent,
   TnMenuItemComponent,
   TnMenuTriggerDirective,
+  TnTableComponent,
 } from '@truenas/ui-components';
 import { Subscription } from 'rxjs';
 import { HasRolesPipe } from 'app/directives/requires-roles/has-roles.pipe';
@@ -17,9 +18,11 @@ import { stopRowActivationKeys } from 'app/modules/tn-table-cells/stop-row-activ
 
 /**
  * tn-table action column built only on tn-* primitives. `mode = 'menu'` (default) renders one action
- * as an icon button and several behind a "⋮" menu; `mode = 'inline'` renders each as its own button.
- * The library prefixes test ids with `button-` for both the icon buttons and the menu items, matching
- * the ids these replaced.
+ * as an icon button and several behind a "⋮" menu; `mode = 'inline'` renders each as its own button,
+ * except while the surrounding tn-table is in card mode: there three or more visible actions fold into
+ * the "⋮" menu too, so they don't squeeze the card's title on a narrow screen. Visible means after
+ * `hidden()`, so two visible actions stay inline. The library prefixes test ids with `button-` for both
+ * the icon buttons and the menu items, matching the ids these replaced.
  */
 @Component({
   selector: 'ix-table-actions-cell',
@@ -39,6 +42,8 @@ import { stopRowActivationKeys } from 'app/modules/tn-table-cells/stop-row-activ
 })
 export class TableActionsCellComponent<T = unknown> {
   private destroyRef = inject(DestroyRef);
+  /** The table this cell renders in, if any; reached through the `tnRowActionsDef` template. */
+  private table = inject(TnTableComponent, { optional: true });
 
   readonly actions = input.required<IconActionConfig<T>[]>();
   readonly row = input.required<T>();
@@ -49,7 +54,16 @@ export class TableActionsCellComponent<T = unknown> {
   protected readonly stopRowActivationKeys = stopRowActivationKeys;
 
   protected readonly visibleActions = signal<IconActionConfig<T>[]>([]);
-  protected readonly showsInlineActions = computed(() => this.mode() === 'inline' || this.visibleActions().length === 1);
+  protected readonly showsInlineActions = computed(() => {
+    const count = this.visibleActions().length;
+    if (count === 1) {
+      return true;
+    }
+    if (this.mode() !== 'inline') {
+      return false;
+    }
+    return !(this.table?.isCardMode() && count >= 3);
+  });
 
   /** Async `hidden()` subscriptions for the current effect run; torn down before each re-run. */
   private hiddenSubscriptions = new Subscription();

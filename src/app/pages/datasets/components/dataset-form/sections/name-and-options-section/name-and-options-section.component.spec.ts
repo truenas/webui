@@ -1,208 +1,173 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
-import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import {
-  TnFormFieldHarness, TnInputHarness, TnSelectHarness,
-} from '@truenas/ui-components';
-import { provideTnFormFieldErrors } from 'app/core/providers/tn-form-field-errors.provider';
+import { Spectator } from '@ngneat/spectator/jest';
+import { TnCheckboxHarness, TnFormFieldHarness } from '@truenas/ui-components';
+import { of } from 'rxjs';
 import { DatasetCaseSensitivity, DatasetPreset } from 'app/enums/dataset.enum';
-import { ZfsPropertySource } from 'app/enums/zfs-property-source.enum';
-import { Dataset } from 'app/interfaces/dataset.interface';
+import { Dataset, DatasetCreate } from 'app/interfaces/dataset.interface';
 import { DetailsTableHarness } from 'app/modules/details-table/details-table.harness';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
+import { DatasetFormComponent } from 'app/pages/datasets/components/dataset-form/dataset-form.component';
 import {
-  NameAndOptionsSectionComponent,
-} from 'app/pages/datasets/components/dataset-form/sections/name-and-options-section/name-and-options-section.component';
+  datasetFormFactory, mockChildDataset, mockDatasetFormService, mockParentDataset,
+} from 'app/pages/datasets/components/dataset-form/dataset-form.testing';
 import { SmbValidationService } from 'app/pages/sharing/smb/smb-form/smb-validator.service';
+import { DatasetApiService } from 'app/services/dataset/dataset-api.service';
 
 describe('NameAndOptionsSectionComponent', () => {
-  let spectator: Spectator<NameAndOptionsSectionComponent>;
+  let spectator: Spectator<DatasetFormComponent>;
   let loader: HarnessLoader;
-  const existingChildDataset = {
-    name: 'parent/child',
-  } as Dataset;
-  const parentDataset = {
-    name: 'parent',
-    casesensitivity: {
-      value: DatasetCaseSensitivity.Sensitive,
-      source: ZfsPropertySource.Local,
-    },
-    children: [] as Dataset[],
-  } as Dataset;
 
-  const createComponent = createComponentFactory({
-    component: NameAndOptionsSectionComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
-    providers: [
-      mockProvider(SmbValidationService),
-      provideTnFormFieldErrors(),
-    ],
-  });
-
-  const getNameInput = (): Promise<TnInputHarness> => {
-    return loader.getHarness(TnInputHarness.with({ selector: '[formControlName="name"]' }));
-  };
-
-  const getPresetSelect = (): Promise<TnSelectHarness> => {
-    return loader.getHarness(TnSelectHarness.with({ selector: '[formControlName="share_type"]' }));
-  };
-
-  beforeEach(() => {
-    spectator = createComponent();
+  const create = (params: { datasetId: string; isNew: boolean }, providers: unknown[] = []): void => {
+    spectator = datasetFormFactory({ props: { params }, providers });
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
-  });
+  };
+
+  const field = (label: string): Promise<TnFormControlHarness> => {
+    return loader.getHarness(TnFormControlHarness.with({ label }));
+  };
+  const nameError = async (): Promise<string | null> => {
+    return (await loader.getHarness(TnFormFieldHarness.with({ label: 'Name' }))).getErrorMessage();
+  };
+  /** The SMB name check is debounced; let it run, then let the form settle. */
+  const waitForSmbNameCheck = async (): Promise<void> => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 350);
+    });
+    await spectator.fixture.whenStable();
+  };
+  const save = async (): Promise<DatasetCreate> => {
+    jest.spyOn(spectator.inject(DatasetApiService), 'createDataset');
+    spectator.component.submit();
+    await spectator.fixture.whenStable();
+    return jest.mocked(spectator.inject(DatasetApiService).createDataset).mock.calls[0][0];
+  };
 
   describe('new dataset', () => {
-    it('shows form for new dataset', async () => {
-      spectator.setInput({
-        existing: undefined,
-        parent: parentDataset,
-      });
+    beforeEach(() => create({ datasetId: 'parent', isNew: true }));
 
+    it('shows the parent path, an empty name and the Generic preset', async () => {
       const details = await (await loader.getHarness(DetailsTableHarness)).getValues();
-      expect(details).toEqual({
-        'Parent Path:': 'parent',
-      });
+      expect(details).toEqual({ 'Parent Path:': 'parent' });
 
-      expect(await (await getNameInput()).getValue()).toBe('');
-      expect(await (await getPresetSelect()).getDisplayText()).toBe('Generic');
+      expect(await (await field('Name')).getValue()).toBe('');
+      expect(await (await field('Dataset Preset')).getValue()).toBe('Generic');
     });
 
-    it('returns payload for updating a dataset', async () => {
-      spectator.setInput({
-        parent: parentDataset,
-      });
+    it('sends the full path and the preset', async () => {
+      await (await field('Name')).setValue('new-dataset');
+      await (await field('Dataset Preset')).setValue('Apps');
 
-      await (await getNameInput()).setValue('new-dataset');
-      await (await getPresetSelect()).selectOption('Apps');
-
-      expect(spectator.component.getPayload()).toEqual({
+      expect(await save()).toMatchObject({
         name: 'parent/new-dataset',
-        share_type: 'APPS',
+        share_type: DatasetPreset.Apps,
       });
+    });
+
+    it('does not show the required error as soon as the form opens', async () => {
+      expect(spectator.component.form.nameAndOptions.name().invalid()).toBe(true);
+      expect(await nameError()).toBeNull();
+    });
+
+    it.each(['my data', 'a,b', '.'])('says which characters a name may use for %s', async (name) => {
+      await (await field('Name')).setValue(name);
+
+      expect(await nameError()).toBe('Use only letters (a–z, A–Z), digits, and _ . : - The name cannot be . or ..');
+    });
+
+    it('fills SMB Name with the dataset name when a preset will create an SMB share, and clears it after', async () => {
+      await (await field('Name')).setValue('media');
+      await (await field('Dataset Preset')).setValue('SMB');
+      await waitForSmbNameCheck();
+
+      expect(await (await field('SMB Name')).getValue()).toBe('media');
+      expect(spectator.inject(SmbValidationService).checkName).toHaveBeenCalledWith('media');
+
+      await (await loader.getHarness(TnCheckboxHarness.with({ label: 'Create SMB Share' }))).uncheck();
+      await waitForSmbNameCheck();
+
+      expect(await loader.getHarnessOrNull(TnFormControlHarness.with({ label: 'SMB Name' }))).toBeNull();
+      expect(spectator.component.form.preset.smb_name().value()).toBe('');
+    });
+
+    it('offers the NFS share only for the Multiprotocol preset', async () => {
+      await (await field('Dataset Preset')).setValue('SMB');
+      expect(await loader.getHarnessOrNull(TnCheckboxHarness.with({ label: 'Create NFS Share' }))).toBeNull();
+
+      await (await field('Dataset Preset')).setValue('Multiprotocol');
+      expect(await loader.getHarnessOrNull(TnCheckboxHarness.with({ label: 'Create NFS Share' }))).not.toBeNull();
+    });
+  });
+
+  describe('SMB name check', () => {
+    it('shows the share precheck error and blocks Save', async () => {
+      create({ datasetId: 'parent', isNew: true });
+      jest.mocked(spectator.inject(SmbValidationService).checkName).mockReturnValue(of({
+        customValidator: { message: 'Share with this name already exists' },
+      }));
+
+      await (await field('Name')).setValue('media');
+      await (await field('Dataset Preset')).setValue('SMB');
+      await waitForSmbNameCheck();
+
+      const smbName = await loader.getHarness(TnFormFieldHarness.with({ label: 'SMB Name' }));
+      expect(await smbName.getErrorMessage()).toBe('Share with this name already exists');
+      expect(spectator.component.canSubmit()).toBe(false);
+    });
+  });
+
+  describe('name in use', () => {
+    const parentWithChild = (casesensitivity: DatasetCaseSensitivity): Dataset => ({
+      ...mockParentDataset,
+      casesensitivity: { ...mockParentDataset.casesensitivity, value: casesensitivity },
+      children: [{ name: 'parent/In-Use' }] as Dataset[],
+    });
+
+    it('refuses the name of a sibling', async () => {
+      create({ datasetId: 'parent', isNew: true }, [
+        mockDatasetFormService([parentWithChild(DatasetCaseSensitivity.Sensitive)]),
+      ]);
+
+      await (await field('Name')).setValue('In-Use');
+      expect(await nameError()).toBe('The name "In-Use" is already in use.');
+
+      await (await field('Name')).setValue('in-use');
+      expect(await nameError()).toBeNull();
+    });
+
+    it('compares names regardless of case under a case-insensitive parent', async () => {
+      create({ datasetId: 'parent', isNew: true }, [
+        mockDatasetFormService([parentWithChild(DatasetCaseSensitivity.Insensitive)]),
+      ]);
+
+      await (await field('Name')).setValue('in-use');
+
+      expect(await nameError()).toBe('The name "In-Use" is already in use.');
     });
   });
 
   describe('existing dataset', () => {
-    it('shows form for editing an existing root dataset', async () => {
-      spectator.setInput({
-        existing: {
-          name: 'pool1',
-          share_type: {
-            parsed: 'Multiprotocol',
-            source: ZfsPropertySource.Default,
-            value: DatasetPreset.Multiprotocol,
-          },
-        } as Dataset,
-        parent: undefined,
-      });
+    it('shows the name of an existing child dataset, locked, and sends nothing of this section', async () => {
+      create({ datasetId: 'parent/child', isNew: false });
+      jest.spyOn(spectator.inject(DatasetApiService), 'updateDataset');
 
-      expect(await (await getNameInput()).getValue()).toBe('pool1');
+      expect(await loader.getHarnessOrNull(DetailsTableHarness)).toBeNull();
+      expect(await (await field('Name')).getValue()).toBe('parent/child');
+      expect(await (await field('Name')).isDisabled()).toBe(true);
+      expect(await loader.getHarnessOrNull(TnFormControlHarness.with({ label: 'Dataset Preset' }))).toBeNull();
+
+      spectator.component.submit();
+      await spectator.fixture.whenStable();
+
+      const [, payload] = jest.mocked(spectator.inject(DatasetApiService).updateDataset).mock.calls[0];
+      expect(payload).not.toHaveProperty('name');
+      expect(payload).not.toHaveProperty('share_type');
     });
 
-    it('shows form for editing an existing child dataset', async () => {
-      spectator.setInput({
-        existing: existingChildDataset,
-        parent: parentDataset,
-      });
+    it('shows the name of an existing root dataset', async () => {
+      create({ datasetId: 'parent', isNew: false }, [mockDatasetFormService([mockParentDataset, mockChildDataset])]);
 
-      expect(await (await getNameInput()).getValue()).toBe('parent/child');
-    });
-
-    it('returns payload for updating a dataset', () => {
-      spectator.setInput({
-        existing: existingChildDataset,
-        parent: parentDataset,
-      });
-
-      expect(spectator.component.getPayload()).toEqual({});
-    });
-  });
-
-  describe('name control', () => {
-    it('does not allow names that are already present as children in the parent', async () => {
-      spectator.setInput({
-        parent: {
-          ...parentDataset,
-          children: [
-            {
-              name: 'parent/in-use',
-            },
-          ] as Dataset[],
-        },
-      });
-
-      await (await getNameInput()).setValue('in-use');
-
-      const nameField = await loader.getHarness(TnFormFieldHarness.with({ label: 'Name' }));
-      expect(await nameField.getErrorMessage()).not.toBeNull();
-    });
-
-    it.each(['my data', 'a,b', '.'])('says which characters a name may use for %s', async (name) => {
-      spectator.setInput({
-        parent: parentDataset,
-      });
-
-      await (await getNameInput()).setValue(name);
-
-      const nameField = await loader.getHarness(TnFormFieldHarness.with({ label: 'Name' }));
-      expect(await nameField.getErrorMessage()).toBe(
-        'Use only letters (a–z, A–Z), digits, and _ . : - The name cannot be . or ..',
-      );
-    });
-
-    it('emits invalid state when name is empty on form initialization', () => {
-      const emitSpy = jest.spyOn(spectator.component.formValidityChange, 'emit');
-
-      spectator.setInput({
-        parent: parentDataset,
-      });
-
-      // Should emit false because name is required but empty
-      expect(emitSpy).toHaveBeenCalledWith(false);
-    });
-
-    it('does not show validation errors immediately when form opens with empty name', () => {
-      spectator.setInput({
-        parent: parentDataset,
-      });
-
-      const nameControl = spectator.component.form.controls.name;
-
-      // Field should be invalid but untouched and pristine
-      expect(nameControl.invalid).toBe(true);
-      expect(nameControl.untouched).toBe(true);
-      expect(nameControl.pristine).toBe(true);
-    });
-
-    it('emits valid state when valid name is entered', async () => {
-      spectator.setInput({
-        parent: parentDataset,
-      });
-
-      const emitSpy = jest.spyOn(spectator.component.formValidityChange, 'emit');
-      emitSpy.mockClear(); // Clear previous calls from initialization
-
-      await (await getNameInput()).setValue('valid-dataset-name');
-
-      // Should emit true because name is now valid
-      expect(emitSpy).toHaveBeenCalledWith(true);
-    });
-
-    it('marks name field as untouched after validators are added', () => {
-      spectator.setInput({
-        parent: parentDataset,
-      });
-
-      const nameControl = spectator.component.form.controls.name;
-
-      // Validators should be working (field is invalid when empty)
-      expect(nameControl.invalid).toBe(true);
-      expect(nameControl.errors).toBeTruthy();
-      // Field should still be untouched to prevent showing errors
-      expect(nameControl.untouched).toBe(true);
+      expect(await (await field('Name')).getValue()).toBe('parent');
     });
   });
 });

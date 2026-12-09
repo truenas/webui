@@ -11,7 +11,7 @@ import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnTooltipDirective, TnDialog, TnButtonComponent, TnChipComponent, TnSlideToggleComponent, TnSpinnerComponent,
-  TnEmptyComponent, TnTableComponent, TnTableColumnDirective, TnHeaderCellDefDirective,
+  TnEmptyComponent, TnTableComponent, TnTableColumnDirective,
   TnCellDefDirective, TnDetailRowDefDirective, TnTablePagerComponent, TnTestIdDirective, TnSortEvent,
 } from '@truenas/ui-components';
 import {
@@ -78,7 +78,6 @@ import { waitForPreferences } from 'app/store/preferences/preferences.selectors'
     TnEmptyComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnDetailRowDefDirective,
     TableTextCellComponent,

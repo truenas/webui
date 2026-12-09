@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="!isNew"
   [addTitle]="'Add Periodic Snapshot Task' | translate"
   [editTitle]="'Edit Periodic Snapshot Task' | translate"
@@ -13,8 +13,7 @@
       <tn-form-section [heading]="'Dataset' | translate">
         <tn-form-field [label]="labels.dataset | translate" [required]="true">
           <tn-select
-            name="dataset"
-            formControlName="dataset"
+            [formField]="form.dataset"
             [options]="(datasetOptions$ | async) ?? []"
           ></tn-select>
         </tn-form-field>
@@ -25,16 +24,14 @@
           [tooltip]="tooltips.exclude | translate"
         >
           <tn-chip-input
-            name="exclude"
-            formControlName="exclude"
+            [formField]="form.exclude"
             [allowCustomValue]="true"
           ></tn-chip-input>
         </tn-form-field>
 
         <tn-form-field [tooltip]="tooltips.recursive | translate">
           <tn-checkbox
-            name="recursive"
-            formControlName="recursive"
+            [formField]="form.recursive"
             [label]="labels.recursive | translate"
           ></tn-checkbox>
         </tn-form-field>
@@ -50,18 +47,15 @@
             [required]="true"
           >
             <tn-input
-              name="lifetime_value"
-              formControlName="lifetime_value"
+              [formField]="form.lifetime_value"
               [inputType]="InputType.Number"
-              [required]="true"
             ></tn-input>
           </tn-form-field>
 
           <tn-form-field [label]="'Unit' | translate" [required]="true">
             <tn-select
-              name="lifetime_unit"
-              formControlName="lifetime_unit"
-              [options]="(lifetimeOptions$ | async) ?? []"
+              [formField]="form.lifetime_unit"
+              [options]="lifetimeOptions"
             ></tn-select>
           </tn-form-field>
         </div>
@@ -72,50 +66,44 @@
           [tooltip]="tooltips.naming_schema | translate"
         >
           <tn-input
-            name="naming_schema"
-            formControlName="naming_schema"
+            [formField]="form.naming_schema"
           ></tn-input>
         </tn-form-field>
 
         <ix-scheduler
-          formControlName="schedule"
+          [formField]="form.schedule"
           [label]="labels.schedule | translate"
           [tooltip]="tooltips.schedule | translate"
-          [required]="true"
         ></ix-scheduler>
 
-        @if (isTimeMode) {
+        @if (isTimeMode()) {
           <tn-form-field [label]="labels.begin | translate" [tooltip]="tooltips.begin | translate" [required]="true">
             <tn-select
-              name="begin"
-              formControlName="begin"
-              [options]="(timeOptions$ | async) ?? []"
+              [formField]="form.begin"
+              [options]="timeOptions"
             ></tn-select>
           </tn-form-field>
         }
 
-        @if (isTimeMode) {
+        @if (isTimeMode()) {
           <tn-form-field [label]="labels.end | translate" [tooltip]="tooltips.end | translate" [required]="true">
             <tn-select
-              name="end"
-              formControlName="end"
-              [options]="(timeOptions$ | async) ?? []"
+              [formField]="form.end"
+              [options]="timeOptions"
             ></tn-select>
           </tn-form-field>
         }
 
         <tn-form-field [tooltip]="tooltips.allow_empty | translate">
           <tn-checkbox
-            name="allow_empty"
-            formControlName="allow_empty"
+            [formField]="form.allow_empty"
             [label]="labels.allow_empty | translate"
           ></tn-checkbox>
         </tn-form-field>
 
         <tn-form-field>
           <tn-checkbox
-            name="enabled"
-            formControlName="enabled"
+            [formField]="form.enabled"
             [label]="labels.enabled | translate"
           ></tn-checkbox>
         </tn-form-field>
@@ -139,8 +127,7 @@
             </p>
             <tn-form-field [tooltip]="tooltips.fixate_removal_date | translate">
               <tn-checkbox
-                name="fixate_removal_date"
-                formControlName="fixate_removal_date"
+                [formField]="form.fixate_removal_date"
                 [label]="labels.fixate_removal_date | translate"
               ></tn-checkbox>
             </tn-form-field>

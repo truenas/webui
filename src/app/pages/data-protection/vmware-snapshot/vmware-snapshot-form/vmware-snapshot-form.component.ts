@@ -1,15 +1,14 @@
-import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject, DestroyRef, input, output, viewChild,
+  ChangeDetectionStrategy, Component, OnInit, inject, DestroyRef, Injector, computed, input, output, signal, viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { form, required } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   InputType, TnButtonComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnSelectComponent,
 } from '@truenas/ui-components';
 import { Observable, of } from 'rxjs';
-import { filter, switchMap } from 'rxjs/operators';
+import { filter, skip, switchMap } from 'rxjs/operators';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { Role } from 'app/enums/role.enum';
 import { extractApiErrorDetails } from 'app/helpers/api.helper';
@@ -19,11 +18,28 @@ import {
   MatchDatastoresWithDatasets, VmwareDatastore, VmwareFilesystem, VmwareSnapshot,
 } from 'app/interfaces/vmware.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
-import {
-  FormSubmitEvent, IxFormComponent, SubmitResult,
-} from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { patchModelValue, toFormModel } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+
+interface VmwareSnapshotFormModel {
+  hostname: string;
+  username: string;
+  password: string;
+  filesystem: string;
+  datastore: string;
+}
+
+const defaultModel: VmwareSnapshotFormModel = {
+  hostname: '',
+  username: '',
+  password: '',
+  filesystem: '',
+  datastore: '',
+};
 
 @Component({
   selector: 'ix-vmware-snapshot-form',
@@ -31,8 +47,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
   styleUrls: ['./vmware-snapshot-form.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -42,15 +57,16 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     RequiresRolesDirective,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
 export class VmwareSnapshotFormComponent implements OnInit {
   private errorHandler = inject(ErrorHandlerService);
-  private fb = inject(FormBuilder);
   private api = inject(ApiService);
   private translate = inject(TranslateService);
-  private cdr = inject(ChangeDetectorRef);
   protected dialogService = inject(DialogService);
   private destroyRef = inject(DestroyRef);
+  private injector = inject(Injector);
+  private serverErrors = inject(SignalFormErrors);
   /** The record being edited, supplied by the `<tn-side-panel>` host (undefined = create). */
   readonly snapshotToEdit = input<VmwareSnapshot | undefined>(undefined);
 
@@ -70,15 +86,18 @@ export class VmwareSnapshotFormComponent implements OnInit {
     return !this.editingSnapshot;
   }
 
-  form = this.fb.nonNullable.group({
-    hostname: ['', Validators.required],
-    username: ['', Validators.required],
-    password: ['', Validators.required],
-    filesystem: ['', Validators.required],
-    datastore: ['', Validators.required],
+  private readonly model = signal<VmwareSnapshotFormModel>({ ...defaultModel });
+
+  protected readonly form = form(this.model, (path) => {
+    required(path.hostname);
+    required(path.username);
+    required(path.password);
+    required(path.filesystem);
+    required(path.datastore);
+    this.serverErrors.apply(path);
   });
 
-  isLoading = false;
+  protected readonly isLoading = signal(false);
   protected editingSnapshot: VmwareSnapshot | undefined;
 
   readonly labels = {
@@ -100,8 +119,8 @@ export class VmwareSnapshotFormComponent implements OnInit {
   private datastoreList: VmwareDatastore[];
   private filesystemList: VmwareFilesystem[];
 
-  filesystemOptions$ = of<Option[]>([]);
-  datastoreOptions$ = of<Option[]>([]);
+  protected readonly filesystemOptions = signal<Option[]>([]);
+  protected readonly datastoreOptions = signal<Option[]>([]);
 
   /** Host entry point (`<tn-side-panel>` footer Save) to trigger submission. */
   submit(): void {
@@ -120,70 +139,76 @@ export class VmwareSnapshotFormComponent implements OnInit {
 
   /** Host hook (`<tn-side-panel>` closeGuard) to confirm before discarding unsaved edits. */
   hasUnsavedChanges(): boolean {
-    return this.form.dirty;
+    return this.form().dirty();
   }
 
   ngOnInit(): void {
     this.editingSnapshot = this.snapshotToEdit();
 
-    this.form.controls.datastore.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value: string) => {
+    if (this.editingSnapshot) {
+      this.model.set(patchModelValue({ ...defaultModel }, toFormModel(this.editingSnapshot)));
+      this.onFetchDataStores();
+    }
+
+    this.selectFirstFilesystemOnDatastoreChange();
+  }
+
+  protected readonly disableFetchDatastores = computed(() => {
+    const { hostname, username, password } = this.model();
+    return !hostname || !username || !password;
+  });
+
+  /**
+   * Picking a datastore picks its first filesystem. Started after the edited record is in the model, and
+   * skipping the value it starts with, so loading a record never overrides the filesystem it was saved with.
+   */
+  private selectFirstFilesystemOnDatastoreChange(): void {
+    toObservable(computed(() => this.model().datastore), { injector: this.injector }).pipe(
+      skip(1),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((value) => {
       const fileSystemValue = this.datastoreList?.find((datastore) => datastore.name === value)?.filesystems[0];
       if (fileSystemValue) {
-        this.form.controls.filesystem.setValue(fileSystemValue);
+        this.form.filesystem().value.set(fileSystemValue);
       }
     });
-
-    if (this.editingSnapshot) {
-      this.setSnapshotForEdit();
-    }
-  }
-
-  get disableFetchDatastores(): boolean {
-    const { hostname, username, password } = this.form.value;
-    return !hostname || !username || !password;
-  }
-
-  private setSnapshotForEdit(): void {
-    this.form.patchValue(this.editingSnapshot);
-    this.onFetchDataStores();
   }
 
   onFetchDataStores(): void {
-    const { hostname, username, password } = this.form.value;
+    const { hostname, username, password } = this.model();
 
     if (!hostname || !username || !password) {
       return;
     }
 
-    this.isLoading = true;
+    this.isLoading.set(true);
     this.api.call('vmware.match_datastores_with_datasets', [{
       hostname,
       username,
       password,
     }]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (matches: MatchDatastoresWithDatasets) => {
-        this.isLoading = false;
+        this.isLoading.set(false);
         this.filesystemList = matches.filesystems;
         this.datastoreList = matches.datastores;
 
-        this.filesystemOptions$ = of(
+        this.filesystemOptions.set(
           this.filesystemList.map((filesystem) => ({
             label: filesystem.name,
             value: filesystem.name,
           })),
         );
 
-        this.datastoreOptions$ = of(
+        this.datastoreOptions.set(
           this.datastoreList.map((datastore) => ({
             label: datastore.name,
             value: datastore.name,
           })),
         );
-        this.cdr.markForCheck();
       },
       error: (error: unknown) => {
-        this.isLoading = false;
-        this.datastoreOptions$ = of<Option[]>([]);
+        this.isLoading.set(false);
+        this.datastoreOptions.set([]);
         const apiError = extractApiErrorDetails(error);
         if (apiError?.reason?.includes('[ETIMEDOUT]')) {
           this.dialogService.error({
@@ -193,13 +218,12 @@ export class VmwareSnapshotFormComponent implements OnInit {
         } else {
           this.errorHandler.showErrorModal(error);
         }
-        this.cdr.markForCheck();
       },
     });
   }
 
-  protected handleSubmit = (event: FormSubmitEvent<VmwareSnapshot>): SubmitResult => {
-    const values = event.allValues;
+  protected handleSubmit = (): SubmitResult => {
+    const values = this.model();
 
     const datastoreObj = this.datastoreList.find((datastore) => datastore.name === values.datastore);
     const fileSystemObj = this.filesystemList.find((filesystem) => filesystem.name === values.filesystem);

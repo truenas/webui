@@ -37,16 +37,9 @@ describe('UserFormStore', () => {
 
   it('checks initial value', () => {
     expect(spectator.service.isStigMode()).toBe(false);
-    expect(spectator.service.userConfig()).toBeNull();
+    expect(spectator.service.homeEditorOpen()).toBe(false);
+    expect(spectator.service.homeModeLocked()).toBe(false);
     expect(spectator.service.setupDetails()).toEqual({
-      allowedAccess: {
-        shellAccess: false,
-        smbAccess: true,
-        webshareAccess: false,
-        sshAccess: false,
-        truenasAccess: false,
-      },
-      defaultPermissions: true,
       homeModeOldValue: '',
       role: null,
       stigPassword: UserStigPasswordOption.DisablePassword,
@@ -55,7 +48,7 @@ describe('UserFormStore', () => {
 
   it('checks payload on submit', () => {
     spectator.service.loadStigMode();
-    spectator.service.updateUserConfig({
+    spectator.service.createUser({
       username: 'operator',
       full_name: 'Operator',
       group: 1001,
@@ -64,7 +57,6 @@ describe('UserFormStore', () => {
       shell: '/usr/bin/zsh',
       smb: true,
     });
-    spectator.service.createUser();
 
     expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('user.create', [{
       full_name: 'Operator',
@@ -82,7 +74,7 @@ describe('UserFormStore', () => {
 
   it('checks payload on edit user', () => {
     spectator.service.loadStigMode();
-    spectator.service.updateUserConfig({
+    spectator.service.updateUser(1000, {
       uid: 1004,
       username: 'test',
       full_name: 'Test User',
@@ -97,17 +89,6 @@ describe('UserFormStore', () => {
       group: 101,
       groups: [101],
     });
-    spectator.service.updateSetupDetails({
-      allowedAccess: {
-        smbAccess: true,
-        webshareAccess: false,
-        truenasAccess: false,
-        sshAccess: false,
-        shellAccess: false,
-      },
-    });
-
-    spectator.service.updateUser(1000, spectator.service.userConfig());
 
     expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('user.update', [1000, {
       full_name: 'Test User',
@@ -126,67 +107,7 @@ describe('UserFormStore', () => {
     }]);
   });
 
-  describe('computed signals', () => {
-    it('should return correct smbAccess value', () => {
-      spectator.service.setAllowedAccessConfig({
-        smbAccess: true,
-        webshareAccess: false,
-        truenasAccess: false,
-        sshAccess: false,
-        shellAccess: false,
-      });
-
-      expect(spectator.service.smbAccess()).toBe(true);
-    });
-
-    it('should return correct webshareAccess value', () => {
-      spectator.service.setAllowedAccessConfig({
-        smbAccess: false,
-        webshareAccess: true,
-        truenasAccess: false,
-        sshAccess: false,
-        shellAccess: false,
-      });
-
-      expect(spectator.service.webshareAccess()).toBe(true);
-    });
-
-    it('should return correct sshAccess value', () => {
-      spectator.service.setAllowedAccessConfig({
-        smbAccess: false,
-        webshareAccess: false,
-        truenasAccess: false,
-        sshAccess: true,
-        shellAccess: false,
-      });
-
-      expect(spectator.service.sshAccess()).toBe(true);
-    });
-
-    it('should return correct shellAccess value', () => {
-      spectator.service.setAllowedAccessConfig({
-        smbAccess: false,
-        webshareAccess: false,
-        truenasAccess: false,
-        sshAccess: false,
-        shellAccess: true,
-      });
-
-      expect(spectator.service.shellAccess()).toBe(true);
-    });
-
-    it('should return correct truenasAccess value', () => {
-      spectator.service.setAllowedAccessConfig({
-        smbAccess: false,
-        webshareAccess: false,
-        truenasAccess: true,
-        sshAccess: false,
-        shellAccess: false,
-      });
-
-      expect(spectator.service.truenasAccess()).toBe(true);
-    });
-
+  describe('STIG mode', () => {
     it('should return correct isStigMode value', () => {
       spectator.service.loadStigMode();
       expect(spectator.service.isStigMode()).toBe(false);
@@ -216,29 +137,13 @@ describe('UserFormStore', () => {
     });
   });
 
-  describe('setAllowedAccessConfig', () => {
-    it('should update allowed access configuration', () => {
-      const newConfig = {
-        smbAccess: false,
-        webshareAccess: true,
-        truenasAccess: true,
-        sshAccess: true,
-        shellAccess: true,
-      };
-
-      spectator.service.setAllowedAccessConfig(newConfig);
-
-      expect(spectator.service.setupDetails().allowedAccess).toEqual(newConfig);
-    });
-  });
-
   describe('updateSetupDetails', () => {
     it('should update setup details partially', () => {
       spectator.service.updateSetupDetails({
-        defaultPermissions: false,
+        homeModeOldValue: '755',
       });
 
-      expect(spectator.service.setupDetails().defaultPermissions).toBe(false);
+      expect(spectator.service.setupDetails().homeModeOldValue).toBe('755');
       // Other fields should remain unchanged
       expect(spectator.service.setupDetails().stigPassword).toBe(UserStigPasswordOption.DisablePassword);
     });
@@ -268,44 +173,17 @@ describe('UserFormStore', () => {
     });
   });
 
-  describe('updateUserConfig', () => {
-    it('should merge new user config with existing config', () => {
-      spectator.service.updateUserConfig({
-        username: 'john',
-        full_name: 'John Doe',
-      });
-
-      expect(spectator.service.userConfig()).toEqual({
-        username: 'john',
-        full_name: 'John Doe',
-      });
-
-      // Update with additional fields
-      spectator.service.updateUserConfig({
-        email: 'john@example.com',
-      });
-
-      expect(spectator.service.userConfig()).toEqual({
-        username: 'john',
-        full_name: 'John Doe',
-        email: 'john@example.com',
-      });
-    });
-  });
-
   describe('createUser with STIG mode', () => {
     it('should create user with disabled password in STIG mode', () => {
       spectator.service.loadStigMode();
       spectator.service.updateSetupDetails({
         stigPassword: UserStigPasswordOption.DisablePassword,
       });
-      spectator.service.updateUserConfig({
+      spectator.service.createUser({
         username: 'operator',
         full_name: 'Operator',
         password_disabled: true,
       });
-
-      spectator.service.createUser();
 
       expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('user.create', [{
         full_name: 'Operator',
@@ -323,12 +201,10 @@ describe('UserFormStore', () => {
       spectator.service.updateSetupDetails({
         stigPassword: UserStigPasswordOption.OneTimePassword,
       });
-      spectator.service.updateUserConfig({
+      spectator.service.createUser({
         username: 'operator',
         full_name: 'Operator',
       });
-
-      spectator.service.createUser();
 
       expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('user.create', [{
         full_name: 'Operator',
@@ -345,14 +221,12 @@ describe('UserFormStore', () => {
   describe('updateUser with home_create', () => {
     it('should make two API calls when home_create is true', async () => {
       spectator.service.loadStigMode();
-      spectator.service.updateUserConfig({
+      spectator.service.updateUser(1000, {
         username: 'test',
         home: '/mnt/tank/home/test',
         home_create: true,
         shell: '/usr/bin/bash',
-      });
-
-      spectator.service.updateUser(1000, spectator.service.userConfig()).subscribe();
+      }).subscribe();
       await settleApi();
 
       // First call to create home directory
@@ -370,13 +244,11 @@ describe('UserFormStore', () => {
 
     it('should make single API call when home_create is false', () => {
       spectator.service.loadStigMode();
-      spectator.service.updateUserConfig({
+      spectator.service.updateUser(1000, {
         username: 'test',
         home: '/mnt/tank/home/test',
         shell: '/usr/bin/bash',
-      });
-
-      spectator.service.updateUser(1000, spectator.service.userConfig()).subscribe();
+      }).subscribe();
 
       expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('user.update', [1000, {
         username: 'test',

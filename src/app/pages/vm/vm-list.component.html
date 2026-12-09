@@ -59,8 +59,7 @@
     [emptyIcon]="emptyService.iconForType(emptyType())"
     (sortChange)="onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'name'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <!--
           tn-table ellipsises overflowing cell content, so the free-form columns keep the
@@ -75,8 +74,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'status'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Running' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'status'" [label]="'Running' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <div class="status-cell">
           <ix-table-toggle-cell
@@ -100,8 +98,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'autostart'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Start on Boot' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'autostart'" [label]="'Start on Boot' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-toggle-cell
           #autostartToggle
@@ -115,8 +112,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'vcpus'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Virtual CPUs' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'vcpus'" [label]="'Virtual CPUs' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -125,8 +121,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'cores'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Cores' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'cores'" [label]="'Cores' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -135,8 +130,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'threads'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Threads' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'threads'" [label]="'Threads' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -145,8 +139,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'memory'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Memory Size' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'memory'" [label]="'Memory Size' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         @let memory = memoryLabel(row);
         <span
@@ -157,8 +150,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'bootloader'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Boot Loader Type' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'bootloader'" [label]="'Boot Loader Type' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -168,8 +160,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'time'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'System Clock' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'time'" [label]="'System Clock' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         @let systemClock = systemClockLabel(row);
         <span
@@ -180,8 +171,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'display_port'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Display Port' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'display_port'" [label]="'Display Port' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         @let displayPort = displayPortLabel(row);
         <span
@@ -192,8 +182,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'description'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Description' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'description'" [label]="'Description' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -203,8 +192,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'shutdown_timeout'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Shutdown Timeout' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'shutdown_timeout'" [label]="'Shutdown Timeout' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         @let shutdownTimeout = shutdownTimeoutLabel(row);
         <span

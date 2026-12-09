@@ -43,8 +43,7 @@
     [emptyIcon]="list.empty.icon()"
     (sortChange)="list.onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'path'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().path }}</ng-template>
+    <ng-container [tnColumnDef]="'path'" [label]="titles().path" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.path"
@@ -55,8 +54,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'remotehost'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().remoteHost }}</ng-template>
+    <ng-container [tnColumnDef]="'remotehost'" [label]="titles().remoteHost" [sortable]="true" [cardPriority]="2">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.remotehost"
@@ -66,8 +64,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'remoteport'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().remoteSshPort }}</ng-template>
+    <ng-container [tnColumnDef]="'remoteport'" [label]="titles().remoteSshPort" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.remoteport"
@@ -77,8 +74,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'remotemodule'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().remoteModuleName }}</ng-template>
+    <ng-container [tnColumnDef]="'remotemodule'" [label]="titles().remoteModuleName" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.remotemodule"
@@ -88,8 +84,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'remotepath'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().remotePath }}</ng-template>
+    <ng-container [tnColumnDef]="'remotepath'" [label]="titles().remotePath" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.remotepath"
@@ -99,8 +94,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'direction'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().direction }}</ng-template>
+    <ng-container [tnColumnDef]="'direction'" [label]="titles().direction" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.direction"
@@ -110,8 +104,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'schedule'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().schedule }}</ng-template>
+    <ng-container [tnColumnDef]="'schedule'" [label]="titles().schedule" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           testIdSuffix="row-schedule"
@@ -123,8 +116,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'frequency'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().frequency }}</ng-template>
+    <ng-container [tnColumnDef]="'frequency'" [label]="titles().frequency" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="getFrequency(row)"
@@ -134,8 +126,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'next-run'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().nextRun }}</ng-template>
+    <ng-container [tnColumnDef]="'next-run'" [label]="titles().nextRun" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-relative-date-cell
           [value]="getNextRun(row)"
@@ -145,8 +136,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'last-run'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().lastRun }}</ng-template>
+    <ng-container [tnColumnDef]="'last-run'" [label]="titles().lastRun" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-relative-date-cell
           [value]="row.job?.time_finished?.$date"
@@ -156,8 +146,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'desc'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().shortDescription }}</ng-template>
+    <ng-container [tnColumnDef]="'desc'" [label]="titles().shortDescription" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.desc"
@@ -167,8 +156,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'user'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().user }}</ng-template>
+    <ng-container [tnColumnDef]="'user'" [label]="titles().user" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.user"
@@ -178,8 +166,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'delayupdates'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().delayUpdates }}</ng-template>
+    <ng-container [tnColumnDef]="'delayupdates'" [label]="titles().delayUpdates" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           testIdSuffix="row-yesno"
@@ -190,8 +177,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'status'" [sortable]="true" [width]="'120px'">
-      <ng-template tnHeaderCellDef>{{ titles().status }}</ng-template>
+    <ng-container [tnColumnDef]="'status'" [label]="titles().status" [sortable]="true" [width]="'120px'" [cardPriority]="3">
       <ng-template let-row tnCellDef>
         <ix-task-state-cell
           [state]="getTaskState(row)"
@@ -202,8 +188,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'enabled'" [sortable]="true" [width]="'70px'">
-      <ng-template tnHeaderCellDef>{{ titles().enabled }}</ng-template>
+    <ng-container [tnColumnDef]="'enabled'" [label]="titles().enabled" [sortable]="true" [width]="'70px'">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           testIdSuffix="row-yesno"

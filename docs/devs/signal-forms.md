@@ -89,7 +89,62 @@ What each piece does:
 | `toFormModel()` | same | An unfrozen copy, for store or API data going into a model. |
 | `errorTarget()` | same | The cast a field-targeted error needs under `strict: false`. |
 | `validatePrincipalExists()` | `signal-forms/validate-principal-exists.ts` | The existence check a user or group picker runs on its own under `formControlName`. Under `[formField]` the picker has no control to attach it to, so the schema calls this. |
-| `validateRange()`, `validateIpAddress()`, `validateEmail()`, `requiredList()` | `signal-forms/signal-validators.ts` | `rangeValidator`, `ipv4or6Validator` / `ipv4or6cidrValidator` (or `ipv4Validator` / `ipv6Validator` with `{ version }`) and `emailValidator` with the same messages, and `required()` for a list field (below). |
+| `validateRange()`, `validateIpAddress()`, `validateEmail()`, `validateNotIn()`, `validateBwlimit()`, `validateNamingSchema()`, `validateRegex()`, `requiredList()` | `signal-forms/signal-validators.ts` | `rangeValidator`, `ipv4or6Validator` / `ipv4or6cidrValidator` (or `ipv4Validator` / `ipv6Validator` with `{ version }`), `emailValidator`, `forbiddenValues` / `forbiddenAsyncValues`, `bwlimitValidator`, `namingSchemaValidator` and `regexValidator` with the same messages, and `required()` for a list field (below). |
+
+## A form split into sections
+
+A form too big for one template (the user form: Allow Access, Authentication, Additional Details) still has **one
+model and one `form()`**, owned by the host. Each section renders one group of it.
+
+```ts
+// user-form.model.ts
+export interface UserFormModel { username: string; access: AllowedAccessModel; auth: AuthModel; details: AdditionalDetailsModel }
+
+// auth-section.component.ts
+export function authSchema(path: SchemaPathTree<AuthModel>, context: AuthSchemaContext): void {
+  disabled(path.password, { when: ({ valueOf }) => valueOf(path.password_disabled) });
+  validate(path, ({ value }) => (context.sshAccess() && !value().sshpubkey ? { kind: 'sshAccessRequired', message } : null));
+}
+
+export class AuthSectionComponent {
+  readonly form = input.required<FieldTree<AuthModel>>();
+  readonly sshAccess = input(false);
+}
+
+// user-form.component.ts
+protected readonly form = form(this.model, (path) => {
+  apply(path.auth, (auth) => authSchema(auth, { sshAccess: () => this.model().access.ssh_access, ... }));
+});
+```
+
+```html
+<ix-auth-section [form]="form.auth" [sshAccess]="sshAccess()"></ix-auth-section>
+```
+
+- **The section takes its group as a `form` input** (`FieldTree<SectionModel>`) and binds `[formField]="form().x"`.
+  The id is still the last path segment, so `form().password` renders `input-password` as `formControlName` did.
+- **Its rules live next to it**, in an exported schema function the host applies with `apply(path.group, ...)`. A
+  section's rules cannot run in the section: the host's `form()` is built before the section exists. So does its part
+  of the payload, when the API wants it in another shape: the replication form's sections each export a pure
+  `xxxPayload(group, ...)` that the host spreads together, and their specs call it on the model.
+- **What a rule reads from outside the group comes in through a context** of plain functions the host fills from its
+  model (`sshAccess: () => this.model().access.ssh_access`), so the schema is still typed to its own group. The
+  section's template gets the same values as inputs.
+- **UI state a rule needs** (whether an editable is open) can't come from the section either; put it in the form's
+  store or a signal the host owns, and have the section write it.
+- **Validity, dirty state, `activeValue()` and server errors are the host's**, for free: one tree means `<ix-form>`'s
+  `canSubmit`, `hasUnsavedChanges` and `SignalFormErrors` already cover every section. Pass `fieldsMap` to
+  `handleValidationErrors()`, since middleware names `user_create.sshpubkey`, not `auth.sshpubkey`.
+- **Build the edited record into the model in one place** (`editUserFormModel(user)`), not in each section's effect.
+  The Reactive sections each patched their own group from an effect, and an effect re-runs when anything it read
+  changes: a validator reading `password` re-ran Allow Access's patch on every keystroke of a new password.
+- **React to a change, not to the load.** A section that did something on `valueChanges` should watch the value and
+  skip the first emission (`toObservable(computed(...)).pipe(skip(1))`): the loaded record is in the model before the
+  section starts, and loading it is not an edit.
+- **Many resets that chain** (the replication wizard: picking a source location clears the source, which renames the
+  task) fit one effect better than a watcher per field. It compares the model with the value it last saw, reacts to
+  what changed, and its own writes come back as the next run's changes. Something that writes a whole state at once
+  (loading a previous task) marks that state as seen, so it is not reacted to.
 
 ## Rules
 
@@ -157,8 +212,8 @@ tracked by index and stays behind when a row above is removed.
 - **`ix-form-renderer` and `ix-dynamic-form`** stay on Reactive Forms. Renderer forms already get conditional fields
   from `visibleWhen`/`enabledWhen`, so moving their internals gains nothing yet; `ix-dynamic-form` is
   NAS-145172.
-- **`ix-editable`** takes a `[formField]` control (the NQN in `add-subsystem`): field errors keep it open, but it does
-  not open itself when errors appear, which it does for a Reactive control. `ValidationErrorCommunicationService` is
+- **`ix-editable`** takes `[formField]` controls (the NQN in `add-subsystem`, the user form's Additional Details):
+  field errors keep it open and open it, once the field is touched or dirty. `ValidationErrorCommunicationService` is
   Reactive only.
 - **Composite controls** (the webui `ControlValueAccessor`s): see the table below before binding one with
   `[formField]`.

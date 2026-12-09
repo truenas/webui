@@ -1,48 +1,46 @@
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { form, required } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import {
-  TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnTestIdDirective,
+  TnFormSectionComponent, TnFormFieldComponent, TnInputComponent, TnTestIdDirective,
 } from '@truenas/ui-components';
 import { DetailsItemComponent } from 'app/modules/details-table/details-item/details-item.component';
 import { DetailsTableComponent } from 'app/modules/details-table/details-table.component';
 import { EditableComponent } from 'app/modules/forms/editable/editable.component';
-import {
-  BaseProviderFormComponent,
-} from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { BaseProviderFormComponent } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
+
+interface StorjProviderModel {
+  access_key_id: string;
+  secret_access_key: string;
+  endpoint: string;
+}
 
 @Component({
   selector: 'ix-storj-provider-form',
   templateUrl: './storj-provider-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    signalFormImports,
+    TranslateModule,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnInputComponent,
-    ReactiveFormsModule,
     TnTestIdDirective,
     DetailsTableComponent,
     DetailsItemComponent,
     EditableComponent,
-    TranslateModule,
   ],
 })
-export class StorjProviderFormComponent extends BaseProviderFormComponent implements AfterViewInit {
-  private formBuilder = inject(FormBuilder);
-  private cdr = inject(ChangeDetectorRef);
-  private destroyRef = inject(DestroyRef);
-
-  form = this.formBuilder.group({
-    access_key_id: ['', Validators.required],
-    secret_access_key: ['', Validators.required],
-    endpoint: ['https://gateway.storjshare.io'],
+export class StorjProviderFormComponent extends BaseProviderFormComponent<StorjProviderModel> {
+  protected readonly model = signal<StorjProviderModel>({
+    access_key_id: '',
+    secret_access_key: '',
+    endpoint: 'https://gateway.storjshare.io',
   });
 
-  ngAfterViewInit(): void {
-    this.formPatcher$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((values) => {
-      this.form.patchValue(values);
-      this.cdr.detectChanges();
-    });
-  }
+  protected readonly form = form(this.model, (path) => {
+    required(path.access_key_id);
+    required(path.secret_access_key);
+  });
 }

@@ -1,12 +1,10 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import {
-  TnCheckboxHarness, TnInputHarness, TnSelectHarness, TnStepperComponent,
-} from '@truenas/ui-components';
+import { TnCheckboxHarness, TnStepperComponent } from '@truenas/ui-components';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { CertificateExtensions } from 'app/interfaces/certificate.interface';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
   CsrConstraintsComponent,
 } from 'app/pages/credentials/certificates-dash/csr-add/steps/csr-constraints/csr-constraints.component';
@@ -19,21 +17,15 @@ describe('CsrConstraintsComponent', () => {
   let spectator: Spectator<CsrConstraintsComponent>;
   let loader: HarnessLoader;
 
-  const selectMulti = async (name: string, values: string[]): Promise<void> => {
-    const select = await loader.getHarness(
-      TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-    );
+  const selectMulti = async (label: string, values: string[]): Promise<void> => {
+    const select = await loader.getHarness(TnFormControlHarness.with({ label }));
     for (const value of values) {
-      await select.selectOption(value);
+      await select.setValue(value);
     }
-    await select.close();
   };
 
   const createComponent = createComponentFactory({
     component: CsrConstraintsComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockProvider(TnStepperComponent),
       mockApi([
@@ -55,8 +47,7 @@ describe('CsrConstraintsComponent', () => {
   };
 
   const setPathLength = async (value: string): Promise<void> => {
-    const input = await loader.getHarness(TnInputHarness.with({ selector: '[formControlName="path_length"]' }));
-    await input.setValue(value);
+    await (await loader.getHarness(TnFormControlHarness.with({ label: 'Path Length' }))).setValue(value);
   };
 
   beforeEach(() => {
@@ -71,9 +62,9 @@ describe('CsrConstraintsComponent', () => {
       await setCheckbox('Key Usage', true);
 
       await setPathLength('128');
-      await selectMulti('BasicConstraints', ['CA', 'Critical Extension']);
-      await selectMulti('usages', ['CLIENT_AUTH', 'CODE_SIGNING']);
-      await selectMulti('KeyUsage', ['Digital Signature', 'CRL Sign']);
+      await selectMulti('Basic Constraints Config', ['CA', 'Critical Extension']);
+      await selectMulti('Usages', ['CLIENT_AUTH', 'CODE_SIGNING']);
+      await selectMulti('Key Usage Config', ['Digital Signature', 'CRL Sign']);
       await setCheckbox('Critical Extension', true);
     });
 
@@ -136,7 +127,7 @@ describe('CsrConstraintsComponent', () => {
       await setCheckbox('Key Usage', false);
 
       await setPathLength('256');
-      await selectMulti('BasicConstraints', ['CA', 'Critical Extension']);
+      await selectMulti('Basic Constraints Config', ['CA', 'Critical Extension']);
     });
 
     it('returns cert_extensions when getPayload is called', () => {
@@ -174,6 +165,16 @@ describe('CsrConstraintsComponent', () => {
     });
   });
 
+  it('requires usages only while Extended Key Usage is on', async () => {
+    expect(spectator.component.completed()).toBe(true);
+
+    await setCheckbox('Extended Key Usage', true);
+    expect(spectator.component.completed()).toBe(false);
+
+    await selectMulti('Usages', ['CLIENT_AUTH']);
+    expect(spectator.component.completed()).toBe(true);
+  });
+
   describe('setFromProfile', () => {
     it('sets form fields from a set of CertificateExtensions', () => {
       spectator.component.setFromProfile({
@@ -196,7 +197,7 @@ describe('CsrConstraintsComponent', () => {
         },
       } as CertificateExtensions);
 
-      expect(spectator.component.form.value).toEqual({
+      expect(spectator.component.form().value()).toEqual({
         BasicConstraints: {
           enabled: true,
           BasicConstraints: [BasicConstraint.ExtensionCritical],

@@ -1,6 +1,5 @@
 <ix-form
-  #ixForm
-  [formGroup]="form"
+  [fieldTree]="form"
   [addTitle]="'Add Cloud Sync Task' | translate"
   [editTitle]="'Edit Cloud Sync Task' | translate"
   [isEditMode]="!isNew"
@@ -14,66 +13,52 @@
       class="fieldset"
       [heading]="helptext.transferTitle | translate"
     >
-      @if (form.controls.description.enabled) {
-        <tn-form-field [label]="helptext.descriptionLabel | translate" [required]="true">
-          <tn-input
-            name="description"
-            formControlName="description"
-            [required]="true"
-          ></tn-input>
-        </tn-form-field>
-      }
-      @if (form.controls.direction.enabled) {
-        <tn-form-field
-          [label]="helptext.directionLabel | translate"
-          [tooltip]="helptext.directionTooltip | translate"
-          [required]="true"
-        >
-          <tn-select
-            name="direction"
-            formControlName="direction"
-            [options]="(directionOptions$ | async) ?? []"
-          ></tn-select>
-        </tn-form-field>
-      }
-      @if (form.controls.transfer_mode.enabled) {
-        <tn-form-field
-          [label]="helptext.transferModeLabel | translate"
-          [tooltip]="transferModeTooltip | translate"
-          [required]="true"
-        >
-          <tn-select
-            name="transfer_mode"
-            formControlName="transfer_mode"
-            [options]="(transferModeOptions$ | async) ?? []"
-          ></tn-select>
-        </tn-form-field>
-      }
+      <tn-form-field [label]="helptext.descriptionLabel | translate">
+        <tn-input
+          [formField]="form.description"
+        ></tn-input>
+      </tn-form-field>
+      <tn-form-field
+        [label]="helptext.directionLabel | translate"
+        [tooltip]="helptext.directionTooltip | translate"
+      >
+        <tn-select
+          [formField]="form.direction"
+          [options]="(directionOptions$ | async) ?? []"
+        ></tn-select>
+      </tn-form-field>
+      <tn-form-field
+        [label]="helptext.transferModeLabel | translate"
+        [tooltip]="transferModeTooltip | translate"
+      >
+        <tn-select
+          [formField]="form.transfer_mode"
+          [options]="(transferModeOptions$ | async) ?? []"
+        ></tn-select>
+      </tn-form-field>
       <ix-transfer-mode-explanation
-        [mode]="form.controls.transfer_mode.value"
+        [mode]="form.transfer_mode().value()"
       ></ix-transfer-mode-explanation>
-      @if (form.controls.path_destination.enabled) {
+      @if (!form.path_destination().hidden()) {
         <tn-form-field
           [label]="helptext.pathLabel | translate"
           [tooltip]="helptext.pathTooltip | translate"
-          [required]="true"
         >
           <tn-file-picker
-            formControlName="path_destination"
+            [formField]="form.path_destination"
             [source]="fileNodeProvider | filePickerSource"
             [openOnClick]="true"
             [allowFreeText]="true"
           ></tn-file-picker>
         </tn-form-field>
       }
-      @if (form.controls.path_source.enabled) {
+      @if (!form.path_source().hidden()) {
         <tn-form-field
           [label]="helptext.pathLabel | translate"
           [tooltip]="helptext.pathTooltip | translate"
-          [required]="true"
         >
           <tn-file-picker
-            formControlName="path_source"
+            [formField]="form.path_source"
             [source]="fileNodeProvider | filePickerSource"
             [multiSelect]="true"
             [openOnClick]="true"
@@ -104,62 +89,55 @@
             ></tn-icon>
           </div>
         </a>
-        @if (form.controls.credentials.enabled) {
-          <ix-cloud-credentials-select
-            formControlName="credentials"
-            [label]="helptext.credentialLabel | translate"
-            [tooltip]="helptext.credentialsTooltip | translate"
-            [required]="true"
-          ></ix-cloud-credentials-select>
-        }
+        <ix-cloud-credentials-select
+          [formField]="form.credentials"
+          [label]="helptext.credentialLabel | translate"
+          [tooltip]="helptext.credentialsTooltip | translate"
+        ></ix-cloud-credentials-select>
       </div>
-      @if (form.controls.bucket.enabled) {
+      @if (!form.bucket().hidden()) {
         <tn-form-field
-          [label]="bucketPlaceholder | translate"
-          [tooltip]="bucketTooltip | translate"
+          [label]="bucketTexts().label | translate"
+          [tooltip]="bucketTexts().tooltip | translate"
         >
           <tn-select
-            name="bucket"
-            formControlName="bucket"
-            [options]="(bucketOptions$ | async) ?? []"
+            [formField]="form.bucket"
+            [options]="bucketOptions()"
           ></tn-select>
         </tn-form-field>
       }
-      @if (form.controls.bucket_input.enabled) {
+      @if (!form.bucket_input().hidden()) {
         <tn-form-field
-          [label]="bucketInputPlaceholder | translate"
-          [tooltip]="bucketInputTooltip | translate"
-          [required]="true"
+          [label]="bucketTexts().label | translate"
+          [tooltip]="bucketTexts().inputTooltip | translate"
         >
           <tn-input
-            name="bucket_input"
-            formControlName="bucket_input"
-            [required]="true"
+            [formField]="form.bucket_input"
           ></tn-input>
         </tn-form-field>
       }
-      @if (form.controls.credentials.value && form.controls.direction.value === Direction.Push) {
+      @if (!form.folder_destination().hidden()) {
         <tn-form-field
           [label]="helptext.folderLabel | translate"
           [tooltip]="helptext.folderTooltip | translate"
         >
           <tn-file-picker
-            formControlName="folder_destination"
-            [source]="bucketNodeProvider | filePickerSource : slashRootNode"
+            [formField]="form.folder_destination"
+            [source]="bucketNodeProvider() | filePickerSource : slashRootNode"
             [readonly]="!hasRequiredRoles()"
             [openOnClick]="true"
             [allowFreeText]="true"
           ></tn-file-picker>
         </tn-form-field>
       }
-      @if (form.controls.credentials.value && form.controls.direction.value === Direction.Pull) {
+      @if (!form.folder_source().hidden()) {
         <tn-form-field
           [label]="helptext.folderLabel | translate"
           [tooltip]="helptext.folderTooltip | translate"
         >
           <tn-file-picker
-            formControlName="folder_source"
-            [source]="bucketNodeProvider | filePickerSource : slashRootNode"
+            [formField]="form.folder_source"
+            [source]="bucketNodeProvider() | filePickerSource : slashRootNode"
             [multiSelect]="true"
             [readonly]="!hasRequiredRoles()"
             [openOnClick]="true"
@@ -167,11 +145,10 @@
           ></tn-file-picker>
         </tn-form-field>
       }
-      @if (form.controls.bucket_policy_only.enabled) {
+      @if (!form.bucket_policy_only().hidden()) {
         <tn-form-field [tooltip]="helptext.bucketPolicyOnlyTooltip | translate">
           <tn-checkbox
-            name="bucket_policy_only"
-            formControlName="bucket_policy_only"
+            [formField]="form.bucket_policy_only"
             [label]="helptext.bucketPolicyOnlyLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
@@ -182,120 +159,95 @@
       class="fieldset"
       [heading]="helptext.controlTitle | translate"
     >
-      @if (form.controls.cloudsync_picker.enabled) {
-        <ix-scheduler
-          formControlName="cloudsync_picker"
-          [required]="true"
-          [label]="helptext.scheduleLabel | translate"
-        ></ix-scheduler>
-      }
-      @if (form.controls.enabled.enabled) {
-        <tn-form-field>
-          <tn-checkbox
-            name="enabled"
-            formControlName="enabled"
-            [label]="helptext.enabledLabel | translate"
-          ></tn-checkbox>
-        </tn-form-field>
-      }
+      <ix-scheduler
+        [formField]="form.cloudsync_picker"
+        [label]="helptext.scheduleLabel | translate"
+      ></ix-scheduler>
+      <tn-form-field>
+        <tn-checkbox
+          [formField]="form.enabled"
+          [label]="helptext.enabledLabel | translate"
+        ></tn-checkbox>
+      </tn-form-field>
     </tn-form-section>
 
     <tn-form-section
       class="fieldset"
       [heading]="helptext.advancedOptionsTitle | translate"
     >
-      @if (googleDriveProviderIds.includes(form.controls.credentials.value)) {
+      @if (!form.acknowledge_abuse().hidden()) {
         <tn-form-field [tooltip]="helptext.acknowledgeAbuseTooltip | translate">
           <tn-checkbox
-            name="acknowledge_abuse"
-            formControlName="acknowledge_abuse"
+            [formField]="form.acknowledge_abuse"
             [label]="helptext.acknowledgeAbuseLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
       }
-      @if (form.controls.snapshot.enabled) {
+      @if (!form.snapshot().hidden()) {
         <tn-form-field [tooltip]="helptext.snapshotTooltip | translate">
           <tn-checkbox
-            name="snapshot"
-            formControlName="snapshot"
+            [formField]="form.snapshot"
             [label]="helptext.snapshotLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
       }
-      @if (form.controls.create_empty_src_dirs.enabled) {
-        <tn-form-field>
-          <tn-checkbox
-            name="create_empty_src_dirs"
-            formControlName="create_empty_src_dirs"
-            [label]="helptext.emptySrcDirsLabel | translate"
-          ></tn-checkbox>
-        </tn-form-field>
-      }
-      @if (form.controls.follow_symlinks.enabled) {
-        <tn-form-field [tooltip]="helptext.followSymlinksTooltip | translate">
-          <tn-checkbox
-            name="follow_symlinks"
-            formControlName="follow_symlinks"
-            [label]="helptext.followSymlinksLabel | translate"
-          ></tn-checkbox>
-        </tn-form-field>
-      }
-      @if (form.controls.pre_script.enabled) {
-        <tn-form-field
-          [label]="helptext.preScriptLabel | translate"
-          [tooltip]="helptext.preScriptTooltip | translate"
-        >
-          <tn-input
-            name="pre_script"
-            formControlName="pre_script"
-            [multiline]="true"
-          ></tn-input>
-        </tn-form-field>
-      }
-      @if (form.controls.post_script.enabled) {
-        <tn-form-field
-          [label]="helptext.postScriptLabel | translate"
-          [tooltip]="helptext.postScriptTooltip | translate"
-        >
-          <tn-input
-            name="post_script"
-            formControlName="post_script"
-            [multiline]="true"
-          ></tn-input>
-        </tn-form-field>
-      }
-      @if (form.controls.exclude.enabled) {
-        <tn-form-field
-          [label]="helptext.excludeLabel | translate"
-          [tooltip]="helptext.excludeTooltip | translate"
-        >
-          <tn-chip-input
-            name="exclude"
-            formControlName="exclude"
-            [allowCustomValue]="true"
-          ></tn-chip-input>
-        </tn-form-field>
-      }
-      @if (form.controls.task_encryption.enabled) {
+      <tn-form-field>
+        <tn-checkbox
+          [formField]="form.create_empty_src_dirs"
+          [label]="helptext.emptySrcDirsLabel | translate"
+        ></tn-checkbox>
+      </tn-form-field>
+      <tn-form-field [tooltip]="helptext.followSymlinksTooltip | translate">
+        <tn-checkbox
+          [formField]="form.follow_symlinks"
+          [label]="helptext.followSymlinksLabel | translate"
+        ></tn-checkbox>
+      </tn-form-field>
+      <tn-form-field
+        [label]="helptext.preScriptLabel | translate"
+        [tooltip]="helptext.preScriptTooltip | translate"
+      >
+        <tn-input
+          [formField]="form.pre_script"
+          [multiline]="true"
+        ></tn-input>
+      </tn-form-field>
+      <tn-form-field
+        [label]="helptext.postScriptLabel | translate"
+        [tooltip]="helptext.postScriptTooltip | translate"
+      >
+        <tn-input
+          [formField]="form.post_script"
+          [multiline]="true"
+        ></tn-input>
+      </tn-form-field>
+      <tn-form-field
+        [label]="helptext.excludeLabel | translate"
+        [tooltip]="helptext.excludeTooltip | translate"
+      >
+        <tn-chip-input
+          [formField]="form.exclude"
+          [allowCustomValue]="true"
+        ></tn-chip-input>
+      </tn-form-field>
+      @if (!form.task_encryption().hidden()) {
         <tn-form-field
           [label]="helptext.encryptionLabel | translate"
           [tooltip]="helptext.encryptionTooltip | translate"
         >
           <tn-select
-            name="task_encryption"
-            formControlName="task_encryption"
+            [formField]="form.task_encryption"
             [options]="(encryptionOptions$ | async) ?? []"
           ></tn-select>
         </tn-form-field>
       }
-      @if (form.controls.chunk_size.enabled) {
+      @if (!form.chunk_size().hidden()) {
         <tn-form-field
           [label]="helptext.chunkSizeLabel | translate"
           [tooltip]="helptext.chunkSizeTooltip | translate"
         >
           <tn-input
-            name="chunk_size"
-            formControlName="chunk_size"
+            [formField]="form.chunk_size"
             [inputType]="InputType.Number"
           ></tn-input>
         </tn-form-field>
@@ -303,97 +255,83 @@
       <div class="advanced-title">
         {{ helptext.advancedRemoteOptionsTitle | translate }}
       </div>
-      @if (form.controls.storage_class.enabled) {
+      @if (!form.storage_class().hidden()) {
         <tn-form-field
           [label]="helptext.storageClassLabel | translate"
           [tooltip]="helptext.storageClassTooltip | translate"
         >
           <tn-select
-            name="storage_class"
-            formControlName="storage_class"
+            [formField]="form.storage_class"
             [options]="(storageClassOptions$ | async) ?? []"
           ></tn-select>
         </tn-form-field>
       }
-      @if (form.controls.fast_list.enabled) {
+      @if (!form.fast_list().hidden()) {
         <tn-form-field [tooltip]="helptext.fastListTooltip | translate">
           <tn-checkbox
-            name="fast_list"
-            formControlName="fast_list"
+            [formField]="form.fast_list"
             [label]="helptext.fastListLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
       }
-      @if (form.controls.encryption.enabled) {
-        <tn-form-field [tooltip]="helptext.remoteEncryptionTooltip | translate">
-          <tn-checkbox
-            name="encryption"
-            formControlName="encryption"
-            [label]="helptext.remoteEncryptionLabel | translate"
-          ></tn-checkbox>
-        </tn-form-field>
-      }
-      @if (form.controls.filename_encryption.enabled) {
+      <tn-form-field [tooltip]="helptext.remoteEncryptionTooltip | translate">
+        <tn-checkbox
+          [formField]="form.encryption"
+          [label]="helptext.remoteEncryptionLabel | translate"
+        ></tn-checkbox>
+      </tn-form-field>
+      @if (!form.filename_encryption().hidden()) {
         <tn-form-field [tooltip]="helptext.filenameEncryptionTooltip | translate">
           <tn-checkbox
-            name="filename_encryption"
-            formControlName="filename_encryption"
+            [formField]="form.filename_encryption"
             [label]="helptext.filenameEncryptionLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
       }
-      @if (form.controls.encryption_password.enabled) {
+      @if (!form.encryption_password().hidden()) {
         <tn-form-field
           [label]="helptext.encryptionPasswordLabel | translate"
           [tooltip]="helptext.encryptionPasswordTooltip | translate"
         >
           <tn-input
-            name="encryption_password"
             testId="encryption-password"
-            formControlName="encryption_password"
+            [formField]="form.encryption_password"
             [inputType]="InputType.Password"
             [showPasswordToggle]="true"
           ></tn-input>
         </tn-form-field>
       }
-      @if (form.controls.encryption_salt.enabled) {
+      @if (!form.encryption_salt().hidden()) {
         <tn-form-field
           [label]="helptext.encryptionSaltLabel | translate"
           [tooltip]="helptext.encryptionSaltTooltip | translate"
         >
           <tn-input
-            name="encryption_salt"
             testId="encryption-salt"
-            formControlName="encryption_salt"
+            [formField]="form.encryption_salt"
             [inputType]="InputType.Password"
             [showPasswordToggle]="true"
           ></tn-input>
         </tn-form-field>
       }
-      @if (form.controls.transfers.enabled) {
-        <tn-form-field
-          [label]="helptext.transfersLabel | translate"
-          [tooltip]="helptext.transfersTooltip | translate"
-        >
-          <tn-select
-            name="transfers"
-            formControlName="transfers"
-            [options]="(transfersOptions$ | async) ?? []"
-          ></tn-select>
-        </tn-form-field>
-      }
-      @if (form.controls.bwlimit.enabled) {
-        <tn-form-field
-          [label]="helptext.bwlimitLabel | translate"
-          [tooltip]="helptext.bwlimitTooltip | translate"
-        >
-          <tn-chip-input
-            name="bwlimit"
-            formControlName="bwlimit"
-            [allowCustomValue]="true"
-          ></tn-chip-input>
-        </tn-form-field>
-      }
+      <tn-form-field
+        [label]="helptext.transfersLabel | translate"
+        [tooltip]="helptext.transfersTooltip | translate"
+      >
+        <tn-select
+          [formField]="form.transfers"
+          [options]="transfersOptions()"
+        ></tn-select>
+      </tn-form-field>
+      <tn-form-field
+        [label]="helptext.bwlimitLabel | translate"
+        [tooltip]="helptext.bwlimitTooltip | translate"
+      >
+        <tn-chip-input
+          [formField]="form.bwlimit"
+          [allowCustomValue]="true"
+        ></tn-chip-input>
+      </tn-form-field>
     </tn-form-section>
   </div>
 </ix-form>

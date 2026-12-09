@@ -334,6 +334,10 @@ export class InstalledAppsListComponent implements OnInit {
     const sort: AppsSort = event.direction
       ? { active: event.column, direction: event.direction }
       : { active: SortableField.Application, direction: 'asc' };
+    // A clear empties the table's own sort. When the fallback column is the one just cleared,
+    // `[sortColumn]` does not change and Angular never pushes it again, so set the table directly.
+    this.table()?.sortColumn.set(sort.active);
+    this.table()?.sortDirection.set(sort.direction);
     this.setDatasourceWithSort(sort);
     this.cdr.markForCheck();
   }

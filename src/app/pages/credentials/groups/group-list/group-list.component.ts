@@ -6,7 +6,7 @@ import { select, Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnSlideToggleComponent, TnTableComponent, TnTableColumnDirective,
-  TnHeaderCellDefDirective, TnCellDefDirective, TnDetailRowDefDirective, TnTablePagerComponent, TnSortEvent,
+  TnCellDefDirective, TnDetailRowDefDirective, TnTablePagerComponent, TnSortEvent,
 } from '@truenas/ui-components';
 import {
   Observable, combineLatest, of,
@@ -48,7 +48,6 @@ import { waitForPreferences } from 'app/store/preferences/preferences.selectors'
     TnButtonComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnDetailRowDefDirective,
     TableTextCellComponent,

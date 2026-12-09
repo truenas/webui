@@ -1,313 +1,101 @@
-import { HarnessLoader } from '@angular/cdk/testing';
-import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
-import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { TranslateService } from '@ngx-translate/core';
-import { TnFormSectionHarness, TnInputHarness, TnSelectHarness } from '@truenas/ui-components';
+import { TnFormSectionHarness } from '@truenas/ui-components';
 import { of } from 'rxjs';
-import { KiB } from 'app/constants/bytes.constant';
-import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { AclMode } from 'app/enums/acl-type.enum';
 import {
-  DatasetAclType,
-  DatasetCaseSensitivity, DatasetPreset, DatasetRecordSize,
-  DatasetSnapdev,
-  DatasetSnapdir,
-  DatasetSync,
+  DatasetAclType, DatasetCaseSensitivity, DatasetChecksum, DatasetSnapdev,
 } from 'app/enums/dataset.enum';
 import { DeduplicationSetting } from 'app/enums/deduplication-setting.enum';
-import { EntitlementFeature } from 'app/enums/entitlement-feature.enum';
-import { EntitlementReason } from 'app/enums/entitlement-reason.enum';
 import { OnOff } from 'app/enums/on-off.enum';
 import { inherit } from 'app/enums/with-inherit.enum';
 import { ZfsPropertySource } from 'app/enums/zfs-property-source.enum';
 import { helptextDatasetForm } from 'app/helptext/storage/volumes/datasets/dataset-form';
 import { Dataset } from 'app/interfaces/dataset.interface';
-import { SystemInfo } from 'app/interfaces/system-info.interface';
 import { ZfsProperty } from 'app/interfaces/zfs-property.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
+import {
+  DatasetFormSetup, DatasetFormTestbed, mockPropertiesChildDataset, mockPropertiesParentDataset, setupDatasetForm,
+} from 'app/pages/datasets/components/dataset-form/dataset-form.testing';
 import {
   OtherOptionsSectionComponent,
 } from 'app/pages/datasets/components/dataset-form/sections/other-options-section/other-options-section.component';
-import { SharingTierService } from 'app/pages/sharing/components/sharing-tier.service';
-import { SystemGeneralService } from 'app/services/system-general.service';
-import { selectEntitlements } from 'app/store/entitlements/entitlements.selectors';
 
 describe('OtherOptionsSectionComponent', () => {
-  let spectator: Spectator<OtherOptionsSectionComponent>;
-  let loader: HarnessLoader;
+  let testbed: DatasetFormTestbed;
 
-  const selectPredicate = (name: string): ReturnType<typeof TnSelectHarness.with> => TnSelectHarness.with({
-    selector: `[formControlName="${name}"]`,
-  });
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(selectPredicate(name));
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getSelectValue = async (name: string): Promise<string> => (await getSelect(name)).getDisplayText();
+  const getField = (label: string): Promise<TnFormControlHarness> => {
+    return testbed.loader.getHarness(TnFormControlHarness.with({ label }));
+  };
+  const hasField = (label: string): Promise<boolean> => {
+    return testbed.loader.hasHarness(TnFormControlHarness.with({ label }));
+  };
+  const getValue = async (label: string): Promise<unknown> => (await getField(label)).getValue();
+  const setValue = async (label: string, value: unknown): Promise<void> => {
+    await (await getField(label)).setValue(value);
+  };
+  const otherOptions = (): DatasetFormTestbed['tree'] extends () => infer T ? T : never => testbed.tree();
+  const dialog = (): DialogService => testbed.spectator.inject(DialogService);
 
-  const existingDataset = {
-    user_properties: {
-      comments: {
-        parsed: 'comments',
-        rawvalue: 'comments',
-        value: 'comments',
-        source: ZfsPropertySource.Inherited,
-      },
-    } as Record<string, ZfsProperty<string>>,
-    sync: {
-      parsed: 'standard',
-      source: ZfsPropertySource.Inherited,
-      value: DatasetSync.Standard,
-    },
-    compression: {
-      parsed: 'lzjb',
-      value: 'LZJB',
-      source: ZfsPropertySource.Local,
-    },
-    atime: {
-      parsed: false,
-      value: OnOff.Off,
-      source: ZfsPropertySource.Inherited,
-    },
-    deduplication: {
-      value: DeduplicationSetting.On,
-      source: ZfsPropertySource.Inherited,
-    },
-    checksum: {
-      value: 'SHA256',
-      source: ZfsPropertySource.Local,
-    },
-    readonly: {
-      value: OnOff.Off,
-      source: ZfsPropertySource.Local,
-    },
-    exec: {
-      value: OnOff.On,
-      source: ZfsPropertySource.Inherited,
-    },
-    snapdir: {
-      value: DatasetSnapdir.Disabled,
-      source: ZfsPropertySource.Inherited,
-    },
-    snapdev: {
-      value: DatasetSnapdev.Hidden,
-      source: ZfsPropertySource.Local,
-    },
-    copies: {
-      value: '1',
-      parsed: 1,
-      source: ZfsPropertySource.Inherited,
-    },
-    recordsize: {
-      value: '1K',
-      parsed: KiB,
-      source: ZfsPropertySource.Inherited,
-    },
-    acltype: {
-      value: DatasetAclType.Posix,
-      source: ZfsPropertySource.Local,
-    },
-    aclmode: {
-      value: AclMode.Discard,
-      source: ZfsPropertySource.Local,
-    },
-    casesensitivity: {
-      value: DatasetCaseSensitivity.Sensitive,
-      source: ZfsPropertySource.Inherited,
-    },
-    special_small_block_size: {
-      value: '0',
-      source: ZfsPropertySource.Default,
-    },
-  } as Dataset;
+  /** A new dataset under the parent, in advanced mode, with a name so it can be saved. */
+  async function setUpCreate(setup: DatasetFormSetup = {}): Promise<void> {
+    testbed = await setupDatasetForm(setup);
+    await setValue('Name', 'new');
+  }
 
-  const parentDataset = {
-    id: 'root/parent',
-    user_properties: {
-      comments: {
-        parsed: 'comments',
-        rawvalue: 'comments',
-        value: 'comments',
-        source: ZfsPropertySource.Local,
-      },
-    } as Record<string, ZfsProperty<string>>,
-    sync: {
-      parsed: 'standard',
-      source: ZfsPropertySource.Default,
-      value: DatasetSync.Standard,
-    },
-    compression: {
-      parsed: 'lzjb',
-      value: 'LZJB',
-      source: ZfsPropertySource.Local,
-    },
-    atime: {
-      parsed: false,
-      value: OnOff.Off,
-      source: ZfsPropertySource.Local,
-    },
-    deduplication: {
-      value: DeduplicationSetting.Off,
-      source: ZfsPropertySource.Default,
-    },
-    checksum: {
-      value: 'ON',
-      source: ZfsPropertySource.Default,
-    },
-    readonly: {
-      value: OnOff.Off,
-      source: ZfsPropertySource.Default,
-    },
-    exec: {
-      value: OnOff.On,
-      source: ZfsPropertySource.Local,
-    },
-    snapdir: {
-      value: DatasetSnapdir.Hidden,
-      source: ZfsPropertySource.Default,
-    },
-    snapdev: {
-      value: DatasetSnapdev.Hidden,
-      source: ZfsPropertySource.Local,
-    },
-    copies: {
-      value: '1',
-      parsed: 1,
-      source: ZfsPropertySource.Default,
-    },
-    recordsize: {
-      value: '128K',
-      parsed: 128 * KiB,
-      source: ZfsPropertySource.Default,
-    },
-    acltype: {
-      value: DatasetAclType.Posix,
-      source: ZfsPropertySource.Inherited,
-    },
-    aclmode: {
-      value: AclMode.Discard,
-      source: ZfsPropertySource.Inherited,
-    },
-    casesensitivity: {
-      value: DatasetCaseSensitivity.Sensitive,
-      source: ZfsPropertySource.None,
-    },
-    special_small_block_size: {
-      value: '0',
-      source: ZfsPropertySource.Default,
-    },
-  } as Dataset;
+  /** Unticks the shares a preset offers, so saving doesn't wait on the SMB name check. */
+  async function skipShares(): Promise<void> {
+    for (const label of ['Create SMB Share', 'Create NFS Share']) {
+      if (await hasField(label)) {
+        await setValue(label, false);
+      }
+    }
+  }
 
-  const createComponent = createComponentFactory({
-    component: OtherOptionsSectionComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
-    providers: [
-      mockApi([
-        mockCall('zfs.resource.checksum_choices', {
-          on: 'on',
-          sha256: 'sha256',
-        }),
-        mockCall('zfs.resource.compression_choices', {
-          lz4: 'lz4',
-          lzjb: 'lzjb',
-          off: 'off',
-        }),
-        mockCall('zfs.resource.recordsize_choices', ['1K', '64K']),
-        mockCall('zfs.resource.recommended_zvol_blocksize', '256K' as DatasetRecordSize),
-      ]),
-      mockProvider(SystemGeneralService),
-      mockProvider(SharingTierService, {
-        getTierConfig: () => of({ enabled: false }),
-      }),
-      mockProvider(DialogService, {
-        confirm: jest.fn(() => of(true)),
-      }),
-      mockProvider(TranslateService, {
-        instant: jest.fn((key: string, params?: Record<string, string>) => {
-          // Handle template strings with interpolation
-          if (key === 'Inherit ({value})' && params?.value) {
-            return `Inherit (${String(params.value)})`;
-          }
-          // Return key as-is (translations are already in title case from the service)
-          return key;
-        }),
-        get: jest.fn((key: string, params?: Record<string, string>) => {
-          if (key === 'Inherit ({value})' && params?.value) {
-            return of(`Inherit (${String(params.value)})`);
-          }
-          return of(key);
-        }),
-        onTranslationChange: { subscribe: jest.fn() },
-        onLangChange: { subscribe: jest.fn() },
-        onDefaultLangChange: { subscribe: jest.fn() },
-      }),
-      provideMockStore({
-        initialState: {
-          entitlements: { entitlements: {} },
-          systemInfo: {
-            entitlementFacts: null,
-            license: {
-              features: [],
-            },
-          } as unknown as SystemInfo,
-        },
-      }),
-    ],
-  });
-
-  beforeEach(() => {
-    spectator = createComponent();
-    spectator.setInput({
-      advancedMode: true,
-    });
-    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
-  });
+  function editing(overrides: Partial<Dataset> = {}): Dataset {
+    return { ...mockPropertiesChildDataset, ...overrides } as Dataset;
+  }
 
   describe('basic options', () => {
     it('hides section in Basic mode', async () => {
-      spectator.setInput('advancedMode', false);
-      spectator.detectChanges();
+      testbed = await setupDatasetForm({ advanced: false });
 
-      expect(await loader.getAllHarnesses(TnFormSectionHarness)).toHaveLength(0);
+      expect(await testbed.loader.getAllHarnesses(TnFormSectionHarness.with({ ancestor: 'ix-other-options-section' })))
+        .toHaveLength(0);
     });
   });
 
   describe('editing existing dataset', () => {
     it('shows form values when editing an existing dataset', async () => {
-      spectator.setInput({
-        existing: existingDataset,
-        parent: parentDataset,
-      });
+      testbed = await setupDatasetForm({ existing: editing() });
 
-      expect(await (await getInput('comments')).getValue()).toBe('');
-      expect(await getSelectValue('compression')).toBe('LZJB');
-      expect(await getSelectValue('atime')).toBe('Inherit (Off)');
-      expect(await getSelectValue('sync')).toBe('Inherit (Standard)');
-      expect(await getSelectValue('deduplication')).toBe('Inherit (Off)');
-      expect(await getSelectValue('casesensitivity')).toBe('Sensitive');
-      expect(await getSelectValue('checksum')).toBe('SHA256');
-      expect(await getSelectValue('readonly')).toBe('Off');
-      expect(await getSelectValue('exec')).toBe('Inherit (On)');
-      expect(await getSelectValue('snapdir')).toBe('Inherit (Hidden)');
-      expect(await getSelectValue('snapdev')).toBe('Hidden');
-      expect(await getSelectValue('copies')).toBe('Inherit (1)');
-      expect(await getSelectValue('recordsize')).toBe('Inherit (128K)');
-      expect(await getSelectValue('acltype')).toBe('POSIX');
-      expect(await getSelectValue('aclmode')).toBe('Discard');
-      expect(await getSelectValue('special_small_block_size')).toBe('Inherit (0)');
+      expect(await getValue('Comments')).toBe('');
+      expect(await getValue('Compression Level')).toBe('LZJB');
+      expect(await getValue('Enable Atime')).toBe('Inherit (Off)');
+      expect(await getValue('Sync')).toBe('Inherit (Standard)');
+      expect(await getValue('ZFS Deduplication')).toBe('Inherit (Off)');
+      expect(await getValue('Case Sensitivity')).toBe('Sensitive');
+      expect(await getValue('Checksum')).toBe('SHA256');
+      expect(await getValue('Read-only')).toBe('Off');
+      expect(await getValue('Exec')).toBe('Inherit (On)');
+      expect(await getValue('Snapshot Directory')).toBe('Inherit (Hidden)');
+      expect(await getValue('Snapdev')).toBe('Hidden');
+      expect(await getValue('Copies')).toBe('Inherit (1)');
+      expect(await getValue('Record Size')).toBe('Inherit (128K)');
+      expect(await getValue('ACL Type')).toBe('POSIX');
+      expect(await getValue('ACL Mode')).toBe('Discard');
+      expect(await getValue('Use Metadata (Special) VDEVs')).toBe('Inherit (0)');
     });
 
-    it('returns update payload when getPayload() is called', () => {
-      spectator.setInput({
-        existing: existingDataset,
-        parent: parentDataset,
-      });
+    it('locks Case Sensitivity, which cannot change after creation', async () => {
+      testbed = await setupDatasetForm({ existing: editing() });
 
-      expect(spectator.component.getPayload()).toEqual({
+      expect(otherOptions().otherOptions.casesensitivity().disabled()).toBe(true);
+    });
+
+    it('sends the update payload, without Case Sensitivity', async () => {
+      testbed = await setupDatasetForm({ existing: editing() });
+
+      expect(await testbed.save()).toEqual({
         comments: '',
         atime: inherit,
         compression: 'LZJB',
@@ -326,462 +114,396 @@ describe('OtherOptionsSectionComponent', () => {
       });
     });
 
-    it('sends INHERIT for snapdir when form value is INHERIT', () => {
-      spectator.setInput({
-        existing: existingDataset,
-        parent: parentDataset,
-      });
+    it('sends a value picked for copies and snapdir, and Inherit when picked back', async () => {
+      testbed = await setupDatasetForm({ existing: editing() });
 
-      spectator.component.form.patchValue({
-        snapdir: inherit,
-      });
+      await setValue('Copies', '2');
+      await setValue('Snapshot Directory', 'Visible');
+      expect(await testbed.save()).toEqual(expect.objectContaining({ copies: 2, snapdir: 'VISIBLE' }));
 
-      const payload = spectator.component.getPayload();
-      expect(payload.snapdir).toBe(inherit);
+      await setValue('Copies', 'Inherit (1)');
+      await setValue('Snapshot Directory', 'Inherit (Hidden)');
+      expect(await testbed.save()).toEqual(expect.objectContaining({ copies: inherit, snapdir: inherit }));
     });
 
-    it('sends INHERIT for copies when form value is INHERIT', () => {
-      spectator.setInput({
-        existing: existingDataset,
-        parent: parentDataset,
+    it('loads a local comment', async () => {
+      testbed = await setupDatasetForm({
+        existing: editing({
+          user_properties: {
+            comments: {
+              parsed: 'mine', rawvalue: 'mine', value: 'mine', source: ZfsPropertySource.Local,
+            },
+          } as Record<string, ZfsProperty<string>>,
+        }),
       });
 
-      spectator.component.form.patchValue({
-        copies: inherit,
-      });
-
-      const payload = spectator.component.getPayload();
-      expect(payload.copies).toBe(inherit);
+      expect(await getValue('Comments')).toBe('mine');
     });
 
-    it('sends specific value for copies when explicitly set', () => {
-      spectator.setInput({
-        existing: existingDataset,
-        parent: parentDataset,
-      });
+    it('takes copies as a number for a pool\'s root dataset, which has no parent', async () => {
+      testbed = await setupDatasetForm({ existing: editing(), parent: null });
 
-      spectator.component.form.patchValue({
-        copies: 2,
-      });
-
-      const payload = spectator.component.getPayload();
-      expect(payload.copies).toBe(2);
+      expect(testbed.model().otherOptions.copies).toBe(1);
     });
 
-    it('sends specific value for snapdir when explicitly set', () => {
-      spectator.setInput({
-        existing: existingDataset,
-        parent: parentDataset,
+    it('takes a locally set copies value as it is', async () => {
+      testbed = await setupDatasetForm({
+        existing: editing({ copies: { value: '2', parsed: 2, source: ZfsPropertySource.Local } as Dataset['copies'] }),
       });
 
-      spectator.component.form.patchValue({
-        snapdir: DatasetSnapdir.Visible,
-      });
-
-      const payload = spectator.component.getPayload();
-      expect(payload.snapdir).toBe(DatasetSnapdir.Visible);
+      expect(testbed.model().otherOptions.copies).toBe(2);
     });
 
-    it('handles copies when parent is undefined', () => {
-      spectator.setInput({
-        existing: existingDataset,
-        parent: undefined,
-      });
+    it('locks ACL Type and ACL Mode on a pool\'s root dataset, and leaves them out of the payload', async () => {
+      testbed = await setupDatasetForm({ existing: editing(), parent: null });
 
-      expect(spectator.component.form.value.copies).toBe(1);
+      expect(otherOptions().otherOptions.acltype().disabled()).toBe(true);
+      expect(otherOptions().otherOptions.aclmode().disabled()).toBe(true);
+
+      const payload = await testbed.save();
+      expect(payload).not.toHaveProperty('acltype');
+      expect(payload).not.toHaveProperty('aclmode');
     });
 
-    it('handles copies with LOCAL source when parent exists', () => {
-      const datasetWithLocalCopies = {
-        ...existingDataset,
-        copies: {
-          value: '2',
-          parsed: 2,
-          source: ZfsPropertySource.Local,
-        },
-      } as Dataset;
-
-      spectator.setInput({
-        existing: datasetWithLocalCopies,
-        parent: parentDataset,
+    it('switches a loaded deduplicated SHA256 checksum to SHA512, and says so', async () => {
+      testbed = await setupDatasetForm({
+        existing: editing({
+          deduplication: { value: DeduplicationSetting.On, source: ZfsPropertySource.Local } as Dataset['deduplication'],
+        }),
       });
 
-      expect(spectator.component.form.value.copies).toBe(2);
+      expect(testbed.model().otherOptions.checksum).toBe(DatasetChecksum.Sha512);
+      expect(dialog().confirm).toHaveBeenCalledWith(expect.objectContaining({
+        title: 'Default Checksum Warning',
+        message: helptextDatasetForm.deduplicationChecksumWarning,
+      }));
     });
   });
 
   describe('creating a new dataset', () => {
-    it('shows default values when creating a new dataset', async () => {
-      spectator.setInput({
-        parent: parentDataset,
-      });
+    it('shows default values inherited from the parent', async () => {
+      await setUpCreate();
 
-      expect(await (await getInput('comments')).getValue()).toBe('');
-      expect(await getSelectValue('sync')).toBe('Inherit (Standard)');
-      expect(await getSelectValue('compression')).toBe('Inherit (LZJB)');
-      expect(await getSelectValue('atime')).toBe('Inherit (Off)');
-      expect(await getSelectValue('deduplication')).toBe('Inherit (Off)');
-      expect(await getSelectValue('casesensitivity')).toBe('Sensitive');
-      expect(await getSelectValue('checksum')).toBe('Inherit (On)');
-      expect(await getSelectValue('aclmode')).toBe('Inherit');
-      expect(await getSelectValue('acltype')).toBe('Inherit');
-      expect(await getSelectValue('copies')).toBe('Inherit (1)');
-      expect(await getSelectValue('exec')).toBe('Inherit (On)');
-      expect(await getSelectValue('special_small_block_size')).toBe('Inherit (0)');
-      expect(await getSelectValue('readonly')).toBe('Inherit (Off)');
-      expect(await getSelectValue('recordsize')).toBe('Inherit (128K)');
-      expect(await getSelectValue('snapdev')).toBe('Inherit (Hidden)');
-      expect(await getSelectValue('snapdir')).toBe('Inherit (Hidden)');
+      expect(await getValue('Comments')).toBe('');
+      expect(await getValue('Sync')).toBe('Inherit (Standard)');
+      expect(await getValue('Compression Level')).toBe('Inherit (LZJB)');
+      expect(await getValue('Enable Atime')).toBe('Inherit (Off)');
+      expect(await getValue('ZFS Deduplication')).toBe('Inherit (Off)');
+      expect(await getValue('Case Sensitivity')).toBe('Sensitive');
+      expect(await getValue('Checksum')).toBe('Inherit (On)');
+      expect(await getValue('ACL Mode')).toBe('Inherit');
+      expect(await getValue('ACL Type')).toBe('Inherit');
+      expect(await getValue('Copies')).toBe('Inherit (1)');
+      expect(await getValue('Exec')).toBe('Inherit (On)');
+      expect(await getValue('Use Metadata (Special) VDEVs')).toBe('Inherit (0)');
+      expect(await getValue('Read-only')).toBe('Inherit (Off)');
+      expect(await getValue('Record Size')).toBe('Inherit (128K)');
+      expect(await getValue('Snapdev')).toBe('Inherit (Hidden)');
+      expect(await getValue('Snapshot Directory')).toBe('Inherit (Hidden)');
+    });
+
+    it('sends Inherit for ACL Mode while ACL Type inherits, and the rest as picked', async () => {
+      await setUpCreate();
+
+      expect(await testbed.save()).toEqual(expect.objectContaining({
+        acltype: DatasetAclType.Inherit,
+        aclmode: AclMode.Inherit,
+        casesensitivity: DatasetCaseSensitivity.Sensitive,
+        copies: inherit,
+        snapdir: inherit,
+        special_small_block_size: inherit,
+      }));
     });
 
     it('preserves an explicit Case Sensitivity choice when the dataset preset is changed', async () => {
-      spectator.setInput({ parent: parentDataset });
-      spectator.setInput({ datasetPreset: DatasetPreset.Apps });
+      await setUpCreate();
+      await setValue('Dataset Preset', 'Apps');
 
-      await (await getSelect('casesensitivity')).selectOption('Insensitive');
+      await setValue('Case Sensitivity', 'Insensitive');
 
       // Changing the preset must not silently discard the user's explicit choice.
-      spectator.setInput({ datasetPreset: DatasetPreset.Multiprotocol });
+      await setValue('Dataset Preset', 'Multiprotocol');
 
-      expect(await getSelectValue('casesensitivity')).toBe('Insensitive');
-      expect(spectator.component.getPayload().casesensitivity).toBe(DatasetCaseSensitivity.Insensitive);
+      expect(await getValue('Case Sensitivity')).toBe('Insensitive');
+      await skipShares();
+      expect(await testbed.save()).toEqual(expect.objectContaining({
+        casesensitivity: DatasetCaseSensitivity.Insensitive,
+      }));
     });
 
     it('applies the preset Case Sensitivity default when the user has not changed it', async () => {
-      spectator.setInput({ parent: parentDataset });
+      await setUpCreate();
 
       // SMB forces case-insensitive; switching to a non-SMB preset restores the Sensitive default.
-      spectator.setInput({ datasetPreset: DatasetPreset.Smb });
-      expect(await getSelectValue('casesensitivity')).toBe('Insensitive');
+      await setValue('Dataset Preset', 'SMB');
+      expect(await getValue('Case Sensitivity')).toBe('Insensitive');
+      expect(otherOptions().otherOptions.casesensitivity().disabled()).toBe(true);
 
-      spectator.setInput({ datasetPreset: DatasetPreset.Apps });
-      expect(await getSelectValue('casesensitivity')).toBe('Sensitive');
+      await setValue('Dataset Preset', 'Apps');
+      expect(await getValue('Case Sensitivity')).toBe('Sensitive');
+      expect(otherOptions().otherOptions.casesensitivity().disabled()).toBe(false);
     });
 
     it('preserves an explicit ACL Mode choice when the dataset preset is changed', async () => {
-      spectator.setInput({ parent: parentDataset });
-      spectator.setInput({ datasetPreset: DatasetPreset.Apps });
+      await setUpCreate();
+      await setValue('Dataset Preset', 'Apps');
 
-      await (await getSelect('aclmode')).selectOption('Restricted');
+      await setValue('ACL Mode', 'Restricted');
 
       // Changing the preset must not silently discard the user's explicit choice.
-      spectator.setInput({ datasetPreset: DatasetPreset.Multiprotocol });
+      await setValue('Dataset Preset', 'Multiprotocol');
 
-      expect(await getSelectValue('aclmode')).toBe('Restricted');
+      expect(await getValue('ACL Mode')).toBe('Restricted');
     });
 
     it('applies the preset ACL Mode default when the user has not changed it', async () => {
-      spectator.setInput({ parent: parentDataset });
+      await setUpCreate();
 
       // SMB forces Restricted; switching to a non-SMB preset restores the Passthrough default.
-      spectator.setInput({ datasetPreset: DatasetPreset.Smb });
-      expect(await getSelectValue('aclmode')).toBe('Restricted');
+      await setValue('Dataset Preset', 'SMB');
+      expect(await getValue('ACL Mode')).toBe('Restricted');
+      expect(otherOptions().otherOptions.aclmode().disabled()).toBe(true);
 
-      spectator.setInput({ datasetPreset: DatasetPreset.Apps });
-      expect(await getSelectValue('aclmode')).toBe('Passthrough');
+      await setValue('Dataset Preset', 'Apps');
+      expect(await getValue('ACL Mode')).toBe('Passthrough');
+    });
+
+    it('leaves the locked SMB preset fields out, so ACL Mode goes as Inherit with ACL Type', async () => {
+      await setUpCreate();
+      await setValue('Dataset Preset', 'SMB');
+      await skipShares();
+
+      const payload = await testbed.save();
+      expect(payload).not.toHaveProperty('casesensitivity');
+      expect(payload).toEqual(expect.objectContaining({ aclmode: AclMode.Inherit, acltype: DatasetAclType.Inherit }));
     });
 
     it('shows warning if user selects "Sync" as Disabled', async () => {
-      spectator.setInput({
-        parent: parentDataset,
-      });
+      await setUpCreate();
 
-      await (await getSelect('sync')).selectOption('Disabled');
+      await setValue('Sync', 'Disabled');
 
-      expect(spectator.inject(DialogService).confirm).toHaveBeenCalledWith(
+      expect(dialog().confirm).toHaveBeenCalledWith(
         expect.objectContaining({
           title: 'Warning',
-          message: 'TrueNAS recommends that the sync setting always be left to the default of "Standard" or increased to "Always". The "Disabled" setting should not be used in production, and only where rolling data back by a few seconds in case of a crash or power loss is not a concern.',
+          message: helptextDatasetForm.disabledSyncWarning,
         }),
       );
     });
   });
 
   describe('ACL type', () => {
-    it('shows a warning when ACL type is changed', async () => {
-      spectator.setInput({
-        parent: parentDataset,
-      });
+    it('shows a warning the first time ACL type is changed', async () => {
+      await setUpCreate();
 
-      await (await getSelect('acltype')).selectOption('SMB/NFSv4');
-      expect(spectator.inject(DialogService).warn).toHaveBeenCalledWith(
+      await setValue('ACL Type', 'SMB/NFSv4');
+      await setValue('ACL Type', 'POSIX');
+
+      expect(dialog().warn).toHaveBeenCalledTimes(1);
+      expect(dialog().warn).toHaveBeenCalledWith(
         'ACL Types & ACL Modes',
         helptextDatasetForm.aclTypeChangeWarning,
       );
     });
 
     it('updates ACL mode when ACL type is changed', async () => {
-      spectator.setInput({
-        parent: parentDataset,
-      });
+      await setUpCreate();
+      const aclMode = (): ReturnType<typeof testbed.tree>['otherOptions']['aclmode'] => testbed.tree().otherOptions.aclmode;
 
-      const aclType = await getSelect('acltype');
-      const aclMode = await getSelect('aclmode');
+      await setValue('ACL Type', 'SMB/NFSv4');
+      expect(await getValue('ACL Mode')).toBe('Passthrough');
+      expect(aclMode()().disabled()).toBe(false);
 
-      await aclType.selectOption('SMB/NFSv4');
-      expect(await aclMode.getDisplayText()).toBe('Passthrough');
-      expect(await aclMode.isDisabled()).toBe(false);
+      await setValue('ACL Type', 'POSIX');
+      expect(await getValue('ACL Mode')).toBe('Discard');
+      expect(aclMode()().disabled()).toBe(true);
 
-      await aclType.selectOption('POSIX');
-      expect(await aclMode.getDisplayText()).toBe('Discard');
-      expect(await aclMode.isDisabled()).toBe(true);
-
-      await aclType.selectOption('Inherit');
-      expect(await aclMode.getDisplayText()).toBe('Inherit');
-      expect(await aclMode.isDisabled()).toBe(true);
+      await setValue('ACL Type', 'Inherit');
+      expect(await getValue('ACL Mode')).toBe('Inherit');
+      expect(aclMode()().disabled()).toBe(true);
     });
 
-    it('should not disable incorrect ACL type & ACL mode setup to allow user to fix the issue in edit mode', async () => {
-      spectator.setInput({
-        parent: parentDataset,
-        existing: {
-          ...existingDataset,
-          acltype: {
-            value: DatasetAclType.Posix,
-          } as ZfsProperty<DatasetAclType, string>,
-          aclmode: {
-            value: AclMode.Passthrough,
-          } as ZfsProperty<AclMode, string>,
-        },
+    it('does not lock a mismatched ACL type & mode on edit, so the user can fix it', async () => {
+      testbed = await setupDatasetForm({
+        existing: editing({
+          acltype: { value: DatasetAclType.Posix } as ZfsProperty<DatasetAclType, string>,
+          aclmode: { value: AclMode.Passthrough } as ZfsProperty<AclMode, string>,
+        }),
       });
 
-      const aclType = await getSelect('acltype');
-      const aclMode = await getSelect('aclmode');
-
-      expect(await aclMode.getDisplayText()).toBe('Passthrough');
-      expect(await aclMode.isDisabled()).toBe(false);
-
-      expect(await aclType.getDisplayText()).toBe('POSIX');
-      expect(await aclType.isDisabled()).toBe(false);
+      expect(await getValue('ACL Mode')).toBe('Passthrough');
+      expect(testbed.tree().otherOptions.aclmode().disabled()).toBe(false);
+      expect(await getValue('ACL Type')).toBe('POSIX');
+      expect(testbed.tree().otherOptions.acltype().disabled()).toBe(false);
     });
   });
 
   describe('ZFS Deduplication', () => {
     it('shows a warning when deduplication is enabled', async () => {
-      spectator.setInput({
-        parent: parentDataset,
-      });
+      await setUpCreate();
 
-      await (await getSelect('deduplication')).selectOption('On');
+      await setValue('ZFS Deduplication', 'On');
 
-      expect(spectator.inject(DialogService).confirm).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message: helptextDatasetForm.deduplicationWarning,
-        }),
+      expect(dialog().confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ message: helptextDatasetForm.deduplicationWarning }),
       );
+      expect(testbed.model().otherOptions.deduplication).toBe(DeduplicationSetting.On);
+    });
+
+    it('goes back to Inherit when the warning is declined', async () => {
+      await setUpCreate();
+      jest.mocked(dialog().confirm).mockReturnValueOnce(of(false));
+
+      await setValue('ZFS Deduplication', 'On');
+
+      expect(testbed.model().otherOptions.deduplication).toBe(inherit);
+    });
+
+    it('switches a SHA256 checksum to SHA512 once deduplication is confirmed, and says so once', async () => {
+      await setUpCreate();
+      await setValue('Checksum', 'SHA256');
+
+      await setValue('ZFS Deduplication', 'On');
+
+      // SHA512 isn't among the mocked checksum choices, so read the model rather than the select.
+      expect(testbed.model().otherOptions.checksum).toBe(DatasetChecksum.Sha512);
+      expect(dialog().confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Default Checksum Warning' }));
+
+      jest.mocked(dialog().confirm).mockClear();
+      await setValue('Checksum', 'SHA256');
+      await setValue('ZFS Deduplication', 'Verify');
+
+      expect(dialog().confirm).not.toHaveBeenCalledWith(expect.objectContaining({ title: 'Default Checksum Warning' }));
+      expect(testbed.spectator.query('ix-warning')).toExist();
     });
 
     it('shows the deduplication field when the system is entitled to DEDUP', async () => {
-      expect(await loader.getHarnessOrNull(selectPredicate('deduplication'))).not.toBeNull();
+      await setUpCreate();
+
+      expect(await hasField('ZFS Deduplication')).toBe(true);
     });
 
     it('hides the deduplication field when DEDUP is denied', async () => {
-      const store$ = spectator.inject(MockStore);
-      store$.overrideSelector(selectEntitlements, {
-        [EntitlementFeature.Dedup]: {
-          entitled: false,
-          reason: EntitlementReason.KeyMissing,
-          message: "This system's license does not include the ZFS deduplication feature.",
-        },
-      });
-      store$.refreshState();
+      await setUpCreate({ dedupEntitled: false });
 
-      const testSpectator = createComponent();
-      testSpectator.setInput({ advancedMode: true });
-      await testSpectator.fixture.whenStable();
-      testSpectator.detectChanges();
-      await testSpectator.fixture.whenStable();
-
-      const testLoader = TestbedHarnessEnvironment.loader(testSpectator.fixture);
-
-      expect(await testLoader.getHarnessOrNull(selectPredicate('deduplication'))).toBeNull();
+      expect(await hasField('ZFS Deduplication')).toBe(false);
     });
   });
 
   describe('recordsize warning', () => {
     it('shows a recordsize warning and switches to advanced mode when selected recordsize is less than recommended', async () => {
-      spectator.setInput({
-        parent: parentDataset,
-      });
+      await setUpCreate();
+      const section = testbed.spectator.query(OtherOptionsSectionComponent)!;
+      jest.spyOn(section.advancedModeChange, 'emit');
 
-      jest.spyOn(spectator.component.advancedModeChange, 'emit');
-      await (await getSelect('recordsize')).selectOption('64K');
+      await setValue('Record Size', '64K');
 
-      expect(spectator.query('.recordsize-warning')).toExist();
-      expect(spectator.component.advancedModeChange.emit).toHaveBeenCalled();
+      expect(testbed.spectator.query('.recordsize-warning')).toExist();
+      expect(section.advancedModeChange.emit).toHaveBeenCalled();
     });
   });
 
   describe('Use Metadata (Special) VDEVs', () => {
-    it('sends inherit when set to Inherit', () => {
-      spectator.setInput({
-        parent: parentDataset,
-      });
+    it('sends inherit when set to Inherit', async () => {
+      await setUpCreate();
 
-      // Inherit is the default value
-      const payload = spectator.component.getPayload();
-      expect(payload.special_small_block_size).toBe(inherit);
+      expect(await testbed.save()).toEqual(expect.objectContaining({ special_small_block_size: inherit }));
     });
 
-    it('sends 0 when set to Off', () => {
-      spectator.setInput({
-        parent: parentDataset,
-      });
+    it('sends 0 when set to Off', async () => {
+      await setUpCreate();
 
-      spectator.component.form.patchValue({
-        special_small_block_size: OnOff.Off,
-      });
+      await setValue('Use Metadata (Special) VDEVs', 'Off');
 
-      const payload = spectator.component.getPayload();
-      expect(payload.special_small_block_size).toBe(0);
+      expect(await testbed.save()).toEqual(expect.objectContaining({ special_small_block_size: 0 }));
     });
 
-    it('sends 16 MiB when set to On but not customized', () => {
-      spectator.setInput({
-        parent: parentDataset,
-      });
+    it('shows the threshold at 16 MiB when set to On, and sends it', async () => {
+      await setUpCreate();
 
-      spectator.component.form.patchValue({
-        special_small_block_size: OnOff.On,
-      });
+      await setValue('Use Metadata (Special) VDEVs', 'On');
 
-      const payload = spectator.component.getPayload();
-      expect(payload.special_small_block_size).toBe(16777216); // 16 MiB in bytes
+      expect(await hasField('Threshold')).toBe(true);
+      expect(testbed.model().otherOptions.special_small_block_size_custom).toBe(16777216);
+      const payload = await testbed.save();
+      expect(payload).toEqual(expect.objectContaining({ special_small_block_size: 16777216 }));
+      expect(payload).not.toHaveProperty('special_small_block_size_custom');
     });
 
-    it('shows threshold field when set to On', async () => {
-      spectator.setInput({
-        parent: parentDataset,
-      });
+    it('sends custom value when specified', async () => {
+      await setUpCreate();
 
-      await (await getSelect('special_small_block_size')).selectOption('On');
+      await setValue('Use Metadata (Special) VDEVs', 'On');
+      await setValue('Threshold', '128 KiB');
 
-      expect(await loader.hasHarness(
-        TnInputHarness.with({ selector: '[formControlName="special_small_block_size_custom"]' }),
-      )).toBe(true);
+      expect(await testbed.save()).toEqual(expect.objectContaining({ special_small_block_size: 131072 }));
     });
 
-    it('sends custom value when specified', () => {
-      spectator.setInput({
-        parent: parentDataset,
-      });
+    it('rejects a threshold over 16 MiB', async () => {
+      await setUpCreate();
 
-      spectator.component.form.patchValue({
-        special_small_block_size: OnOff.On,
-        special_small_block_size_custom: 131072, // 128 KiB
-      });
+      await setValue('Use Metadata (Special) VDEVs', 'On');
+      await setValue('Threshold', '32 MiB');
 
-      const payload = spectator.component.getPayload();
-      expect(payload.special_small_block_size).toBe(131072);
+      expect(testbed.tree().otherOptions.special_small_block_size_custom().errors())
+        .toEqual([expect.objectContaining({ kind: 'max' })]);
+      expect(testbed.spectator.component.canSubmit()).toBe(false);
     });
 
     describe('editing existing dataset', () => {
-      it('shows Off when existing dataset has special_small_block_size set to 0', () => {
-        const datasetWithZero = {
-          ...existingDataset,
-          special_small_block_size: {
-            value: '0',
-            source: ZfsPropertySource.Local,
-          },
-        } as Dataset;
-
-        spectator.setInput({
-          existing: datasetWithZero,
-          parent: parentDataset,
-        });
-
-        expect(spectator.component.form.value.special_small_block_size).toBe(OnOff.Off);
+      const withSpecial = (value: string): Dataset => editing({
+        special_small_block_size: { value, source: ZfsPropertySource.Local } as Dataset['special_small_block_size'],
       });
 
-      it('shows On with custom value when existing dataset has special_small_block_size set to 128K', () => {
-        const datasetWith128K = {
-          ...existingDataset,
-          special_small_block_size: {
-            value: '131072',
-            source: ZfsPropertySource.Local,
-          },
-        } as Dataset;
+      it('shows Off when existing dataset has special_small_block_size set to 0', async () => {
+        testbed = await setupDatasetForm({ existing: withSpecial('0') });
 
-        spectator.setInput({
-          existing: datasetWith128K,
-          parent: parentDataset,
-        });
-
-        expect(spectator.component.form.value.special_small_block_size).toBe(OnOff.On);
-        expect(spectator.component.form.value.special_small_block_size_custom).toBe(131072);
+        expect(testbed.model().otherOptions.special_small_block_size).toBe(OnOff.Off);
       });
 
-      it('sends inherit when changing from local value to Inherit', () => {
-        const datasetWith128K = {
-          ...existingDataset,
-          special_small_block_size: {
-            value: '131072',
-            source: ZfsPropertySource.Local,
-          },
-        } as Dataset;
+      it('shows On with custom value when existing dataset has special_small_block_size set to 128K', async () => {
+        testbed = await setupDatasetForm({ existing: withSpecial('131072') });
 
-        spectator.setInput({
-          existing: datasetWith128K,
-          parent: parentDataset,
-        });
-
-        // Verify it starts as ON
-        expect(spectator.component.form.value.special_small_block_size).toBe(OnOff.On);
-
-        // Change to Inherit
-        spectator.component.form.patchValue({
-          special_small_block_size: inherit,
-        });
-
-        const payload = spectator.component.getPayload();
-        expect(payload.special_small_block_size).toBe(inherit);
+        expect(testbed.model().otherOptions.special_small_block_size).toBe(OnOff.On);
+        expect(testbed.model().otherOptions.special_small_block_size_custom).toBe(131072);
       });
 
-      it('shows On when existing dataset has special_small_block_size = 16 MiB (default)', () => {
-        const datasetWith16M = {
-          ...existingDataset,
-          special_small_block_size: {
-            value: (16 * 1024 * 1024).toString(),
-            source: ZfsPropertySource.Local,
-          },
-        } as Dataset;
+      it('sends inherit when changing from local value to Inherit', async () => {
+        testbed = await setupDatasetForm({ existing: withSpecial('131072') });
 
-        spectator.setInput({
-          existing: datasetWith16M,
-          parent: parentDataset,
-        });
+        await setValue('Use Metadata (Special) VDEVs', 'Inherit (0)');
 
-        expect(spectator.component.form.value.special_small_block_size).toBe(OnOff.On);
-        expect(spectator.component.form.value.special_small_block_size_custom).toBe(16777216);
+        expect(await testbed.save()).toEqual(expect.objectContaining({ special_small_block_size: inherit }));
+      });
+
+      it('shows On when existing dataset has special_small_block_size = 16 MiB (default)', async () => {
+        testbed = await setupDatasetForm({ existing: withSpecial(String(16 * 1024 * 1024)) });
+
+        expect(testbed.model().otherOptions.special_small_block_size).toBe(OnOff.On);
+        expect(testbed.model().otherOptions.special_small_block_size_custom).toBe(16777216);
       });
     });
 
     describe('when tiering is enabled', () => {
-      beforeEach(() => {
-        const tierService = spectator.inject(SharingTierService);
-        jest.spyOn(tierService, 'getTierConfig').mockReturnValue(of({ enabled: true }));
-        spectator.component.ngOnInit();
-        spectator.detectChanges();
-      });
-
       it('hides the Use Metadata (Special) VDEVs field', async () => {
-        spectator.setInput({ parent: parentDataset });
+        await setUpCreate({ tierEnabled: true });
 
-        expect(await loader.getHarnessOrNull(selectPredicate('special_small_block_size'))).toBeNull();
+        expect(await hasField('Use Metadata (Special) VDEVs')).toBe(false);
       });
 
-      it('omits special_small_block_size and special_small_block_size_custom from the payload', () => {
-        spectator.setInput({ parent: parentDataset });
+      it('omits special_small_block_size and special_small_block_size_custom from the payload', async () => {
+        testbed = await setupDatasetForm({ existing: { ...mockPropertiesChildDataset } as Dataset, tierEnabled: true });
 
-        spectator.component.form.patchValue({
-          special_small_block_size: OnOff.On,
-          special_small_block_size_custom: 131072,
-        });
-
-        const payload = spectator.component.getPayload();
+        const payload = await testbed.save();
         expect(payload).not.toHaveProperty('special_small_block_size');
         expect(payload).not.toHaveProperty('special_small_block_size_custom');
       });
     });
+  });
+
+  it('builds options with Inherit from the parent it is given', async () => {
+    await setUpCreate({ parent: { ...mockPropertiesParentDataset, sync: { value: 'ALWAYS' } } as Dataset });
+
+    expect(await getValue('Sync')).toBe('Inherit (Always)');
   });
 });

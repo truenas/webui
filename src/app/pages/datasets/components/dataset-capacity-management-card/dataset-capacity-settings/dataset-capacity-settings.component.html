@@ -1,6 +1,6 @@
 <!-- Panel-hosted only: the title, Save and role gating live on the <tn-side-panel> host. -->
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [submitHandler]="handleSubmit"
   (closed)="closed.emit($event)"
 >
@@ -13,7 +13,7 @@
           [tooltip]="helptext.refquotaTooltip | translate"
         >
           <tn-input
-            formControlName="refquota"
+            [formField]="form.refquota"
             [inputType]="InputType.Size"
           ></tn-input>
         </tn-form-field>
@@ -21,7 +21,7 @@
         <div class="refquota-warning-fields">
           <tn-form-field [label]="'Quota warning alert at, %' | translate">
             <tn-input
-              formControlName="refquota_warning"
+              [formField]="form.refquota_warning"
               [inputType]="InputType.Number"
             ></tn-input>
           </tn-form-field>
@@ -31,7 +31,7 @@
             [tooltip]="helptext.refquotaWarningTooltip | translate"
           >
             <tn-checkbox
-              formControlName="refquota_warning_inherit"
+              [formField]="form.refquota_warning_inherit"
               [label]="isRoot() ? ('Default' | translate) : ('Inherit' | translate)"
             ></tn-checkbox>
           </tn-form-field>
@@ -40,7 +40,7 @@
         <div class="refquota-critical-fields">
           <tn-form-field [label]="'Quota critical alert at, %' | translate">
             <tn-input
-              formControlName="refquota_critical"
+              [formField]="form.refquota_critical"
               [inputType]="InputType.Number"
             ></tn-input>
           </tn-form-field>
@@ -50,7 +50,7 @@
             [tooltip]="helptext.refquotaCriticalTooltip | translate"
           >
             <tn-checkbox
-              formControlName="refquota_critical_inherit"
+              [formField]="form.refquota_critical_inherit"
               [label]="isRoot() ? ('Default' | translate) : ('Inherit' | translate)"
             ></tn-checkbox>
           </tn-form-field>
@@ -61,7 +61,7 @@
           [tooltip]="helptext.refreservationTooltip | translate"
         >
           <tn-input
-            formControlName="refreservation"
+            [formField]="form.refreservation"
             [inputType]="InputType.Size"
           ></tn-input>
         </tn-form-field>
@@ -74,7 +74,7 @@
           [tooltip]="helptext.quotaTooltip | translate"
         >
           <tn-input
-            formControlName="quota"
+            [formField]="form.quota"
             [inputType]="InputType.Size"
           ></tn-input>
         </tn-form-field>
@@ -82,7 +82,7 @@
         <div class="quota-warning-fields">
           <tn-form-field [label]="'Quota warning alert at, %' | translate">
             <tn-input
-              formControlName="quota_warning"
+              [formField]="form.quota_warning"
               [inputType]="InputType.Number"
             ></tn-input>
           </tn-form-field>
@@ -92,7 +92,7 @@
             [tooltip]="helptext.quotaWarningTooltip | translate"
           >
             <tn-checkbox
-              formControlName="quota_warning_inherit"
+              [formField]="form.quota_warning_inherit"
               [label]="isRoot() ? ('Default' | translate) : ('Inherit' | translate)"
             ></tn-checkbox>
           </tn-form-field>
@@ -101,7 +101,7 @@
         <div class="quota-critical-fields">
           <tn-form-field [label]="'Quota critical alert at, %' | translate">
             <tn-input
-              formControlName="quota_critical"
+              [formField]="form.quota_critical"
               [inputType]="InputType.Number"
             ></tn-input>
           </tn-form-field>
@@ -111,7 +111,7 @@
             [tooltip]="helptext.quotaCriticalTooltip | translate"
           >
             <tn-checkbox
-              formControlName="quota_critical_inherit"
+              [formField]="form.quota_critical_inherit"
               [label]="isRoot() ? ('Default' | translate) : ('Inherit' | translate)"
             ></tn-checkbox>
           </tn-form-field>
@@ -121,7 +121,7 @@
           [tooltip]="helptext.reservationTooltip | translate"
         >
           <tn-input
-            formControlName="reservation"
+            [formField]="form.reservation"
             [inputType]="InputType.Size"
           ></tn-input>
         </tn-form-field>

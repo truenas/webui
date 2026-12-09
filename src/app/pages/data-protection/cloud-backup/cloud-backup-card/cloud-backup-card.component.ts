@@ -13,13 +13,13 @@ import {
   TnCardHeaderDirective,
   TnCellDefDirective,
   TnEmptyComponent,
-  TnHeaderCellDefDirective,
   TnIconComponent,
   TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTestIdDirective,
   TnTooltipDirective,
+  type TnSortEvent,
 } from '@truenas/ui-components';
 import {
   Observable, filter, map, of, switchMap, tap,
@@ -72,7 +72,6 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnTooltipDirective,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnRowActionsDefDirective,
     TablePagerShowMoreComponent,
@@ -100,6 +99,9 @@ export class CloudBackupCardComponent extends JobTaskCardBase<CloudBackup> {
   protected readonly cardMenuPath = ['data-protection', 'cloud-backup'];
   protected readonly displayedColumns = ['description', 'state', 'enabled'];
   protected readonly defaultSortProperty = 'description';
+  // Mirrors the ascending default sort JobTaskCardBase gives the data provider, so the table shows it.
+  protected readonly sortColumn = signal<string>(this.defaultSortProperty);
+  protected readonly sortDirection = signal<TnSortEvent['direction']>('asc');
   protected readonly addTestId = 'cloud-backup-add';
   protected readonly runMethod = 'cloud_backup.sync' as const;
   updatedCount = signal(0);

@@ -38,8 +38,7 @@
         [loading]="isLoading()"
         [emptyMessage]="emptyMessage()"
       >
-        <ng-container [tnColumnDef]="'label'">
-          <ng-template tnHeaderCellDef>{{ 'Label' | translate }}</ng-template>
+        <ng-container [tnColumnDef]="'label'" [label]="'Label' | translate">
           <ng-template let-row tnCellDef>
             <ix-table-text-cell
               [value]="row.label"
@@ -49,8 +48,7 @@
           </ng-template>
         </ng-container>
 
-        <ng-container [tnColumnDef]="'os'">
-          <ng-template tnHeaderCellDef>{{ 'OS' | translate }}</ng-template>
+        <ng-container [tnColumnDef]="'os'" [label]="'OS' | translate">
           <ng-template let-row tnCellDef>
             <ix-table-text-cell
               [value]="row.os"
@@ -60,8 +58,7 @@
           </ng-template>
         </ng-container>
 
-        <ng-container [tnColumnDef]="'release'">
-          <ng-template tnHeaderCellDef>{{ 'Release' | translate }}</ng-template>
+        <ng-container [tnColumnDef]="'release'" [label]="'Release' | translate">
           <ng-template let-row tnCellDef>
             <ix-table-text-cell
               [value]="row.release"
@@ -71,8 +68,7 @@
           </ng-template>
         </ng-container>
 
-        <ng-container [tnColumnDef]="'archs'">
-          <ng-template tnHeaderCellDef>{{ 'Archs' | translate }}</ng-template>
+        <ng-container [tnColumnDef]="'archs'" [label]="'Archs' | translate">
           <ng-template let-row tnCellDef>
             <ix-table-text-cell
               [value]="row.archs"
@@ -82,8 +78,7 @@
           </ng-template>
         </ng-container>
 
-        <ng-container [tnColumnDef]="'variant'">
-          <ng-template tnHeaderCellDef>{{ 'Variant' | translate }}</ng-template>
+        <ng-container [tnColumnDef]="'variant'" [label]="'Variant' | translate">
           <ng-template let-row tnCellDef>
             <ix-table-text-cell
               [value]="row.variant"

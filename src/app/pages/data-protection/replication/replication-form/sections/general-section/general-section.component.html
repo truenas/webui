@@ -1,29 +1,27 @@
-<tn-form-section [heading]="'General' | translate" [formGroup]="form">
+<tn-form-section [heading]="'General' | translate">
   <tn-form-field [label]="'Name' | translate" [tooltip]="helptext.nameTooltip | translate" [required]="true">
     <tn-input
-      name="name"
-      formControlName="name"
-      [required]="true"
+      [formField]="form().name"
     ></tn-input>
   </tn-form-field>
-  @if (!isLocal) {
+  @if (!isLocal()) {
     <tn-form-field [label]="'Direction' | translate" [tooltip]="helptext.directionTooltip | translate" [required]="true">
       <tn-select
-        formControlName="direction"
-        [options]="(directions$ | async) ?? []"
+        [formField]="form().direction"
+        [options]="directions"
       ></tn-select>
     </tn-form-field>
   }
   <tn-form-field [label]="'Transport' | translate" [tooltip]="helptext.transportTooltip | translate" [required]="true">
     <tn-select
-      formControlName="transport"
-      [options]="(transports$ | async) ?? []"
+      [formField]="form().transport"
+      [options]="transports"
     ></tn-select>
   </tn-form-field>
-  @if (!isLocal) {
+  @if (!isLocal()) {
     <tn-form-field [tooltip]="helptext.sudoTooltip | translate">
       <tn-checkbox
-        formControlName="sudo"
+        [formField]="form().sudo"
         [label]="'Use Sudo For ZFS Commands' | translate"
       ></tn-checkbox>
     </tn-form-field>
@@ -33,8 +31,7 @@
     [tooltip]="helptext.retriesTooltip | translate"
   >
     <tn-input
-      name="retries"
-      formControlName="retries"
+      [formField]="form().retries"
       [inputType]="InputType.Number"
     ></tn-input>
   </tn-form-field>
@@ -44,13 +41,13 @@
     [required]="true"
   >
     <tn-select
-      formControlName="logging_level"
-      [options]="(loggingLevels$ | async) ?? []"
+      [formField]="form().logging_level"
+      [options]="loggingLevels"
     ></tn-select>
   </tn-form-field>
   <tn-form-field [tooltip]="helptext.enabledTooltip | translate">
     <tn-checkbox
-      formControlName="enabled"
+      [formField]="form().enabled"
       [label]="'Enabled' | translate"
     ></tn-checkbox>
   </tn-form-field>

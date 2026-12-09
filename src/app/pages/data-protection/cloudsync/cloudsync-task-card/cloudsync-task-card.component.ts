@@ -1,6 +1,6 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, Type, inject,
+  ChangeDetectionStrategy, Component, Type, inject, signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -13,7 +13,6 @@ import {
   TnCardHeaderDirective,
   TnCellDefDirective,
   TnEmptyComponent,
-  TnHeaderCellDefDirective,
   TnIconComponent,
   TnRowActionsDefDirective,
   TnTableColumnDirective,
@@ -21,6 +20,7 @@ import {
   TnTestIdDirective,
   TnTooltipDirective,
   TnDialog,
+  type TnSortEvent,
 } from '@truenas/ui-components';
 import {
   EMPTY, Observable, catchError, filter, map, of, switchMap, tap,
@@ -76,7 +76,6 @@ import { TaskService } from 'app/services/task.service';
     TnTooltipDirective,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnRowActionsDefDirective,
     TablePagerShowMoreComponent,
@@ -103,6 +102,9 @@ export class CloudSyncTaskCardComponent extends JobTaskCardBase<CloudSyncTaskUi>
   protected readonly cardMenuPath = ['data-protection', 'cloudsync'];
   protected readonly displayedColumns = ['description', 'state', 'enabled'];
   protected readonly defaultSortProperty = 'description';
+  // Mirrors the ascending default sort JobTaskCardBase gives the data provider, so the table shows it.
+  protected readonly sortColumn = signal<string>(this.defaultSortProperty);
+  protected readonly sortDirection = signal<TnSortEvent['direction']>('asc');
   protected readonly addTestId = 'cloudsync-task-add';
   protected readonly runMethod = 'cloudsync.sync' as const;
 

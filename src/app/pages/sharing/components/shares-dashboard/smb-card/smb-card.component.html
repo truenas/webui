@@ -70,8 +70,7 @@
       [(sortDirection)]="sortDirection"
       (sortChange)="onSortChange($event)"
     >
-      <ng-container [tnColumnDef]="'name'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -81,8 +80,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'path'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Path' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'path'" [label]="'Path' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           @let path = getPathValue(row);
           <span
@@ -93,8 +91,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'comment'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Description' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'comment'" [label]="'Description' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -106,8 +103,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'enabled'" [sortable]="true" [width]="'70px'">
-        <ng-template tnHeaderCellDef>{{ 'Enabled' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'enabled'" [label]="'Enabled' | translate" [sortable]="true" [width]="'70px'">
         <ng-template let-row tnCellDef>
           <ix-table-toggle-cell
             #enabledToggle
@@ -123,8 +119,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'audit'" [width]="'72px'">
-        <ng-template tnHeaderCellDef>{{ 'Audit Logging' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'audit'" [label]="'Audit Logging' | translate" [width]="'72px'">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -133,8 +128,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'tier'" [width]="'140px'">
-        <ng-template tnHeaderCellDef>{{ 'Storage Tier' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'tier'" [label]="'Storage Tier' | translate" [width]="'140px'">
         <ng-template let-row tnCellDef>
           <ix-tier-status [tier]="row.tier" [uniqueRowTag]="uniqueRowTag(row)" />
         </ng-template>
