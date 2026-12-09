@@ -1,17 +1,17 @@
 import {
-  ChangeDetectionStrategy, Component, OnInit, signal, inject, DestroyRef, computed, effect, input,
+  ChangeDetectionStrategy, Component, OnInit, signal, inject, DestroyRef, computed, input, Injector,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import {
-  ReactiveFormsModule, Validators, FormControl, NonNullableFormBuilder,
-} from '@angular/forms';
+  disabled, form, pattern, required, validate, validateAsync,
+} from '@angular/forms/signals';
 import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnBannerComponent, TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent,
   TnTooltipDirective, TnFilePickerComponent,
 } from '@truenas/ui-components';
-import { Observable } from 'rxjs';
+import { Observable, of, skip } from 'rxjs';
 import { Role } from 'app/enums/role.enum';
 import { ServiceName } from 'app/enums/service-name.enum';
 import { helptextSharingWebshare } from 'app/helptext/sharing/webshare/webshare';
@@ -21,8 +21,10 @@ import { CreateDatasetActionPipe } from 'app/modules/forms/file-picker/create-da
 import { FilePickerSourcePipe } from 'app/modules/forms/file-picker/file-picker-source.pipe';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import {
-  FormSubmitEvent, IxFormComponent, SubmitResult,
+  IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebShareValidatorService } from 'app/pages/sharing/webshare/webshare-validator.service';
 import { FilesystemService } from 'app/services/filesystem.service';
@@ -37,6 +39,15 @@ export interface WebShareFormData {
   isHomeBase?: boolean;
 }
 
+interface WebShareFormModel {
+  name: string;
+  path: string;
+  is_home_base: boolean;
+}
+
+/** How long the path waits for typing to stop before the existence check asks the server. */
+const pathCheckDebounceMs = 300;
+
 @Component({
   selector: 'ix-webshare-shares-form',
   templateUrl: './webshare-shares-form.component.html',
@@ -45,7 +56,7 @@ export interface WebShareFormData {
     TnFilePickerComponent,
     FilePickerSourcePipe,
     CreateDatasetActionPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -55,9 +66,9 @@ export interface WebShareFormData {
     TnTooltipDirective,
     TranslateModule,
   ],
-  providers: [WebShareValidatorService],
+  providers: [WebShareValidatorService, SignalFormErrors],
 })
-export class WebShareSharesFormComponent extends IxFormHostForm implements OnInit {
+export class WebShareSharesFormComponent extends IxFormHostForm<boolean, WebShareFormModel> implements OnInit {
   readonly requiredRoles = [Role.SharingWebshareWrite, Role.SharingWrite];
   protected readonly helptext = helptextSharingWebshare;
 
@@ -98,12 +109,13 @@ export class WebShareSharesFormComponent extends IxFormHostForm implements OnIni
   });
 
   private api = inject(ApiService);
-  private fb = inject(NonNullableFormBuilder);
   private dialog = inject(DialogService);
   private validatorService = inject(WebShareValidatorService);
   private translate = inject(TranslateService);
   private filesystemService = inject(FilesystemService);
 
+  private serverErrors = inject(SignalFormErrors);
+  private injector = inject(Injector);
   private store$ = inject(Store<AppState>);
   private destroyRef = inject(DestroyRef);
 
@@ -112,28 +124,47 @@ export class WebShareSharesFormComponent extends IxFormHostForm implements OnIni
 
   private formData: WebShareFormData | undefined;
 
-  form = this.fb.group({
-    name: ['', [
-      Validators.required,
-      Validators.pattern(/^[a-zA-Z0-9_-]+$/),
-    ]],
-    path: ['', Validators.required],
-    is_home_base: [false],
+  private readonly model = signal<WebShareFormModel>({
+    name: '',
+    path: '',
+    is_home_base: false,
   });
 
-  constructor() {
-    super();
-    // Disable home share checkbox when another share is already designated as home
-    effect(() => {
-      const existing = this.existingHomeShare();
-      const control = this.form.controls.is_home_base;
-      if (existing) {
-        control.disable();
-      } else {
-        control.enable();
-      }
+  readonly form = form(this.model, (path) => {
+    required(path.name);
+    pattern(path.name, /^[a-zA-Z0-9_-]+$/);
+    validate(path.name, ({ value }) => {
+      return this.validatorService.nameError(value(), this.webShares(), this.editingShareId());
     });
-  }
+
+    required(path.path);
+    validate(path.path, ({ value }) => {
+      return this.validatorService.pathError(value())
+        ?? this.validatorService.nestingError(value(), this.webShares(), this.editingShareId());
+    });
+    validateAsync(path.path, {
+      // Only a path that passed the checks above is worth asking the server about.
+      params: ({ value }) => {
+        const current = value();
+        const hasLocalError = !current
+          || this.validatorService.pathError(current)
+          || this.validatorService.nestingError(current, this.webShares(), this.editingShareId());
+        return hasLocalError ? undefined : current;
+      },
+      debounce: pathCheckDebounceMs,
+      factory: (params) => rxResource({
+        params,
+        stream: ({ params: current }) => (current ? this.validatorService.checkPathExists(current) : of(null)),
+      }),
+      onSuccess: (error) => error ?? null,
+      onError: () => null,
+    });
+
+    // Only one share can be the home share: another one already holding it locks the checkbox.
+    disabled(path.is_home_base, { when: () => !!this.existingHomeShare() });
+
+    this.serverErrors.apply(path);
+  });
 
   get isNew(): boolean {
     return this.formData?.isNew || false;
@@ -152,7 +183,6 @@ export class WebShareSharesFormComponent extends IxFormHostForm implements OnIni
     this.editingShareId.set(this.formData?.isNew ? null : (shareId ?? null));
 
     this.loadWebShares();
-    this.setupValidators();
     this.initializeFormData();
     // Setup auto-populate AFTER initializing form data to avoid treating
     // initialization as user editing
@@ -164,23 +194,25 @@ export class WebShareSharesFormComponent extends IxFormHostForm implements OnIni
     if (data) {
       if (!data.isNew && data.name) {
         // Editing existing WebShare
-        this.form.patchValue({
+        this.model.set({
           name: data.name,
           path: data.path,
           is_home_base: data.isHomeBase ?? false,
         });
       } else if (data.isNew && (data.name || data.path)) {
         // Creating new WebShare with pre-filled values
-        this.form.patchValue({
+        this.model.update((model) => ({
+          ...model,
           name: data.name || '',
           path: data.path || '',
-        });
+        }));
       }
     }
   }
 
-  protected handleSubmit = (_: FormSubmitEvent): SubmitResult => {
-    const values = this.form.getRawValue();
+  protected handleSubmit = (): SubmitResult => {
+    // The whole model, as `getRawValue()` was: a locked Home Share still sends its value.
+    const values = this.model();
     const payload = {
       name: values.name,
       path: values.path,
@@ -210,11 +242,8 @@ export class WebShareSharesFormComponent extends IxFormHostForm implements OnIni
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (shares) => {
-          // Set webShares so the effect can properly disable the home share checkbox if needed
+          // The name and nesting checks, and the Home Share lock, all read this.
           this.webShares.set(shares);
-          // Mark form as untouched after enabling to prevent validation errors
-          // from showing immediately on form load
-          this.form.markAsUntouched();
         },
         error: (error: unknown) => {
           this.dialog.error({
@@ -232,49 +261,31 @@ export class WebShareSharesFormComponent extends IxFormHostForm implements OnIni
     this.closed.emit(false);
   }
 
-  private setupValidators(): void {
-    const excludeId: number | null = this.isNew ? null : (this.formData?.id ?? null);
-
-    const nameControl = this.form.controls.name as FormControl;
-    nameControl.addAsyncValidators(
-      this.validatorService.validateWebShareName(this.webShares, excludeId),
-    );
-
-    const pathControl = this.form.controls.path as FormControl;
-    pathControl.addValidators(
-      this.validatorService.validateWebSharePath(),
-    );
-    pathControl.addAsyncValidators(
-      this.validatorService.validateWebSharePathNesting(
-        this.webShares,
-        excludeId,
-      ),
-    );
-  }
-
   private setupPathAutoPopulate(): void {
     // Only auto-populate for new WebShares
     if (!this.isNew) {
       return;
     }
 
-    // Auto-populate name from path when path changes
-    this.form.controls.path.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((path: string) => {
-        // Auto-populate name only if:
-        // 1. Name field is currently empty
-        // 2. Path is not empty
-        // This allows auto-population even if a pre-filled name was cleared by the user
-        if (!this.form.controls.name.value && path) {
-          // Extract the last directory name from the path
-          const pathParts = path.split('/').filter((part) => part);
-          if (pathParts.length > 0) {
-            const lastDirectoryName = pathParts[pathParts.length - 1];
-            // Set the name field with the last directory name
-            this.form.controls.name.setValue(lastDirectoryName);
-          }
+    // Auto-populate name from path when path changes. `skip(1)` passes over the path the form opened
+    // with, so a pre-filled path leaves the name as it was given.
+    toObservable(computed(() => this.model().path), { injector: this.injector }).pipe(
+      skip(1),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((path) => {
+      // Auto-populate name only if:
+      // 1. Name field is currently empty
+      // 2. Path is not empty
+      // This allows auto-population even if a pre-filled name was cleared by the user
+      if (!this.model().name && path) {
+        // Extract the last directory name from the path
+        const pathParts = path.split('/').filter((part) => part);
+        if (pathParts.length > 0) {
+          const lastDirectoryName = pathParts[pathParts.length - 1];
+          // Set the name field with the last directory name
+          this.form.name().value.set(lastDirectoryName);
         }
-      });
+      }
+    });
   }
 }

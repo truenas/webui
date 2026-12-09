@@ -1,6 +1,6 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
+import { FieldTree } from '@angular/forms/signals';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import { TranslateService } from '@ngx-translate/core';
@@ -11,8 +11,8 @@ import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.ut
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { WebShare } from 'app/interfaces/webshare-config.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { WebShareValidatorService } from 'app/pages/sharing/webshare/webshare-validator.service';
@@ -24,7 +24,7 @@ describe('WebShareSharesFormComponent', () => {
   let api: ApiService;
 
   beforeEach(() => {
-    // Suppress benign warnings: reactive-form disabled-state notices, the <ix-form> wrapper's
+    // Suppress benign warnings: the <ix-form> wrapper's
     // dev-mode advisory, and Angular's HTML-sanitizer notice for the home-share tooltip.
     jest.spyOn(console, 'warn').mockImplementation();
   });
@@ -41,15 +41,15 @@ describe('WebShareSharesFormComponent', () => {
     },
   ];
 
-  const getTnInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
+  // Name is the form's only `tn-input`; the path is a `tn-file-picker`.
+  const getNameInput = (): Promise<TnInputHarness> => loader.getHarness(TnInputHarness);
+
+  const hasError = (field: FieldTree<unknown>, kind: string): boolean => {
+    return field().errors().some((error) => error.kind === kind);
+  };
 
   const createComponent = createComponentFactory({
     component: WebShareSharesFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       WebShareValidatorService,
       mockAuth(),
@@ -95,42 +95,41 @@ describe('WebShareSharesFormComponent', () => {
 
     it('should initialize form with default values for new share', () => {
       const form = spectator.component.form;
-      // Use getRawValue() to include disabled fields (is_home_base is disabled when another home share exists)
-      expect(form.getRawValue()).toEqual({
+      expect(form().value()).toEqual({
         name: '',
         path: '',
         is_home_base: false,
       });
-      expect(form.controls.name.enabled).toBe(true);
+      expect(form.name().disabled()).toBe(false);
     });
 
     it('should validate required fields', () => {
       const form = spectator.component.form;
-      form.controls.name.setValue('');
-      form.controls.path.setValue('');
-      form.controls.name.markAsTouched();
-      form.controls.path.markAsTouched();
+      form.name().value.set('');
+      form.path().value.set('');
+      form.name().markAsTouched();
+      form.path().markAsTouched();
 
-      expect(form.controls.name.hasError('required')).toBe(true);
-      expect(form.controls.path.hasError('required')).toBe(true);
+      expect(hasError(form.name, 'required')).toBe(true);
+      expect(hasError(form.path, 'required')).toBe(true);
     });
 
     it('should validate name pattern', () => {
       const form = spectator.component.form;
-      form.controls.name.setValue('invalid name!');
-      expect(form.controls.name.hasError('pattern')).toBe(true);
+      form.name().value.set('invalid name!');
+      expect(hasError(form.name, 'pattern')).toBe(true);
 
-      form.controls.name.setValue('valid_name');
-      expect(form.controls.name.hasError('pattern')).toBe(false);
+      form.name().value.set('valid_name');
+      expect(hasError(form.name, 'pattern')).toBe(false);
     });
 
     it('should create new WebShare on submit', async () => {
       const closed = jest.fn();
       spectator.component.closed.subscribe(closed);
 
-      await (await getTnInput('name')).setValue('new_share');
+      await (await getNameInput()).setValue('new_share');
       const form = spectator.component.form;
-      form.controls.path.setValue('/mnt/tank/new_share');
+      form.path().value.set('/mnt/tank/new_share');
       await spectator.fixture.whenStable();
       spectator.detectChanges();
 
@@ -170,8 +169,7 @@ describe('WebShareSharesFormComponent', () => {
 
     it('should populate form with existing share data', () => {
       const form = spectator.component.form;
-      // Use getRawValue() to get disabled fields
-      expect(form.getRawValue()).toEqual({
+      expect(form().value()).toEqual({
         name: 'documents',
         path: '/mnt/tank/documents',
         is_home_base: false,
@@ -179,13 +177,12 @@ describe('WebShareSharesFormComponent', () => {
     });
 
     it('should allow editing name field when editing', () => {
-      expect(spectator.component.form.controls.name.disabled).toBe(false);
-      expect(spectator.component.form.controls.name.enabled).toBe(true);
+      expect(spectator.component.form.name().disabled()).toBe(false);
     });
 
     it('should update existing WebShare on submit', async () => {
       const form = spectator.component.form;
-      form.controls.path.setValue('/mnt/tank/docs');
+      form.path().value.set('/mnt/tank/docs');
       await spectator.fixture.whenStable();
       spectator.detectChanges();
 
@@ -201,8 +198,8 @@ describe('WebShareSharesFormComponent', () => {
 
     it('should allow updating the name when editing', async () => {
       const form = spectator.component.form;
-      await (await getTnInput('name')).setValue('updated_documents');
-      form.controls.path.setValue('/mnt/tank/docs');
+      await (await getNameInput()).setValue('updated_documents');
+      form.path().value.set('/mnt/tank/docs');
       await spectator.fixture.whenStable();
       spectator.detectChanges();
 
@@ -222,20 +219,20 @@ describe('WebShareSharesFormComponent', () => {
       spectator.detectChanges();
 
       // The checkbox should be disabled because 'home' share already has is_home_base enabled
-      expect(form.controls.is_home_base.disabled).toBe(true);
+      expect(form.is_home_base().disabled()).toBe(true);
     });
 
     it('should prevent renaming to an existing share name', async () => {
       const form = spectator.component.form;
       // Try to rename to 'media' which already exists
-      form.controls.name.setValue('media');
-      form.controls.name.markAsTouched();
+      form.name().value.set('media');
+      form.name().markAsTouched();
       spectator.detectChanges();
 
       await spectator.fixture.whenStable();
 
       // The form should be invalid due to name conflict
-      expect(form.controls.name.hasError('nameExists')).toBe(true);
+      expect(hasError(form.name, 'nameExists')).toBe(true);
     });
   });
 
@@ -264,11 +261,11 @@ describe('WebShareSharesFormComponent', () => {
       await spectator.fixture.whenStable();
 
       // The checkbox should be enabled because we're editing the share that is already home
-      expect(form.controls.is_home_base.value).toBe(true);
-      expect(form.controls.is_home_base.disabled).toBe(false);
+      expect(form.is_home_base().value()).toBe(true);
+      expect(form.is_home_base().disabled()).toBe(false);
 
       // Update path and submit
-      form.controls.path.setValue('/mnt/tank/new_home');
+      form.path().value.set('/mnt/tank/new_home');
       await spectator.fixture.whenStable();
       spectator.detectChanges();
 
@@ -302,20 +299,20 @@ describe('WebShareSharesFormComponent', () => {
       const form = spectator.component.form;
 
       // Simulate path change
-      form.controls.path.setValue('/mnt/tank/my_share');
+      form.path().value.set('/mnt/tank/my_share');
       spectator.detectChanges();
 
-      expect(form.controls.name.value).toBe('my_share');
+      expect(form.name().value()).toBe('my_share');
     });
 
     it('should not auto-populate name if already filled', () => {
       const form = spectator.component.form;
 
-      form.controls.name.setValue('custom_name');
-      form.controls.path.setValue('/mnt/tank/my_share');
+      form.name().value.set('custom_name');
+      form.path().value.set('/mnt/tank/my_share');
       spectator.detectChanges();
 
-      expect(form.controls.name.value).toBe('custom_name');
+      expect(form.name().value()).toBe('custom_name');
     });
   });
 
@@ -365,12 +362,11 @@ describe('WebShareSharesFormComponent', () => {
       spectator.inject(MockApiService).mockCallError('sharing.webshare.update');
       loader = TestbedHarnessEnvironment.loader(spectator.fixture);
 
-      const errorHandler = spectator.inject(FormErrorHandlerService);
-      const handleErrorSpy = jest.spyOn(errorHandler, 'handleValidationErrors');
+      const handleErrorSpy = jest.spyOn(spectator.inject(SignalFormErrors, true), 'handleValidationErrors');
       spectator.detectChanges();
 
       const form = spectator.component.form;
-      form.controls.path.setValue('/mnt/tank/docs_updated');
+      form.path().value.set('/mnt/tank/docs_updated');
       await spectator.fixture.whenStable();
       spectator.detectChanges();
 
@@ -395,8 +391,8 @@ describe('WebShareSharesFormComponent', () => {
       spectator.detectChanges();
 
       const form = spectator.component.form;
-      expect(form.controls.path.value).toBe('/mnt/tank/predefined');
-      expect(form.controls.name.value).toBe('');
+      expect(form.path().value()).toBe('/mnt/tank/predefined');
+      expect(form.name().value()).toBe('');
     });
 
     it('should initialize with both name and path pre-filled', () => {
@@ -412,8 +408,8 @@ describe('WebShareSharesFormComponent', () => {
       spectator.detectChanges();
 
       const form = spectator.component.form;
-      expect(form.controls.name.value).toBe('prefilled_name');
-      expect(form.controls.path.value).toBe('/mnt/tank/prefilled');
+      expect(form.name().value()).toBe('prefilled_name');
+      expect(form.path().value()).toBe('/mnt/tank/prefilled');
     });
   });
 });
