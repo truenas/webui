@@ -1,6 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ReactiveFormsModule } from '@angular/forms';
+import { FieldTree } from '@angular/forms/signals';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { TnCheckboxHarness, TnSelectHarness } from '@truenas/ui-components';
 import { of, ReplaySubject } from 'rxjs';
@@ -55,13 +56,12 @@ describe('EditPosixAceComponent', () => {
     ],
   });
 
-  // The user/group fields are their own CVAs, addressed by control name — the
-  // control name sits on the wrapper, not on the tn-autocomplete inside it.
+  // At most one of the user/group pickers is on screen at a time.
   const getUserField = (): Promise<IxUserComboboxHarness> => loader.getHarness(
-    IxUserComboboxHarness.with({ selector: '[formControlName="user"]' }),
+    IxUserComboboxHarness,
   );
   const getGroupField = (): Promise<IxGroupComboboxHarness> => loader.getHarness(
-    IxGroupComboboxHarness.with({ selector: '[formControlName="group"]' }),
+    IxGroupComboboxHarness,
   );
 
   beforeEach(() => {
@@ -130,6 +130,10 @@ describe('EditPosixAceComponent', () => {
       const userCombobox = await getGroupField();
       await userCombobox.setInputValue('AD\\domain users');
       await userCombobox.blur();
+      // The entry is reported valid once the name's existence check has had its debounce.
+      await new Promise((resolve) => {
+        setTimeout(resolve, defaultDebounceTimeMs + 100);
+      });
 
       expect(spectator.inject(DatasetAclEditorStore).updateSelectedAce).toHaveBeenLastCalledWith(
         expect.objectContaining({ who: 'AD\\domain users' }),
@@ -154,6 +158,10 @@ describe('EditPosixAceComponent', () => {
       const userCombobox = await getUserField();
       await userCombobox.setInputValue('AD\\administrator');
       await userCombobox.blur();
+      // The entry is reported valid once the name's existence check has had its debounce.
+      await new Promise((resolve) => {
+        setTimeout(resolve, defaultDebounceTimeMs + 100);
+      });
 
       expect(spectator.inject(DatasetAclEditorStore).updateSelectedAce).toHaveBeenLastCalledWith(
         expect.objectContaining({ who: 'AD\\administrator' }),
@@ -303,7 +311,7 @@ describe('EditPosixAceComponent leaving an entry while its user is still being c
     renderSelectedAce();
 
     const userField = await loader.getHarness(
-      IxUserComboboxHarness.with({ selector: '[formControlName="user"]' }),
+      IxUserComboboxHarness,
     );
     await userField.setInputValue('trunk');
     await userField.blur();
@@ -313,7 +321,7 @@ describe('EditPosixAceComponent leaving an entry while its user is still being c
 
   it('starts with the first entry marked invalid and its check pending', () => {
     expect(store.acesWithError()).toEqual([0]);
-    expect(spectator.component.form.pending).toBe(true);
+    expect((spectator.component as unknown as { form: FieldTree<unknown> }).form().pending()).toBe(true);
   });
 
   it('clears the error on the earlier entry once its check passes after Add Item', async () => {

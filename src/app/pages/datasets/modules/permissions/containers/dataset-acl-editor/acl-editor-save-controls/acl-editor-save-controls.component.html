@@ -1,18 +1,18 @@
-<div class="checkboxes" [formGroup]="saveParameters">
+<div class="checkboxes">
   <tn-form-field
     class="recursive-checkbox"
     [tooltip]="helptext.applyRecursivelyTooltip | translate"
   >
     <tn-checkbox
-      formControlName="recursive"
+      [formField]="saveParameters.recursive"
       [label]="helptext.applyRecursivelyLabel | translate"
     ></tn-checkbox>
   </tn-form-field>
 
-  @if (saveParameters.value.recursive) {
+  @if (!saveParameters.traverse().hidden()) {
     <tn-form-field [tooltip]="helptext.traverseTooltip | translate">
       <tn-checkbox
-        formControlName="traverse"
+        [formField]="saveParameters.traverse"
         [label]="helptext.traverseLabel | translate"
       ></tn-checkbox>
     </tn-form-field>

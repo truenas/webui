@@ -23,18 +23,18 @@
         ></tn-button>
       </div>
 
-      <div class="ownership-row" [formGroup]="ownerFormGroup">
+      <div class="ownership-row">
         <div class="control">
           <label class="header-label">{{ 'Owner' | translate }}:</label>
           <tn-form-field>
             <ix-user-combobox
               class="owner-combobox"
-              formControlName="owner"
+              [formField]="ownerForm.owner"
             ></ix-user-combobox>
           </tn-form-field>
           <tn-form-field [tooltip]="helptext.applyTooltip | translate">
             <tn-checkbox
-              formControlName="applyOwner"
+              [formField]="ownerForm.applyOwner"
               [label]="'Apply Owner' | translate"
             ></tn-checkbox>
           </tn-form-field>
@@ -45,12 +45,12 @@
           <tn-form-field>
             <ix-group-combobox
               class="owner-combobox"
-              formControlName="ownerGroup"
+              [formField]="ownerForm.ownerGroup"
             ></ix-group-combobox>
           </tn-form-field>
           <tn-form-field [tooltip]="helptext.applyGroupTooltip | translate">
             <tn-checkbox
-              formControlName="applyGroup"
+              [formField]="ownerForm.applyGroup"
               [label]="'Apply Group' | translate"
             ></tn-checkbox>
           </tn-form-field>
@@ -65,8 +65,8 @@
             [acl]="acl()"
             [selectedAceIndex]="selectedAceIndex()"
             [acesWithError]="acesWithError()"
-            [owner]="ownerFormGroup.controls['owner'].value"
-            [ownerGroup]="ownerFormGroup.controls['ownerGroup'].value"
+            [owner]="ownerForm.owner().value()"
+            [ownerGroup]="ownerForm.ownerGroup().value()"
           ></ix-acl-editor-list>
 
           <div class="add-item">
@@ -82,8 +82,8 @@
           <div class="controls-container">
             <div class="controls">
               <ix-acl-editor-save-controls
-                [canBeSaved]="acesWithError().length === 0 && !!acl()?.acl?.length && ownerFormGroup.valid"
-                [ownerValues]="ownerFormGroup.getRawValue()"
+                [canBeSaved]="acesWithError().length === 0 && !!acl()?.acl?.length && ownerForm().valid()"
+                [ownerValues]="ownerForm().value()"
               ></ix-acl-editor-save-controls>
               <div class="control-buttons">
                 @if (acl()?.trivial) {
