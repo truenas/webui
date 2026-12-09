@@ -340,8 +340,8 @@ export class SmbFormComponent extends IxFormHostForm<boolean, SmbFormModel> impl
         ),
       };
     });
-    validatePrincipalExists(path.audit.watch_list, { kind: 'group' });
-    validatePrincipalExists(path.audit.ignore_list, { kind: 'group' });
+    validatePrincipalExists(path.audit.watch_list, { kind: 'group', editedOnly: true });
+    validatePrincipalExists(path.audit.ignore_list, { kind: 'group', editedOnly: true });
 
     this.serverErrors.apply(path);
   });

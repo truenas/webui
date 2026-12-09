@@ -147,10 +147,10 @@ export class NfsFormComponent extends IxFormHostForm<boolean, NfsFormModel> impl
     required(path.path);
     // An edited share may keep the root dataset it already points at.
     validateNotRootDataset(path.path, () => (this.existingNfsShare ? [this.existingNfsShare.path] : []));
-    validatePrincipalExists(path.maproot_user, { kind: 'user' });
-    validatePrincipalExists(path.maproot_group, { kind: 'group' });
-    validatePrincipalExists(path.mapall_user, { kind: 'user' });
-    validatePrincipalExists(path.mapall_group, { kind: 'group' });
+    validatePrincipalExists(path.maproot_user, { kind: 'user', editedOnly: true });
+    validatePrincipalExists(path.maproot_group, { kind: 'group', editedOnly: true });
+    validatePrincipalExists(path.mapall_user, { kind: 'user', editedOnly: true });
+    validatePrincipalExists(path.mapall_group, { kind: 'group', editedOnly: true });
     applyEach(path.networks, (row) => {
       required(row.network);
       validateIpAddress(row.network, { cidr: true });

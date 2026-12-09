@@ -107,8 +107,8 @@ export class SmbAclComponent extends IxFormHostForm<boolean, SmbAclFormModel> im
     applyEach(path.entries, (entry) => {
       hidden(entry.user, { when: ({ valueOf }) => valueOf(entry.ae_who) !== NfsAclTag.User });
       hidden(entry.group, { when: ({ valueOf }) => valueOf(entry.ae_who) !== NfsAclTag.UserGroup });
-      validatePrincipalExists(entry.user, { kind: 'user' });
-      validatePrincipalExists(entry.group, { kind: 'group' });
+      validatePrincipalExists(entry.user, { kind: 'user', editedOnly: true });
+      validatePrincipalExists(entry.group, { kind: 'group', editedOnly: true });
     });
     this.serverErrors.apply(path);
   });

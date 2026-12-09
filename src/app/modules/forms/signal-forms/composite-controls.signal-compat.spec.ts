@@ -341,7 +341,7 @@ class SignalUserComboboxHostComponent {
 class SignalValidatedUserComboboxHostComponent {
   readonly model = signal({ owner: 'root' as string | null });
   readonly fields = form(this.model, (path) => {
-    validatePrincipalExists(path.owner, { kind: 'user', debounce: 0 });
+    validatePrincipalExists(path.owner, { kind: 'user', debounce: 0, editedOnly: true });
   });
 }
 
@@ -619,7 +619,7 @@ describe('webui composite ControlValueAccessors under [formField] (NAS-145112)',
       expect(() => spectator.fixture.destroy()).not.toThrow();
     });
 
-    it('validatePrincipalExists flags an edited name the directory does not know, and clears it', async () => {
+    it('validatePrincipalExists with editedOnly flags an edited unknown name, and clears it', async () => {
       const spectator = createValidated();
       spectator.detectChanges();
       const { owner } = spectator.component.fields;
