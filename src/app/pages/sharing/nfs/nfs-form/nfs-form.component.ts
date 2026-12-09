@@ -2,7 +2,9 @@ import {
   ChangeDetectionStrategy, Component, OnInit, inject, input, signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { Validators, ReactiveFormsModule, FormBuilder } from '@angular/forms';
+import {
+  applyEach, form, required,
+} from '@angular/forms/signals';
 import { Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
@@ -25,18 +27,21 @@ import { CreateDatasetActionPipe, ExplorerDatasetProperties } from 'app/modules/
 import { FilePickerSourcePipe } from 'app/modules/forms/file-picker/file-picker-source.pipe';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import {
-  FormSubmitEvent, IxFormComponent, SubmitResult,
+  IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
 import { IxGroupComboboxComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-group-combobox.component';
 import { IxUserComboboxComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-user-combobox.component';
-import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
-import { ipv4or6cidrValidator } from 'app/modules/forms/ix-forms/validators/ip-validation';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { patchModelValue, toFormModel } from 'app/modules/forms/signal-forms/signal-forms.utils';
+import { validateIpAddress } from 'app/modules/forms/signal-forms/signal-validators';
+import { validatePrincipalExists } from 'app/modules/forms/signal-forms/validate-principal-exists';
 import {
   advancedModeFooterAction, SidePanelFooterAction,
 } from 'app/modules/slide-ins/form-side-panel/side-panel-footer-actions';
 import { translateOptions } from 'app/modules/translate/translate.helper';
 import { ApiService } from 'app/modules/websocket/api.service';
-import { getRootDatasetsValidator } from 'app/pages/sharing/utils/root-datasets-validator';
+import { validateNotRootDataset } from 'app/pages/sharing/utils/root-datasets-validator';
 import { DatasetService } from 'app/services/dataset/dataset.service';
 import { EntitlementsService } from 'app/services/entitlements.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
@@ -50,6 +55,47 @@ export interface NfsFormData {
   defaultNfsShare?: NfsShare;
 }
 
+/**
+ * The form's value. Networks and hosts are rows of objects, not strings, so a removed row takes its
+ * touched state and errors with it; {@link NfsFormComponent.handleSubmit} flattens them back.
+ */
+interface NfsFormModel {
+  path: string;
+  comment: string;
+  enabled: boolean;
+  expose_snapshots: boolean;
+  ro: boolean;
+  maproot_user: string;
+  maproot_group: string;
+  mapall_user: string;
+  mapall_group: string;
+  security: NfsSecurityProvider[];
+  networks: { network: string }[];
+  hosts: { host: string }[];
+}
+
+/** The model with its rows flattened back to the strings `sharing.nfs.create` / `update` take. */
+type NfsSharePayload = Omit<NfsFormModel, 'networks' | 'hosts' | 'expose_snapshots'> & {
+  networks: string[];
+  hosts: string[];
+  expose_snapshots?: boolean;
+};
+
+const defaultModel: NfsFormModel = {
+  path: '',
+  comment: '',
+  enabled: true,
+  expose_snapshots: false,
+  ro: false,
+  maproot_user: '',
+  maproot_group: '',
+  mapall_user: '',
+  mapall_group: '',
+  security: [],
+  networks: [],
+  hosts: [],
+};
+
 @Component({
   selector: 'ix-nfs-form',
   templateUrl: './nfs-form.component.html',
@@ -60,7 +106,7 @@ export interface NfsFormData {
     CreateDatasetActionPipe,
     TnFormListComponent,
     TnFormListItemComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -72,18 +118,17 @@ export interface NfsFormData {
     IxIpInputWithNetmaskComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class NfsFormComponent extends IxFormHostForm implements OnInit {
+export class NfsFormComponent extends IxFormHostForm<boolean, NfsFormModel> implements OnInit {
   private api = inject(ApiService);
   private entitlements = inject(EntitlementsService);
-  private formBuilder = inject(FormBuilder);
   private translate = inject(TranslateService);
   private filesystemService = inject(FilesystemService);
   private datasetService = inject(DatasetService);
   private errorHandler = inject(ErrorHandlerService);
   private store$ = inject<Store<ServicesState>>(Store);
-
-  private validatorsService = inject(IxValidatorsService);
+  private serverErrors = inject(SignalFormErrors);
 
   /** Edit/default data supplied by the `<tn-side-panel>` host. */
   readonly nfsShareData = input<NfsFormData | undefined>(undefined);
@@ -96,19 +141,22 @@ export class NfsFormComponent extends IxFormHostForm implements OnInit {
     share_type: DatasetPreset.Multiprotocol,
   };
 
-  form = this.formBuilder.group({
-    path: ['', Validators.required],
-    comment: [''],
-    enabled: [true],
-    expose_snapshots: [false],
-    ro: [false],
-    maproot_user: [''],
-    maproot_group: [''],
-    mapall_user: [''],
-    mapall_group: [''],
-    security: [[] as NfsSecurityProvider[]],
-    networks: this.formBuilder.array<string>([]),
-    hosts: this.formBuilder.array<string>([]),
+  private readonly model = signal<NfsFormModel>({ ...defaultModel });
+
+  readonly form = form(this.model, (path) => {
+    required(path.path);
+    // An edited share may keep the root dataset it already points at.
+    validateNotRootDataset(path.path, () => (this.existingNfsShare ? [this.existingNfsShare.path] : []));
+    validatePrincipalExists(path.maproot_user, { kind: 'user' });
+    validatePrincipalExists(path.maproot_group, { kind: 'group' });
+    validatePrincipalExists(path.mapall_user, { kind: 'user' });
+    validatePrincipalExists(path.mapall_group, { kind: 'group' });
+    applyEach(path.networks, (row) => {
+      required(row.network);
+      validateIpAddress(row.network, { cidr: true });
+    });
+    applyEach(path.hosts, (row) => required(row.host));
+    this.serverErrors.apply(path);
   });
 
   get isNew(): boolean {
@@ -147,10 +195,14 @@ export class NfsFormComponent extends IxFormHostForm implements OnInit {
     { label: 'KRB5P', value: NfsSecurityProvider.Krb5p },
   ]);
 
-  private setNfsShareForEdit(share: NfsShare): void {
-    share.networks.forEach(() => this.addNetworkControl());
-    share.hosts.forEach(() => this.addHostControl());
-    this.form.patchValue(share);
+  /** `patchValue` of the share over the form, as the Reactive form did for defaults and for an edit. */
+  private patchFromShare(share: NfsShare): void {
+    const { networks, hosts, ...rest } = toFormModel(share);
+    this.model.update((model) => ({
+      ...patchModelValue(model, rest),
+      ...(networks ? { networks: networks.map((network) => ({ network })) } : {}),
+      ...(hosts ? { hosts: hosts.map((host) => ({ host })) } : {}),
+    }));
   }
 
   ngOnInit(): void {
@@ -159,39 +211,40 @@ export class NfsFormComponent extends IxFormHostForm implements OnInit {
     this.existingNfsShare = data?.existingNfsShare;
     this.defaultNfsShare = data?.defaultNfsShare;
 
-    this.form.controls.path.addValidators(this.validatorsService.customValidator(
-      getRootDatasetsValidator(this.existingNfsShare ? [this.existingNfsShare.path] : []),
-      this.translate.instant('Sharing root datasets is not recommended. Please create a child dataset.'),
-    ));
-
     if (this.defaultNfsShare) {
-      this.form.patchValue(this.defaultNfsShare);
+      this.patchFromShare(this.defaultNfsShare);
     }
 
     if (this.existingNfsShare) {
-      this.setNfsShareForEdit(this.existingNfsShare);
+      this.patchFromShare(this.existingNfsShare);
     }
   }
 
   protected addNetworkControl(): void {
-    this.form.controls.networks.push(this.formBuilder.control('', [Validators.required, ipv4or6cidrValidator()]));
+    this.model.update((model) => ({ ...model, networks: [...model.networks, { network: '' }] }));
   }
 
   protected removeNetworkControl(index: number): void {
-    this.form.controls.networks.removeAt(index);
+    this.model.update((model) => ({ ...model, networks: model.networks.filter((_, i) => i !== index) }));
   }
 
   protected addHostControl(): void {
-    this.form.controls.hosts.push(this.formBuilder.control('', Validators.required));
+    this.model.update((model) => ({ ...model, hosts: [...model.hosts, { host: '' }] }));
   }
 
   protected removeHostControl(index: number): void {
-    this.form.controls.hosts.removeAt(index);
+    this.model.update((model) => ({ ...model, hosts: model.hosts.filter((_, i) => i !== index) }));
   }
 
-  protected handleSubmit = (_: FormSubmitEvent): SubmitResult => {
-    // No control in this form is ever disabled, so the raw value is the full payload.
-    const nfsShare = this.form.getRawValue();
+  protected handleSubmit = (): SubmitResult => {
+    // No field in this form is ever hidden or disabled, so the whole model is the payload, as
+    // `getRawValue()` was: Security is sent even while the NFS service has no v4 to show it for.
+    const { networks, hosts, ...values } = this.model();
+    const nfsShare: NfsSharePayload = {
+      ...values,
+      networks: networks.map((row) => row.network),
+      hosts: hosts.map((row) => row.host),
+    };
 
     if (!this.hasNfsSnapshots()) {
       delete nfsShare.expose_snapshots;
@@ -206,7 +259,7 @@ export class NfsFormComponent extends IxFormHostForm implements OnInit {
     const request$ = this.datasetService.rootLevelDatasetWarning(
       nfsShare.path,
       this.translate.instant(helptextSharingNfs.rootLevelWarning),
-      !this.form.controls.path.dirty,
+      !this.form.path().dirty(),
     ).pipe(
       filter(Boolean),
       switchMap(() => apiCall$),

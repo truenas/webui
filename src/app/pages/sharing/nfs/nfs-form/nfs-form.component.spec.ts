@@ -1,7 +1,6 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Provider } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { Store } from '@ngrx/store';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
@@ -15,8 +14,10 @@ import {
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { provideTnFormFieldErrors } from 'app/core/providers/tn-form-field-errors.provider';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
+import { ApiErrorName } from 'app/enums/api.enum';
 import { EntitlementFeature } from 'app/enums/entitlement-feature.enum';
 import { EntitlementReason } from 'app/enums/entitlement-reason.enum';
 import { NfsProtocol } from 'app/enums/nfs-protocol.enum';
@@ -28,7 +29,6 @@ import { DialogService } from 'app/modules/dialog/dialog.service';
 import {
   IxIpInputWithNetmaskComponent,
 } from 'app/modules/forms/controls/ix-ip-input-with-netmask/ix-ip-input-with-netmask.component';
-import { ixManualValidateErrorKey } from 'app/modules/forms/ix-forms/manual-validate-error.constants';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
 import { IxFormHarness } from 'app/modules/forms/ix-forms/testing/ix-form.harness';
 import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
@@ -69,12 +69,11 @@ describe('NfsFormComponent', () => {
   let mockStore$: MockStore<AppState>;
   let store$: Store<AppState>;
 
-  const getTnCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getTnCheckbox = (label: string): Promise<TnCheckboxHarness> => loader.getHarness(
+    TnCheckboxHarness.with({ label }),
   );
-  const getPathExplorer = (): Promise<TnFilePickerHarness> => loader.getHarness(
-    TnFilePickerHarness.with({ selector: '[formControlName="path"]' }),
-  );
+  // Path is the form's only file picker.
+  const getPathExplorer = (): Promise<TnFilePickerHarness> => loader.getHarness(TnFilePickerHarness);
   // The Advanced/Basic toggle is rendered by the side-panel host from `footerActions`.
   const clickAdvancedOptions = async (): Promise<void> => {
     const [toggleAdvanced] = spectator.component.footerActions;
@@ -84,19 +83,20 @@ describe('NfsFormComponent', () => {
     await spectator.fixture.whenStable();
   };
   const setDescription = async (value: string): Promise<void> => {
-    const description = await loader.getHarness(TnInputHarness.with({ name: 'comment' }));
+    const description = await loader.getHarness(TnFormControlHarness.with({ label: 'Description' }));
     await description.setValue(value);
   };
 
-  // The four user/group autocompletes, addressed by the control they are bound to rather
-  // than by DOM order, so reordering the Access fieldset can't silently swap them.
-  const getAutocomplete = (
+  // The four user/group autocompletes. `[formField]` leaves no attribute to tell them apart by, and
+  // the field harness is no container, so they go by order: Maproot comes before Mapall in each pair.
+  const getAutocomplete = async (
     field: 'maproot_user' | 'maproot_group' | 'mapall_user' | 'mapall_group',
   ): Promise<IxUserComboboxHarness | IxGroupComboboxHarness> => {
-    const selector = `[formControlName="${field}"]`;
-    return field.endsWith('_user')
-      ? loader.getHarness(IxUserComboboxHarness.with({ selector }))
-      : loader.getHarness(IxGroupComboboxHarness.with({ selector }));
+    const index = field.startsWith('maproot') ? 0 : 1;
+    const pickers = field.endsWith('_user')
+      ? await loader.getAllHarnesses(IxUserComboboxHarness)
+      : await loader.getAllHarnesses(IxGroupComboboxHarness);
+    return pickers[index];
   };
 
   const typeCustomValue = async (
@@ -163,7 +163,6 @@ describe('NfsFormComponent', () => {
   const createComponent = createComponentFactory({
     component: NfsFormComponent,
     imports: [
-      ReactiveFormsModule,
       IxIpInputWithNetmaskComponent,
     ],
     providers: makeProviders({ protocols: [NfsProtocol.V3] } as NfsConfig),
@@ -183,10 +182,10 @@ describe('NfsFormComponent', () => {
     it('gives the Description input an accessible name via its field label', async () => {
       // The tn-form-field label is auto-associated (aria-labelledby) since 0.3.23, so the
       // input carries no aria-label of its own. White-box: no harness API for labelledby yet.
-      const description = await loader.getHarness(TnInputHarness.with({ name: 'comment' }));
+      const description = await loader.getHarness(TnInputHarness.with({ ancestor: 'tn-form-section:nth-of-type(2)' }));
       expect(await description.getAriaLabel()).toBeNull();
 
-      const inputEl = spectator.query('tn-input[formcontrolname="comment"] input');
+      const inputEl = spectator.query('tn-form-section:nth-of-type(2) tn-input input');
       expect(inputEl.getAttribute('aria-labelledby')).toBeTruthy();
     });
 
@@ -218,7 +217,7 @@ describe('NfsFormComponent', () => {
       await typeCustomValue(await getAutocomplete('maproot_user'), 'news');
       await typeCustomValue(await getAutocomplete('maproot_group'), 'sys');
       await setDescription('New share');
-      await (await getTnCheckbox('ro')).check();
+      await (await getTnCheckbox('Read Only')).check();
 
       const networkList = await loader.getHarness(TnFormListHarness.with({ label: 'Networks' }));
       await networkList.add();
@@ -230,15 +229,13 @@ describe('NfsFormComponent', () => {
       const hostInput = await loader.getHarness(TnInputHarness.with({ ancestor: 'tn-form-list-item' }));
       await hostInput.setValue('truenas.com');
 
-      expect(await loader.getHarnessOrNull(
-        TnCheckboxHarness.with({ selector: '[formControlName="expose_snapshots"]' }),
-      )).toBeNull();
+      expect(await loader.getHarnessOrNull(TnCheckboxHarness.with({ label: 'Expose Snapshots' }))).toBeNull();
 
       // An empty map is a loaded map with no gated keys, i.e. entitled.
       mockStore$.overrideSelector(selectEntitlements, {});
       mockStore$.refreshState();
 
-      await (await getTnCheckbox('expose_snapshots')).check();
+      await (await getTnCheckbox('Expose Snapshots')).check();
 
       const closed = jest.fn();
       spectator.component.closed.subscribe(closed);
@@ -269,7 +266,6 @@ describe('NfsFormComponent', () => {
     const createComponentWithV4 = createComponentFactory({
       component: NfsFormComponent,
       imports: [
-        ReactiveFormsModule,
         IxIpInputWithNetmaskComponent,
       ],
       providers: makeProviders({ protocols: [NfsProtocol.V3, NfsProtocol.V4] } as NfsConfig),
@@ -306,10 +302,10 @@ describe('NfsFormComponent', () => {
     it('shows values for an existing NFS share when it is open for edit', async () => {
       await clickAdvancedOptions();
 
-      const description = await loader.getHarness(TnInputHarness.with({ name: 'comment' }));
+      const description = await loader.getHarness(TnFormControlHarness.with({ label: 'Description' }));
       expect(await description.getValue()).toBe('My share');
-      expect(await (await getTnCheckbox('enabled')).isChecked()).toBe(true);
-      expect(await (await getTnCheckbox('ro')).isChecked()).toBe(false);
+      expect(await (await getTnCheckbox('Enabled')).isChecked()).toBe(true);
+      expect(await (await getTnCheckbox('Read Only')).isChecked()).toBe(false);
 
       expect(await (await getPathExplorer()).getValue()).toBe('/mnt/nfs/ds');
       expect(await (await getAutocomplete('maproot_user')).getInputValue()).toBe('news');
@@ -328,7 +324,7 @@ describe('NfsFormComponent', () => {
       mockStore$.overrideSelector(selectServices, [{ service: ServiceName.Nfs, enable: true } as Service]);
 
       await setDescription('Updated share');
-      await (await getTnCheckbox('enabled')).uncheck();
+      await (await getTnCheckbox('Enabled')).uncheck();
 
       const networkList = await loader.getHarness(TnFormListHarness.with({ label: 'Networks' }));
       await networkList.add();
@@ -363,12 +359,16 @@ describe('NfsFormComponent', () => {
     });
 
     it('keeps a validation error on Maproot User visible when the field is focused and left', async () => {
-      // What FormErrorHandlerService does with a rejected save: pin the message, then focus the field.
+      // A rejected save: the error pins the message under the field it names.
       await clickAdvancedOptions();
       const message = 'maproot_user and mapall_user are mutually exclusive';
-      const control = spectator.component.form.controls.maproot_user;
-      control.setErrors({ [ixManualValidateErrorKey]: { message } });
-      control.markAsTouched();
+      spectator.inject(MockApiService).mockCallError('sharing.nfs.update', {
+        errname: ApiErrorName.Validation,
+        reason: message,
+        extra: [['sharingnfs_update.maproot_user', message]],
+      });
+      spectator.component.submit();
+      await spectator.fixture.whenStable();
       spectator.detectChanges();
 
       const maprootUser = await getAutocomplete('maproot_user');
@@ -383,7 +383,7 @@ describe('NfsFormComponent', () => {
       await spectator.fixture.whenStable();
 
       expect(await field.getErrorMessage()).toBe(message);
-      expect(control.value).toBe('news');
+      expect(spectator.component.form.maproot_user().value()).toBe('news');
     });
 
     it('checks if NFS service is not enabled and enables it after confirmation', async () => {

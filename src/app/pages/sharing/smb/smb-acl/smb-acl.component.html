@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="true"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
@@ -9,41 +9,39 @@
     <p>{{ helptext.shareAclDescription | translate }}</p>
 
     <tn-form-list
-      formArrayName="entries"
-      [control]="form.controls.entries"
+      [control]="form.entries"
       [label]="'ACL Entries' | translate"
       [addLabel]="'Add entry' | translate"
       [emptyMessage]="'No items have been added yet.' | translate"
-      [empty]="form.controls.entries.length === 0 && !isLoading()"
+      [empty]="form.entries().value().length === 0 && !isLoading()"
       (add)="addAce()"
     >
-      @for (entry of form.controls.entries.controls; track entry; let i = $index) {
+      @for (entry of form.entries; track entry; let i = $index) {
         <tn-form-list-item
           testId="remove-from-list"
-          [formGroupName]="i"
           [label]="'ACL entry' | translate"
           [removeAriaLabel]="'Remove {label} item' | translate: { label: 'ACL entry' | translate }"
           (delete)="removeAce(i)"
         >
-          @if (entry.controls.ae_who_sid.value) {
+          @if (entry.ae_who_sid().value()) {
             <div class="entry-row">
               {{ 'SID' | translate }}:
-              {{ entry.controls.ae_who_sid.value }}
+              {{ entry.ae_who_sid().value() }}
             </div>
           }
 
           <div class="entry-row">
             <tn-form-field [label]="'Who' | translate" [required]="true">
               <tn-select
-                formControlName="ae_who"
+                [formField]="entry.ae_who"
                 [options]="(tags$ | async) ?? []"
               ></tn-select>
             </tn-form-field>
 
-            @if (entry.controls.ae_who.value === nfsAclTag.User) {
+            @if (!entry.user().hidden()) {
               <tn-form-field [label]="'User' | translate" [required]="true">
                 <ix-user-combobox
-                  formControlName="user"
+                  [formField]="entry.user"
                   [testId]="'user'"
                   [placeholder]="'User' | translate"
                   [directoryOptions]="smbUserOptions"
@@ -52,10 +50,10 @@
               </tn-form-field>
             }
 
-            @if (entry.controls.ae_who.value === nfsAclTag.UserGroup) {
+            @if (!entry.group().hidden()) {
               <tn-form-field [label]="'Group' | translate" [required]="true">
                 <ix-group-combobox
-                  formControlName="group"
+                  [formField]="entry.group"
                   [testId]="'group'"
                   [placeholder]="'Group' | translate"
                   [directoryOptions]="smbGroupOptions"
@@ -76,7 +74,7 @@
               [tooltip]="helptext.aePermTooltip | translate"
             >
               <tn-select
-                formControlName="ae_perm"
+                [formField]="entry.ae_perm"
                 [options]="(permissions$ | async) ?? []"
               ></tn-select>
             </tn-form-field>
@@ -87,7 +85,7 @@
               [tooltip]="helptext.aeTypeTooltip | translate"
             >
               <tn-select
-                formControlName="ae_type"
+                [formField]="entry.ae_type"
                 [options]="(types$ | async) ?? []"
               ></tn-select>
             </tn-form-field>

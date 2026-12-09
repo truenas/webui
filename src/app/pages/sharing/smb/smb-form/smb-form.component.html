@@ -1,27 +1,11 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="!isNew"
   [requiredRoles]="requiredRoles"
   [extraDisabled]="extraDisabled()"
   [submitHandler]="handleSubmit"
   (closed)="closed.emit($event)"
 >
-  <!--
-    Hidden trigger anchor: the form error handler clicks it (`triggerAnchor`) to reveal the
-    advanced section before attaching API validation errors to fields inside it. The visible
-    Advanced/Basic toggle lives in the side-panel footer (footerActions), outside this template,
-    so it can't carry the anchor id itself.
-  -->
-  <button
-    hidden
-    id="smb-form-toggle-advanced-options"
-    type="button"
-    tabindex="-1"
-    tnTestIdType="button"
-    [tnTestId]="'toggle-advanced-options-anchor'"
-    (click)="openAdvancedMode()"
-  ></button>
-
   <ix-smb-users-warning></ix-smb-users-warning>
 
   <tn-form-section [heading]="'Basic' | translate">
@@ -31,7 +15,7 @@
       [required]="true"
     >
       <tn-select
-        formControlName="purpose"
+        [formField]="form.purpose"
         [options]="(purposeOptions$ | async) ?? []"
       ></tn-select>
     </tn-form-field>
@@ -46,7 +30,7 @@
       ></tn-banner>
     }
 
-    @if (form.controls.purpose.value !== SmbPresetType.ExternalShare) {
+    @if (form.purpose().value() !== SmbPresetType.ExternalShare) {
       <tn-form-field
         [label]="helptextSharingSmb.pathLabel | translate"
         [tooltip]="helptextSharingSmb.pathTooltip | translate"
@@ -54,7 +38,7 @@
       >
         @let pathSource = treeNodeProvider | filePickerSource : rootNodes();
         <tn-file-picker
-          formControlName="path"
+          [formField]="form.path"
           [source]="pathSource"
           [createActions]="[pathSource | createDatasetAction : createDatasetProps]"
           [openOnClick]="true"
@@ -64,26 +48,26 @@
     }
 
     <tn-form-field testId="name" [label]="helptextSharingSmb.nameLabel | translate" [required]="true">
-      <tn-input formControlName="name"></tn-input>
+      <tn-input [formField]="form.name"></tn-input>
     </tn-form-field>
 
-    @if (form.controls.remote_path.enabled) {
+    @if (!form.remote_path().hidden()) {
       <tn-form-field
         [label]="'Remote Paths' | translate"
         [tooltip]="'This is the path to the external server and share. Each server entry must include a full domain name or IP address and share name. Separate the server and share with the `\\` character. \n\n Example: 192.168.0.200\\SHARE' | translate"
         [required]="true"
       >
-        <tn-chip-input formControlName="remote_path" [allowCustomValue]="true"></tn-chip-input>
+        <tn-chip-input [formField]="form.remote_path" [allowCustomValue]="true"></tn-chip-input>
       </tn-form-field>
     }
 
     <tn-form-field [label]="helptextSharingSmb.commentLabel | translate">
-      <tn-input formControlName="comment"></tn-input>
+      <tn-input [formField]="form.comment"></tn-input>
     </tn-form-field>
 
     <tn-form-field>
       <tn-checkbox
-        formControlName="enabled"
+        [formField]="form.enabled"
         [label]="helptextSharingSmb.enabledLabel | translate"
       ></tn-checkbox>
     </tn-form-field>
@@ -91,88 +75,88 @@
 
   @if (isAdvancedMode()) {
     <tn-form-section [heading]="'Access' | translate">
-      @if (form.controls.acl.enabled) {
+      @if (!form.acl().hidden()) {
         <tn-form-field [tooltip]="helptextSharingSmb.aclTooltip | translate">
           <tn-checkbox
-            formControlName="acl"
+            [formField]="form.acl"
             [label]="helptextSharingSmb.aclLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
       }
 
-      @if (form.controls.readonly.enabled) {
+      @if (!form.readonly().hidden()) {
         <tn-form-field [tooltip]="helptextSharingSmb.readOnlyTooltip | translate">
           <tn-checkbox
-            formControlName="readonly"
+            [formField]="form.readonly"
             [label]="helptextSharingSmb.readOnlyLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
       }
 
-      @if (form.controls.browsable.enabled) {
+      @if (!form.browsable().hidden()) {
         <tn-form-field [tooltip]="helptextSharingSmb.browsableTooltip | translate">
           <tn-checkbox
-            formControlName="browsable"
+            [formField]="form.browsable"
             [label]="helptextSharingSmb.browsableLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
       }
 
-      @if (form.controls.guestok.enabled) {
+      @if (!form.guestok().hidden()) {
         <tn-form-field [tooltip]="helptextSharingSmb.guestokTooltip | translate">
           <tn-checkbox
-            formControlName="guestok"
+            [formField]="form.guestok"
             [label]="helptextSharingSmb.guestokLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
       }
 
-      @if (form.controls.access_based_share_enumeration.enabled) {
+      @if (!form.access_based_share_enumeration().hidden()) {
         <tn-form-field [tooltip]="helptextSharingSmb.abeTooltip | translate">
           <tn-checkbox
-            formControlName="access_based_share_enumeration"
+            [formField]="form.access_based_share_enumeration"
             [label]="helptextSharingSmb.abeLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
       }
 
-      @if (form.controls.hostsallow.enabled) {
+      @if (!form.hostsallow().hidden()) {
         <tn-form-field
           [label]="helptextSharingSmb.hostsallowLabel | translate"
           [tooltip]="helptextSharingSmb.hostsAllowTooltip | translate"
         >
-          <tn-chip-input formControlName="hostsallow" [allowCustomValue]="true"></tn-chip-input>
+          <tn-chip-input [formField]="form.hostsallow" [allowCustomValue]="true"></tn-chip-input>
         </tn-form-field>
       }
 
-      @if (form.controls.hostsdeny.enabled) {
+      @if (!form.hostsdeny().hidden()) {
         <tn-form-field
           [label]="helptextSharingSmb.hostsdenyLabel | translate"
           [tooltip]="helptextSharingSmb.hostsdenyTooltip | translate"
         >
-          <tn-chip-input formControlName="hostsdeny" [allowCustomValue]="true"></tn-chip-input>
+          <tn-chip-input [formField]="form.hostsdeny" [allowCustomValue]="true"></tn-chip-input>
         </tn-form-field>
       }
     </tn-form-section>
 
-    <tn-form-section formGroupName="audit" [heading]="'Audit Logging' | translate">
+    <tn-form-section [heading]="'Audit Logging' | translate">
       <tn-form-field [tooltip]="helptextSharingSmb.auditLogTooltip | translate">
         <tn-checkbox
-          formControlName="enable"
+          [formField]="form.audit.enable"
           [label]="'Enable Logging' | translate"
         ></tn-checkbox>
       </tn-form-field>
 
-      <tn-form-errors [control]="form.controls.audit"></tn-form-errors>
+      <tn-form-errors [control]="form.audit"></tn-form-errors>
 
-      @if (form.value.audit.enable) {
+      @if (form.audit.enable().value()) {
         <tn-form-field
           [label]="'Watch List' | translate"
           [tooltip]="helptextSharingSmb.watchListTooltip | translate"
         >
           <ix-group-chips
             testId="watch-list"
-            formControlName="watch_list"
+            [formField]="form.audit.watch_list"
             [allowCustomValue]="true"
           ></ix-group-chips>
         </tn-form-field>
@@ -183,37 +167,34 @@
         >
           <ix-group-chips
             testId="ignore-list"
-            formControlName="ignore_list"
+            [formField]="form.audit.ignore_list"
             [allowCustomValue]="true"
           ></ix-group-chips>
         </tn-form-field>
       }
     </tn-form-section>
 
-    @if (showOtherOptions) {
+    @if (showOtherOptions()) {
       <tn-form-section [heading]="'Other Options' | translate">
-        @if (form.controls.home.enabled) {
+        @if (!form.home().hidden()) {
           <tn-form-field [tooltip]="helptextSharingSmb.homeTooltip | translate">
             <tn-checkbox
-              formControlName="home"
+              [formField]="form.home"
               [label]="helptextSharingSmb.homeLabel | translate"
             ></tn-checkbox>
           </tn-form-field>
         }
 
-        @if (form.controls.timemachine.enabled) {
+        @if (!form.timemachine().hidden()) {
           <tn-form-field [tooltip]="helptextSharingSmb.timemachineTooltip | translate">
             <tn-checkbox
-              formControlName="timemachine"
+              [formField]="form.timemachine"
               [label]="helptextSharingSmb.timemachineLabel | translate"
             ></tn-checkbox>
           </tn-form-field>
         }
 
-        @if (
-          (form.controls.timemachine_quota.enabled && form.value.timemachine && form.controls.timemachine.enabled) ||
-          (form.controls.timemachine_quota.enabled && !form.controls.timemachine.enabled)
-        ) {
+        @if (showTimeMachineQuota()) {
           <tn-form-field
             [label]="helptextSharingSmb.timemachineQuotaLabel | translate"
             [tooltip]="helptextSharingSmb.timemachineQuotaTooltip | translate"
@@ -225,136 +206,136 @@
               change.
             -->
             <tn-input
-              formControlName="timemachine_quota"
               sizeDefaultUnit="MiB"
+              [formField]="form.timemachine_quota"
               [inputType]="InputType.Size"
             ></tn-input>
           </tn-form-field>
         }
 
-        @if (form.controls.afp.enabled) {
+        @if (!form.afp().hidden()) {
           <tn-form-field [tooltip]="helptextSharingSmb.afpTooltip | translate">
             <tn-checkbox
-              formControlName="afp"
+              [formField]="form.afp"
               [label]="helptextSharingSmb.afpLabel | translate"
             ></tn-checkbox>
           </tn-form-field>
         }
 
-        @if (form.controls.shadowcopy.enabled) {
+        @if (!form.shadowcopy().hidden()) {
           <tn-form-field [tooltip]="helptextSharingSmb.shadowcopyTooltip | translate">
             <tn-checkbox
-              formControlName="shadowcopy"
+              [formField]="form.shadowcopy"
               [label]="helptextSharingSmb.shadowcopyLabel | translate"
             ></tn-checkbox>
           </tn-form-field>
         }
 
-        @if (form.controls.recyclebin.enabled) {
+        @if (!form.recyclebin().hidden()) {
           <tn-form-field [tooltip]="helptextSharingSmb.recyclebinTooltip | translate">
             <tn-checkbox
-              formControlName="recyclebin"
+              [formField]="form.recyclebin"
               [label]="helptextSharingSmb.recyclebinLabel | translate"
             ></tn-checkbox>
           </tn-form-field>
         }
 
-        @if (form.controls.aapl_name_mangling.enabled || form.controls.purpose.value === SmbPresetType.FcpShare) {
+        @if (!form.aapl_name_mangling().hidden()) {
           <tn-form-field [tooltip]="helptextSharingSmb.aaplNameManglingTooltip | translate">
             <tn-checkbox
-              formControlName="aapl_name_mangling"
+              [formField]="form.aapl_name_mangling"
               [label]="helptextSharingSmb.aaplNameManglingLabel | translate"
             ></tn-checkbox>
           </tn-form-field>
         }
 
-        @if (form.controls.durablehandle.enabled) {
+        @if (!form.durablehandle().hidden()) {
           <tn-form-field [tooltip]="helptextSharingSmb.durablehandleTooltip | translate">
             <tn-checkbox
-              formControlName="durablehandle"
+              [formField]="form.durablehandle"
               [label]="helptextSharingSmb.durablehandleLabel | translate"
             ></tn-checkbox>
           </tn-form-field>
         }
 
-        @if (form.controls.fsrvp.enabled) {
+        @if (!form.fsrvp().hidden()) {
           <tn-form-field [tooltip]="helptextSharingSmb.fsrvpTooltip | translate">
             <tn-checkbox
-              formControlName="fsrvp"
+              [formField]="form.fsrvp"
               [label]="helptextSharingSmb.fsrvpLabel | translate"
             ></tn-checkbox>
           </tn-form-field>
         }
 
-        @if (form.controls.path_suffix.enabled) {
+        @if (!form.path_suffix().hidden()) {
           <tn-form-field
             [label]="helptextSharingSmb.pathSuffixLabel | translate"
             [tooltip]="helptextSharingSmb.pathSuffixTooltip | translate"
           >
-            <tn-input formControlName="path_suffix"></tn-input>
+            <tn-input [formField]="form.path_suffix"></tn-input>
           </tn-form-field>
         }
 
-        @if (form.controls.auxsmbconf.enabled) {
+        @if (!form.auxsmbconf().hidden()) {
           <tn-form-field
             [label]="helptextSharingSmb.auxsmbconfLabel | translate"
             [tooltip]="helptextSharingSmb.auxsmbconfTooltip | translate"
           >
-            <tn-input formControlName="auxsmbconf"></tn-input>
+            <tn-input [formField]="form.auxsmbconf"></tn-input>
           </tn-form-field>
         }
 
-        @if (form.controls.vuid.enabled) {
+        @if (!form.vuid().hidden()) {
           <tn-form-field
             [label]="'VUID' | translate"
             [tooltip]="'Unique identifier for user session. Enter a valid UUID4 string.' | translate"
           >
-            <tn-input formControlName="vuid"></tn-input>
+            <tn-input [formField]="form.vuid"></tn-input>
           </tn-form-field>
         }
 
-        @if (form.controls.auto_snapshot.enabled) {
+        @if (!form.auto_snapshot().hidden()) {
           <tn-form-field [tooltip]="'Enable automatic snapshot creation for Time Machine shares.' | translate">
             <tn-checkbox
-              formControlName="auto_snapshot"
+              [formField]="form.auto_snapshot"
               [label]="'Auto Snapshot' | translate"
             ></tn-checkbox>
           </tn-form-field>
         }
 
-        @if (form.controls.auto_dataset_creation.enabled) {
+        @if (!form.auto_dataset_creation().hidden()) {
           <tn-form-field [tooltip]="helptextSharingSmb.autoDatasetCreationTooltip | translate">
             <tn-checkbox
-              formControlName="auto_dataset_creation"
+              [formField]="form.auto_dataset_creation"
               [label]="helptextSharingSmb.autoDatasetCreationLabel | translate"
             ></tn-checkbox>
           </tn-form-field>
         }
 
-        @if (shouldShowNamingSchema) {
+        @if (shouldShowNamingSchema()) {
           <tn-form-field
             [label]="helptextSharingSmb.datasetNamingSchemaLabel | translate"
             [tooltip]="helptextSharingSmb.datasetNamingSchemaTooltip | translate"
           >
-            <tn-input formControlName="dataset_naming_schema"></tn-input>
+            <tn-input [formField]="form.dataset_naming_schema"></tn-input>
           </tn-form-field>
         }
 
-        @if (form.controls.grace_period.enabled) {
+        @if (!form.grace_period().hidden()) {
           <tn-form-field
             [label]="helptextSharingSmb.gracePeriodLabel | translate"
             [tooltip]="helptextSharingSmb.gracePeriodTooltip | translate"
           >
-            <tn-input formControlName="grace_period" [inputType]="InputType.Number"></tn-input>
+            <tn-input [formField]="form.grace_period" [inputType]="InputType.Number"></tn-input>
           </tn-form-field>
         }
 
-        @if (form.controls.auto_quota.enabled) {
+        @if (!form.auto_quota().hidden()) {
           <tn-form-field
             [label]="helptextSharingSmb.autoQuotaLabel | translate"
             [tooltip]="helptextSharingSmb.autoQuotaTooltip | translate"
           >
-            <tn-input formControlName="auto_quota" [inputType]="InputType.Number"></tn-input>
+            <tn-input [formField]="form.auto_quota" [inputType]="InputType.Number"></tn-input>
           </tn-form-field>
         }
       </tn-form-section>
