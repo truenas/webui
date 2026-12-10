@@ -404,32 +404,12 @@
       "count": 1
     }
   },
-  "src/app/pages/sharing/iscsi/extent/extent-form/extent-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/sharing/iscsi/extent/extent-list/delete-extent-dialog/delete-extent-dialog.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }
   },
-  "src/app/pages/sharing/iscsi/fibre-channel-ports/fc-port-item-controls/fc-port-item-controls.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
-    }
-  },
   "src/app/pages/sharing/iscsi/fibre-channel-ports/virtual-ports-number-dialog/virtual-ports-number-dialog.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/sharing/iscsi/global-target-configuration/global-target-configuration.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
-    }
-  },
-  "src/app/pages/sharing/iscsi/initiator/initiator-form/initiator-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }
@@ -444,9 +424,9 @@
       "count": 1
     }
   },
-  "src/app/pages/sharing/iscsi/portal/portal-form/portal-form.component.ts": {
+  "src/app/pages/sharing/iscsi/iscsi-wizard/steps/protocol-options-wizard-step/wizard-fc-port-item-controls/wizard-fc-port-item-controls.component.ts": {
     "webui/no-new-reactive-forms": {
-      "count": 1
+      "count": 2
     }
   },
   "src/app/pages/sharing/iscsi/target/all-targets/target-details/associated-extents-card/associated-target-form/associated-target-form.component.ts": {
@@ -457,11 +437,6 @@
   "src/app/pages/sharing/iscsi/target/delete-target-dialog/delete-target-dialog.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
-    }
-  },
-  "src/app/pages/sharing/iscsi/target/target-form/target-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
     }
   },
   "src/app/pages/sharing/s3/s3-bucket-form/s3-bucket-form.component.ts": {

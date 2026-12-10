@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="!isNew"
   [requiredRoles]="requiredRoles"
   [extraDisabled]="isSaveBlocked()"
@@ -8,19 +8,18 @@
 >
   <ng-template #fcPortsTemplate>
     <tn-form-list
-      formArrayName="fcPorts"
-      [empty]="form.controls.fcPorts.length === 0"
+      [empty]="form.fcPorts().value().length === 0"
       [label]="'Fibre Channel Ports' | translate"
-      [control]="form.get('fcPorts')"
+      [control]="form.fcPorts"
       [addLabel]="'Add' | translate"
       [emptyMessage]="'No items have been added yet.' | translate"
       (add)="addFcPort()"
     >
-      @if (form.controls.fcPorts.length >= 2) {
+      @if (form.fcPorts().value().length >= 2) {
         <ix-fc-mpio-info-banner></ix-fc-mpio-info-banner>
       }
 
-      @for (entry of form.controls.fcPorts.controls; track entry; let i = $index) {
+      @for (row of form.fcPorts; track row; let i = $index) {
         <tn-form-list-item
           testId="remove-from-list"
           [label]="'Port' | translate"
@@ -28,7 +27,7 @@
           (delete)="deleteFcPort(i)"
         >
           <ix-fc-port-item-controls
-            [form]="form.controls.fcPorts.at(i)"
+            [row]="row"
             [index]="i"
             [isEdit]="!isNew"
             [currentPort]="currentPorts()[i]"
@@ -55,8 +54,7 @@
           [tooltip]="helptext.target.nameTooltip | translate"
         >
           <tn-input
-            formControlName="name"
-            [required]="true"
+            [formField]="form.name"
             [placeholder]="helptext.target.nameLabel | translate"
           ></tn-input>
         </tn-form-field>
@@ -66,27 +64,26 @@
           [tooltip]="helptext.target.aliasTooltip | translate"
         >
           <tn-input
-            formControlName="alias"
+            [formField]="form.alias"
             [placeholder]="helptext.target.aliasLabel | translate"
           ></tn-input>
         </tn-form-field>
 
         @if (hasFibreChannel()) {
           <tn-form-field [label]="'Mode' | translate">
-            <tn-radio-group formControlName="mode" [options]="modeOptions"></tn-radio-group>
+            <tn-radio-group [formField]="form.mode" [options]="modeOptions"></tn-radio-group>
           </tn-form-field>
         }
 
         <tn-form-list
-          formArrayName="auth_networks"
-          [empty]="form.controls.auth_networks.length === 0"
+          [empty]="form.auth_networks().value().length === 0"
           [label]="helptext.authNetwork.label | translate"
-          [control]="form.get('auth_networks')"
+          [control]="form.auth_networks"
           [addLabel]="'Add' | translate"
           [emptyMessage]="'No items have been added yet.' | translate"
           (add)="addNetwork()"
         >
-          @for (entry of form.controls.auth_networks.controls; track entry; let i = $index) {
+          @for (row of form.auth_networks; track row; let i = $index) {
             <tn-form-list-item
               testId="remove-from-list"
               [label]="helptext.authNetwork.label | translate"
@@ -97,44 +94,44 @@
                 [label]="'Network' | translate"
                 [required]="true"
               >
+                <!-- The ids `[formControlName]="i"` gave: `input-<i>` and `select-netmasks`. -->
                 <ix-ip-input-with-netmask
-                  [formControlName]="i"
-                  [required]="true"
+                  netmaskTestId="netmasks"
+                  [formField]="row.network"
+                  [testId]="[i]"
                 ></ix-ip-input-with-netmask>
               </tn-form-field>
             </tn-form-list-item>
           }
         </tn-form-list>
 
-        @if (showPortControls && showGroupsControls) {
+        @if (showPortControls() && showGroupsControls()) {
           <ng-container *ngTemplateOutlet="fcPortsTemplate"></ng-container>
         }
       </tn-form-section>
     </div>
 
     <div class="column">
-      @if (showPortControls && !showGroupsControls) {
+      @if (showPortControls() && !showGroupsControls()) {
         <tn-form-section [heading]="'Fibre Channel Ports' | translate">
           <ng-container *ngTemplateOutlet="fcPortsTemplate"></ng-container>
         </tn-form-section>
       }
 
-      @if (showGroupsControls) {
+      @if (showGroupsControls()) {
         <tn-form-section [heading]="helptext.targetGroup | translate">
           <tn-form-list
-            formArrayName="groups"
-            [control]="form.get('groups')"
-            [empty]="form.controls.groups.length === 0"
+            [control]="form.groups"
+            [empty]="form.groups().value().length === 0"
             [label]="'Add groups' | translate"
             [addLabel]="'Add' | translate"
             [emptyMessage]="'No items have been added yet.' | translate"
             (add)="addGroup()"
           >
-            @for (entry of form.controls.groups.controls; track entry; let i = $index) {
+            @for (group of form.groups; track group; let i = $index) {
               <tn-form-list-item
                 testId="remove-from-list"
                 [label]="'Groups' | translate"
-                [formGroupName]="i"
                 [removeAriaLabel]="'Remove {label} item' | translate: { label: 'Groups' | translate }"
                 (delete)="deleteGroup(i)"
               >
@@ -144,7 +141,7 @@
                   [required]="true"
                 >
                   <tn-select
-                    formControlName="portal"
+                    [formField]="group.portal"
                     [options]="(portals$ | async) ?? []"
                   ></tn-select>
                 </tn-form-field>
@@ -154,7 +151,7 @@
                   [tooltip]="helptext.target.initiatorGrouIpIdTooltip | translate"
                 >
                   <tn-select
-                    formControlName="initiator"
+                    [formField]="group.initiator"
                     [allowEmpty]="true"
                     [options]="(initiators$ | async) ?? []"
                   ></tn-select>
@@ -165,7 +162,7 @@
                   [required]="true"
                 >
                   <tn-select
-                    formControlName="authmethod"
+                    [formField]="group.authmethod"
                     [options]="(authmethods$ | translateOptions | async) ?? []"
                   ></tn-select>
                 </tn-form-field>
@@ -175,7 +172,7 @@
                   [tooltip]="helptext.target.authGroupNumberTooltip | translate"
                 >
                   <tn-select
-                    formControlName="auth"
+                    [formField]="group.auth"
                     [allowEmpty]="true"
                     [options]="(auths$ | async) ?? []"
                   ></tn-select>

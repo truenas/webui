@@ -17,10 +17,10 @@ import { ipValidator } from 'app/modules/forms/ix-forms/validators/ip-validation
 import {
   FcMpioInfoBannerComponent,
 } from 'app/pages/sharing/iscsi/fibre-channel-ports/fc-mpio-info-banner/fc-mpio-info-banner.component';
-import {
-  FcPortItemControlsComponent,
-} from 'app/pages/sharing/iscsi/fibre-channel-ports/fc-port-item-controls/fc-port-item-controls.component';
 import { IscsiWizardComponent } from 'app/pages/sharing/iscsi/iscsi-wizard/iscsi-wizard.component';
+import {
+  WizardFcPortItemControlsComponent,
+} from 'app/pages/sharing/iscsi/iscsi-wizard/steps/protocol-options-wizard-step/wizard-fc-port-item-controls/wizard-fc-port-item-controls.component';
 import { IscsiService } from 'app/services/iscsi.service';
 
 @Component({
@@ -35,7 +35,7 @@ import { IscsiService } from 'app/services/iscsi.service';
     TnFormFieldComponent,
     TnSelectComponent,
     TnChipInputComponent,
-    FcPortItemControlsComponent,
+    WizardFcPortItemControlsComponent,
     FcMpioInfoBannerComponent,
     TranslateModule,
     AsyncPipe,

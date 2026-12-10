@@ -1,17 +1,52 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, OnInit,
+  ChangeDetectionStrategy, Component, computed, inject, input,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ReactiveFormsModule, FormBuilder, FormControl, FormGroup } from '@angular/forms';
+import {
+  FieldTree, hidden, required, SchemaPathTree,
+} from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TnFormFieldComponent, TnSelectComponent } from '@truenas/ui-components';
 import { map } from 'rxjs';
 import { NewOrExisting } from 'app/enums/new-or-existing.enum';
+import { FcPortFormValue } from 'app/interfaces/fibre-channel.interface';
 import { Option } from 'app/interfaces/option.interface';
 import { optionTestIdByKebabLabel } from 'app/modules/forms/ix-forms/constants/tn-select-option-test-id.constant';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { ApiService } from 'app/modules/websocket/api.service';
-import { configurePortControlsForMode } from 'app/pages/sharing/iscsi/fibre-channel-ports/helpers/port-mode-control.helper';
+
+/**
+ * One Fibre Channel port of a target: an existing port (`port`), or a new NPIV virtual port on a host (`host_id`).
+ * `mode` picks which of the two is used; the other one is hidden.
+ */
+export interface FcPortRow {
+  mode: NewOrExisting;
+  port: string | null;
+  host_id: number | null;
+}
+
+export function newFcPortRow(port: string | null = null): FcPortRow {
+  return { mode: NewOrExisting.Existing, port, host_id: null };
+}
+
+/** The rules of one row, applied by the form that owns the rows: `applyEach(path.fcPorts, fcPortRowSchema)`. */
+export function fcPortRowSchema(row: SchemaPathTree<FcPortRow>): void {
+  hidden(row.port, { when: ({ valueOf }) => valueOf(row.mode) !== NewOrExisting.Existing });
+  required(row.port);
+  hidden(row.host_id, { when: ({ valueOf }) => valueOf(row.mode) !== NewOrExisting.New });
+  required(row.host_id);
+}
+
+/**
+ * What a row sends: the field its mode does not use is `null`, as the Reactive controls were once the mode
+ * switch had cleared and disabled them.
+ */
+export function fcPortRowValue(row: FcPortRow): FcPortFormValue {
+  return {
+    port: row.mode === NewOrExisting.Existing ? row.port : null,
+    host_id: row.mode === NewOrExisting.New ? row.host_id : null,
+  };
+}
 
 @Component({
   selector: 'ix-fc-port-item-controls',
@@ -19,23 +54,18 @@ import { configurePortControlsForMode } from 'app/pages/sharing/iscsi/fibre-chan
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormFieldComponent,
     TnSelectComponent,
     TranslateModule,
   ],
 })
-export class FcPortItemControlsComponent implements OnInit {
+export class FcPortItemControlsComponent {
   private api = inject(ApiService);
-  private fb = inject(FormBuilder);
-  private destroyRef = inject(DestroyRef);
   private translate = inject(TranslateService);
 
-  // Inputs from parent
-  readonly form = input.required<FormGroup<{
-    port: FormControl<string | null>;
-    host_id: FormControl<number | null>;
-  }>>();
+  /** This row of the parent's `fcPorts`. Its rules are {@link fcPortRowSchema}. */
+  readonly row = input.required<FieldTree<FcPortRow>>();
 
   /** Row position in the parent's fcPorts array; scopes this row's test ids and DOM ids. */
   readonly index = input.required<number>();
@@ -46,9 +76,6 @@ export class FcPortItemControlsComponent implements OnInit {
   readonly availablePorts = input.required<string[]>();
 
   protected readonly NewOrExisting = NewOrExisting;
-
-  // Local mode control (not part of parent form)
-  protected modeControl = this.fb.control<NewOrExisting>(NewOrExisting.Existing);
 
   // Mode options for dropdown. A plain array: tn-select takes a synchronous [options].
   protected readonly modeOptions = [
@@ -91,31 +118,4 @@ export class FcPortItemControlsComponent implements OnInit {
       value: host.id,
     } as Option))),
   );
-
-  constructor() {
-    // Initialize mode based on edit state
-    effect(() => {
-      const currentPortValue = this.currentPort();
-      if (this.isEdit() && currentPortValue) {
-        this.modeControl.setValue(NewOrExisting.Existing);
-        this.form().controls.port.setValue(currentPortValue);
-        this.form().controls.host_id.setValue(null);
-      }
-    });
-  }
-
-  ngOnInit(): void {
-    // Configure for the initial mode explicitly. The parent builds the fcPorts group without
-    // validators and this component owns them, so leaving it to `valueChanges` below would leave
-    // the default 'existing' mode unvalidated until the user touched the select — previously
-    // papered over by the legacy select echoing its initial value back through `ngModelChange`.
-    configurePortControlsForMode(this.modeControl.value, this.form().controls);
-
-    // Handle mode switching with helper
-    this.modeControl.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((mode) => {
-      configurePortControlsForMode(mode, this.form().controls);
-    });
-  }
 }
