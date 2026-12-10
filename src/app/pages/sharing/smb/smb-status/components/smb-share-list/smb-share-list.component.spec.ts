@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import { TnButtonHarness, TnTableHarness } from '@truenas/ui-components';
+import { TnButtonHarness, TnTableHarness, TnTableTesting } from '@truenas/ui-components';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { SmbShareInfo } from 'app/interfaces/smb-status.interface';
@@ -52,17 +52,31 @@ describe('SmbShareListComponent', () => {
     ],
   });
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
   });
+
+  afterEach(() => restoreResizeObserver());
 
   it('should show table rows', async () => {
     expect(await table.getHeaderTexts()).toEqual(['Service', 'Session ID', 'Machine', 'Connected at', 'Encryption', 'Signing']);
     expect(await table.getAllRowTexts()).toEqual([
       ['turtles', '1368450234', '10.234.16.211', '2023-10-26T12:17:17.457352+02:00', '-', '-'],
     ]);
+  });
+
+  it('shows each share connection as a card in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(1);
+    expect(await table.getCardTitle(0)).toBe('turtles');
+    expect(await table.getCardFieldValue(0, 'machine')).toBe('10.234.16.211');
   });
 
   it('sorts Encryption by the cipher the cell shows, not by the object behind it', async () => {

@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import { TnButtonHarness, TnTableHarness } from '@truenas/ui-components';
+import { TnButtonHarness, TnTableHarness, TnTableTesting } from '@truenas/ui-components';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { SmbNotificationInfo } from 'app/interfaces/smb-status.interface';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
@@ -46,17 +46,31 @@ describe('SmbNotificationListComponent', () => {
     ],
   });
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
   });
+
+  afterEach(() => restoreResizeObserver());
 
   it('should show table rows', async () => {
     expect(await table.getHeaderTexts()).toEqual(['Path', 'Filter', 'Subdir Filter', 'Creation Time']);
     expect(await table.getAllRowTexts()).toEqual([
       ['/mnt/APPS/turtles', '3399', '0', '1970-01-11T00:24:00.406311-23:00'],
     ]);
+  });
+
+  it('shows each notification as a card in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(1);
+    expect(await table.getCardTitle(0)).toBe('/mnt/APPS/turtles');
+    expect(await table.getCardFieldValue(0, 'filter')).toBe('3399');
   });
 
   it('should call loadData when Refresh button is pressed', async () => {

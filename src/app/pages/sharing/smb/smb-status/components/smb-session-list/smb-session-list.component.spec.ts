@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import { TnButtonHarness, TnTableHarness } from '@truenas/ui-components';
+import { TnButtonHarness, TnTableHarness, TnTableTesting } from '@truenas/ui-components';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { SmbSession } from 'app/interfaces/smb-status.interface';
@@ -61,11 +61,16 @@ describe('SmbSessionListComponent', () => {
     ],
   });
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
   });
+
+  afterEach(() => restoreResizeObserver());
 
   it('should show table rows', async () => {
     expect(await table.getHeaderTexts()).toEqual([
@@ -94,6 +99,18 @@ describe('SmbSessionListComponent', () => {
         'AES-128-GMAC',
       ],
     ]);
+  });
+
+  it('shows each session as a card in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(1);
+    expect(await table.getCardTitle(0)).toBe('3411433488');
+    expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['hostname', 'remote_machine', 'username']);
+
+    await table.expandCardMoreFields(0);
+    expect(await table.getCardFieldValue(0, 'signing')).toBe('AES-128-GMAC');
   });
 
   it('sorts Signing by the cipher the cell shows, not by the object behind it', async () => {

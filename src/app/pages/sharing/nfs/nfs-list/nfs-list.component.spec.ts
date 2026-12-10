@@ -4,7 +4,7 @@ import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectat
 import { provideMockStore } from '@ngrx/store/testing';
 import {
   TnButtonHarness, TnCardComponent, TnIconButtonHarness, TnMenuHarness, TnMenuTesting,
-  TnSlideToggleHarness, TnTableHarness,
+  TnSlideToggleHarness, TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { Subject, of } from 'rxjs';
 import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
@@ -83,11 +83,16 @@ describe('NfsListComponent', () => {
     return TnMenuTesting.rootLoader(spectator.fixture).getHarness(TnMenuHarness);
   }
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
   });
+
+  afterEach(() => restoreResizeObserver());
 
   it('shows accurate page title', () => {
     // White-box: no TnCardHarness in @truenas/ui-components yet.
@@ -145,6 +150,22 @@ describe('NfsListComponent', () => {
     expect(await table.getAllRowTexts()).toEqual([
       ['some-path', 'comment', 'network1, network2', 'host1, host2', '', 'No'],
     ]);
+  });
+
+  it('shows each share as a card in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(1);
+    expect(await table.getCardTitle(0)).toBe('some-path');
+    expect(await table.getCardFieldValue(0, 'hosts')).toBe('host1, host2');
+
+    const menu = await openRowMenu();
+    await menu.clickItem({ label: 'Edit' });
+    expect(spectator.inject(FormSidePanelService).open).toHaveBeenCalledWith(NfsFormComponent, {
+      title: 'Edit NFS Share',
+      inputs: { nfsShareData: { existingNfsShare: shares[0] } },
+    });
   });
 
   describe('with exported pool shares', () => {
