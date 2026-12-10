@@ -36,8 +36,8 @@ A migrated table must meet all four. A pull request that trades one for another 
   The title is the column marked `cardTitle`; without one, it is the first displayed column that isn't `cardHidden`.
 - **Fields**: the other columns as label/value pairs, highest `cardPriority` first, then in `displayedColumns` order.
   The first `cardPrimaryCount` (3) show on the card. The rest fold under **"More fields"**.
-- **Details**: the `tnDetailRowDef` template, behind a "Details" toggle. The two disclosures are being merged into one
-  (see [Before phase 2](#before-phase-2)).
+- **Details**: the `tnDetailRowDef` template, behind a "Details" toggle. When a table has a detail row, the fields past
+  the first three move under "Details" too, so a card never has two disclosures.
 - **Toolbar** above the cards: "Select all" and a sort menu listing the sortable columns that aren't `cardHidden`.
 - **Labels** come from `cardLabel`, then `label`, then the column's name. A `tnHeaderCellDef` template is never read
   for a card label, so a column with only a header template shows its raw id on the card.
@@ -116,22 +116,23 @@ Don't set `mobileLayout` in phase 1.
 
 ## Before phase 2
 
-Phase 2 starts once all of these have landed:
+All of these landed in December 2026:
 
-- A `@truenas/ui-components` release on npm that includes:
-  - card titles that wrap instead of ending in "…"
-    ([#420](https://github.com/iXsystems/truenas-ui-components/issues/420));
-  - cards outlined when the table sits on a `tn-card`
-    ([#421](https://github.com/iXsystems/truenas-ui-components/issues/421));
-  - one disclosure per card when the table has a detail row (library issue to be filed);
-  - translatable "Select all" and per-row checkbox labels (0.9.0).
-- A webui foundation pull request that:
-  - bumps the library;
-  - adds `selectAll` and `selectRow` to `provideTnTableLabels`;
-  - makes `ix-table-actions-cell` fold three or more inline actions into its "⋮" menu while its table is in card mode
-    (`TnTableComponent.isCardMode()`). Templates don't change for this.
+- `@truenas/ui-components` 0.10.5, with card titles that wrap instead of ending in "…"
+  ([#420](https://github.com/iXsystems/truenas-ui-components/issues/420)), cards outlined when the table sits on a
+  `tn-card` ([#421](https://github.com/iXsystems/truenas-ui-components/issues/421)), one disclosure per card
+  ([#426](https://github.com/iXsystems/truenas-ui-components/issues/426)) and translatable "Select all" and per-row
+  checkbox labels.
+- #15181: `ix-table-actions-cell` folds three or more inline actions into its "⋮" menu while its table is in card mode
+  (`TnTableComponent.isCardMode()`). Templates don't change for this.
+- #15205: the library bump, `selectAll` and `selectRow` in `provideTnTableLabels`, and the end of the global 78px
+  header width.
 
 ## Phase 2: switch to cards
+
+Work in this order: seed the data, take the "before" shots on master, make the change, take the "after" shots, then
+check every shot before you open the pull request. The screenshots are how the reviewer judges the change. They open a
+browser only for what the shots leave open, so a missing or unreadable shot is a gap in the pull request.
 
 For each template in the issue:
 
@@ -145,12 +146,16 @@ For each template in the issue:
 3. Run `yarn check-test-ids`. The E2E suite runs on the pull request in CI at 1280×720, where tables in narrow page
    cards render as cards, so their selectors must still resolve. A failing spec for a page in the batch blocks the
    pull request.
+4. Look at the first three fields again. A row's state (an "Enabled" toggle, a status) belongs in them, because on a
+   phone it is what a user scans the list for. If it folds under "More fields", raise its `cardPriority` and add it
+   to the pull request's table of choices.
 
-**Checks in a browser, per table.** If you can't run the UI against an appliance, say so in the pull request and list
-the tables a reviewer should look at first. The reviewer runs these at 390×844, and at 1280×720 for a table in a
-page card:
+### Checks in a browser
 
-- The title reads in full and tells rows apart.
+Run the branch against your appliance and go through every table at 390×844. A table in a page card or a dialog also
+needs 1280×720, because its container may be narrower than 640px there.
+
+- The title reads in full and tells rows apart: no two cards share a title.
 - Every field label is words, not a column id.
 - Every column shown on desktop appears somewhere on the card: title, fields, "More fields" or "Details".
 - Every row action works. Three or more inline actions sit under "⋮".
@@ -160,6 +165,99 @@ page card:
 - Paging, the empty state and the loading state still show.
 - Cards stand apart from the page card behind them.
 - At 1280px and wider, a full-page table looks as it did before.
+
+Fix what fails inside the issue's folders (a `cardTitle`, a `cardPriority`, a label). What you can't fix there goes
+first in the pull request, under **Problems found**, with the shot that shows it.
+
+### Data
+
+A shot is only as useful as the rows in it.
+
+- Give each table 3–5 rows with realistic values and a different title on every row. Include one long value (a deep
+  path, a long description) and one row with an optional field left empty, so wrapping and blanks both show.
+- Seed the rows on your appliance through the UI or the API, and prefix their names so you can delete them afterwards.
+- When the rows need something the appliance doesn't have, mock the table's query call instead. Examples: clients (SMB
+  Status, NFS Sessions), hardware (Fibre Channel, enclosures), a licence (WebShare), or a pool for zvols. Don't post
+  an empty table as the evidence for a table, and don't skip a table because the appliance can't fill it.
+
+**Mocking a call.** Dev builds include the WebSocket debug panel (`src/app/modules/websocket-debug-panel/`). It answers
+any call whose method matches an enabled mock, and it reads the mocks from local storage when the app loads, so write
+them before the page opens:
+
+```ts
+const mocks: MockConfig[] = [{
+  id: 'smb-status',
+  enabled: true,
+  methodName: 'smb.status',
+  // messagePattern, a regex tested against the request's JSON, tells apart calls with different arguments.
+  response: { type: 'success', result: [/* rows shaped like CallResponse<WebUiApiDirectory, 'smb.status'> */] },
+}];
+await context.addInitScript((value) => {
+  localStorage.setItem('websocket-debug-mock-configs', value);
+}, JSON.stringify(mocks));
+```
+
+Mock only the calls that load the table. Run row actions on seeded rows, never on mocked ones, because the action
+goes to the appliance with ids it doesn't have. Add "(mocked)" to the caption of every shot whose rows came from a
+mock.
+
+### Capturing
+
+Set up every shot the same way, so the before and after shots compare like for like:
+
+- **Viewport** 390×844, or 1280×720 for the desktop shots, at `deviceScaleFactor: 2`. At 1× the text is too soft to
+  read on GitHub.
+- **Frame** the element that holds the table and its header: the page card, the dashboard card or the dialog. Don't
+  capture the whole screen. On a phone, the top bar, page title and tabs take half of it.
+- **Height.** The page scrolls inside the layout, not the document, so a shot of an element taller than the viewport
+  can come out cut off. Height doesn't change the card layout: raise the viewport's height until the whole element
+  fits, and keep the width.
+- **Clean.** Wait until the rows have loaded and no toast is showing. Blur the focused element, because a list's search
+  box takes focus when the page opens. Hide the fixed bar at the bottom of a phone screen, which sits over the cards.
+
+```ts
+const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+// …sign in, open the page, wait for the rows…
+await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+await pageCard.screenshot({ // pageCard: a locator for the table's page card, dashboard card or dialog
+  path: 'nfs-list-after-390.png',
+  animations: 'disabled',
+  style: 'ix-topbar .topbar-mobile-footer { visibility: hidden !important; }',
+});
+```
+
+**Which shots.** Take these for each table, at 390×844 unless the row says otherwise:
+
+| Shot | When |
+|---|---|
+| Before and after | Always. Same rows and same frame. Before is master. |
+| A card with "More fields" or "Details" open | The table folds a field, or has a detail row |
+| The "⋮" menu open on a card | The table's row actions fold into "⋮" |
+| A card ticked, with the batch-operations bar showing | The table is selectable |
+| The details pane after tapping a card | The table is `[clickable]` |
+| Before and after at 1280×720 | The table is in a page card or dialog that shows cards at 1280×720 |
+
+Don't post a desktop shot of a table that stays a table. Instead, write one line with its container's width at
+1280×720, read in the browser, for example "NFS list: stays a table at 1280×720 (container 1008px)". Don't post the
+whole screen, or an empty or loading state, unless that state is what you are checking.
+
+**In the pull request**, give each table a heading that says what to look at, then its shots side by side. Put the
+tables with the most to check first: a folded field, a "⋮" fold, selection, a detail row, or a change on desktop.
+
+```markdown
+### NFS list: Enabled moves up into the first three fields
+
+| Before, 390×844 | After, 390×844 | After, "More fields" open |
+| --- | --- | --- |
+| <img width="280" alt="Old" src="…"> | <img width="280" alt="New" src="…"> | <img width="280" alt="Open" src="…"> |
+```
+
+A table you could not capture, even with a mock, goes under **Not captured** with the reason. Problems you saw around
+the table but outside the issue's folders, such as a page header, go in one list at the end.
+
+**Before you open the pull request**, look at every shot against [Checks in a browser](#checks-in-a-browser). A shot
+showing two cards with the same title, a clipped value or action, or a state folded out of sight is a finding: fix it
+or put it under **Problems found**.
 
 ## Decisions
 
