@@ -25,6 +25,7 @@ import {
   catchError, EMPTY, Observable, filter, map, of, switchMap, tap,
 } from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
+import { Direction } from 'app/enums/direction.enum';
 import { DisplayableState, JobState } from 'app/enums/job-state.enum';
 import { Role } from 'app/enums/role.enum';
 import { TaskState } from 'app/enums/task-state.enum';
@@ -53,6 +54,7 @@ import { ApiService } from 'app/modules/websocket/api.service';
 import { RsyncTaskFormComponent } from 'app/pages/data-protection/rsync-task/rsync-task-form/rsync-task-form.component';
 import { JobTaskCardBase } from 'app/pages/data-protection/utils/job-task-card-base.directive';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+import { PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 
 @Component({
   selector: 'ix-rsync-task-card',
@@ -86,6 +88,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 export class RsyncTaskCardComponent extends JobTaskCardBase<RsyncTaskUi> {
   private errorHandler = inject(ErrorHandlerService);
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private dialogService = inject(DialogService);
   private snackbar = inject(SnackbarService);
   protected emptyService = inject(EmptyService);
@@ -218,18 +221,31 @@ export class RsyncTaskCardComponent extends JobTaskCardBase<RsyncTaskUi> {
   }
 
   protected onChangeEnabledState(rsyncTask: RsyncTaskUi, toggle: TableToggleCellComponent): void {
-    this.api
-      .call('rsynctask.update', [rsyncTask.id, { enabled: !rsyncTask.enabled }])
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.reload();
-        },
-        error: (error: unknown) => {
+    const enabled = !rsyncTask.enabled;
+    let isSaved = false;
+    // Only an enabled pull writes to its path; a push only reads it.
+    this.pathConflicts.confirmConflictsWhen(
+      enabled && rsyncTask.direction === Direction.Pull,
+      () => this.api.call('rsynctask.path_compatibility_checks', [[rsyncTask.path]]),
+    ).pipe(
+      switchMap((options) => this.api.call('rsynctask.update', [rsyncTask.id, { enabled }, options])),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: () => {
+        isSaved = true;
+        this.reload();
+      },
+      error: (error: unknown) => {
+        toggle.revert();
+        this.errorHandler.showErrorModal(error);
+      },
+      complete: () => {
+        // Declined to share the path with its other consumers.
+        if (!isSaved) {
           toggle.revert();
-          this.errorHandler.showErrorModal(error);
-        },
-      });
+        }
+      },
+    });
   }
 
   private updateRowStateAndJob(row: RsyncTaskUi, state: JobState, job: Job | null): void {

@@ -72,6 +72,7 @@ import { s3UserDirectoryOptions, s3UserFormPreset } from 'app/pages/sharing/s3/u
 import { DatasetService } from 'app/services/dataset/dataset.service';
 import { EntitlementsService } from 'app/services/entitlements.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+import { PathConflictOptions, PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 import { AppState } from 'app/store';
 import { checkIfServiceIsEnabled } from 'app/store/services/services.actions';
 
@@ -106,6 +107,7 @@ import { checkIfServiceIsEnabled } from 'app/store/services/services.actions';
 })
 export class S3BucketFormComponent extends IxFormHostForm implements OnInit {
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private dialog = inject(DialogService);
   private snackbar = inject(SnackbarService);
   private errorHandler = inject(ErrorHandlerService);
@@ -512,13 +514,22 @@ export class S3BucketFormComponent extends IxFormHostForm implements OnInit {
     const payload = this.buildPayload();
     const bucket = this.bucket();
 
-    let request$: Observable<S3Bucket>;
-    if (bucket) {
-      const { dataset, layout, ...update } = payload;
-      request$ = this.api.call('sharing.s3.update', [bucket.id, toS3BucketUpdateArgs(update)]).pipe(map(toS3Bucket));
-    } else {
-      request$ = this.api.call('sharing.s3.create', [toS3BucketCreateArgs(payload)]).pipe(map(toS3Bucket));
-    }
+    const saveBucket$ = (options: PathConflictOptions): Observable<S3Bucket> => {
+      if (bucket) {
+        const { dataset, layout, ...update } = payload;
+        return this.api.call('sharing.s3.update', [bucket.id, toS3BucketUpdateArgs(update), options])
+          .pipe(map(toS3Bucket));
+      }
+      return this.api.call('sharing.s3.create', [toS3BucketCreateArgs(payload), options]).pipe(map(toS3Bucket));
+    };
+
+    // Only an enabled bucket is a consumer of its dataset, which an existing bucket cannot change.
+    const dataset = bucket ? bucket.dataset : payload.dataset;
+    const options$ = this.pathConflicts.confirmConflictsWhen(
+      Boolean(payload.enabled && dataset),
+      () => this.api.call('sharing.s3.path_compatibility_checks', [[dataset]]),
+    );
+    const request$ = options$.pipe(switchMap((options) => saveBucket$(options)));
 
     return {
       request$,

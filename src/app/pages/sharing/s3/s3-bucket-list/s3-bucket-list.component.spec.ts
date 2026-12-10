@@ -70,6 +70,7 @@ describe('S3BucketListComponent', () => {
       selectors: [{ selector: selectPreferences, value: {} }],
     }),
     mockApi([
+      mockCall('sharing.s3.path_compatibility_checks', {}),
       mockCall('sharing.s3.delete', null),
       mockCall('sharing.s3.update', { id: 10 } as WebUiQueryEntity<'sharing.s3.query'>),
       mockQuery('pool.query', [{ path: '/mnt/tank' }] as WebUiQueryEntity<'pool.query'>[]),

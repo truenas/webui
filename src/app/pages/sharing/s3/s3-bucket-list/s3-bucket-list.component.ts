@@ -11,7 +11,9 @@ import {
   TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective, TnTooltipDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
-import { map, of, tap } from 'rxjs';
+import {
+  map, of, switchMap, tap,
+} from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
@@ -45,6 +47,7 @@ import {
 } from 'app/pages/sharing/utils/share-exported-pool.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { poolStore } from 'app/services/global-store/stores.constant';
+import { PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 
 @Component({
   selector: 'ix-s3-bucket-list',
@@ -77,6 +80,7 @@ import { poolStore } from 'app/services/global-store/stores.constant';
 })
 export class S3BucketListComponent implements OnInit {
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private translate = inject(TranslateService);
   private dialog = inject(DialogService);
   private router = inject(Router);
@@ -331,16 +335,30 @@ export class S3BucketListComponent implements OnInit {
   }
 
   protected onChangeEnabledState(row: S3Bucket, toggle: TableToggleCellComponent): void {
-    this.api.call('sharing.s3.update', [row.id, { enabled: !row.enabled }]).pipe(
+    const enabled = !row.enabled;
+    let isSaved = false;
+    // Only an enabled bucket is a consumer of its dataset.
+    this.pathConflicts.confirmConflictsWhen(
+      enabled,
+      () => this.api.call('sharing.s3.path_compatibility_checks', [[row.dataset]]),
+    ).pipe(
+      switchMap((options) => this.api.call('sharing.s3.update', [row.id, { enabled }, options])),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {
+        isSaved = true;
         this.dataProvider.load();
       },
       error: (error: unknown) => {
         // A reload re-emits the unchanged row, so the optimistic flip has to be undone on the cell itself.
         toggle.revert();
         this.errorHandler.showErrorModal(error);
+      },
+      complete: () => {
+        // Declined to share the dataset with its other consumers.
+        if (!isSaved) {
+          toggle.revert();
+        }
       },
     });
   }

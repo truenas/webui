@@ -25,7 +25,7 @@ import {
   type TnSortEvent,
 } from '@truenas/ui-components';
 import {
-  map, BehaviorSubject, of,
+  map, BehaviorSubject, of, switchMap,
 } from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { Role } from 'app/enums/role.enum';
@@ -64,6 +64,7 @@ import { getFilesystemAclUnavailableReason, getUnavailableReason, isShareUnavail
 import { isRootShare } from 'app/pages/sharing/utils/smb.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { poolStore } from 'app/services/global-store/stores.constant';
+import { PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 import { ServicesState } from 'app/store/services/services.reducer';
 import { selectService } from 'app/store/services/services.selectors';
 
@@ -103,6 +104,7 @@ export class SmbCardComponent implements OnInit {
   private translate = inject(TranslateService);
   private errorHandler = inject(ErrorHandlerService);
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private dialogService = inject(DialogService);
   protected emptyService = inject(EmptyService);
   private router = inject(Router);
@@ -315,11 +317,19 @@ export class SmbCardComponent implements OnInit {
   protected onChangeEnabledState(row: SmbShare, toggle: TableToggleCellComponent): void {
     const enabled = !row.enabled;
 
-    this.api.call('sharing.smb.update', [row.id, { enabled }]).pipe(
-      accumulateLoadingState(row.id, this.loadingMap$),
+    let isSaved = false;
+    // Only an enabled share on a local path is a consumer of that path.
+    this.pathConflicts.confirmConflictsWhen(
+      enabled && row.path.startsWith('/'),
+      () => this.api.call('sharing.smb.path_compatibility_checks', [[row.path]]),
+    ).pipe(
+      switchMap((options) => this.api.call('sharing.smb.update', [row.id, { enabled }, options]).pipe(
+        accumulateLoadingState(row.id, this.loadingMap$),
+      )),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {
+        isSaved = true;
         this.dataProvider.load();
         this.snackbar.success(
           enabled
@@ -330,6 +340,12 @@ export class SmbCardComponent implements OnInit {
       error: (error: unknown) => {
         toggle.revert();
         this.errorHandler.showErrorModal(error);
+      },
+      complete: () => {
+        // Declined to share the path with its other consumers.
+        if (!isSaved) {
+          toggle.revert();
+        }
       },
     });
   }

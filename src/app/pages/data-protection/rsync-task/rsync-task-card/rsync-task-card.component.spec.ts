@@ -114,6 +114,7 @@ describe('RsyncTaskCardComponent', () => {
         ],
       }),
       mockApi([
+        mockCall('rsynctask.path_compatibility_checks', {}),
         mockQuery('rsynctask.query', rsyncTasks as unknown as WebUiQueryEntity<'rsynctask.query'>[]),
         mockCall('rsynctask.delete', null),
         mockCall('rsynctask.update', null),
@@ -251,7 +252,7 @@ describe('RsyncTaskCardComponent', () => {
 
     expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
       'rsynctask.update',
-      [1, { enabled: true }],
+      [1, { enabled: true }, { force_path_conflicts: false }],
     );
   });
 });

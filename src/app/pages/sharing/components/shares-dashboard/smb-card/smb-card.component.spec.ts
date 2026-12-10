@@ -10,6 +10,7 @@ import {
   TnMenuHarness, TnSlideToggleHarness, TnTableHarness,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ServiceName } from 'app/enums/service-name.enum';
@@ -34,6 +35,7 @@ import { SmbCardComponent } from 'app/pages/sharing/components/shares-dashboard/
 import { mockSharingTierService } from 'app/pages/sharing/components/testing/mock-sharing-tier.utils';
 import { SmbAclComponent } from 'app/pages/sharing/smb/smb-acl/smb-acl.component';
 import { SmbFormComponent } from 'app/pages/sharing/smb/smb-form/smb-form.component';
+import { PathConsumer } from 'app/services/path-conflicts/path-conflicts.service';
 import { selectServices } from 'app/store/services/services.selectors';
 
 describe('SmbCardComponent', () => {
@@ -104,6 +106,7 @@ describe('SmbCardComponent', () => {
     providers: [
       ...commonProviders,
       mockApi([
+        mockCall('sharing.smb.path_compatibility_checks', {}),
         mockQuery('pool.query', [{ path: '/mnt/APPS' }] as WebUiQueryEntity<'pool.query'>[]),
         mockQuery('sharing.smb.query', smbShares),
         mockCall('sharing.smb.delete', null),
@@ -194,7 +197,7 @@ describe('SmbCardComponent', () => {
 
       expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
         'sharing.smb.update',
-        [3, { enabled: false }],
+        [3, { enabled: false }, { force_path_conflicts: false }],
       );
       expect(spectator.inject(SnackbarService).success).toHaveBeenCalledWith('SMB share «smb123» disabled');
     });
@@ -233,6 +236,34 @@ describe('SmbCardComponent', () => {
     });
   });
 
+  describe('enabling a share whose path is used elsewhere', () => {
+    beforeEach(() => {
+      spectator = createComponent({ detectChanges: false });
+      const mockApiService = spectator.inject(MockApiService);
+      mockApiService.mockQuery('sharing.smb.query', [{ ...smbShares[0], enabled: false }]);
+      mockApiService.mockCall('sharing.smb.path_compatibility_checks', {
+        '/mnt/APPS/smb1': [{
+          service: 'app', id: 1, name: 'app1', path: '/mnt/APPS/smb1',
+        } as PathConsumer],
+      });
+      spectator.detectChanges();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    });
+
+    it('does not enable the share and reverts the toggle when the user cancels', async () => {
+      const dialog = spectator.inject(DialogService);
+      jest.mocked(dialog.confirm).mockReturnValueOnce(of(false));
+      const toggle = await loader.getHarness(TnSlideToggleHarness.with({ ancestor: 'tn-table' }));
+      expect(await toggle.isChecked()).toBe(false);
+
+      await toggle.check();
+
+      expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Path Used Elsewhere' }));
+      expect(spectator.inject(ApiService).call).not.toHaveBeenCalledWith('sharing.smb.update', expect.anything());
+      expect(await toggle.isChecked()).toBe(false);
+    });
+  });
+
   describe('with exported pool shares', () => {
     const createExportedComponent = createComponentFactory({
       component: SmbCardComponent,
@@ -240,6 +271,7 @@ describe('SmbCardComponent', () => {
       providers: [
         ...commonProviders,
         mockApi([
+          mockCall('sharing.smb.path_compatibility_checks', {}),
           mockQuery('pool.query', [{ path: '/mnt/APPS' }] as WebUiQueryEntity<'pool.query'>[]),
           mockQuery('sharing.smb.query', [{
             ...smbShares[0],
@@ -281,6 +313,7 @@ describe('SmbCardComponent', () => {
       providers: [
         ...commonProviders,
         mockApi([
+          mockCall('sharing.smb.path_compatibility_checks', {}),
           mockQuery('pool.query', [{ path: '/mnt/APPS' }] as WebUiQueryEntity<'pool.query'>[]),
           mockQuery('sharing.smb.query', [{
             ...smbShares[0],
@@ -322,6 +355,7 @@ describe('SmbCardComponent', () => {
       providers: [
         ...commonProviders,
         mockApi([
+          mockCall('sharing.smb.path_compatibility_checks', {}),
           mockQuery('pool.query', [{ path: '/mnt/APPS' }] as WebUiQueryEntity<'pool.query'>[]),
           mockQuery('sharing.smb.query', [{
             ...smbShares[0],
@@ -354,6 +388,7 @@ describe('SmbCardComponent', () => {
       providers: [
         ...commonProviders,
         mockApi([
+          mockCall('sharing.smb.path_compatibility_checks', {}),
           mockQuery('pool.query', [{ path: '/mnt/APPS' }] as WebUiQueryEntity<'pool.query'>[]),
           mockQuery('sharing.smb.query', smbShares),
         ]),
@@ -383,6 +418,7 @@ describe('SmbCardComponent', () => {
       providers: [
         ...commonProviders,
         mockApi([
+          mockCall('sharing.smb.path_compatibility_checks', {}),
           mockQuery('pool.query', [{ path: '/mnt/APPS' }] as WebUiQueryEntity<'pool.query'>[]),
           mockQuery('sharing.smb.query', ['share10', 'Beta', 'share2', 'alpha'].map((name, index) => ({
             ...smbShares[0],

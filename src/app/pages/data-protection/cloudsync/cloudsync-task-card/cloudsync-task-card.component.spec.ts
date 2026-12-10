@@ -119,6 +119,7 @@ describe('CloudSyncTaskCardComponent', () => {
         ],
       }),
       mockApi([
+        mockCall('cloudsync.path_compatibility_checks', {}),
         mockQuery('cloudsync.query', cloudsyncTasks as unknown as WebUiQueryEntity<'cloudsync.query'>[]),
         mockCall('cloudsync.delete', null),
         mockCall('cloudsync.update', null),
@@ -310,7 +311,7 @@ describe('CloudSyncTaskCardComponent', () => {
 
     expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
       'cloudsync.update',
-      [3, { enabled: true }],
+      [3, { enabled: true }, { force_path_conflicts: false }],
     );
   });
 });

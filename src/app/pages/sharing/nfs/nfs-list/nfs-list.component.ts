@@ -10,7 +10,7 @@ import {
   TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective, TnTooltipDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
-import { map, tap } from 'rxjs';
+import { map, switchMap, tap } from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
@@ -41,6 +41,7 @@ import { getUnavailableReason, isShareUnavailable } from 'app/pages/sharing/util
 import { EntitlementsService } from 'app/services/entitlements.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { poolStore } from 'app/services/global-store/stores.constant';
+import { PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 
 @Component({
   selector: 'ix-nfs-list',
@@ -72,6 +73,7 @@ import { poolStore } from 'app/services/global-store/stores.constant';
 })
 export class NfsListComponent implements OnInit {
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private entitlements = inject(EntitlementsService);
   private translate = inject(TranslateService);
   private dialog = inject(DialogService);
@@ -287,16 +289,31 @@ export class NfsListComponent implements OnInit {
     this.dataProvider.load();
   }
 
-  protected onChangeEnabledState(row: NfsShare): void {
-    this.api.call('sharing.nfs.update', [row.id, { enabled: !row.enabled }]).pipe(
+  protected onChangeEnabledState(row: NfsShare, toggle: TableToggleCellComponent): void {
+    const enabled = !row.enabled;
+    let isSaved = false;
+    // Only an enabled share is a consumer of its path.
+    this.pathConflicts.confirmConflictsWhen(
+      enabled,
+      () => this.api.call('sharing.nfs.path_compatibility_checks', [[row.path]]),
+    ).pipe(
+      switchMap((options) => this.api.call('sharing.nfs.update', [row.id, { enabled }, options])),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {
+        isSaved = true;
         this.dataProvider.load();
       },
       error: (error: unknown) => {
-        this.dataProvider.load();
+        // A reload re-emits the unchanged row, so the optimistic flip has to be undone on the cell itself.
+        toggle.revert();
         this.errorHandler.showErrorModal(error);
+      },
+      complete: () => {
+        // Declined to share the path with its other consumers.
+        if (!isSaved) {
+          toggle.revert();
+        }
       },
     });
   }

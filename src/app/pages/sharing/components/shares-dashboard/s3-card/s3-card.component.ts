@@ -23,7 +23,7 @@ import {
   TnTooltipDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
-import { map, of } from 'rxjs';
+import { map, of, switchMap } from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { Role } from 'app/enums/role.enum';
 import { ServiceName, serviceNames } from 'app/enums/service-name.enum';
@@ -55,6 +55,7 @@ import {
 } from 'app/pages/sharing/utils/share-exported-pool.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { poolStore } from 'app/services/global-store/stores.constant';
+import { PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 import { ServicesState } from 'app/store/services/services.reducer';
 import { selectService } from 'app/store/services/services.selectors';
 
@@ -93,6 +94,7 @@ export class S3CardComponent implements OnInit {
   private translate = inject(TranslateService);
   private errorHandler = inject(ErrorHandlerService);
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private dialogService = inject(DialogService);
   private router = inject(Router);
   private store$ = inject<Store<ServicesState>>(Store);
@@ -266,10 +268,17 @@ export class S3CardComponent implements OnInit {
   protected onChangeEnabledState(row: S3Bucket, toggle: TableToggleCellComponent): void {
     const enabled = !row.enabled;
 
-    this.api.call('sharing.s3.update', [row.id, { enabled }]).pipe(
+    let isSaved = false;
+    // Only an enabled bucket is a consumer of its dataset.
+    this.pathConflicts.confirmConflictsWhen(
+      enabled,
+      () => this.api.call('sharing.s3.path_compatibility_checks', [[row.dataset]]),
+    ).pipe(
+      switchMap((options) => this.api.call('sharing.s3.update', [row.id, { enabled }, options])),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {
+        isSaved = true;
         this.dataProvider.load();
         this.snackbar.success(
           enabled
@@ -280,6 +289,12 @@ export class S3CardComponent implements OnInit {
       error: (error: unknown) => {
         toggle.revert();
         this.errorHandler.showErrorModal(error);
+      },
+      complete: () => {
+        // Declined to share the dataset with its other consumers.
+        if (!isSaved) {
+          toggle.revert();
+        }
       },
     });
   }

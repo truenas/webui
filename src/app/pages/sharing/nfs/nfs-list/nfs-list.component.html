@@ -101,6 +101,7 @@
       <ng-container [tnColumnDef]="'enabled'" [label]="'Enabled' | translate" [sortable]="true" [width]="'70px'">
         <ng-template let-row tnCellDef>
           <ix-table-toggle-cell
+            #enabledToggle
             [title]="'Enabled' | translate"
             [uniqueRowTag]="uniqueRowTag(row)"
             [ariaLabel]="ariaLabel(row)"
@@ -108,7 +109,7 @@
             [disabled]="isToggleDisabled(row)"
             [tooltip]="getEnabledTooltip(row)"
             [requiredRoles]="requiredRoles"
-            (toggled)="onChangeEnabledState(row)"
+            (toggled)="onChangeEnabledState(row, enabledToggle)"
           ></ix-table-toggle-cell>
         </ng-template>
       </ng-container>

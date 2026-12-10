@@ -7,7 +7,7 @@ import {
   TnButtonHarness, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnSlideToggleHarness, TnTableHarness,
 } from '@truenas/ui-components';
 import { MockComponents } from 'ng-mocks';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ServiceName } from 'app/enums/service-name.enum';
@@ -25,6 +25,7 @@ import { mockSharingTierService } from 'app/pages/sharing/components/testing/moc
 import { SmbAclComponent } from 'app/pages/sharing/smb/smb-acl/smb-acl.component';
 import { SmbFormComponent } from 'app/pages/sharing/smb/smb-form/smb-form.component';
 import { SmbListComponent } from 'app/pages/sharing/smb/smb-list/smb-list.component';
+import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { selectPreferences } from 'app/store/preferences/preferences.selectors';
 import { selectServices } from 'app/store/services/services.selectors';
 
@@ -87,6 +88,7 @@ describe('SmbListComponent', () => {
     providers: [
       ...commonProviders,
       mockApi([
+        mockCall('sharing.smb.path_compatibility_checks', {}),
         mockQuery('pool.query', [{ path: '/mnt/pool' }] as WebUiQueryEntity<'pool.query'>[]),
         mockQuery('sharing.smb.query', shares as unknown as WebUiQueryEntity<'sharing.smb.query'>[]),
         mockCall('sharing.smb.delete', null),
@@ -184,8 +186,23 @@ describe('SmbListComponent', () => {
 
     expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
       'sharing.smb.update',
-      [1, { enabled: false }],
+      [1, { enabled: false }, { force_path_conflicts: false }],
     );
+  });
+
+  it('reverts the toggle when the update fails', async () => {
+    const toggle = await loader.getHarness(TnSlideToggleHarness.with({ ancestor: 'tn-table' }));
+    expect(await toggle.isChecked()).toBe(true);
+    // The failure arrives after the flip has been applied, as a real API error would.
+    const update$ = new Subject<SmbShare>();
+    jest.spyOn(spectator.inject(ApiService), 'call').mockReturnValue(update$ as never);
+
+    await toggle.uncheck();
+    expect(await toggle.isChecked()).toBe(false);
+    update$.error(new Error('nope'));
+
+    expect(spectator.inject(ErrorHandlerService).showErrorModal).toHaveBeenCalled();
+    expect(await toggle.isChecked()).toBe(true);
   });
 
   it('should show table rows', async () => {
@@ -208,6 +225,7 @@ describe('SmbListComponent', () => {
       providers: [
         ...commonProviders,
         mockApi([
+          mockCall('sharing.smb.path_compatibility_checks', {}),
           mockQuery('pool.query', [{ path: '/mnt/pool' }] as WebUiQueryEntity<'pool.query'>[]),
           mockQuery('sharing.smb.query', [{
             ...shares[0],
@@ -250,6 +268,7 @@ describe('SmbListComponent', () => {
       providers: [
         ...commonProviders,
         mockApi([
+          mockCall('sharing.smb.path_compatibility_checks', {}),
           mockQuery('pool.query', [{ path: '/mnt/pool' }] as WebUiQueryEntity<'pool.query'>[]),
           mockQuery('sharing.smb.query', [{
             ...shares[0],

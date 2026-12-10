@@ -55,6 +55,7 @@ describe('S3CardComponent', () => {
   const commonProviders = [
     mockAuth(),
     mockApi([
+      mockCall('sharing.s3.path_compatibility_checks', {}),
       mockCall('sharing.s3.delete', null),
       mockCall('sharing.s3.update', { id: 10 } as WebUiQueryEntity<'sharing.s3.query'>),
       mockQuery('pool.query', [{ path: '/mnt/tank' }] as WebUiQueryEntity<'pool.query'>[]),
@@ -172,7 +173,10 @@ describe('S3CardComponent', () => {
 
     await toggle.uncheck();
 
-    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('sharing.s3.update', [10, { enabled: false }]);
+    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
+      'sharing.s3.update',
+      [10, { enabled: false }, { force_path_conflicts: false }],
+    );
     expect(spectator.inject(SnackbarService).success).toHaveBeenCalledWith('S3 bucket «photos» disabled');
   });
 

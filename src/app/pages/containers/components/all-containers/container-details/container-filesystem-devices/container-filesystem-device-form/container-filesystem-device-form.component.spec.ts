@@ -2,10 +2,13 @@ import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { TnButtonHarness, TnInputHarness, TnFilePickerHarness } from '@truenas/ui-components';
+import { of } from 'rxjs';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ContainerDeviceType, ContainerType } from 'app/enums/container.enum';
 import { Container, ContainerFilesystemDevice } from 'app/interfaces/container.interface';
+import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -13,6 +16,7 @@ import {
   ContainerFilesystemDeviceFormComponent,
 } from 'app/pages/containers/components/all-containers/container-details/container-filesystem-devices/container-filesystem-device-form/container-filesystem-device-form.component';
 import { FilesystemService } from 'app/services/filesystem.service';
+import { PathConsumer } from 'app/services/path-conflicts/path-conflicts.service';
 
 describe('ContainerFilesystemDeviceFormComponent', () => {
   let spectator: Spectator<ContainerFilesystemDeviceFormComponent>;
@@ -30,10 +34,12 @@ describe('ContainerFilesystemDeviceFormComponent', () => {
     providers: [
       mockAuth(),
       mockApi([
+        mockCall('container.device.path_compatibility_checks', {}),
         mockCall('container.device.create', null),
         mockCall('container.device.update', null),
       ]),
       mockProvider(FilesystemService),
+      mockProvider(DialogService),
       ...ixFormTestingProviders(),
     ],
   });
@@ -80,9 +86,31 @@ describe('ContainerFilesystemDeviceFormComponent', () => {
           target: '/target',
           dtype: ContainerDeviceType.Filesystem,
         },
-      }]);
+      }, { force_path_conflicts: false }]);
       expect(spectator.inject(SnackbarService).success).toHaveBeenCalled();
       expect(closedSpy).toHaveBeenCalledWith(true);
+    });
+
+    it('creates the device with force_path_conflicts once the user accepts a path conflict', async () => {
+      spectator.inject(MockApiService).mockCall('container.device.path_compatibility_checks', {
+        '/mnt/path': [{
+          service: 'sharing.nfs', id: 2, name: 'nfs', path: '/mnt/path',
+        } as PathConsumer],
+      });
+      const dialog = spectator.inject(DialogService);
+      jest.mocked(dialog.confirm).mockReturnValueOnce(of(true));
+
+      await setSource('/mnt/path');
+      await (await getTargetInput()).setValue('/target');
+
+      spectator.component.submit();
+      await spectator.fixture.whenStable();
+
+      expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Path Used Elsewhere' }));
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('container.device.create', [
+        expect.objectContaining({ attributes: expect.objectContaining({ source: '/mnt/path' }) }),
+        { force_path_conflicts: true },
+      ]);
     });
 
     it('exposes canSubmit reflecting form validity', async () => {
@@ -125,7 +153,7 @@ describe('ContainerFilesystemDeviceFormComponent', () => {
           target: '/new-target',
           dtype: ContainerDeviceType.Filesystem,
         },
-      }]);
+      }, { force_path_conflicts: false }]);
       expect(closedSpy).toHaveBeenCalledWith(true);
     });
   });
