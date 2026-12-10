@@ -1,87 +1,83 @@
-<ng-container [formGroup]="form()">
-  @if(isFibreChannelMode()) {
+@if (isFibreChannelMode()) {
+  <tn-form-list
+    [empty]="form().fcPorts().value().length === 0"
+    [label]="'Fibre Channel Ports' | translate"
+    [control]="form().fcPorts"
+    [addLabel]="'Add' | translate"
+    [emptyMessage]="'No items have been added yet.' | translate"
+    (add)="addFcPort()"
+  >
+    @if (form().fcPorts().value().length >= 2) {
+      <ix-fc-mpio-info-banner></ix-fc-mpio-info-banner>
+    }
+
+    @for (row of form().fcPorts; track row; let i = $index) {
+      <tn-form-list-item
+        testId="remove-from-list"
+        [label]="'Port' | translate"
+        [removeAriaLabel]="'Remove {label} item' | translate: { label: 'Port' | translate }"
+        (delete)="deleteFcPort(i)"
+      >
+        <ix-fc-port-item-controls
+          [row]="row"
+          [index]="i"
+          [usedPhysicalPorts]="usedPhysicalPortsByIndex()[i] ?? []"
+          [availablePorts]="availablePorts()"
+        ></ix-fc-port-item-controls>
+      </tn-form-list-item>
+    }
+  </tn-form-list>
+} @else {
+  <tn-form-field
+    [label]="helptextSharingIscsi.portalLabel | translate"
+    [tooltip]="helptextSharingIscsi.portalTooltip | translate"
+    [required]="true"
+  >
+    <tn-select
+      [formField]="form().portal"
+      [options]="(portalOptions$ | async) ?? []"
+    ></tn-select>
+  </tn-form-field>
+  @if (isNewPortal()) {
     <tn-form-list
-      formArrayName="fcPorts"
-      [empty]="form().controls.fcPorts.controls.length === 0"
-      [label]="'Fibre Channel Ports' | translate"
-      [control]="form().get('fcPorts')"
+      [empty]="form().listen().value().length === 0"
+      [label]="helptextSharingIscsi.portal.ipLabel | translate"
+      [tooltip]="helptextSharingIscsi.portal.ipTooltip | translate"
+      [required]="true"
+      [control]="form().listen"
       [addLabel]="'Add' | translate"
       [emptyMessage]="'No items have been added yet.' | translate"
-      (add)="addFcPort()()"
+      (add)="addAddress()"
     >
-      @if (form().controls.fcPorts.controls.length >= 2) {
-        <ix-fc-mpio-info-banner></ix-fc-mpio-info-banner>
-      }
-
-      @for (entry of form().controls.fcPorts.controls; track entry; let i = $index) {
+      @for (row of form().listen; track row; let i = $index) {
         <tn-form-list-item
           testId="remove-from-list"
-          [label]="'Port' | translate"
-          [removeAriaLabel]="'Remove {label} item' | translate: { label: 'Port' | translate }"
-          (delete)="deleteFcPort()(i)"
+          [label]="helptextSharingIscsi.portal.ipLabel | translate"
+          [removeAriaLabel]="'Remove {label} item' | translate: { label: helptextSharingIscsi.portal.ipLabel | translate }"
+          (delete)="removeAddress(i)"
         >
-          <ix-wizard-fc-port-item-controls
-            [form]="form().controls.fcPorts.at(i)"
-            [index]="i"
-            [isEdit]="false"
-            [currentPort]="null"
-            [usedPhysicalPorts]="getUsedPhysicalPorts()(i)"
-            [availablePorts]="availablePorts()"
-          ></ix-wizard-fc-port-item-controls>
+          <tn-form-field
+            [label]="helptextSharingIscsi.portal.ipLabel | translate"
+            [required]="true"
+          >
+            <!-- The id is the row index, as it was under `[formControlName]="i"`, not the row's `ip` key. -->
+            <tn-select
+              [formField]="row.ip"
+              [testId]="[i]"
+              [options]="(addressOptions$ | async) ?? []"
+            ></tn-select>
+          </tn-form-field>
         </tn-form-list-item>
       }
     </tn-form-list>
-  } @else {
-    <tn-form-field
-      [label]="helptextSharingIscsi.portalLabel | translate"
-      [tooltip]="helptextSharingIscsi.portalTooltip | translate"
-      [required]="true"
-    >
-      <tn-select
-        formControlName="portal"
-        [options]="(portalOptions$ | async) ?? []"
-      ></tn-select>
-    </tn-form-field>
-    @if (isNewPortal) {
-      <tn-form-list
-        formArrayName="listen"
-        [empty]="form().controls.listen.controls.length === 0"
-        [label]="helptextSharingIscsi.portal.ipLabel | translate"
-        [tooltip]="helptextSharingIscsi.portal.ipTooltip | translate"
-        [required]="true"
-        [control]="form().get('listen')"
-        [addLabel]="'Add' | translate"
-        [emptyMessage]="'No items have been added yet.' | translate"
-        (add)="addAddress()"
-        >
-        @for (network of form().controls.listen.controls; track network; let i = $index) {
-          <tn-form-list-item
-            testId="remove-from-list"
-            [label]="helptextSharingIscsi.portal.ipLabel | translate"
-            [removeAriaLabel]="'Remove {label} item' | translate: { label: helptextSharingIscsi.portal.ipLabel | translate }"
-            (delete)="removeAddress(i)"
-            >
-            <tn-form-field
-              [label]="helptextSharingIscsi.portal.ipLabel | translate"
-              [required]="true"
-            >
-              <tn-select
-                [formControlName]="i"
-                [options]="(addressOptions$ | async) ?? []"
-              ></tn-select>
-            </tn-form-field>
-          </tn-form-list-item>
-        }
-      </tn-form-list>
-    }
-    <tn-form-field
-      [label]="helptextSharingIscsi.initiatorsLabel | translate"
-      [tooltip]="helptextSharingIscsi.initiatorsTooltip | translate"
-    >
-      <tn-chip-input
-        formControlName="initiators"
-        [allowCustomValue]="true"
-      ></tn-chip-input>
-    </tn-form-field>
   }
-</ng-container>
+  <tn-form-field
+    [label]="helptextSharingIscsi.initiatorsLabel | translate"
+    [tooltip]="helptextSharingIscsi.initiatorsTooltip | translate"
+  >
+    <tn-chip-input
+      [formField]="form().initiators"
+      [allowCustomValue]="true"
+    ></tn-chip-input>
+  </tn-form-field>
+}
