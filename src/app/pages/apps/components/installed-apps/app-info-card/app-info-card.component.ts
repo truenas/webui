@@ -13,8 +13,8 @@ import {
   catchError, EMPTY, filter, switchMap, tap,
 } from 'rxjs';
 import { appImagePlaceholder } from 'app/constants/catalog.constants';
-import { HasRolesPipe } from 'app/directives/requires-roles/has-roles.pipe';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
+import { RoleLockPipe } from 'app/directives/requires-roles/role-lock.pipe';
 import { ApiErrorName } from 'app/enums/api.enum';
 import { AppState } from 'app/enums/app-state.enum';
 import { JobExceptionType } from 'app/enums/response-error-type.enum';
@@ -62,7 +62,7 @@ import { RedirectService } from 'app/services/redirect.service';
     CleanLinkPipe,
     TnTooltipDirective,
     RouterLink,
-    HasRolesPipe,
+    RoleLockPipe,
     AsyncPipe,
   ],
 })

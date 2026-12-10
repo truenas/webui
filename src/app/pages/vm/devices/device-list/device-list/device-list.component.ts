@@ -23,8 +23,8 @@ import {
   type TnSortEvent,
 } from '@truenas/ui-components';
 import { filter, map, tap } from 'rxjs';
-import { HasRolesPipe } from 'app/directives/requires-roles/has-roles.pipe';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
+import { RoleLockPipe } from 'app/directives/requires-roles/role-lock.pipe';
 import { Role } from 'app/enums/role.enum';
 import { VmDeviceType, VmState, vmDeviceTypeLabels } from 'app/enums/vm.enum';
 import { toVirtualMachine } from 'app/interfaces/virtual-machine.interface';
@@ -73,7 +73,7 @@ import {
     TnTooltipDirective,
     TnTablePagerComponent,
     TranslateModule,
-    HasRolesPipe,
+    RoleLockPipe,
     AsyncPipe,
   ],
 })

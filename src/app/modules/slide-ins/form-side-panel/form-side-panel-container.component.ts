@@ -19,8 +19,8 @@ import {
   type TnTestIdValue,
 } from '@truenas/ui-components';
 import { Observable, of } from 'rxjs';
-import { HasRolesPipe } from 'app/directives/requires-roles/has-roles.pipe';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
+import { RoleLockPipe } from 'app/directives/requires-roles/role-lock.pipe';
 import { Role } from 'app/enums/role.enum';
 import {
   SidePanelFooterAction, SidePanelFooterMenu,
@@ -96,7 +96,7 @@ export type HostedSidePanelForm = SidePanelHostForm & {
     RequiresRolesDirective,
     CdkPortalOutlet,
     TranslateModule,
-    HasRolesPipe,
+    RoleLockPipe,
     AsyncPipe,
   ],
 })

@@ -147,6 +147,20 @@ describe('DashboardPoolComponent', () => {
     const menu = await rootLoader.getHarness(TnMenuHarness);
     expect(await menu.isItemDisabled({ label: 'Expand Pool' })).toBe(true);
     expect(await menu.isItemDisabled({ label: 'Auto TRIM' })).toBe(true);
+    expect(await menu.getItemSuffixIcon({ label: 'Expand Pool' })).toBe('mdi-lock');
+    expect(await menu.getItemSuffixIcon({ label: 'Auto TRIM' })).toBe('mdi-lock');
+    expect(await menu.getItemTooltip({ label: 'Expand Pool' })).toBe('Missing permissions for this action');
+  });
+
+  it('shows no lock icon or tooltip on the Advanced Actions menu items for a user with the Pool Write role', async () => {
+    const menuTrigger = await loader.getHarness(TnIconButtonHarness);
+    await menuTrigger.click();
+
+    const rootLoader = TestbedHarnessEnvironment.documentRootLoader(spectator.fixture);
+    const menu = await rootLoader.getHarness(TnMenuHarness);
+    expect(await menu.getItemSuffixIcon({ label: 'Expand Pool' })).toBeNull();
+    expect(await menu.getItemSuffixIcon({ label: 'Auto TRIM' })).toBeNull();
+    expect(await menu.getItemTooltip({ label: 'Expand Pool' })).toBeNull();
   });
 
   it('shows an Upgrade button that upgrades pool with confirmation when pool is not upgraded', async () => {

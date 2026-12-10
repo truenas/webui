@@ -16,8 +16,8 @@ import {
 } from '@truenas/ui-components';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
 import { filter, switchMap, tap } from 'rxjs/operators';
-import { HasRolesPipe } from 'app/directives/requires-roles/has-roles.pipe';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
+import { RoleLockPipe } from 'app/directives/requires-roles/role-lock.pipe';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { JobState } from 'app/enums/job-state.enum';
 import { PoolStatus } from 'app/enums/pool-status.enum';
@@ -72,7 +72,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnCardComponent,
     TranslateModule,
     OfflinePoolWarningComponent,
-    HasRolesPipe,
+    RoleLockPipe,
     AsyncPipe,
   ],
 })

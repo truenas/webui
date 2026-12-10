@@ -6,6 +6,7 @@
   [tnMenuTriggerFor]="configMenu"
 ></tn-button>
 
+@let lock = requiredRoles | roleLock | async;
 <tn-menu #configMenu>
   <tn-menu-item
     testId="global-configuration"
@@ -18,7 +19,10 @@
     testId="map-user-group-ids"
     [label]="'Map User/Group IDs' | translate"
     [ixUiSearch]="searchableElements.elements.mapUserGroupIds"
-    [disabled]="!(requiredRoles | hasRoles | async)"
+    [disabled]="lock?.disabled ?? true"
+    [suffixIcon]="lock?.suffixIcon"
+    [suffixIconLibrary]="lock?.suffixIconLibrary"
+    [tooltip]="lock?.tooltip"
     (itemClick)="onMapUserGroupIds()"
   ></tn-menu-item>
 </tn-menu>

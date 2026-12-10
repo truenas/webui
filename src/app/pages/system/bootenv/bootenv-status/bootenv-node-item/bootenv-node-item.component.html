@@ -36,13 +36,17 @@
         [tnMenuTriggerFor]="actionsMenu"
       ></tn-icon-button>
     }
+    @let lock = requiredRoles | roleLock | async;
     <tn-menu #actionsMenu>
       <tn-menu-item
         iconLibrary="mdi"
         [icon]="replaceIcon"
         [testId]="'replace'"
         [label]="'Replace' | translate"
-        [disabled]="!(requiredRoles | hasRoles | async)"
+        [disabled]="lock?.disabled ?? true"
+        [suffixIcon]="lock?.suffixIcon"
+        [suffixIconLibrary]="lock?.suffixIconLibrary"
+        [tooltip]="lock?.tooltip"
         (itemClick)="replace()"
       ></tn-menu-item>
       @if (isDisk() && oneDisk()) {
@@ -51,7 +55,10 @@
           [icon]="attachIcon"
           [testId]="'attach'"
           [label]="'Attach' | translate"
-          [disabled]="!(requiredRoles | hasRoles | async)"
+          [disabled]="lock?.disabled ?? true"
+          [suffixIcon]="lock?.suffixIcon"
+          [suffixIconLibrary]="lock?.suffixIconLibrary"
+          [tooltip]="lock?.tooltip"
           (itemClick)="attach()"
         ></tn-menu-item>
       }
@@ -61,7 +68,10 @@
           [icon]="detachIcon"
           [testId]="'detach'"
           [label]="'Detach' | translate"
-          [disabled]="!(requiredRoles | hasRoles | async)"
+          [disabled]="lock?.disabled ?? true"
+          [suffixIcon]="lock?.suffixIcon"
+          [suffixIconLibrary]="lock?.suffixIconLibrary"
+          [tooltip]="lock?.tooltip"
           (itemClick)="detach()"
         ></tn-menu-item>
       }
