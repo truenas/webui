@@ -19,6 +19,7 @@ import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
 import { Role } from 'app/enums/role.enum';
 import { s3ObjectOwnershipLabels, s3PermissionsModelLabels, s3VersioningLabels } from 'app/enums/s3.enum';
+import { BusyRows } from 'app/helpers/busy-rows.helper';
 import { helptextSharingS3 } from 'app/helptext/sharing';
 import { S3Bucket, toS3Bucket } from 'app/interfaces/s3.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
@@ -107,6 +108,8 @@ export class S3BucketListComponent implements OnInit {
   protected readonly rows = dataProviderRows(this.dataProvider);
   protected readonly isLoading = dataProviderLoading(this.dataProvider);
   protected readonly emptyType = toSignal(this.dataProvider.emptyType$);
+  /** Rows whose toggle is between the path conflict check and the end of the save. */
+  protected readonly busyRows = new BusyRows<number>();
   protected readonly currentPageCount = toSignal(this.dataProvider.currentPageCount$);
 
   private buckets: S3Bucket[] = [];
@@ -343,6 +346,7 @@ export class S3BucketListComponent implements OnInit {
       () => this.api.call('sharing.s3.path_compatibility_checks', [[row.dataset]]),
     ).pipe(
       switchMap((options) => this.api.call('sharing.s3.update', [row.id, { enabled }, options])),
+      this.busyRows.track(row.id),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {

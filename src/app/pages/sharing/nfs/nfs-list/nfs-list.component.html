@@ -106,7 +106,7 @@
             [uniqueRowTag]="uniqueRowTag(row)"
             [ariaLabel]="ariaLabel(row)"
             [checked]="!!row.enabled"
-            [disabled]="isToggleDisabled(row)"
+            [disabled]="isToggleDisabled(row) || busyRows.isBusy(row.id)"
             [tooltip]="getEnabledTooltip(row)"
             [requiredRoles]="requiredRoles"
             (toggled)="onChangeEnabledState(row, enabledToggle)"

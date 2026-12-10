@@ -16,6 +16,7 @@ import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
 import { EntitlementFeature } from 'app/enums/entitlement-feature.enum';
 import { Role } from 'app/enums/role.enum';
+import { BusyRows } from 'app/helpers/busy-rows.helper';
 import { shared } from 'app/helptext/sharing';
 import { NfsShare, toNfsShare } from 'app/interfaces/nfs-share.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
@@ -100,6 +101,8 @@ export class NfsListComponent implements OnInit {
   protected readonly rows = dataProviderRows(this.dataProvider);
   protected readonly isLoading = dataProviderLoading(this.dataProvider);
   protected readonly emptyType = toSignal(this.dataProvider.emptyType$);
+  /** Rows whose toggle is between the path conflict check and the end of the save. */
+  protected readonly busyRows = new BusyRows<number>();
   protected readonly currentPageCount = toSignal(this.dataProvider.currentPageCount$);
   /** Tri-state: the column picker is only mounted once this is known (see the template). */
   protected readonly hasNfsSnapshots = this.entitlements.entitled(EntitlementFeature.NfsSnapshot);
@@ -298,6 +301,7 @@ export class NfsListComponent implements OnInit {
       () => this.api.call('sharing.nfs.path_compatibility_checks', [[row.path]]),
     ).pipe(
       switchMap((options) => this.api.call('sharing.nfs.update', [row.id, { enabled }, options])),
+      this.busyRows.track(row.id),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {

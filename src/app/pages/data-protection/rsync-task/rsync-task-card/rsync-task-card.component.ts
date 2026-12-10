@@ -29,6 +29,7 @@ import { Direction } from 'app/enums/direction.enum';
 import { DisplayableState, JobState } from 'app/enums/job-state.enum';
 import { Role } from 'app/enums/role.enum';
 import { TaskState } from 'app/enums/task-state.enum';
+import { BusyRows } from 'app/helpers/busy-rows.helper';
 import { tapOnce } from 'app/helpers/operators/tap-once.operator';
 import { Job } from 'app/interfaces/job.interface';
 import { RsyncTaskUi, toRsyncTask } from 'app/interfaces/rsync-task.interface';
@@ -102,6 +103,8 @@ export class RsyncTaskCardComponent extends JobTaskCardBase<RsyncTaskUi> {
   protected readonly sortColumn = signal<string>(this.defaultSortProperty);
   protected readonly sortDirection = signal<TnSortEvent['direction']>('asc');
   protected readonly addTestId = 'rsync-task-add';
+  /** Rows whose toggle is between the path conflict check and the end of the save. */
+  protected readonly busyRows = new BusyRows<number>();
   protected readonly runMethod = 'rsynctask.run' as const;
 
   protected readonly actions: IconActionConfig<RsyncTaskUi>[] = [
@@ -229,6 +232,7 @@ export class RsyncTaskCardComponent extends JobTaskCardBase<RsyncTaskUi> {
       () => this.api.call('rsynctask.path_compatibility_checks', [[rsyncTask.path]]),
     ).pipe(
       switchMap((options) => this.api.call('rsynctask.update', [rsyncTask.id, { enabled }, options])),
+      this.busyRows.track(rsyncTask.id),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {

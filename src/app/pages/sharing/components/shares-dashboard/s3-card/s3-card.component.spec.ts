@@ -180,6 +180,19 @@ describe('S3CardComponent', () => {
     expect(spectator.inject(SnackbarService).success).toHaveBeenCalledWith('S3 bucket «photos» disabled');
   });
 
+  it('keeps the toggle disabled while saving and reverts it when the update fails', async () => {
+    const toggle = await loader.getHarness(TnSlideToggleHarness.with({ ancestor: 'tn-table' }));
+    const update$ = new Subject<S3Bucket>();
+    jest.spyOn(spectator.inject(ApiService), 'call').mockReturnValue(update$ as never);
+
+    await toggle.uncheck();
+    expect(await toggle.isDisabled()).toBe(true);
+    update$.error(new Error('nope'));
+
+    expect(await toggle.isChecked()).toBe(true);
+    expect(await toggle.isDisabled()).toBe(false);
+  });
+
   it('does not offer Change Storage Tier when tiering is disabled', async () => {
     const menu = await openRowMenu();
     expect(await menu.getItemLabels()).not.toContain('Change Storage Tier');

@@ -19,6 +19,7 @@ import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
 import { Role } from 'app/enums/role.enum';
 import { ServiceName } from 'app/enums/service-name.enum';
+import { BusyRows } from 'app/helpers/busy-rows.helper';
 import { shared } from 'app/helptext/sharing';
 import {
   SmbSharePurpose, SmbShare, ExternalSmbShareOptions, toSmbShare,
@@ -118,6 +119,8 @@ export class SmbListComponent implements OnInit {
   protected readonly rows = dataProviderRows(this.dataProvider);
   protected readonly isLoading = dataProviderLoading(this.dataProvider);
   protected readonly emptyType = toSignal(this.dataProvider.emptyType$);
+  /** Rows whose toggle is between the path conflict check and the end of the save. */
+  protected readonly busyRows = new BusyRows<number>();
   protected readonly currentPageCount = toSignal(this.dataProvider.currentPageCount$);
 
   private smbShares: SmbShare[] = [];
@@ -333,6 +336,7 @@ export class SmbListComponent implements OnInit {
       switchMap((options) => this.api.call('sharing.smb.update', [row.id, { enabled }, options]).pipe(
         this.loader.withLoader(),
       )),
+      this.busyRows.track(row.id),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {

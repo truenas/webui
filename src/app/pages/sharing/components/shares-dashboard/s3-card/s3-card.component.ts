@@ -27,6 +27,7 @@ import { map, of, switchMap } from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { Role } from 'app/enums/role.enum';
 import { ServiceName, serviceNames } from 'app/enums/service-name.enum';
+import { BusyRows } from 'app/helpers/busy-rows.helper';
 import { helptextSharingS3 } from 'app/helptext/sharing';
 import { S3Bucket, toS3Bucket } from 'app/interfaces/s3.interface';
 import { CardAlertBadgeComponent } from 'app/modules/alerts/components/card-alert-badge/card-alert-badge.component';
@@ -109,6 +110,8 @@ export class S3CardComponent implements OnInit {
   requiredRoles = [Role.SharingS3Write, Role.SharingWrite];
   service$ = this.store$.select(selectService(ServiceName.S3));
   protected service = toSignal(this.service$);
+  /** Rows whose toggle is between the path conflict check and the end of the save. */
+  protected readonly busyRows = new BusyRows<number>();
   private hasAddRole = toSignal(this.authService.hasRole(this.requiredRoles), { initialValue: false });
 
   protected serviceStatus = computed(() => this.actionsMenu.buildCardHeaderStatus(this.service()));
@@ -275,6 +278,7 @@ export class S3CardComponent implements OnInit {
       () => this.api.call('sharing.s3.path_compatibility_checks', [[row.dataset]]),
     ).pipe(
       switchMap((options) => this.api.call('sharing.s3.update', [row.id, { enabled }, options])),
+      this.busyRows.track(row.id),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {

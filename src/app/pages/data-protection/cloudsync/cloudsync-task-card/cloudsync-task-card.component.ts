@@ -29,6 +29,7 @@ import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-r
 import { Direction } from 'app/enums/direction.enum';
 import { JobState } from 'app/enums/job-state.enum';
 import { Role } from 'app/enums/role.enum';
+import { BusyRows } from 'app/helpers/busy-rows.helper';
 import { tapOnce } from 'app/helpers/operators/tap-once.operator';
 import { helptextCloudSync } from 'app/helptext/data-protection/cloudsync/cloudsync';
 import { CloudSyncTaskUi, toCloudSyncTask } from 'app/interfaces/cloud-sync-task.interface';
@@ -109,6 +110,8 @@ export class CloudSyncTaskCardComponent extends JobTaskCardBase<CloudSyncTaskUi>
   protected readonly sortColumn = signal<string>(this.defaultSortProperty);
   protected readonly sortDirection = signal<TnSortEvent['direction']>('asc');
   protected readonly addTestId = 'cloudsync-task-add';
+  /** Rows whose toggle is between the path conflict check and the end of the save. */
+  protected readonly busyRows = new BusyRows<number>();
   protected readonly runMethod = 'cloudsync.sync' as const;
 
   protected readonly actions: IconActionConfig<CloudSyncTaskUi>[] = [
@@ -304,6 +307,7 @@ export class CloudSyncTaskCardComponent extends JobTaskCardBase<CloudSyncTaskUi>
       () => this.api.call('cloudsync.path_compatibility_checks', [[cloudsyncTask.path]]),
     ).pipe(
       switchMap((options) => this.api.call('cloudsync.update', [cloudsyncTask.id, { enabled }, options])),
+      this.busyRows.track(cloudsyncTask.id),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {

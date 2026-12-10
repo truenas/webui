@@ -141,7 +141,7 @@ describe('NfsListComponent', () => {
     );
   });
 
-  it('reverts the toggle when the update fails', async () => {
+  it('keeps the toggle disabled while saving and reverts it when the update fails', async () => {
     const toggle = await loader.getHarness(TnSlideToggleHarness.with({ ancestor: 'tn-table' }));
     expect(await toggle.isChecked()).toBe(true);
     // The failure arrives after the flip has been applied, as a real API error would.
@@ -150,10 +150,12 @@ describe('NfsListComponent', () => {
 
     await toggle.uncheck();
     expect(await toggle.isChecked()).toBe(false);
+    expect(await toggle.isDisabled()).toBe(true);
     update$.error(new Error('nope'));
 
     expect(spectator.inject(ErrorHandlerService).showErrorModal).toHaveBeenCalled();
     expect(await toggle.isChecked()).toBe(true);
+    expect(await toggle.isDisabled()).toBe(false);
   });
 
   it('opens delete dialog when "Delete" is pressed', async () => {
