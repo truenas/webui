@@ -7,7 +7,7 @@ import { provideMockStore } from '@ngrx/store/testing';
 import {
   TnButtonHarness,
   TnDialog,
-  TnMenuHarness, TnSlideToggleHarness, TnTableHarness,
+  TnMenuHarness, TnSlideToggleHarness, TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
@@ -119,7 +119,10 @@ describe('SmbCardComponent', () => {
   }
 
   describe('with active pool shares', () => {
+    let restoreResizeObserver: () => void;
+
     beforeEach(async () => {
+      restoreResizeObserver = TnTableTesting.installResizeObserver();
       spectator = createComponent();
       loader = TestbedHarnessEnvironment.loader(spectator.fixture);
       table = await loader.getHarness(TnTableHarness);
@@ -130,6 +133,8 @@ describe('SmbCardComponent', () => {
         writable: false,
       });
     });
+
+    afterEach(() => restoreResizeObserver());
 
     it('should show table rows', async () => {
       expect(await table.getHeaderTexts()).toEqual(['Name', 'Path', 'Description', 'Enabled', 'Audit Logging']);
@@ -230,6 +235,19 @@ describe('SmbCardComponent', () => {
     it('should not disable toggle when share is on an active pool', async () => {
       const toggle = await loader.getHarness(TnSlideToggleHarness.with({ ancestor: 'tn-table' }));
       expect(await toggle.isDisabled()).toBe(false);
+    });
+
+    it('shows each share as a card in a narrow container', async () => {
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+
+      expect(await table.getCardCount()).toBe(1);
+      expect(await table.getCardTitle(0)).toBe('smb123');
+      expect(await table.getCardFieldValue(0, 'path')).toBe('/mnt/APPS/smb1');
+
+      const menu = await openRowMenu();
+      await menu.clickItem({ label: 'Delete' });
+      expect(spectator.inject(DialogService).confirmDelete).toHaveBeenCalled();
     });
   });
 

@@ -5,6 +5,7 @@ import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectat
 import { provideMockStore } from '@ngrx/store/testing';
 import {
   TnButtonHarness, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnSlideToggleHarness, TnTableHarness,
+  TnTableTesting,
 } from '@truenas/ui-components';
 import { MockComponents } from 'ng-mocks';
 import { of } from 'rxjs';
@@ -103,7 +104,10 @@ describe('SmbListComponent', () => {
     return TnMenuTesting.rootLoader(spectator.fixture).getHarness(TnMenuHarness);
   }
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
@@ -117,6 +121,8 @@ describe('SmbListComponent', () => {
       writable: false,
     });
   });
+
+  afterEach(() => restoreResizeObserver());
 
   it('shows accurate page title', () => {
     const title = spectator.query('h3');
@@ -199,6 +205,22 @@ describe('SmbListComponent', () => {
 
   it('shows the list sorted by name by default', async () => {
     expect(await table.getSortDirection('name')).toBe('ascending');
+  });
+
+  it('shows each share as a card in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(1);
+    expect(await table.getCardTitle(0)).toBe('some-name');
+    expect(await table.getCardFieldValue(0, 'path')).toBe('/some-path');
+
+    const menu = await openRowMenu();
+    await menu.clickItem({ label: 'Edit' });
+    expect(spectator.inject(FormSidePanelService).open).toHaveBeenCalledWith(SmbFormComponent, {
+      title: 'Edit SMB Share',
+      inputs: { smbShareData: { existingSmbShare: shares[0] } },
+    });
   });
 
   describe('with exported pool shares', () => {
