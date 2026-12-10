@@ -96,7 +96,7 @@ describe('TargetListComponent', () => {
     ]);
   });
 
-  it('shows each target as a card that opens its details in a narrow container', async () => {
+  it('shows each target as a card that toggles its details in a narrow container', async () => {
     const toggleDetails = jest.fn();
     spectator.output('toggleShowMobileDetails').subscribe(toggleDetails);
     TnTableTesting.emitContainerWidth(320);
