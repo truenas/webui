@@ -1,11 +1,11 @@
 import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, DestroyRef, OnInit, signal, inject, input,
+  ChangeDetectionStrategy, Component, computed, DestroyRef, OnInit, signal, inject, input,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
-  ReactiveFormsModule, Validators, FormBuilder, FormControl, FormGroup,
-} from '@angular/forms';
+  applyEach, form, hidden, required, validateAsync,
+} from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnFormFieldComponent, TnFormListComponent, TnFormListItemComponent, TnFormSectionComponent, TnInputComponent,
@@ -16,19 +16,20 @@ import { Observable, of } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
 import { IscsiAuthMethod, IscsiTargetMode, iscsiTargetModeNames } from 'app/enums/iscsi.enum';
 import { Role } from 'app/enums/role.enum';
-import { createFormArraySnapshot } from 'app/helpers/form-array-snapshot.helper';
 import { mapToOptions } from 'app/helpers/options.helper';
 import { helptextIscsi } from 'app/helptext/sharing';
-import { ControlsOf } from 'app/interfaces/controls-of.interface';
-import { IscsiTarget, IscsiTargetGroup, toIscsiTarget } from 'app/interfaces/iscsi.interface';
+import {
+  IscsiTarget, IscsiTargetGroup, IscsiTargetUpdate, toIscsiTarget,
+} from 'app/interfaces/iscsi.interface';
 import { Option } from 'app/interfaces/option.interface';
 import {
   IxIpInputWithNetmaskComponent,
 } from 'app/modules/forms/controls/ix-ip-input-with-netmask/ix-ip-input-with-netmask.component';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
-import {
-  FormSubmitEvent, IxFormComponent, SubmitResult,
-} from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { defaultDebounceTimeMs } from 'app/modules/forms/ix-forms/ix-forms.constants';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { TranslateOptionsPipe } from 'app/modules/translate/translate-options/translate-options.pipe';
 import { ignoreTranslation, TranslatedString } from 'app/modules/translate/translate.helper';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -36,12 +37,58 @@ import {
   FcMpioInfoBannerComponent,
 } from 'app/pages/sharing/iscsi/fibre-channel-ports/fc-mpio-info-banner/fc-mpio-info-banner.component';
 import {
-  FcPortItemControlsComponent,
+  FcPortItemControlsComponent, FcPortRow, fcPortRowSchema, fcPortRowValue, newFcPortRow,
 } from 'app/pages/sharing/iscsi/fibre-channel-ports/fc-port-item-controls/fc-port-item-controls.component';
 import { TargetNameValidationService } from 'app/pages/sharing/iscsi/target/target-name-validation.service';
 import { FibreChannelService } from 'app/services/fibre-channel.service';
 import { IscsiService } from 'app/services/iscsi.service';
 import { LicenseService } from 'app/services/license.service';
+
+interface TargetGroupRow {
+  portal: number | null;
+  initiator: number | null;
+  authmethod: IscsiAuthMethod;
+  auth: number | null;
+}
+
+/**
+ * Authorized networks are rows of objects, not strings, so a removed row takes its touched state and errors
+ * with it; {@link TargetFormComponent.handleSubmit} flattens them back.
+ */
+interface TargetFormModel {
+  name: string;
+  alias: string;
+  mode: IscsiTargetMode;
+  groups: TargetGroupRow[];
+  auth_networks: { network: string }[];
+  fcPorts: FcPortRow[];
+}
+
+function newGroupRow(group: Partial<IscsiTargetGroup> = {}): TargetGroupRow {
+  return {
+    portal: group.portal ?? null,
+    initiator: group.initiator ?? null,
+    authmethod: group.authmethod ?? IscsiAuthMethod.None,
+    auth: group.auth ?? null,
+  };
+}
+
+/** A group row as the API takes it: a fresh object, without the row tracking signal forms adds. */
+function toTargetGroup({
+  portal, initiator, authmethod, auth,
+}: TargetGroupRow): IscsiTargetGroup {
+  return {
+    portal, initiator, authmethod, auth,
+  } as IscsiTargetGroup;
+}
+
+const usesFibreChannel = (mode: IscsiTargetMode): boolean => {
+  return mode === IscsiTargetMode.Fc || mode === IscsiTargetMode.Both;
+};
+
+const usesIscsi = (mode: IscsiTargetMode): boolean => {
+  return mode === IscsiTargetMode.Iscsi || mode === IscsiTargetMode.Both;
+};
 
 @Component({
   selector: 'ix-target-form',
@@ -52,7 +99,7 @@ import { LicenseService } from 'app/services/license.service';
     TnFormListComponent,
     TnFormListItemComponent,
     NgTemplateOutlet,
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -67,16 +114,16 @@ import { LicenseService } from 'app/services/license.service';
     AsyncPipe,
     TnTestIdDirective,
   ],
+  providers: [SignalFormErrors],
 })
-export class TargetFormComponent extends IxFormHostForm implements OnInit {
+export class TargetFormComponent extends IxFormHostForm<boolean, TargetFormModel> implements OnInit {
   protected iscsiService = inject(IscsiService);
   private translate = inject(TranslateService);
-  private formBuilder = inject(FormBuilder);
-  private cdr = inject(ChangeDetectorRef);
   private api = inject(ApiService);
   private fcService = inject(FibreChannelService);
   private license = inject(LicenseService);
   private targetNameValidationService = inject(TargetNameValidationService);
+  private serverErrors = inject(SignalFormErrors);
   private destroyRef = inject(DestroyRef);
 
   /** Edit data supplied by the `<tn-side-panel>` host. */
@@ -86,18 +133,8 @@ export class TargetFormComponent extends IxFormHostForm implements OnInit {
     return !this.editingTarget;
   }
 
-  get isAsyncValidatorPending(): boolean {
-    return this.form.controls.name.status === 'PENDING' && this.form.controls.name.dirty;
-  }
-
-  get showPortControls(): boolean {
-    return this.form.value.mode === IscsiTargetMode.Fc || this.form.value.mode === IscsiTargetMode.Both;
-  }
-
-  get showGroupsControls(): boolean {
-    const mode = this.form.value.mode;
-    return mode === IscsiTargetMode.Iscsi || mode === IscsiTargetMode.Both;
-  }
+  protected readonly showPortControls = computed(() => usesFibreChannel(this.model().mode));
+  protected readonly showGroupsControls = computed(() => usesIscsi(this.model().mode));
 
   hasFibreChannel = toSignal(this.license.hasFibreChannel$);
 
@@ -153,43 +190,83 @@ export class TargetFormComponent extends IxFormHostForm implements OnInit {
   protected fcHosts = signal<{ id: number; alias: string }[]>([]);
   protected availableFcPorts = signal<string[]>([]);
 
-  form = this.formBuilder.group({
-    name: [
-      '',
-      [Validators.required],
-    ],
-    alias: [''],
-    mode: [IscsiTargetMode.Iscsi],
-    groups: this.formBuilder.array<FormGroup<ControlsOf<IscsiTargetGroup>>>([]),
-    auth_networks: this.formBuilder.array<string>([]),
-    fcPorts: this.formBuilder.array<FormGroup<{
-      port: FormControl<string | null>;
-      host_id: FormControl<number | null>;
-    }>>([]),
+  private readonly model = signal<TargetFormModel>({
+    name: '',
+    alias: '',
+    mode: IscsiTargetMode.Iscsi,
+    groups: [],
+    auth_networks: [],
+    fcPorts: [],
   });
 
-  // Reactive snapshot of FC ports form array for use in computed signals
-  protected fcPortsSnapshot = createFormArraySnapshot<{ port: string | null; host_id: number | null }>(
-    this.form.controls.fcPorts,
-    this.destroyRef,
-  );
+  readonly form = form(this.model, (path) => {
+    required(path.name);
+    validateAsync(path.name, {
+      // An edited target keeps its own name without asking.
+      params: ({ value }) => {
+        const name = value();
+        return name && name !== this.editingTarget?.name ? name : undefined;
+      },
+      debounce: defaultDebounceTimeMs,
+      factory: (name) => rxResource({
+        params: name,
+        stream: ({ params }) => (params ? this.targetNameValidationService.checkName(params) : of(null)),
+      }),
+      onSuccess: (message) => (message ? { kind: 'customValidator', message } : null),
+      onError: () => null,
+    });
 
-  // Computed signal for current port values (used in edit mode)
-  protected currentPorts = computed(() => this.fcPortsSnapshot().map((form) => form.port).filter(Boolean) as string[]);
+    // Groups stay in the model while Fibre Channel alone is picked, so switching back restores them; hidden,
+    // they don't hold Save. The payload sends none for that mode.
+    hidden(path.groups, { when: ({ valueOf }) => !usesIscsi(valueOf(path.mode)) });
+    applyEach(path.groups, (group) => {
+      required(group.portal);
+      required(group.authmethod);
+    });
+    applyEach(path.auth_networks, (row) => required(row.network));
+    hidden(path.fcPorts, { when: ({ valueOf }) => !usesFibreChannel(valueOf(path.mode)) });
+    applyEach(path.fcPorts, fcPortRowSchema);
+    this.serverErrors.apply(path);
+  });
 
-  /** Extra Save gate (FC port validity + pending async name validation) ORed into `<ix-form>`. */
-  protected isSaveBlocked(): boolean {
-    return (this.showPortControls && !this.areFcPortsValid()) || this.isAsyncValidatorPending;
-  }
+  /** What each FC row would send, which is what the physical-port checks read. */
+  private readonly fcPortValues = computed(() => this.model().fcPorts.map(fcPortRowValue));
+
+  /** The port each row has picked, by row: lets an edited row keep offering a port the others now use. */
+  protected readonly currentPorts = computed(() => this.model().fcPorts.map((row) => row.port));
+
+  /** Two FC rows on the same physical port, as messages. */
+  protected readonly fcPortValidationErrors = computed(() => {
+    const validation = this.fcService.validatePhysicalPortUniqueness(this.fcPortValues(), this.fcHosts());
+    if (validation.valid) {
+      return [];
+    }
+
+    return validation.duplicates.map((port) => this.translate.instant(
+      'Physical port {port} is used multiple times. Each target port must use a different physical FC port.',
+      { port },
+    ));
+  });
+
+  /** Extra Save gate (FC physical port reuse + a name still being checked) ORed into `<ix-form>`. */
+  protected readonly isSaveBlocked = computed(() => {
+    return (this.showPortControls() && this.fcPortValidationErrors().length > 0) || this.form.name().pending();
+  });
+
+  // Array of used physical ports for each index (excluding that index)
+  protected readonly usedPhysicalPortsByIndex = computed(() => {
+    const ports = this.fcPortValues();
+    const hosts = this.fcHosts();
+
+    return ports.map((_item, currentIndex) => ports
+      .filter((_port, idx) => idx !== currentIndex)
+      .map((port) => this.fcService.getPhysicalPort(port, hosts))
+      .filter((port): port is string => port !== null));
+  });
 
   ngOnInit(): void {
     // Edit data arrives via the `targetData` input from the side-panel host.
     this.editingTarget = this.targetData();
-
-    this.form.controls.name.setAsyncValidators(
-      [this.targetNameValidationService.validateTargetName(String(this.editingTarget?.name))],
-    );
-    this.form.controls.name.updateValueAndValidity();
 
     // Load FC hosts for validation
     this.api.query('fc.fc_host.query').pipe(
@@ -215,35 +292,41 @@ export class TargetFormComponent extends IxFormHostForm implements OnInit {
   }
 
   private setTargetForEdit(target: IscsiTarget): void {
-    Object.values(target.groups).forEach(() => this.addGroup());
-    Object.values(target.auth_networks).forEach(() => this.addNetwork());
-
-    this.form.patchValue({
-      ...target,
-    });
+    this.model.update((model) => ({
+      ...model,
+      name: target.name,
+      alias: target.alias ?? '',
+      mode: target.mode ?? IscsiTargetMode.Iscsi,
+      groups: (target.groups ?? []).map((group) => newGroupRow(group)),
+      auth_networks: (target.auth_networks ?? []).map((network) => ({ network })),
+    }));
   }
 
-  protected handleSubmit = (_: FormSubmitEvent): SubmitResult => {
-    const { fcPorts, ...values } = this.form.getRawValue();
-
-    // Clear groups array if mode is FC (groups are not applicable in FC mode)
-    if (values.mode === IscsiTargetMode.Fc) {
-      values.groups = [];
-    }
+  protected handleSubmit = (): SubmitResult => {
+    const { name, alias, mode } = this.model();
+    const values: IscsiTargetUpdate = {
+      name,
+      alias,
+      mode,
+      // Groups don't apply to a Fibre Channel only target.
+      groups: mode === IscsiTargetMode.Fc
+        ? []
+        : this.model().groups.map(toTargetGroup),
+      auth_networks: this.model().auth_networks.map((row) => row.network),
+    };
 
     const request$: Observable<IscsiTarget> = (this.editingTarget
       ? this.api.call('iscsi.target.update', [this.editingTarget.id, values])
       : this.api.call('iscsi.target.create', [values])).pipe(
       map(toIscsiTarget),
       switchMap((target) => {
-        if (!this.showPortControls) {
+        if (!this.showPortControls()) {
           return of(target);
         }
 
-        const fcPortValues = this.form.controls.fcPorts.getRawValue();
         return this.fcService.linkFiberChannelPortsToTarget(
           target.id,
-          fcPortValues,
+          this.fcPortValues(),
         ).pipe(map(() => target));
       }),
     );
@@ -260,89 +343,37 @@ export class TargetFormComponent extends IxFormHostForm implements OnInit {
   };
 
   protected addGroup(): void {
-    this.form.controls.groups.push(
-      this.formBuilder.group({
-        portal: new FormControl(null as number | null, Validators.required),
-        initiator: new FormControl(null as number | null),
-        authmethod: [IscsiAuthMethod.None, Validators.required],
-        auth: new FormControl(null as number | null),
-      }),
-    );
+    this.model.update((model) => ({ ...model, groups: [...model.groups, newGroupRow()] }));
   }
 
   protected deleteGroup(index: number): void {
-    this.form.controls.groups.removeAt(index);
+    this.model.update((model) => ({ ...model, groups: model.groups.filter((_, i) => i !== index) }));
   }
 
   protected addNetwork(): void {
-    this.form.controls.auth_networks.push(
-      this.formBuilder.control(''),
-    );
+    this.model.update((model) => ({ ...model, auth_networks: [...model.auth_networks, { network: '' }] }));
   }
 
   protected deleteNetwork(index: number): void {
-    this.form.controls.auth_networks.removeAt(index);
+    this.model.update((model) => ({
+      ...model,
+      auth_networks: model.auth_networks.filter((_, i) => i !== index),
+    }));
   }
 
   protected addFcPort(): void {
-    this.form.controls.fcPorts.push(
-      this.formBuilder.group({
-        port: new FormControl(null as string | null),
-        host_id: new FormControl(null as number | null),
-      }),
-    );
+    this.model.update((model) => ({ ...model, fcPorts: [...model.fcPorts, newFcPortRow()] }));
   }
 
   protected deleteFcPort(index: number): void {
-    this.form.controls.fcPorts.removeAt(index);
+    this.model.update((model) => ({ ...model, fcPorts: model.fcPorts.filter((_, i) => i !== index) }));
   }
-
-  protected validateFcPorts(): string[] {
-    const ports = this.form.controls.fcPorts.getRawValue();
-    const validation = this.fcService.validatePhysicalPortUniqueness(ports, this.fcHosts());
-
-    if (!validation.valid) {
-      return validation.duplicates.map((port) => this.translate.instant(
-        'Physical port {port} is used multiple times. Each target port must use a different physical FC port.',
-        { port },
-      ));
-    }
-
-    return [];
-  }
-
-  protected areFcPortsValid(): boolean {
-    return this.form.controls.fcPorts.valid && this.validateFcPorts().length === 0;
-  }
-
-  protected fcPortValidationErrors = (): string[] => {
-    return this.validateFcPorts();
-  };
-
-  // Array of used physical ports for each index (excluding that index)
-  protected usedPhysicalPortsByIndex = computed(() => {
-    const ports = this.fcPortsSnapshot();
-    const hosts = this.fcHosts();
-
-    return ports.map((_item, currentIndex) => ports
-      .filter((_port, idx) => idx !== currentIndex)
-      .map((portForm) => this.fcService.getPhysicalPort(portForm, hosts))
-      .filter((port): port is string => port !== null));
-  });
 
   private loadFibreChannelPorts(): void {
     this.fcService.loadTargetPorts(this.editingTarget.id).pipe(
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((ports) => {
-      this.form.controls.fcPorts.clear();
-
-      ports.forEach((port) => {
-        this.addFcPort();
-        const index = this.form.controls.fcPorts.length - 1;
-        this.form.controls.fcPorts.at(index).patchValue({ port: port.port, host_id: null });
-      });
-
-      this.cdr.markForCheck();
+      this.model.update((model) => ({ ...model, fcPorts: ports.map((port) => newFcPortRow(port.port)) }));
     });
   }
 }

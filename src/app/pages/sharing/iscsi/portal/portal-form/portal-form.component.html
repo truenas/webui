@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="!isNew"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
@@ -7,22 +7,21 @@
 >
   <tn-form-section [heading]="'Basic Info' | translate">
     <tn-form-field [label]="labels.comment | translate">
-      <tn-input formControlName="comment"></tn-input>
+      <tn-input [formField]="form.comment"></tn-input>
     </tn-form-field>
   </tn-form-section>
 
   <tn-form-section [heading]="'IP Address' | translate">
     <tn-form-list
-      formArrayName="ip"
-      [control]="form.get('ip')"
-      [empty]="listen.length === 0"
+      [control]="form.ip"
+      [empty]="form.ip().value().length === 0"
       [label]="'Add listen' | translate"
       [required]="true"
       [addLabel]="'Add' | translate"
       [emptyMessage]="'No items have been added yet.' | translate"
       (add)="onAdd()"
     >
-      @for (item of listen; track item; let i = $index) {
+      @for (row of form.ip; track row; let i = $index) {
         <tn-form-list-item
           testId="remove-from-list"
           [label]="'IP Address' | translate"
@@ -34,8 +33,10 @@
             [tooltip]="tooltips.ip | translate"
             [required]="true"
           >
+            <!-- The id is the row index, as it was under `[formControlName]="i"`, not the row's `ip` key. -->
             <tn-select
-              [formControlName]="i"
+              [formField]="row.ip"
+              [testId]="[i]"
               [options]="(listenOptions$ | async) ?? []"
             ></tn-select>
           </tn-form-field>

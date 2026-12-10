@@ -1,10 +1,9 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
-  TnButtonHarness, TnFormFieldHarness, TnFormListHarness, TnInputHarness, TnRadioGroupHarness, TnSelectHarness,
+  TnButtonHarness, TnFormFieldHarness, TnFormListHarness, TnRadioGroupHarness,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { provideTnFormFieldErrors } from 'app/core/providers/tn-form-field-errors.provider';
@@ -22,6 +21,7 @@ import {
   IxIpInputWithNetmaskComponent,
 } from 'app/modules/forms/controls/ix-ip-input-with-netmask/ix-ip-input-with-netmask.component';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import {
@@ -32,8 +32,17 @@ import { FibreChannelService } from 'app/services/fibre-channel.service';
 import { LicenseService } from 'app/services/license.service';
 import { selectSystemInfo } from 'app/store/system-info/system-info.selectors';
 
-/** The groups `tn-form-list`, addressed by its form array rather than by tag name. */
-const groupsListPredicate = TnFormListHarness.with({ selector: '[formArrayName="groups"]' });
+/** The groups `tn-form-list`, addressed by its label rather than by tag name. */
+const groupsListPredicate = TnFormListHarness.with({ label: 'Add groups' });
+
+const fieldLabels = {
+  name: 'Target Name',
+  alias: 'Target Alias',
+  portal: 'Portal Group ID',
+  initiator: 'Initiator Group ID',
+  authmethod: 'Authentication Method',
+  auth: 'Authentication Group Number',
+};
 
 describe('TargetFormComponent', () => {
   let spectator: Spectator<TargetFormComponent>;
@@ -67,13 +76,13 @@ describe('TargetFormComponent', () => {
     duplicates: [],
   });
 
-  const getTnInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  /** An input or select, read and filled through its field's label. */
+  const getField = (name: keyof typeof fieldLabels): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: fieldLabels[name] }),
   );
 
-  const getTnSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
+  /** The groups in the model, as plain JSON: signal forms tag every row with an enumerable symbol. */
+  const groupRows = (): unknown[] => JSON.parse(JSON.stringify(spectator.component.form.groups().value())) as unknown[];
 
   // `IxFormHarness` indexes ix-* controls only, so the migrated radio group is driven directly.
   // Filtered by ancestor rather than by name: `RadioGroupHarnessFilters` offers only
@@ -87,7 +96,7 @@ describe('TargetFormComponent', () => {
   // does not wait for timers, so type under fake timers and let the debounce elapse.
   const nameValidationDebounceMs = 300;
   const setName = async (value: string): Promise<void> => {
-    const input = await getTnInput('name');
+    const input = await getField('name');
     jest.useFakeTimers();
     try {
       let isTyped = false;
@@ -98,8 +107,12 @@ describe('TargetFormComponent', () => {
         await jest.advanceTimersByTimeAsync(10);
       }
       await typed;
-      // With margin: the debounce may only start on the change detection after typing.
-      await jest.advanceTimersByTimeAsync(nameValidationDebounceMs * 2);
+      // Until no timer is left: the debounce may only start on the change detection after typing.
+      let rounds = 0;
+      do {
+        await jest.advanceTimersByTimeAsync(nameValidationDebounceMs);
+        rounds++;
+      } while (jest.getTimerCount() > 0 && rounds < 100);
     } finally {
       jest.useRealTimers();
     }
@@ -119,23 +132,22 @@ describe('TargetFormComponent', () => {
     auth?: string;
   }): Promise<void> => {
     if (values.portal !== undefined) {
-      await (await getTnSelect('portal')).selectOption(values.portal);
+      await (await getField('portal')).setValue(values.portal);
     }
     if (values.initiator !== undefined) {
-      await (await getTnSelect('initiator')).selectOption(values.initiator);
+      await (await getField('initiator')).setValue(values.initiator);
     }
     if (values.authmethod !== undefined) {
-      await (await getTnSelect('authmethod')).selectOption(values.authmethod);
+      await (await getField('authmethod')).setValue(values.authmethod);
     }
     if (values.auth !== undefined) {
-      await (await getTnSelect('auth')).selectOption(values.auth);
+      await (await getField('auth')).setValue(values.auth);
     }
   };
 
   const createComponent = createComponentFactory({
     component: TargetFormComponent,
     imports: [
-      ReactiveFormsModule,
       IxIpInputWithNetmaskComponent,
       FcMpioInfoBannerComponent,
     ],
@@ -224,8 +236,9 @@ describe('TargetFormComponent', () => {
       await addButtons[1].click();
       await addButtons[1].click();
 
-      // Use patchValue to set nested FormArray values (simpler than harness for complex nested structures)
-      spectator.component.form.patchValue({
+      // Set the rows on the model (simpler than harness for complex nested structures)
+      spectator.component.form().value.update((model) => ({
+        ...model,
         name: 'name_new',
         alias: 'alias_new',
         mode: IscsiTargetMode.Iscsi,
@@ -243,8 +256,8 @@ describe('TargetFormComponent', () => {
             auth: 23,
           },
         ],
-        auth_networks: ['10.0.0.0/8', '11.0.0.0/8'],
-      });
+        auth_networks: [{ network: '10.0.0.0/8' }, { network: '11.0.0.0/8' }],
+      }));
 
       const closed = jest.fn();
       spectator.component.closed.subscribe(closed);
@@ -303,7 +316,7 @@ describe('TargetFormComponent', () => {
 
     it('edits existing target when form opened for edit is submitted', async () => {
       await setName('name_new');
-      await (await getTnInput('alias')).setValue('alias_new');
+      await (await getField('alias')).setValue('alias_new');
       await setMode('Fibre Channel');
 
       const closed = jest.fn();
@@ -561,13 +574,12 @@ describe('TargetFormComponent', () => {
       expect(await loader.hasHarness(groupsListPredicate)).toBe(true);
 
       // Verify groups are populated in the form model
-      expect(spectator.component.form.controls.groups).toHaveLength(1);
-      expect(spectator.component.form.controls.groups.at(0).getRawValue()).toEqual({
+      expect(groupRows()).toEqual([{
         portal: 1,
         initiator: 3,
         authmethod: IscsiAuthMethod.ChapMutual,
         auth: 55,
-      });
+      }]);
 
       // Switch to FC mode - groups should be hidden but preserved
       await setMode('Fibre Channel');
@@ -580,13 +592,12 @@ describe('TargetFormComponent', () => {
       expect(await loader.hasHarness(groupsListPredicate)).toBe(true);
 
       // Verify the groups still have the same values
-      expect(spectator.component.form.controls.groups).toHaveLength(1);
-      expect(spectator.component.form.controls.groups.at(0).getRawValue()).toEqual({
+      expect(groupRows()).toEqual([{
         portal: 1,
         initiator: 3,
         authmethod: IscsiAuthMethod.ChapMutual,
         auth: 55,
-      });
+      }]);
     });
 
     it('submits correct API payload after mode switching: iSCSI with groups → FC (no groups) → iSCSI with groups', async () => {
@@ -620,7 +631,7 @@ describe('TargetFormComponent', () => {
 
       // Reset form for next submission
       jest.clearAllMocks();
-      spectator.component.form.markAsPristine();
+      spectator.component.form().reset();
 
       // Switch back to iSCSI and submit - should send groups array
       await setMode('iSCSI');
@@ -666,12 +677,11 @@ describe('TargetFormComponent', () => {
       expect(await loader.hasHarness(groupsListPredicate)).toBe(true);
 
       // Verify groups are preserved
-      expect(spectator.component.form.controls.groups).toHaveLength(1);
-      expect(spectator.component.form.controls.groups.at(0).getRawValue()).toMatchObject({
+      expect(groupRows()).toMatchObject([{
         portal: 2,
         initiator: 4,
         authmethod: IscsiAuthMethod.Chap,
-      });
+      }]);
     });
   });
 });

@@ -1,8 +1,8 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, OnInit, inject, input,
+  ChangeDetectionStrategy, Component, OnInit, inject, input, signal,
 } from '@angular/core';
-import { Validators, ReactiveFormsModule, FormBuilder } from '@angular/forms';
+import { applyEach, form, required } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnFormFieldComponent, TnFormListComponent, TnFormListItemComponent, TnFormSectionComponent, TnInputComponent,
@@ -14,12 +14,18 @@ import { choicesToOptions } from 'app/helpers/operators/options.operators';
 import { helptextIscsi } from 'app/helptext/sharing';
 import { IscsiInterface, IscsiPortal } from 'app/interfaces/iscsi.interface';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
-import {
-  FormSubmitEvent, IxFormComponent, SubmitResult,
-} from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { ipValidator } from 'app/modules/forms/ix-forms/validators/ip-validation';
+import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { validateIpAddress, requiredList } from 'app/modules/forms/signal-forms/signal-validators';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { IscsiService } from 'app/services/iscsi.service';
+
+/** The listen addresses are rows of objects, so a removed row takes its touched state and errors with it. */
+interface PortalFormModel {
+  comment: string;
+  ip: { ip: string }[];
+}
 
 @Component({
   selector: 'ix-portal-form',
@@ -29,7 +35,7 @@ import { IscsiService } from 'app/services/iscsi.service';
   imports: [
     TnFormListComponent,
     TnFormListItemComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -38,25 +44,30 @@ import { IscsiService } from 'app/services/iscsi.service';
     TranslateModule,
     AsyncPipe,
   ],
+  providers: [SignalFormErrors],
 })
-export class PortalFormComponent extends IxFormHostForm implements OnInit {
-  private fb = inject(FormBuilder);
+export class PortalFormComponent extends IxFormHostForm<boolean, PortalFormModel> implements OnInit {
   private translate = inject(TranslateService);
+  private serverErrors = inject(SignalFormErrors);
   protected api = inject(ApiService);
   protected iscsiService = inject(IscsiService);
 
   /** Edit data supplied by the `<tn-side-panel>` host. */
   readonly portalData = input<IscsiPortal | undefined>(undefined);
 
-  listen: IscsiInterface[] = [];
-
   get isNew(): boolean {
     return !this.editingIscsiPortal;
   }
 
-  form = this.fb.group({
-    comment: [''],
-    ip: this.fb.array<string>([], [Validators.required]),
+  private readonly model = signal<PortalFormModel>({ comment: '', ip: [] });
+
+  readonly form = form(this.model, (path) => {
+    requiredList(path.ip);
+    applyEach(path.ip, (row) => {
+      required(row.ip);
+      validateIpAddress(row.ip);
+    });
+    this.serverErrors.apply(path);
   });
 
   readonly labels = {
@@ -89,34 +100,26 @@ export class PortalFormComponent extends IxFormHostForm implements OnInit {
     }
   }
 
-  setupForm(portal: IscsiPortal): void {
-    portal.listen.forEach((listen) => {
-      const newListItem = {} as IscsiInterface;
-      newListItem.ip = listen.ip;
-      this.form.controls.ip.push(this.fb.control(listen.ip, [Validators.required, ipValidator('all')]));
-      this.listen.push(newListItem);
-    });
-
-    this.form.patchValue({
-      ...portal,
+  private setupForm(portal: IscsiPortal): void {
+    this.model.set({
+      comment: portal.comment ?? '',
+      ip: portal.listen.map((listen) => ({ ip: listen.ip })),
     });
   }
 
   protected onAdd(): void {
-    this.form.controls.ip.push(this.fb.control('', [Validators.required, ipValidator('all')]));
-    this.listen.push({ ip: '' } as IscsiInterface);
+    this.model.update((model) => ({ ...model, ip: [...model.ip, { ip: '' }] }));
   }
 
   protected onDelete(index: number): void {
-    this.form.controls.ip.removeAt(index);
-    this.listen.splice(index, 1);
+    this.model.update((model) => ({ ...model, ip: model.ip.filter((_, i) => i !== index) }));
   }
 
-  protected handleSubmit = (_: FormSubmitEvent): SubmitResult => {
-    const values = this.form.value;
+  protected handleSubmit = (): SubmitResult => {
+    const values = this.model();
     const params = {
       comment: values.comment,
-      listen: values.ip.map((ip) => ({ ip })) as IscsiInterface[],
+      listen: values.ip.map((row) => ({ ip: row.ip })) as IscsiInterface[],
     };
 
     const request$: Observable<unknown> = this.editingIscsiPortal

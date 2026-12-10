@@ -47,7 +47,17 @@ export class IxIpInputWithNetmaskComponent implements ControlValueAccessor {
    */
   readonly testId = input<TnTestIdValue>();
 
-  protected readonly netmaskTestId = computed(() => {
+  /**
+   * The netmask select's id, when it must not follow {@link testId}: a form that has to keep the ids it had
+   * under `[formControlName]="i"` (address `input-<i>`, netmask `select-netmasks`) passes `[testId]="[i]"` and this.
+   */
+  readonly netmaskTestId = input<TnTestIdValue>();
+
+  protected readonly resolvedNetmaskTestId = computed(() => {
+    const explicit = this.netmaskTestId();
+    if (explicit !== undefined && explicit !== null) {
+      return explicit;
+    }
     const testId = this.testId();
     if (testId === undefined || testId === null) {
       return 'netmasks';

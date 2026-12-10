@@ -20,14 +20,14 @@
           [removeAriaLabel]="'Remove {label} item' | translate: { label: 'Port' | translate }"
           (delete)="deleteFcPort()(i)"
         >
-          <ix-fc-port-item-controls
+          <ix-wizard-fc-port-item-controls
             [form]="form().controls.fcPorts.at(i)"
             [index]="i"
             [isEdit]="false"
             [currentPort]="null"
             [usedPhysicalPorts]="getUsedPhysicalPorts()(i)"
             [availablePorts]="availablePorts()"
-          ></ix-fc-port-item-controls>
+          ></ix-wizard-fc-port-item-controls>
         </tn-form-list-item>
       }
     </tn-form-list>
