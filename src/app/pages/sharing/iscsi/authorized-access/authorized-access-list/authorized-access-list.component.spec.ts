@@ -4,6 +4,7 @@ import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectat
 import { provideMockStore } from '@ngrx/store/testing';
 import {
   TnButtonHarness, TnCardComponent, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnTableHarness,
+  TnTableTesting,
 } from '@truenas/ui-components';
 import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -63,11 +64,16 @@ describe('AuthorizedAccessListComponent', () => {
     return TnMenuTesting.rootLoader(spectator.fixture).getHarness(TnMenuHarness);
   }
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
   });
+
+  afterEach(() => restoreResizeObserver());
 
   it('shows accurate page title', () => {
     // White-box: no TnCardHarness in @truenas/ui-components yet.
@@ -116,5 +122,18 @@ describe('AuthorizedAccessListComponent', () => {
     expect(await table.getAllRowTexts()).toEqual([
       ['1', 'test', 'test'],
     ]);
+  });
+
+  it('shows each authorized access as a card in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(1);
+    expect(await table.getCardTitle(0)).toBe('test');
+    expect(await table.getCardFieldValue(0, 'tag')).toBe('1');
+
+    const menu = await openRowMenu();
+    await menu.clickItem({ label: 'Delete' });
+    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('iscsi.auth.delete', [1]);
   });
 });

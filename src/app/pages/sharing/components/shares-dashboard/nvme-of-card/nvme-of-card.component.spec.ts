@@ -5,7 +5,9 @@ import { Router } from '@angular/router';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import { TnButtonHarness, TnDialog, TnMenuHarness, TnSlideToggleHarness, TnTableHarness } from '@truenas/ui-components';
+import {
+  TnButtonHarness, TnDialog, TnMenuHarness, TnSlideToggleHarness, TnTableHarness, TnTableTesting,
+} from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -88,11 +90,16 @@ describe('NvmeOfCardComponent', () => {
     ],
   });
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
   });
+
+  afterEach(() => restoreResizeObserver());
 
   function openRowMenu(): Promise<TnMenuHarness> {
     return openRowActionsMenu(spectator.fixture);
@@ -145,6 +152,21 @@ describe('NvmeOfCardComponent', () => {
     const menu = await openRowMenu();
     await menu.clickItem({ label: 'View' });
 
+    expect(router.navigate).toHaveBeenCalledWith(['/sharing/nvme-of', 'subsys-1']);
+  });
+
+  it('shows each subsystem as a card in a narrow container', async () => {
+    const router = spectator.inject(Router);
+    jest.spyOn(router, 'navigate').mockImplementation();
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(1);
+    expect(await table.getCardTitle(0)).toBe('subsys-1');
+    expect(await table.getCardFieldValue(0, 'ports')).toBe('4');
+
+    const menu = await openRowMenu();
+    await menu.clickItem({ label: 'View' });
     expect(router.navigate).toHaveBeenCalledWith(['/sharing/nvme-of', 'subsys-1']);
   });
 });

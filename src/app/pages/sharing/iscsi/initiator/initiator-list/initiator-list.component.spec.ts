@@ -6,6 +6,7 @@ import { mockProvider, createRoutingFactory } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
   TnButtonHarness, TnCardComponent, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnTableHarness,
+  TnTableTesting,
 } from '@truenas/ui-components';
 import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -58,11 +59,16 @@ describe('InitiatorListComponent', () => {
     return TnMenuTesting.rootLoader(spectator.fixture).getHarness(TnMenuHarness);
   }
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
   });
+
+  afterEach(() => restoreResizeObserver());
 
   it('shows accurate page title', () => {
     // White-box: no TnCardHarness in @truenas/ui-components yet.
@@ -100,5 +106,18 @@ describe('InitiatorListComponent', () => {
     expect(await table.getAllRowTexts()).toEqual([
       ['1', 'Allow all initiators', 'test-iscsi-initiators-groups-comment'],
     ]);
+  });
+
+  it('shows each initiator group as a card in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(1);
+    expect(await table.getCardTitle(0)).toBe('1');
+    expect(await table.getCardFieldValue(0, 'initiators')).toBe('Allow all initiators');
+
+    const menu = await openRowMenu();
+    await menu.clickItem({ label: 'Edit' });
+    expect(spectator.inject(Router).navigate).toHaveBeenCalledWith(['/sharing', 'iscsi', 'initiators', 'edit', 1]);
   });
 });
