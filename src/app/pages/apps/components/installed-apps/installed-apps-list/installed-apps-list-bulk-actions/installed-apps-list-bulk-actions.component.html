@@ -19,29 +19,42 @@
     </span>
   </div>
 
+  @let lock = requiredRoles | roleLock | async;
   <tn-menu #menu>
     <tn-menu-item
       testId="start-selected"
       [label]="'Start All Selected' | translate"
-      [disabled]="isBulkStartDisabled() || !(requiredRoles | hasRoles | async)"
+      [disabled]="isBulkStartDisabled() || (lock?.disabled ?? true)"
+      [suffixIcon]="lock?.suffixIcon"
+      [suffixIconLibrary]="lock?.suffixIconLibrary"
+      [tooltip]="lock?.tooltip"
       (itemClick)="bulkStart.emit()"
     ></tn-menu-item>
     <tn-menu-item
       testId="stop-selected"
       [label]="'Stop All Selected' | translate"
-      [disabled]="isBulkStopDisabled() || !(requiredRoles | hasRoles | async)"
+      [disabled]="isBulkStopDisabled() || (lock?.disabled ?? true)"
+      [suffixIcon]="lock?.suffixIcon"
+      [suffixIconLibrary]="lock?.suffixIconLibrary"
+      [tooltip]="lock?.tooltip"
       (itemClick)="bulkStop.emit()"
     ></tn-menu-item>
     <tn-menu-item
       testId="update-selected"
       [label]="'Update All Selected' | translate"
-      [disabled]="isBulkUpdateDisabled() || !(requiredRoles | hasRoles | async)"
+      [disabled]="isBulkUpdateDisabled() || (lock?.disabled ?? true)"
+      [suffixIcon]="lock?.suffixIcon"
+      [suffixIconLibrary]="lock?.suffixIconLibrary"
+      [tooltip]="lock?.tooltip"
       (itemClick)="bulkUpdate.emit()"
     ></tn-menu-item>
     <tn-menu-item
       testId="delete-selected"
       [label]="'Delete All Selected' | translate"
-      [disabled]="!(requiredRoles | hasRoles | async)"
+      [disabled]="lock?.disabled ?? true"
+      [suffixIcon]="lock?.suffixIcon"
+      [suffixIconLibrary]="lock?.suffixIconLibrary"
+      [tooltip]="lock?.tooltip"
       (itemClick)="bulkDelete.emit()"
     ></tn-menu-item>
   </tn-menu>

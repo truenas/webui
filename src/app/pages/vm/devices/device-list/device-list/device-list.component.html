@@ -71,6 +71,7 @@
       [ariaLabel]="'Actions' | translate"
       [tnMenuTriggerFor]="actionsMenu"
     ></tn-icon-button>
+    @let lock = requiredRoles | roleLock | async;
     <tn-menu #actionsMenu>
       <tn-menu-item
         [testId]="[device.id, 'edit']"
@@ -80,7 +81,10 @@
       </tn-menu-item>
       <tn-menu-item
         [testId]="[device.id, 'delete']"
-        [disabled]="!(requiredRoles | hasRoles | async)"
+        [disabled]="lock?.disabled ?? true"
+        [suffixIcon]="lock?.suffixIcon"
+        [suffixIconLibrary]="lock?.suffixIconLibrary"
+        [tooltip]="lock?.tooltip"
         (itemClick)="onDelete(device)"
       >
         {{ 'Delete' | translate }}

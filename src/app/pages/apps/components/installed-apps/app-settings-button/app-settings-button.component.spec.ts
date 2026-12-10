@@ -134,6 +134,14 @@ describe('AppSettingsButtonComponent', () => {
         testId: 'apps-settings',
       });
     });
+
+    it('shows no lock icon or tooltip on Choose Pool and Unset Pool', async () => {
+      const menu = await openMenu();
+
+      expect(await menu.getItemSuffixIcon({ label: 'Choose Pool' })).toBeNull();
+      expect(await menu.getItemSuffixIcon({ label: 'Unset Pool' })).toBeNull();
+      expect(await menu.getItemTooltip({ label: 'Choose Pool' })).toBeNull();
+    });
   });
 
   describe('without the Docker Write role', () => {
@@ -150,6 +158,15 @@ describe('AppSettingsButtonComponent', () => {
 
       expect(spectator.inject(TnDialog).open).not.toHaveBeenCalled();
       expect(spectator.inject(DialogService).confirm).not.toHaveBeenCalled();
+    });
+
+    it('shows the lock icon and the missing-permissions tooltip on Choose Pool and Unset Pool', async () => {
+      const menu = await openMenu();
+
+      expect(await menu.getItemSuffixIcon({ label: 'Choose Pool' })).toBe('mdi-lock');
+      expect(await menu.getItemSuffixIcon({ label: 'Unset Pool' })).toBe('mdi-lock');
+      expect(await menu.getItemTooltip({ label: 'Choose Pool' })).toBe('Missing permissions for this action');
+      expect(await menu.getItemSuffixIcon({ label: 'Manage Container Images' })).toBeNull();
     });
   });
 });

@@ -207,6 +207,16 @@ describe('DeviceListComponent', () => {
     expect(await menu.isItemDisabled({ label: 'Delete' })).toBe(true);
     expect(await menu.isItemDisabled({ label: 'Edit' })).toBe(false);
     expect(await menu.isItemDisabled({ label: 'Details' })).toBe(false);
+    expect(await menu.getItemSuffixIcon({ label: 'Delete' })).toBe('mdi-lock');
+    expect(await menu.getItemTooltip({ label: 'Delete' })).toBe('Missing permissions for this action');
+    expect(await menu.getItemSuffixIcon({ label: 'Edit' })).toBeNull();
+  });
+
+  it('shows no lock icon or tooltip on Delete for a user with the VM write role', async () => {
+    const menu = await openRowMenu(0);
+
+    expect(await menu.getItemSuffixIcon({ label: 'Delete' })).toBeNull();
+    expect(await menu.getItemTooltip({ label: 'Delete' })).toBeNull();
   });
 
   it('shows details dialog when Details option is selected', async () => {

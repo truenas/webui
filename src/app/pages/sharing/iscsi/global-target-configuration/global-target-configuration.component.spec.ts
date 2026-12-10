@@ -1,6 +1,5 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { Store } from '@ngrx/store';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
@@ -17,6 +16,7 @@ import { RdmaProtocolName, ServiceName } from 'app/enums/service-name.enum';
 import { Service } from 'app/interfaces/service.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { GlobalTargetConfigurationComponent } from 'app/pages/sharing/iscsi/global-target-configuration/global-target-configuration.component';
@@ -33,24 +33,29 @@ describe('TargetGlobalConfigurationComponent', () => {
   let mockStore$: MockStore<AppState>;
   let store$: Store<AppState>;
 
-  const getTnInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels = {
+    basename: 'Base Name',
+    pool_avail_threshold: 'Pool Available Space Threshold (%)',
+    listen_port: 'iSCSI listen port',
+    alua: 'Asymmetric Logical Unit Access (ALUA)',
+    iser: 'Enable iSCSI Extensions for RDMA (iSER)',
+  };
+
+  const getTnInput = (name: 'basename' | 'pool_avail_threshold' | 'listen_port'): Promise<TnFormControlHarness> => {
+    return loader.getHarness(TnFormControlHarness.with({ label: labels[name] }));
+  };
+  const getTnChipInput = (): Promise<TnChipInputHarness> => loader.getHarness(
+    TnChipInputHarness.with({ testId: 'chip-input-isns-servers' }),
   );
-  const getTnChipInput = (name: string): Promise<TnChipInputHarness> => loader.getHarness(
-    TnChipInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getTnCheckbox = (name: 'alua' | 'iser'): Promise<TnCheckboxHarness> => loader.getHarness(
+    TnCheckboxHarness.with({ label: labels[name] }),
   );
-  const getTnCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const hasTnCheckbox = async (name: string): Promise<boolean> => (await loader.getAllHarnesses(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+  const hasTnCheckbox = async (name: 'alua' | 'iser'): Promise<boolean> => (await loader.getAllHarnesses(
+    TnCheckboxHarness.with({ label: labels[name] }),
   )).length > 0;
 
   const createComponent = createComponentFactory({
     component: GlobalTargetConfigurationComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockAuth(),
       mockApi([
@@ -115,7 +120,7 @@ describe('TargetGlobalConfigurationComponent', () => {
 
   it('shows current values for iSCSI global settings', async () => {
     expect(await (await getTnInput('basename')).getValue()).toBe('iqn.2005-10.org.freenas.ctl');
-    expect(await (await getTnChipInput('isns_servers')).getChips()).toEqual(['188.23.4.23', '92.233.1.1']);
+    expect(await (await getTnChipInput()).getChips()).toEqual(['188.23.4.23', '92.233.1.1']);
     expect(await (await getTnInput('pool_avail_threshold')).getValue()).toBe('20');
     expect(await (await getTnInput('listen_port')).getValue()).toBe('3260');
     expect(await (await getTnCheckbox('alua')).isChecked()).toBe(false);
@@ -135,7 +140,7 @@ describe('TargetGlobalConfigurationComponent', () => {
 
     await (await getTnInput('basename')).setValue('iqn.new.org.freenas.ctl');
 
-    const isnsServers = await getTnChipInput('isns_servers');
+    const isnsServers = await getTnChipInput();
     await isnsServers.removeChip('188.23.4.23');
     await isnsServers.removeChip('92.233.1.1');
     await isnsServers.addChip('32.12.112.42');
@@ -148,8 +153,8 @@ describe('TargetGlobalConfigurationComponent', () => {
     spectator.component.submit();
     await spectator.fixture.whenStable();
 
-    // `iser` is now part of the payload: the control is enabled whenever iSER is an RDMA
-    // capable protocol, and a disabled control is omitted from `form.value`.
+    // `iser` is part of the payload: the field is enabled whenever iSER is an RDMA capable
+    // protocol, and a disabled field is left out of the payload.
     expect(api.call).toHaveBeenCalledWith('iscsi.global.update', [{
       basename: 'iqn.new.org.freenas.ctl',
       isns_servers: ['32.12.112.42', '8.2.1.2'],
@@ -198,8 +203,7 @@ describe('TargetGlobalConfigurationComponent', () => {
     // `rdma.capable_protocols` already accounts for the RDMA entitlement.
     spectator.inject(MockApiService).mockCall('rdma.capable_protocols', []);
 
-    // A fresh instance rather than a second `ngOnInit()` on the one from `beforeEach`:
-    // re-initialising an already-initialised form re-registers its valueChanges subscriptions.
+    // A fresh instance, so the RDMA check runs again against the new answer.
     recreateComponent();
 
     expect(await (await getTnCheckbox('iser')).isDisabled()).toBe(true);
@@ -211,7 +215,7 @@ describe('TargetGlobalConfigurationComponent', () => {
     expect(await (await getTnCheckbox('iser')).isDisabled()).toBe(true);
 
     // The `?` is swapped for a key icon carrying the same requirement text, which also shows on hover.
-    const gate = spectator.query('[formControlName="iser"]')!.closest('ix-licensed-feature')!;
+    const gate = spectator.query('ix-licensed-feature')!;
     expect(gate.querySelector('tn-icon[name="key-variant"]')).toExist();
     // tn-tooltip opens on a setTimeout (showDelay, 0 by default), which whenStable() does not wait for.
     jest.useFakeTimers();
@@ -238,13 +242,13 @@ describe('TargetGlobalConfigurationComponent', () => {
     recreateComponent();
     expect(await (await getTnCheckbox('alua')).isChecked()).toBe(true);
 
-    // The control is dropped entirely on a non-HA system, so ALUA never reaches the payload.
+    // The field is hidden on a non-HA system, so ALUA never reaches the payload.
     mockStore$.overrideSelector(selectIsHaLicensed, false);
     mockStore$.refreshState();
     spectator.detectChanges();
     expect(await hasTnCheckbox('alua')).toBe(false);
 
-    // Re-added from the loaded config rather than reset to the control's default.
+    // Shown again with the loaded value rather than reset to the default.
     mockStore$.overrideSelector(selectIsHaLicensed, true);
     mockStore$.refreshState();
     spectator.detectChanges();
@@ -253,6 +257,8 @@ describe('TargetGlobalConfigurationComponent', () => {
 
   it('validates Base Name field only when it is being modified', async () => {
     const basename = await getTnInput('basename');
+    // Base Name is the form's first input; its own harness can blur it.
+    const basenameInput = (await loader.getAllHarnesses(TnInputHarness))[0];
 
     // Original value is 'iqn.2005-10.org.freenas.ctl' from the mock, so the form is submittable
     // without the basename being touched at all.
@@ -262,7 +268,7 @@ describe('TargetGlobalConfigurationComponent', () => {
     await basename.setValue('IQN.2005-10.ORG.FREENAS.CTL');
     expect(spectator.component.canSubmit()).toBe(false);
     // The field renders its message once blurred, so assert the copy the user actually sees.
-    await basename.blur();
+    await basenameInput.blur();
     const basenameField = await loader.getHarness(TnFormFieldHarness.with({ label: 'Base Name' }));
     expect(await basenameField.getErrorMessage())
       .toBe('Only lowercase alphanumeric characters and . : - are allowed.');

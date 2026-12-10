@@ -10,8 +10,8 @@ import {
   TnMenuTriggerDirective,
   tnIconMarker,
 } from '@truenas/ui-components';
-import { HasRolesPipe } from 'app/directives/requires-roles/has-roles.pipe';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
+import { RoleLockPipe } from 'app/directives/requires-roles/role-lock.pipe';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { Role } from 'app/enums/role.enum';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
@@ -42,7 +42,7 @@ import { ContainersStore } from 'app/pages/containers/stores/containers.store';
     TnMenuTriggerDirective,
     UiSearchDirective,
     RequiresRolesDirective,
-    HasRolesPipe,
+    RoleLockPipe,
     AsyncPipe,
   ],
 })

@@ -23,17 +23,24 @@
     buttons (Web UI, Edit, Start/Stop, Roll Back, Delete) live in the footer
     (see [tnCardFooterActions]).
   -->
+  @let lock = requiredRoles | roleLock | async;
   <tn-menu #appInfoMenu>
     <tn-menu-item
       [testId]="[app().name, 'update']"
       [label]="'Update' | translate"
-      [disabled]="!app().upgrade_available || !(requiredRoles | hasRoles | async)"
+      [disabled]="!app().upgrade_available || (lock?.disabled ?? true)"
+      [suffixIcon]="lock?.suffixIcon"
+      [suffixIconLibrary]="lock?.suffixIconLibrary"
+      [tooltip]="lock?.tooltip"
       (itemClick)="updateButtonPressed()"
     ></tn-menu-item>
     <tn-menu-item
       [testId]="[app().name, 'convert']"
       [label]="'Convert to custom app' | translate"
-      [disabled]="app().custom_app || !(requiredRoles | hasRoles | async)"
+      [disabled]="app().custom_app || (lock?.disabled ?? true)"
+      [suffixIcon]="lock?.suffixIcon"
+      [suffixIconLibrary]="lock?.suffixIconLibrary"
+      [tooltip]="lock?.tooltip"
       (itemClick)="openConvertDialog()"
     ></tn-menu-item>
   </tn-menu>

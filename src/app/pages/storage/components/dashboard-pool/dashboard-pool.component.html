@@ -31,6 +31,7 @@
           [testId]="['advanced-actions', pool()?.name]"
         ></tn-icon-button>
 
+        @let lock = requiredRoles | roleLock | async;
         <tn-menu #advancedMenu>
           <tn-menu-item
             icon="trending-up"
@@ -38,7 +39,10 @@
             [testId]="['expand', pool()?.name]"
             [ixUiSearch]="searchableElements.elements.expand"
             [label]="'Expand Pool' | translate"
-            [disabled]="!(requiredRoles | hasRoles | async)"
+            [disabled]="lock?.disabled ?? true"
+            [suffixIcon]="lock?.suffixIcon"
+            [suffixIconLibrary]="lock?.suffixIconLibrary"
+            [tooltip]="lock?.tooltip"
             (itemClick)="onExpand()"
           ></tn-menu-item>
 
@@ -47,7 +51,10 @@
             iconLibrary="mdi"
             [testId]="['auto-trim', pool()?.name]"
             [label]="'Auto TRIM' | translate"
-            [disabled]="!(requiredRoles | hasRoles | async)"
+            [disabled]="lock?.disabled ?? true"
+            [suffixIcon]="lock?.suffixIcon"
+            [suffixIconLibrary]="lock?.suffixIconLibrary"
+            [tooltip]="lock?.tooltip"
             (itemClick)="onEditAutotrim()"
           ></tn-menu-item>
         </tn-menu>

@@ -176,6 +176,25 @@ describe('FormSidePanelContainerComponent footer menu', () => {
 
     expect(publicKeyClick).not.toHaveBeenCalled();
   });
+
+  it('shows the lock icon and missing-permissions tooltip only on an item whose requiredRoles the user lacks', async () => {
+    setUp(false);
+    const menu = await openMenu();
+
+    expect(await menu.getItemSuffixIcon({ label: 'Download Public Key' })).toBe('mdi-lock');
+    expect(await menu.getItemTooltip({ label: 'Download Public Key' })).toBe('Missing permissions for this action');
+    expect(await menu.getItemSuffixIcon({ label: 'Download Private Key' })).toBeNull();
+  });
+
+  it('shows no lock icon when the user has the role, nor on an item disabled for another reason', async () => {
+    setUp();
+    const menu = await openMenu();
+
+    expect(await menu.getItemSuffixIcon({ label: 'Download Public Key' })).toBeNull();
+    expect(await menu.getItemTooltip({ label: 'Download Public Key' })).toBeNull();
+    expect(await menu.isItemDisabled({ label: 'Download Private Key' })).toBe(true);
+    expect(await menu.getItemSuffixIcon({ label: 'Download Private Key' })).toBeNull();
+  });
 });
 
 const backClick = jest.fn();
