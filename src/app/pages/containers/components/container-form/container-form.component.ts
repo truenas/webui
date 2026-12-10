@@ -59,6 +59,7 @@ import { IxFormatterService } from 'app/modules/forms/ix-forms/services/ix-forma
 import {
   forbiddenAsyncValues,
 } from 'app/modules/forms/ix-forms/validators/forbidden-values-validation/forbidden-values-validation';
+import { LoaderService } from 'app/modules/loader/loader.service';
 import { ModalHeaderComponent } from 'app/modules/slide-ins/components/modal-header/modal-header.component';
 import { SlideInRef } from 'app/modules/slide-ins/slide-in-ref';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
@@ -111,6 +112,7 @@ export class ContainerFormComponent implements OnInit {
   private translate = inject(TranslateService);
   private snackbar = inject(SnackbarService);
   private dialogService = inject(DialogService);
+  private loader = inject(LoaderService);
   protected formatter = inject(IxFormatterService);
   private errorHandler = inject(ErrorHandlerService);
   slideInRef = inject<SlideInRef<Container | undefined, boolean>>(SlideInRef);
@@ -501,7 +503,42 @@ export class ContainerFormComponent implements OnInit {
           return job.result;
         }),
         switchMap((container) => this.createDevices(container)),
+        switchMap((container) => this.offerToStart(container)),
       );
+  }
+
+  /**
+   * A new container is left stopped by middleware, whatever Autostart says: that option only
+   * covers system boot and its pool being imported or unlocked. So ask before the form closes,
+   * instead of leaving the user to find the Start button on a container they have just made.
+   */
+  private offerToStart(container: Container): Observable<Container> {
+    return this.dialogService.confirm({
+      title: this.translate.instant('Start Container'),
+      message: this.translate.instant(
+        'Container «{name}» was created and is stopped. Start it now?',
+        { name: container.name },
+      ),
+      hideCheckbox: true,
+      buttonText: this.translate.instant('Start'),
+      cancelText: this.translate.instant('Not Now'),
+    }).pipe(
+      switchMap((shouldStart) => {
+        if (!shouldStart) {
+          return of(container);
+        }
+
+        return this.api.call('container.start', [container.id]).pipe(
+          this.loader.withLoader(),
+          map(() => container),
+          catchError((error: unknown) => {
+            // Same as a device failure: the container exists, so report and carry on.
+            this.errorHandler.showErrorModal(error);
+            return of(container);
+          }),
+        );
+      }),
+    );
   }
 
   /**
