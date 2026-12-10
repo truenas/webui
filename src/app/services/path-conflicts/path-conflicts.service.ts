@@ -116,7 +116,7 @@ export class PathConflictsService {
       case 'container':
         return this.translate.instant('Container');
       default:
-        return service;
+        return escape(service);
     }
   }
 }

@@ -9,7 +9,7 @@ import {
   TnDialog,
   TnMenuHarness, TnSlideToggleHarness, TnTableHarness,
 } from '@truenas/ui-components';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -248,6 +248,21 @@ describe('SmbCardComponent', () => {
       });
       spectator.detectChanges();
       loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    });
+
+    it('keeps the toggle disabled while the user decides', async () => {
+      const decision$ = new Subject<boolean>();
+      const dialog = spectator.inject(DialogService);
+      jest.mocked(dialog.confirm).mockReturnValueOnce(decision$);
+      const toggle = await loader.getHarness(TnSlideToggleHarness.with({ ancestor: 'tn-table' }));
+
+      await toggle.check();
+      expect(await toggle.isDisabled()).toBe(true);
+
+      decision$.next(false);
+      decision$.complete();
+      expect(await toggle.isDisabled()).toBe(false);
+      expect(await toggle.isChecked()).toBe(false);
     });
 
     it('does not enable the share and reverts the toggle when the user cancels', async () => {

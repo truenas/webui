@@ -59,6 +59,17 @@ describe('PathConflictsService', () => {
       expect(message).toContain('data corruption');
     });
 
+    it('escapes the name of a consumer type it does not know', async () => {
+      await firstValueFrom(spectator.service.confirmConflicts(of({
+        '/mnt/tank/data': [{
+          service: '<i>new.service</i>', id: 1, name: 'x', path: '/mnt/tank/data',
+        }],
+      })));
+
+      const { message } = jest.mocked(spectator.inject(DialogService).confirm).mock.calls[0][0];
+      expect(message).toContain('&lt;i&gt;new.service&lt;/i&gt; «x»');
+    });
+
     it('completes without emitting when the user cancels', async () => {
       jest.mocked(spectator.inject(DialogService).confirm).mockReturnValueOnce(of(false));
 
