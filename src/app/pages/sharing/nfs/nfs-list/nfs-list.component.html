@@ -1,4 +1,26 @@
-<tn-card [padContent]="false" [title]="'NFS' | translate">
+<ix-page-header>
+  <tn-button
+    *ixRequiresRoles="requiredRoles"
+    color="primary"
+    [testId]="'add-nfs-share'"
+    [ixUiSearch]="searchableElements.elements.createNfsShare"
+    [label]="'Add' | translate"
+    (onClick)="doAdd()"
+  ></tn-button>
+</ix-page-header>
+
+<!-- Kept as a real anchor (not tn-button): preserves link semantics
+  (middle-click/new-tab, SR role) and the legacy `link-nfs-sessions` test id. -->
+<ng-template #sessionsLink>
+  <a
+    class="sessions-link"
+    tnTestIdType="link"
+    [tnTestId]="'nfs-sessions'"
+    [routerLink]="['/sharing', 'nfs', 'sessions']"
+  >{{ 'NFS Sessions' | translate }}</a>
+</ng-template>
+
+<tn-card [padContent]="false">
   <ng-template tnCardHeaderActions>
     <div class="actions">
       <ix-basic-search
@@ -6,14 +28,9 @@
         (queryChange)="onListFiltered($event)"
       ></ix-basic-search>
 
-      <!-- Kept as a real anchor (not tn-button): preserves link semantics
-        (middle-click/new-tab, SR role) and the legacy `link-nfs-sessions` test id. -->
-      <a
-        class="sessions-link"
-        tnTestIdType="link"
-        [tnTestId]="'nfs-sessions'"
-        [routerLink]="['/sharing', 'nfs', 'sessions']"
-      >{{ 'NFS Sessions' | translate }}</a>
+      @if (!isCardMode()) {
+        <ng-container [ngTemplateOutlet]="sessionsLink"></ng-container>
+      }
 
       <!-- Mounted once the entitlement is known, so the picker reconciles saved preferences
            against the final column set instead of racing the entitlement fetch. -->
@@ -24,15 +41,6 @@
           (columnsChange)="onColumnsChange($event)"
         ></ix-table-column-picker>
       }
-
-      <tn-button
-        *ixRequiresRoles="requiredRoles"
-        color="primary"
-        [testId]="'add-nfs-share'"
-        [ixUiSearch]="searchableElements.elements.createNfsShare"
-        [label]="'Add' | translate"
-        (onClick)="doAdd()"
-      ></tn-button>
     </div>
   </ng-template>
 
@@ -44,8 +52,18 @@
       [title]="'Optimized for Linux and Unix systems, offering deeper integration in those environments. Choose NFS if you\'re working primarily with Linux servers or need efficient file access in Unix-based workflows.' | translate"
     ></tn-empty>
   } @else {
+    <!-- tn-table's card sort bar has no slot, so the link is laid over its right end. -->
+    @if (isCardMode()) {
+      <div class="sort-bar-link">
+        <ng-container [ngTemplateOutlet]="sessionsLink"></ng-container>
+      </div>
+    }
+
     <tn-table
       class="table"
+      mobileLayout="cards"
+      [cardEmptyPlaceholder]="true"
+      [cardPrimaryCount]="4"
       [testId]="'table-table'"
       [ixUiSearch]="searchableElements.elements.nfs"
       [rowTestId]="uniqueRowTag"
@@ -62,11 +80,13 @@
     >
       <ng-container [tnColumnDef]="'path'" [label]="'Path' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
+          @let path = splitPath(row.path);
           <span
+            class="path-title"
             tnTestIdType="text"
             [tnTestId]="['Path', uniqueRowTag(row), 'row-text']"
             [tnTooltip]="row.path || ''"
-          >{{ row.path }}</span>
+          ><span class="path-parent">{{ path.parent }}</span><span class="path-name">{{ path.name }}</span></span>
         </ng-template>
       </ng-container>
 
@@ -80,7 +100,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'networks'" [label]="'Networks' | translate">
+      <ng-container [tnColumnDef]="'networks'" [label]="'Networks' | translate" [cardIsEmpty]="hasNoNetworks">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -89,7 +109,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'hosts'" [label]="'Hosts' | translate">
+      <ng-container [tnColumnDef]="'hosts'" [label]="'Hosts' | translate" [cardIsEmpty]="hasNoHosts">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -98,7 +118,13 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'enabled'" [label]="'Enabled' | translate" [sortable]="true" [width]="'70px'">
+      <ng-container
+        [tnColumnDef]="'enabled'"
+        [label]="'Enabled' | translate"
+        [sortable]="true"
+        [width]="'70px'"
+        [cardPriority]="1"
+      >
         <ng-template let-row tnCellDef>
           <ix-table-toggle-cell
             [title]="'Enabled' | translate"
