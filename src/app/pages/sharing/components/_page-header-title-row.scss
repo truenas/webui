@@ -1,11 +1,22 @@
 // Keeps the page's actions beside its title on a phone, and wraps them under it as one group when
 // they don't fit. Below tablet width ix-page-header otherwise gives them a full-width row of their
-// own under a rule. Include where the page renders its own <ix-page-header>.
+// own under a rule. Badges in the [title-badge] slot sit 12px from the title and wrap under it when
+// the title row runs out of room. Include where the page renders its own <ix-page-header>.
 @mixin page-header-title-row {
   :host ::ng-deep ix-page-header {
     .title-container {
       align-items: center;
       flex-wrap: wrap;
+    }
+
+    // Doubled to outrank ix-page-header's scoped `.title-container .title-and-indicator`, whose
+    // `place-content: center` would centre a wrapped badge row.
+    .title-container .title-and-indicator.title-and-indicator {
+      column-gap: 12px;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      min-width: 0;
+      row-gap: 6px;
     }
 
     .actions-container {
