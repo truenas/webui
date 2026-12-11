@@ -42,6 +42,7 @@ describe('DatasetsManagementComponent', () => {
   const datasets = signal(initialDatasets);
   const error = signal<unknown>(null);
   const selectedBranch = signal<DatasetDetails[] | null>(null);
+  const isLoading = signal(false);
   const tierJobUpdates$ = new Subject<ZfsTierRewriteJobEntry>();
 
   const createComponent = createRoutingFactory({
@@ -71,7 +72,7 @@ describe('DatasetsManagementComponent', () => {
         refreshDatasets: jest.fn(),
         selectedBranch,
         selectedDataset: signal(null),
-        isLoading: signal(false),
+        isLoading,
         pendingSelectionId: signal(null),
         selectDatasetById: () => {},
       }),
@@ -83,6 +84,7 @@ describe('DatasetsManagementComponent', () => {
     datasets.set(initialDatasets);
     error.set(null);
     selectedBranch.set(null);
+    isLoading.set(false);
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     router = spectator.inject(Router);
@@ -303,6 +305,30 @@ describe('DatasetsManagementComponent', () => {
         await search('a/b/c');
 
         expect(await visibleRows()).toEqual(['pool', 'pool/a', 'pool/a/b', 'pool/a/b/c']);
+      });
+
+      it('opens the ancestors of a match that arrives after the search began', async () => {
+        // The search box is there while the page loads, over an empty tree.
+        isLoading.set(true);
+        datasets.set([]);
+        spectator.detectChanges();
+        await search('a/b/c');
+
+        isLoading.set(false);
+        datasets.set(makeTree());
+        spectator.detectChanges();
+
+        expect(await visibleRows()).toEqual(['pool', 'pool/a', 'pool/a/b', 'pool/a/b/c']);
+      });
+
+      it('keeps an ancestor the user collapsed during a search collapsed after a reload', async () => {
+        await search('a/b/c');
+        spectator.component.treeControl.collapse(spectator.component.treeControl.dataNodes[1]);
+
+        datasets.set(makeTree());
+        spectator.detectChanges();
+
+        expect(isExpanded('pool/a')).toBe(false);
       });
 
       it('restores what was open before the search once it is cleared', async () => {

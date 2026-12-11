@@ -172,6 +172,29 @@ describe('PreferencesFormComponent', () => {
     });
   });
 
+  it('keeps a typed Session Timeout when the preferences reload while the form is open', async () => {
+    const store$ = spectator.inject(MockStore);
+    jest.spyOn(store$, 'dispatch');
+    const timeoutInput = await loader.getHarness(
+      TnInputHarness.with({ selector: '[formControlName="token_lifetime"]' }),
+    );
+    await timeoutInput.setValue('120');
+
+    store$.overrideSelector(selectPreferences, {
+      lifetime: 600, userTheme: 'ix-blue', language: 'en', dateFormat: 'yyyy-MM-dd', timeFormat: 'HH:mm:ss',
+    } as Preferences);
+    store$.refreshState();
+    spectator.detectChanges();
+
+    expect(await timeoutInput.getValue()).toBe('120');
+    // A field the user has not touched still follows the reload.
+    expect(await (await getSelect('theme')).getDisplayText()).toBe('Blue');
+
+    spectator.component.submit();
+
+    expect(store$.dispatch).toHaveBeenCalledWith(lifetimeTokenUpdated({ lifetime: 7200 }));
+  });
+
   it('dispatches themeChangedInGuiForm when theme is changed', async () => {
     const store$ = spectator.inject(Store);
     jest.spyOn(store$, 'dispatch');

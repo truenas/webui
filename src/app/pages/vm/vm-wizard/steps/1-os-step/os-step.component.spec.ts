@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import {
-  TnCheckboxHarness, TnInputHarness, TnSelectHarness, TnStepperComponent,
+  TnButtonHarness, TnCheckboxHarness, TnInputHarness, TnSelectHarness, TnStepperComponent,
 } from '@truenas/ui-components';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import {
@@ -85,6 +85,21 @@ describe('OsStepComponent', () => {
     await setSelect('os', 'Linux');
 
     expect(spectator.component.form.valid).toBe(true);
+  });
+
+  it('keeps Next disabled while the name is still being checked against existing VMs', async () => {
+    await fillForm();
+    const next = await loader.getHarness(TnButtonHarness.with({ label: 'Next' }));
+    expect(await next.isDisabled()).toBe(false);
+
+    // The stepper refuses to leave a step that is not complete yet, so a click now would do nothing.
+    spectator.component.form.controls.name.markAsPending();
+    spectator.detectChanges();
+    expect(await next.isDisabled()).toBe(true);
+
+    spectator.component.form.controls.name.updateValueAndValidity();
+    spectator.detectChanges();
+    expect(await next.isDisabled()).toBe(false);
   });
 
   it('shows a form with basic VM fields like name, description, OS, etc.', async () => {
