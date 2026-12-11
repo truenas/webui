@@ -1,5 +1,6 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal,
+  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -21,6 +22,7 @@ import { NfsShare, toNfsShare } from 'app/interfaces/nfs-share.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { EmptyService } from 'app/modules/empty/empty.service';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
+import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { YesNoPipe } from 'app/modules/pipes/yes-no/yes-no.pipe';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
@@ -37,6 +39,7 @@ import { SharingTierService } from 'app/pages/sharing/components/sharing-tier.se
 import { TierStatusComponent } from 'app/pages/sharing/components/tier-status/tier-status.component';
 import { NfsFormComponent } from 'app/pages/sharing/nfs/nfs-form/nfs-form.component';
 import { nfsListElements } from 'app/pages/sharing/nfs/nfs-list/nfs-list.elements';
+import { splitPath } from 'app/pages/sharing/utils/path-title.utils';
 import { getUnavailableReason, isShareUnavailable } from 'app/pages/sharing/utils/share-exported-pool.utils';
 import { EntitlementsService } from 'app/services/entitlements.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
@@ -48,6 +51,8 @@ import { poolStore } from 'app/services/global-store/stores.constant';
   styleUrls: ['./nfs-list.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NgTemplateOutlet,
+    PageHeaderComponent,
     TnCardComponent,
     TnCardHeaderActionsDirective,
     BasicSearchComponent,
@@ -87,6 +92,13 @@ export class NfsListComponent implements OnInit {
   protected readonly EmptyType = EmptyType;
 
   protected readonly searchQuery = signal('');
+
+  private readonly table = viewChild<TnTableComponent<NfsShare>>(TnTableComponent);
+  /** In card mode the column picker hides and the NFS Sessions link moves over the sort bar. */
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+  protected readonly splitPath = splitPath;
+  protected readonly hasNoNetworks = (share: NfsShare): boolean => !share.networks?.length;
+  protected readonly hasNoHosts = (share: NfsShare): boolean => !share.hosts?.length;
 
   private readonly shares$ = this.api.query('sharing.nfs.query').pipe(
     map((shares) => shares.map(toNfsShare)),

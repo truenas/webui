@@ -1,10 +1,11 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Router } from '@angular/router';
-import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
+import { Spectator, byText, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
   TnButtonHarness, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnSlideToggleHarness, TnTableHarness,
+  TnTableTesting,
 } from '@truenas/ui-components';
 import { Subject, of } from 'rxjs';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
@@ -91,16 +92,20 @@ describe('S3BucketListComponent', () => {
     return TnMenuTesting.rootLoader(spectator.fixture).getHarness(TnMenuHarness);
   }
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     listedBuckets = buckets;
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
   });
 
-  it('shows the page title with the early access badge', () => {
-    expect(spectator.query('.tn-card__title')).toHaveText('S3 Buckets');
-    expect(spectator.query('.experimental-badge')).toHaveText('Early Access');
+  afterEach(() => restoreResizeObserver());
+
+  it('shows the early access badge beside the page title', () => {
+    expect(spectator.query(byText('Early Access'))!.closest('ix-page-header')).not.toBeNull();
   });
 
   it('shows table rows', async () => {
@@ -110,6 +115,19 @@ describe('S3BucketListComponent', () => {
     expect(await table.getAllRowTexts()).toEqual([
       ['backups', 'tank/buckets/backups', 'bob', 'S3', 'Enabled', 'Yes', ''],
     ]);
+  });
+
+  it('shows each bucket as a card in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(1);
+    expect(await table.getCardTitle(0)).toBe('backups');
+    expect(await table.getCardFieldValue(0, 'owner')).toBe('bob');
+
+    const menu = await openRowMenu();
+    await menu.clickItem({ label: 'Delete' });
+    expect(spectator.inject(DialogService).confirmDelete).toHaveBeenCalled();
   });
 
   it('opens the recover panel when Recover is pressed and reloads however it is closed', async () => {

@@ -1,0 +1,122 @@
+// How a tn-table's cards look on a tn-card: rows divided by a rule instead of boxed, fields stacked
+// with the label over the value, and the sort bar left-aligned above a divider. $pad is the card's
+// side padding, so the rows line up with its title. This styles tn-table's card markup from outside:
+// recheck it on every @truenas/ui-components bump.
+@import 'mixins/a11y';
+
+$card-row-pad-y: 14px;
+$card-actions-size: 36px;
+
+@mixin tn-table-card-rows($pad: 24px) {
+  :host ::ng-deep tn-table.tn-table--cards {
+    .tn-table__cards-toolbar {
+      border-bottom: 1px solid var(--tn-lines);
+      justify-content: flex-start;
+      padding: 8px $pad 12px;
+    }
+
+    .tn-table__cards-sort {
+      margin-left: 0;
+      min-width: 0;
+    }
+
+    .tn-table__cards {
+      gap: 0;
+    }
+
+    .tn-table__cards > .tn-table__card {
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      padding: $card-row-pad-y $pad;
+
+      &:not(.tn-table__card--active) {
+        background-color: transparent;
+      }
+
+      + .tn-table__card {
+        border-top: 1px solid var(--tn-lines);
+      }
+    }
+
+    .tn-table__card-field {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 0;
+      padding: 6px 0;
+    }
+
+    .tn-table__card-field-label {
+      font-size: 12px;
+      line-height: 1.3;
+    }
+
+    .tn-table__card-field-value {
+      font-size: 14px;
+      text-align: left;
+    }
+
+    // A path title (see path-title.utils.ts): the parent folder small above the last segment.
+    .tn-table__card-title .path-parent {
+      color: var(--tn-fg2);
+      display: block;
+      font-size: 12px;
+      font-weight: 400;
+    }
+
+    .tn-table__card-title .path-name {
+      display: block;
+    }
+
+    // The cell's -6px bottom margin centres it in a table row; in a card it would sit low. Flex drops
+    // the line box the inline switch otherwise sits in, which adds space under it.
+    .tn-table__card ix-table-toggle-cell {
+      display: flex;
+      margin-bottom: 0;
+    }
+  }
+}
+
+// Puts a column's field, such as the Enabled toggle, in the card header beside the row actions (⋮),
+// centred on them, with its label left to screen readers. The column must be among the card's primary
+// fields (cardPriority, cardPrimaryCount): one folded under "More fields" isn't rendered until opened.
+// The header aligns to its top so the field can line up with ⋮ whatever the title's height; a one-line
+// title is centred on ⋮ by its min-height.
+@mixin tn-table-card-header-field($column, $pad: 24px, $field-width: 52px) {
+  :host ::ng-deep tn-table.tn-table--cards {
+    .tn-table__cards > .tn-table__card {
+      position: relative;
+    }
+
+    .tn-table__card-header {
+      align-items: flex-start;
+    }
+
+    .tn-table__card:has(.tn-table__card-field[data-column='#{$column}']) .tn-table__card-title {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: $card-actions-size;
+      padding-right: $field-width + 10px;
+    }
+
+    .tn-table__card-field[data-column='#{$column}'] {
+      align-items: center;
+      flex-direction: row;
+      height: $card-actions-size;
+      padding: 0;
+      position: absolute;
+      right: calc(#{$pad} + #{$card-actions-size} + 10px);
+      top: $card-row-pad-y;
+
+      .tn-table__card-field-label {
+        @include visually-hidden;
+      }
+
+      .tn-table__card-field-value {
+        align-items: center;
+        display: flex;
+      }
+    }
+  }
+}

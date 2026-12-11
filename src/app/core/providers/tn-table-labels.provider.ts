@@ -16,12 +16,13 @@ const labelKeys: Record<keyof TnTableLabels, string> = {
   actions: T('Actions'),
   selectAll: T('Select all'),
   selectRow: T('Select {row}'),
+  emptyValue: T('None'),
 };
 
 /**
  * Translates the chrome `tn-table` renders in card mode — the sort control and its direction
  * toggle, the "unsorted" option, the more-fields toggle and the visually-hidden expand/actions
- * names — and, in both layouts, the selection checkboxes' names.
+ * names and the spoken name of an empty card field — and, in both layouts, the selection checkboxes' names.
  *
  * Like `provideTnDialogLabels`, these had no input to bind: they were literals in the library
  * template, so every table announced them in English. Distinct from `[emptyMessage]` /
@@ -44,6 +45,7 @@ export function provideTnTableLabels(): Provider {
       selectAll: translate.instant(labelKeys.selectAll),
       // The library puts the row's name in place of `{row}`, so it passes through untranslated.
       selectRow: translate.instant(labelKeys.selectRow, { row: '{row}' }),
+      emptyValue: translate.instant(labelKeys.emptyValue),
     })),
   };
 }

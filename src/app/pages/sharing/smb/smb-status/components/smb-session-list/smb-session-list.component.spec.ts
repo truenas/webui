@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import { TnButtonHarness, TnTableHarness } from '@truenas/ui-components';
+import { TnTableHarness, TnTableTesting } from '@truenas/ui-components';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { SmbSession } from 'app/interfaces/smb-status.interface';
@@ -61,11 +61,16 @@ describe('SmbSessionListComponent', () => {
     ],
   });
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
   });
+
+  afterEach(() => restoreResizeObserver());
 
   it('should show table rows', async () => {
     expect(await table.getHeaderTexts()).toEqual([
@@ -96,6 +101,19 @@ describe('SmbSessionListComponent', () => {
     ]);
   });
 
+  it('shows each session as a card titled by its user in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(1);
+    expect(await table.getCardTitle(0)).toBe('admin');
+    expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['hostname', 'remote_machine', 'groupname']);
+
+    await table.expandCardMoreFields(0);
+    expect(await table.getCardFieldValue(0, 'session_id')).toBe('3411433488');
+    expect(await table.getCardFieldValue(0, 'signing')).toBe('AES-128-GMAC');
+  });
+
   it('sorts Signing by the cipher the cell shows, not by the object behind it', async () => {
     spectator.inject(MockApiService).mockCall('smb.status', [
       { ...sessions[0], session_id: 'a', signing: { cipher: 'AES-128-GMAC', degree: 'partial' } },
@@ -112,10 +130,9 @@ describe('SmbSessionListComponent', () => {
     expect((await table.getAllRowTexts()).map((row) => row[9])).toEqual(['-', 'AES-128-GMAC']);
   });
 
-  it('should call loadData when Refresh button is pressed', async () => {
+  it('reloads its rows when SMB Status asks it to', () => {
     jest.spyOn(spectator.component.dataProvider, 'load');
-    const refreshButton = await loader.getHarness(TnButtonHarness.with({ label: 'Refresh' }));
-    await refreshButton.click();
+    spectator.component.loadData();
     expect(spectator.component.dataProvider.load).toHaveBeenCalled();
   });
 });
