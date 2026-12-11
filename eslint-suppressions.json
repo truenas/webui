@@ -414,21 +414,6 @@
       "count": 1
     }
   },
-  "src/app/pages/sharing/iscsi/iscsi-wizard/iscsi-wizard.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
-    }
-  },
-  "src/app/pages/sharing/iscsi/iscsi-wizard/steps/protocol-options-wizard-step/protocol-options-wizard-step.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/sharing/iscsi/iscsi-wizard/steps/protocol-options-wizard-step/wizard-fc-port-item-controls/wizard-fc-port-item-controls.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
-    }
-  },
   "src/app/pages/sharing/iscsi/target/all-targets/target-details/associated-extents-card/associated-target-form/associated-target-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
