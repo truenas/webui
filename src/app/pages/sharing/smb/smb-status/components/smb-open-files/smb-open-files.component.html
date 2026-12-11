@@ -33,9 +33,10 @@
       </ng-template>
     </ng-container>
   </tn-table>
-  <!-- The plain list in a Locks card hides the pager only when every file fits on its one page. -->
+  <!-- The plain list in a Locks card hides the pager only when every file fits on one page. -->
   <tn-table-pager
-    [class.fits-one-page]="files().length <= defaultPageSize"
+    [class.fits-one-page]="files().length <= pageSize()"
     [dataProvider]="dataProvider()"
+    [(pageSize)]="pageSize"
   ></tn-table-pager>
 </tn-card>

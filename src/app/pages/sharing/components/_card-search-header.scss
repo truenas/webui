@@ -1,10 +1,10 @@
-// For a list card the page title already names: its heading is screen-reader-only, and its header
-// holds the search at full width, then the column picker and any link. The picker is hidden while
+// For a list card the page title (or the active tab) already names, so the card has no heading of its
+// own. Its header holds the search at full width, then the column picker and any link. The picker is hidden while
 // the table shows cards. Expects the template's header actions in a `.actions` div. This styles
 // tn-card's header markup from outside: recheck it on every @truenas/ui-components bump.
 @mixin card-search-header {
   :host > tn-card > ::ng-deep .tn-card > .tn-card__header {
-    // Holds only the screen-reader-only heading, so it takes no room in the row.
+    // Empty, since these cards have no heading, so it takes no room in the row.
     > .tn-card__header-left {
       display: contents;
     }

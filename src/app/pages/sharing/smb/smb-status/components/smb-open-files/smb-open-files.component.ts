@@ -39,8 +39,8 @@ export class SmbOpenFilesComponent implements OnChanges {
   protected emptyService = inject(EmptyService);
 
   lock = input<SmbLockInfo>();
-  /** tn-table-pager's default page size. */
-  protected readonly defaultPageSize = 50;
+  /** Two-way bound to the pager, so hiding it follows the page size in use, including one the user picks. */
+  protected readonly pageSize = signal(50);
   files = computed<SmbOpenInfo[]>(() => {
     return Object.values(this.lock()?.opens || []);
   });

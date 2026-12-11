@@ -1,7 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator, createComponentFactory } from '@ngneat/spectator/jest';
-import { TnTableHarness, TnTableTesting } from '@truenas/ui-components';
+import { TnTableHarness, TnTablePagerHarness, TnTableTesting } from '@truenas/ui-components';
 import { SmbLockInfo, SmbOpenInfo } from 'app/interfaces/smb-status.interface';
 import { SmbOpenFilesComponent } from './smb-open-files.component';
 
@@ -106,5 +106,21 @@ describe('SmbOpenFilesComponent', () => {
     expect(await table.getCardCount()).toBe(4);
     expect(await table.getCardTitle(0)).toBe('michelangelo (3004)');
     expect(await table.getCardFieldValue(0, 'opened_at')).toBe('2023-10-26T12:17:27.190608+02:00');
+  });
+
+  it('marks the pager as hideable only while every file fits on one page at the size in use', async () => {
+    const file = locks[0].opens['2102401/69'];
+    const opens = Object.fromEntries(
+      Array.from({ length: 11 }, (_, index) => [`open-${index}`, { ...file, uid: 4000 + index }]),
+    );
+    spectator.setInput('lock', { ...locks[0], opens } as SmbLockInfo);
+    const pager = spectator.query('tn-table-pager')!;
+
+    expect(pager).toHaveClass('fits-one-page');
+
+    const pageSize = await (await loader.getHarness(TnTablePagerHarness)).getPageSizeSelect();
+    await pageSize.selectOption('10');
+
+    expect(pager).not.toHaveClass('fits-one-page');
   });
 });
