@@ -439,26 +439,6 @@
       "count": 1
     }
   },
-  "src/app/pages/sharing/s3/s3-bucket-form/s3-bucket-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/sharing/s3/s3-bucket-recover-form/s3-bucket-recover-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
-    }
-  },
-  "src/app/pages/sharing/s3/s3-grants-list/s3-grant-form-group.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/sharing/s3/s3-grants-list/s3-grants-list.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/signin/set-admin-password-form/set-admin-password-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1

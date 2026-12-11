@@ -4,6 +4,7 @@ import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectat
 import {
   TnBannerHarness, TnCheckboxHarness, TnInputHarness,
 } from '@truenas/ui-components';
+import { Subject } from 'rxjs';
 import {
   mockApi, mockCall, mockQuery,
 } from 'app/core/testing/utils/mock-api.utils';
@@ -179,6 +180,29 @@ describe('S3BucketRecoverFormComponent', () => {
     const backups = await bucketLoader('backups');
     expect(await (await backups.getHarness(TnInputHarness)).isDisabled()).toBe(false);
     expect(await (await loader.getHarness(TnCheckboxHarness.with({ label: 'backups' }))).isDisabled()).toBe(false);
+    expect(spectator.component.canSubmit()).toBe(true);
+  });
+
+  it('keeps what was edited through a request that fails outright', async () => {
+    await setUp();
+    const error = new Error('no answer');
+    const answer$ = new Subject<never>();
+    jest.spyOn(api, 'call').mockReturnValue(answer$);
+
+    const photos = await bucketLoader('photos');
+    await (await photos.getHarness(TnInputHarness)).setValue('photos-restored');
+
+    spectator.component.submit();
+    spectator.detectChanges();
+    // Closing now would still lose the edit, though a held form reads as pristine.
+    expect(spectator.component.hasUnsavedChanges()).toBe(true);
+
+    answer$.error(error);
+    await spectator.fixture.whenStable();
+
+    expect(spectator.inject(ErrorHandlerService).showErrorModal).toHaveBeenCalledWith(error);
+    expect(await (await photos.getHarness(TnInputHarness)).getValue()).toBe('photos-restored');
+    expect(spectator.component.hasUnsavedChanges()).toBe(true);
     expect(spectator.component.canSubmit()).toBe(true);
   });
 
