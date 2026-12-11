@@ -1000,7 +1000,7 @@ describe('S3BucketFormComponent', () => {
 
       expect(api.call).toHaveBeenCalledWith('sharing.s3.update', [7, expect.objectContaining({
         grants: [{ principal_type: S3PrincipalType.User, xid: 1001, access: S3Access.ReadWrite }],
-      })]);
+      }), { force_path_conflicts: false }]);
     });
 
     it('requires retention days once object lock is on with a default retention mode', async () => {
