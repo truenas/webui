@@ -1,0 +1,34 @@
+// For a list card the page title already names: its heading is screen-reader-only, and its header
+// holds the search at full width, then the column picker and any link. The picker is hidden while
+// the table shows cards. Expects the template's header actions in a `.actions` div. This styles
+// tn-card's header markup from outside: recheck it on every @truenas/ui-components bump.
+@mixin card-search-header {
+  :host > tn-card > ::ng-deep .tn-card > .tn-card__header {
+    // Holds only the screen-reader-only heading, so it takes no room in the row.
+    > .tn-card__header-left {
+      display: contents;
+    }
+
+    > .tn-card__header-right {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+  }
+
+  .actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 8px;
+    width: 100%;
+  }
+
+  ix-basic-search {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  :host > tn-card:has(tn-table.tn-table--cards) ix-table-column-picker {
+    display: none;
+  }
+}

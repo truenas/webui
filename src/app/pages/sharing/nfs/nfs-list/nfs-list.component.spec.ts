@@ -1,9 +1,9 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
+import { Spectator, byText, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
-  TnButtonHarness, TnCardComponent, TnIconButtonHarness, TnMenuHarness, TnMenuTesting,
+  TnButtonHarness, TnIconButtonHarness, TnMenuHarness, TnMenuTesting,
   TnSlideToggleHarness, TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { Subject, of } from 'rxjs';
@@ -94,9 +94,8 @@ describe('NfsListComponent', () => {
 
   afterEach(() => restoreResizeObserver());
 
-  it('shows accurate page title', () => {
-    // White-box: no TnCardHarness in @truenas/ui-components yet.
-    expect(spectator.query(TnCardComponent)!.title()).toBe('NFS');
+  it('shows Add in the page header, beside the page title', () => {
+    expect(spectator.query('ix-page-header')).toContainText('Add');
   });
 
   it('opens the form in a side panel when "Add" is pressed', async () => {
@@ -158,6 +157,8 @@ describe('NfsListComponent', () => {
 
     expect(await table.getCardCount()).toBe(1);
     expect(await table.getCardTitle(0)).toBe('some-path');
+    // Enabled stays a primary field, so the card styles can lay it in the card header.
+    expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['enabled', 'comment', 'networks', 'hosts']);
     expect(await table.getCardFieldValue(0, 'hosts')).toBe('host1, host2');
 
     const menu = await openRowMenu();
@@ -166,6 +167,16 @@ describe('NfsListComponent', () => {
       title: 'Edit NFS Share',
       inputs: { nfsShareData: { existingNfsShare: shares[0] } },
     });
+  });
+
+  it('moves the NFS Sessions link from the card header to the sort bar in a narrow container', () => {
+    expect(spectator.query(byText('NFS Sessions', { selector: 'a' }))!.closest('.sort-bar-link')).toBeNull();
+
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(spectator.queryAll(byText('NFS Sessions', { selector: 'a' }))).toHaveLength(1);
+    expect(spectator.query(byText('NFS Sessions', { selector: 'a' }))!.closest('.sort-bar-link')).not.toBeNull();
   });
 
   describe('with exported pool shares', () => {

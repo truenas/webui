@@ -1,9 +1,36 @@
-<tn-card [padContent]="false">
-  <div tnCardHeader class="header-title">
-    <h3 class="tn-card__title">{{ 'S3 Buckets' | translate }}</h3>
-    <span class="experimental-badge early-access">{{ 'Early Access' | translate }}</span>
-  </div>
+<ix-page-header>
+  <span title-badge class="experimental-badge early-access">{{ 'Early Access' | translate }}</span>
 
+  <tn-button
+    *ixRequiresRoles="requiredRoles"
+    variant="outline"
+    [testId]="'recover-s3-buckets'"
+    [ixUiSearch]="searchableElements.elements.recoverS3Buckets"
+    [label]="'Recover' | translate"
+    (onClick)="doRecover()"
+  ></tn-button>
+
+  <tn-button
+    *ixRequiresRoles="requiredRoles"
+    color="primary"
+    [testId]="'add-s3-bucket'"
+    [ixUiSearch]="searchableElements.elements.createS3Bucket"
+    [label]="'Add' | translate"
+    (onClick)="doAdd()"
+  ></tn-button>
+</ix-page-header>
+
+<!-- A real anchor keeps link semantics (middle-click, screen-reader role). -->
+<ng-template #accessKeysLink>
+  <a
+    class="access-keys-link"
+    tnTestIdType="link"
+    [tnTestId]="'s3-access-keys'"
+    [routerLink]="['/credentials', 's3-access-keys']"
+  >{{ 'Access Keys' | translate }}</a>
+</ng-template>
+
+<tn-card [padContent]="false">
   <ng-template tnCardHeaderActions>
     <div class="actions">
       <ix-basic-search
@@ -11,37 +38,15 @@
         (queryChange)="onListFiltered($event)"
       ></ix-basic-search>
 
-      <!-- A real anchor keeps link semantics (middle-click, screen-reader role). -->
-      <a
-        class="access-keys-link"
-        tnTestIdType="link"
-        [tnTestId]="'s3-access-keys'"
-        [routerLink]="['/credentials', 's3-access-keys']"
-      >{{ 'Access Keys' | translate }}</a>
+      @if (!isCardMode()) {
+        <ng-container [ngTemplateOutlet]="accessKeysLink"></ng-container>
+      }
 
       <ix-table-column-picker
         [columns]="columns()"
         [columnPreferencesKey]="'s3BucketList'"
         (columnsChange)="onColumnsChange($event)"
       ></ix-table-column-picker>
-
-      <tn-button
-        *ixRequiresRoles="requiredRoles"
-        variant="outline"
-        [testId]="'recover-s3-buckets'"
-        [ixUiSearch]="searchableElements.elements.recoverS3Buckets"
-        [label]="'Recover' | translate"
-        (onClick)="doRecover()"
-      ></tn-button>
-
-      <tn-button
-        *ixRequiresRoles="requiredRoles"
-        color="primary"
-        [testId]="'add-s3-bucket'"
-        [ixUiSearch]="searchableElements.elements.createS3Bucket"
-        [label]="'Add' | translate"
-        (onClick)="doAdd()"
-      ></tn-button>
     </div>
   </ng-template>
 
@@ -53,9 +58,18 @@
       [title]="'Object storage served over the S3 protocol, with each bucket backed by its own dataset. Choose S3 for backup targets, applications and tools that speak the S3 API.' | translate"
     ></tn-empty>
   } @else {
+    <!-- tn-table's card sort bar has no slot, so the link is laid over its right end. -->
+    @if (isCardMode()) {
+      <div class="sort-bar-link">
+        <ng-container [ngTemplateOutlet]="accessKeysLink"></ng-container>
+      </div>
+    }
+
     <tn-table
       class="table"
       mobileLayout="cards"
+      [cardEmptyPlaceholder]="true"
+      [cardPrimaryCount]="4"
       [testId]="'table-table'"
       [ixUiSearch]="searchableElements.elements.s3"
       [rowTestId]="uniqueRowTag"
@@ -135,7 +149,13 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'enabled'" [label]="'Enabled' | translate" [sortable]="true" [width]="'70px'">
+      <ng-container
+        [tnColumnDef]="'enabled'"
+        [label]="'Enabled' | translate"
+        [sortable]="true"
+        [width]="'70px'"
+        [cardPriority]="1"
+      >
         <ng-template let-row tnCellDef>
           <ix-table-toggle-cell
             #enabledToggle

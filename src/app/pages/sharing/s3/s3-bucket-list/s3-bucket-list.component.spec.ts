@@ -1,7 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Router } from '@angular/router';
-import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
+import { Spectator, byText, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
   TnButtonHarness, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnSlideToggleHarness, TnTableHarness,
@@ -104,9 +104,8 @@ describe('S3BucketListComponent', () => {
 
   afterEach(() => restoreResizeObserver());
 
-  it('shows the page title with the early access badge', () => {
-    expect(spectator.query('.tn-card__title')).toHaveText('S3 Buckets');
-    expect(spectator.query('.experimental-badge')).toHaveText('Early Access');
+  it('shows the early access badge beside the page title', () => {
+    expect(spectator.query(byText('Early Access'))!.closest('ix-page-header')).not.toBeNull();
   });
 
   it('shows table rows', async () => {
