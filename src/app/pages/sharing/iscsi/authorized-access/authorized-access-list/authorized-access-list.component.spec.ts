@@ -75,9 +75,9 @@ describe('AuthorizedAccessListComponent', () => {
 
   afterEach(() => restoreResizeObserver());
 
-  it('shows accurate page title', () => {
+  it('gives the card no heading of its own, since the active tab names the list', () => {
     // White-box: no TnCardHarness in @truenas/ui-components yet.
-    expect(spectator.query(TnCardComponent)!.title()).toBe('Authorized Access');
+    expect(spectator.query(TnCardComponent)!.title()).toBeFalsy();
   });
 
   it('opens authorized access form when "Add" button is pressed', async () => {

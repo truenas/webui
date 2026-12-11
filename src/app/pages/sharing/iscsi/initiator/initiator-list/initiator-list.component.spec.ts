@@ -21,7 +21,13 @@ import { selectPreferences } from 'app/store/preferences/preferences.selectors';
 const initiators = [
   {
     id: 1,
+    initiators: [],
     comment: 'test-iscsi-initiators-groups-comment',
+  } as IscsiInitiatorGroup,
+  {
+    id: 2,
+    initiators: ['iqn.1998-01.com.vmware:esxi-01'],
+    comment: '',
   } as IscsiInitiatorGroup,
 ];
 
@@ -70,9 +76,9 @@ describe('InitiatorListComponent', () => {
 
   afterEach(() => restoreResizeObserver());
 
-  it('shows accurate page title', () => {
+  it('gives the card no heading of its own, since the active tab names the list', () => {
     // White-box: no TnCardHarness in @truenas/ui-components yet.
-    expect(spectator.query(TnCardComponent)!.title()).toBe('Initiator Groups');
+    expect(spectator.query(TnCardComponent)!.title()).toBeFalsy();
   });
 
   it('redirects to initiator form when "Add" button is pressed', async () => {
@@ -105,6 +111,7 @@ describe('InitiatorListComponent', () => {
     expect(await table.getHeaderTexts()).toEqual(['Group ID', 'Initiators', 'Description']);
     expect(await table.getAllRowTexts()).toEqual([
       ['1', 'Allow all initiators', 'test-iscsi-initiators-groups-comment'],
+      ['2', 'iqn.1998-01.com.vmware:esxi-01', ''],
     ]);
   });
 
@@ -112,9 +119,12 @@ describe('InitiatorListComponent', () => {
     TnTableTesting.emitContainerWidth(320);
     spectator.detectChanges();
 
-    expect(await table.getCardCount()).toBe(1);
-    expect(await table.getCardTitle(0)).toBe('1');
+    expect(await table.getCardCount()).toBe(2);
+    expect(await table.getCardTitle(0)).toBe('test-iscsi-initiators-groups-comment');
+    expect(await table.getCardFieldValue(0, 'id')).toBe('1');
     expect(await table.getCardFieldValue(0, 'initiators')).toBe('Allow all initiators');
+    // A group without a description is named by its ID instead.
+    expect(await table.getCardTitle(1)).toBe('Group 2');
 
     const menu = await openRowMenu();
     await menu.clickItem({ label: 'Edit' });

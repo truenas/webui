@@ -1,6 +1,5 @@
 <tn-card
   [padContent]="false"
-  [title]="'Fibre Channel Ports' | translate"
   [ixUiSearch]="searchableElements.elements.list"
 >
   <ng-template tnCardHeaderActions>
@@ -15,6 +14,7 @@
   <tn-table
     class="table"
     mobileLayout="cards"
+    [cardEmptyPlaceholder]="true"
     [testId]="'table-table'"
     [rowTestId]="uniqueRowTag"
     [dataSource]="currentPage()"
@@ -62,7 +62,13 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'state'" [label]="'State' | translate" [sortable]="true" [cardPriority]="1">
+    <ng-container
+      [tnColumnDef]="'state'"
+      [label]="'State' | translate"
+      [sortable]="true"
+      [cardPriority]="1"
+      [cardIsEmpty]="isNeverEmpty"
+    >
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"

@@ -141,6 +141,9 @@ export class ExtentListComponent implements OnInit {
     return [row.name, this.translate.instant('iSCSI Extent')].join(' ');
   }
 
+  /** A card judges a field empty by `path`, but a disk extent's cell shows `disk`. */
+  protected readonly hasNoDevicePath = (extent: IscsiExtent): boolean => !this.devicePath(extent);
+
   protected devicePath(extent: IscsiExtent): string {
     return extent.type === IscsiExtentType.Disk ? extent.disk : extent.path;
   }

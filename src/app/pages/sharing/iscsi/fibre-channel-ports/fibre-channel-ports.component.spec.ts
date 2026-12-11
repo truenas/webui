@@ -134,9 +134,9 @@ describe('FibreChannelPortsComponent', () => {
 
   afterEach(() => restoreResizeObserver());
 
-  it('shows accurate page title', () => {
+  it('gives the card no heading of its own, since the active tab names the list', () => {
     // White-box: no TnCardHarness in @truenas/ui-components yet.
-    expect(spectator.query(TnCardComponent)!.title()).toBe('Fibre Channel Ports');
+    expect(spectator.query(TnCardComponent)!.title()).toBeFalsy();
   });
 
   it('should show correct table rows', async () => {
@@ -251,6 +251,10 @@ describe('FibreChannelPortsComponent', () => {
     expect(await table.getCardCount()).toBe(5);
     expect(await table.getCardTitle(0)).toBe('fc0');
     expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['state', 'target', 'wwpn']);
+    // Rows have no `state` property — the cell composes it — yet the field isn't marked empty.
+    expect(await table.getCardFieldValue(0, 'state')).toBe('A: Online B: Offline');
+    // A card stands alone, so a virtual port drops the dash that nests it under its host's row.
+    expect(await table.getCardTitle(1)).toBe('fc0/1 (virtual)');
 
     const [firstEditButton] = await loader.getAllHarnesses(TnIconButtonHarness.with({ name: 'mdi-pencil' }));
     await firstEditButton.click();
