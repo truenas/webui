@@ -6,7 +6,11 @@
 //
 // Both blocks paper over @truenas/ui-components gaps and should be deleted
 // once the library exposes the options (see comments on each block).
+@import 'tn-table-card-rows';
+
 @mixin tn-table-in-card {
+  @include tn-table-card-rows(24px);
+
   // The library defaults tn-card to height: 100%, which suits the equal-height
   // dashboard grid but makes a full-page list card fill the viewport. Let it
   // grow to content instead.

@@ -1,7 +1,12 @@
 // The dashboard cards render their tn-table flush against the card edges ([padContent]="false"),
 // so its rounded corners would poke out against the card's square content area. Since 0.10.5
 // tn-table rounds its host, and its scroller inherits the radius and clips the header row to it.
+@import '../tn-table-card-rows';
+
+// The cards use padding="small", so card rows inset 16px.
 @mixin card-flush-table {
+  @include tn-table-card-rows(16px);
+
   :host ::ng-deep tn-table {
     border-radius: 0;
   }
