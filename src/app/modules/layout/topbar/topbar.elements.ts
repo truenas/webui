@@ -11,7 +11,6 @@ export const toolBarElements = {
         T('Feature Request'),
         T('Suggestion'),
         T('Improvement'),
-        T('Review'),
         T('Report Bug'),
         T('Jira'),
         T('Ticket'),

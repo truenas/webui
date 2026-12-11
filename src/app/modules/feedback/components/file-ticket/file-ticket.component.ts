@@ -17,7 +17,6 @@ import { OauthButtonComponent } from 'app/modules/buttons/oauth-button/oauth-but
 import { FeedbackDialog } from 'app/modules/feedback/components/feedback-dialog/feedback-dialog.component';
 import { SimilarIssuesComponent } from 'app/modules/feedback/components/similar-issues/similar-issues.component';
 import { FeedbackForm } from 'app/modules/feedback/interfaces/feedback-form';
-import { FeedbackType } from 'app/modules/feedback/interfaces/feedback.interface';
 import { FeedbackService } from 'app/modules/feedback/services/feedback.service';
 import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
 import { ImageValidatorService } from 'app/modules/forms/ix-forms/validators/image-validator/image-validator.service';
@@ -51,7 +50,6 @@ export class FileTicketComponent implements FeedbackForm {
   private api = inject(ApiService);
   private destroyRef = inject(DestroyRef);
 
-  readonly type = input.required<FeedbackType.Bug | FeedbackType.Suggestion>();
   readonly dialogRef = input.required<DialogRef<unknown, FeedbackDialog>>();
   readonly isLoading = input.required<boolean>();
 
@@ -80,10 +78,6 @@ export class FileTicketComponent implements FeedbackForm {
     attach_debug: helptext.attachDebug.tooltip,
   };
 
-  private get ticketType(): TicketType {
-    return this.type() === FeedbackType.Bug ? TicketType.Bug : TicketType.Suggestion;
-  }
-
   constructor() {
     this.getSystemFileSizeLimit();
   }
@@ -92,7 +86,7 @@ export class FileTicketComponent implements FeedbackForm {
     this.isLoadingChange.emit(true);
     this.fileInputComponent()?.setDisabledState?.(true);
 
-    this.feedbackService.createTicket(token as string, this.ticketType, this.form.getRawValue()).pipe(
+    this.feedbackService.createTicket(token as string, TicketType.Bug, this.form.getRawValue()).pipe(
       finalize(() => {
         this.isLoadingChange.emit(false);
         this.fileInputComponent()?.setDisabledState?.(false);
