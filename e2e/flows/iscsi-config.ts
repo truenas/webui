@@ -207,8 +207,9 @@ export async function openIscsiAuthorizedAccessForEdit(page: Page, user: string,
 
 /**
  * In the open authorized access form: types a new secret into Secret and its
- * confirmation, sets Discovery Authentication to CHAP, which hides the peer
- * fields, and saves. Waits for the row, now keyed with no peer, to be listed.
+ * confirmation, sets Discovery Authentication to CHAP, clears the peer fields,
+ * which stay shown and become optional, and saves. Waits for the row, now keyed
+ * with no peer, to be listed.
  */
 export async function changeIscsiAuthorizedAccessToChap(
   page: Page,
@@ -219,7 +220,10 @@ export async function changeIscsiAuthorizedAccessToChap(
   await page.locator(form.secret).fill(secret);
   await page.locator(form.secretConfirm).fill(secret);
   await selectOption(page, form.discoveryAuth, form.discoveryAuthChap);
-  await expect(page.locator(form.peeruser)).toBeHidden();
+  await expect(page.locator(form.peeruser)).toBeVisible();
+  await page.locator(form.peeruser).clear();
+  await page.locator(form.peersecret).clear();
+  await page.locator(form.peersecretConfirm).clear();
   await saveSidePanel(page, form.save);
 
   await expect(page.locator(authorizedAccess.row(user, '').row)).toBeVisible({ timeout: saveTimeoutMs });
