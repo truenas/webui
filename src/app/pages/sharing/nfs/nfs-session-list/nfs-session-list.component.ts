@@ -5,9 +5,9 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
-  TnButtonComponent, TnButtonToggleComponent, TnButtonToggleGroupComponent, TnCellDefDirective, TnEmptyComponent,
-  TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective,
-  type TnSortEvent,
+  TnButtonComponent, TnButtonToggleComponent, TnCardComponent, TnCardHeaderActionsDirective,
+  TnCardHeaderDirective, TnButtonToggleGroupComponent, TnCellDefDirective, TnEmptyComponent,
+  TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective, type TnSortEvent,
 } from '@truenas/ui-components';
 import { combineLatest, map, tap } from 'rxjs';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
@@ -40,6 +40,9 @@ let nextLabelId = 0;
     FormsModule,
     TnButtonToggleGroupComponent,
     TnButtonToggleComponent,
+    TnCardComponent,
+    TnCardHeaderDirective,
+    TnCardHeaderActionsDirective,
     BasicSearchComponent,
     TnButtonComponent,
     TnTestIdDirective,
