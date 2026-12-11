@@ -29,7 +29,7 @@
     <!-- `PoolsDashboardComponent` opens this panel footerless (the multi-step flow has steps with
          no submit at all), so the Import button below is the form's own submit trigger. -->
     <ix-form
-      [formGroup]="form"
+      [fieldTree]="form"
       [requiredRoles]="requiredRoles"
       [submitHandler]="handleSubmit"
       (closed)="closed.emit($event)"
@@ -40,7 +40,7 @@
           [required]="true"
         >
           <tn-select
-            formControlName="guid"
+            [formField]="form.guid"
             [options]="poolOptions()"
             [optionTestIdKey]="poolOptionTestIdKey"
           ></tn-select>

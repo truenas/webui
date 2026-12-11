@@ -1,12 +1,12 @@
 <div class="filter-container">
-  <form [formGroup]="filterForm">
+  <form [formRoot]="form">
     <!--
       Label-less by design — the magnifier icon and placeholder carry the meaning visually.
       A placeholder is not an accessible name, so the name comes from [ariaLabel].
     -->
     <tn-form-field>
       <tn-input
-        formControlName="search"
+        [formField]="form.search"
         [prefixIcon]="tnIconMarker('magnify', 'mdi')"
         [placeholder]="'Search' | translate"
         [ariaLabel]="'Search' | translate"
@@ -15,14 +15,14 @@
     <div class="select-container">
       <tn-form-field [label]="'Filter by Disk Type' | translate">
         <tn-select
-          formControlName="diskType"
+          [formField]="form.diskType"
           [allowEmpty]="true"
           [options]="typeOptions()"
         ></tn-select>
       </tn-form-field>
       <tn-form-field [label]="'Filter by Disk Size' | translate">
         <tn-select
-          formControlName="diskSize"
+          [formField]="form.diskSize"
           [allowEmpty]="true"
           [options]="sizeOptions()"
         ></tn-select>
@@ -35,7 +35,7 @@
     -->
     <tn-form-field>
       <tn-checkbox
-        formControlName="sedCapable"
+        [formField]="form.sedCapable"
         [label]="'SED Capable' | translate"
       ></tn-checkbox>
     </tn-form-field>

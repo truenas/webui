@@ -1,9 +1,10 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { JobResult } from '@truenas/api-client';
-import { TnButtonHarness, TnCheckboxHarness, TnInputHarness, TnSelectHarness } from '@truenas/ui-components';
+import {
+  TnButtonHarness, TnCheckboxHarness, TnIconButtonHarness, TnInputHarness, TnSelectHarness,
+} from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { fakeSuccessfulJob } from 'app/core/testing/utils/fake-job.utils';
 import { mockApi, mockCall, mockJob } from 'app/core/testing/utils/mock-api.utils';
@@ -11,6 +12,7 @@ import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { JobState } from 'app/enums/job-state.enum';
 import { CoreBulkResponse } from 'app/interfaces/core-bulk.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
@@ -38,7 +40,6 @@ describe('UnlockSedDisksComponent', () => {
 
   const createComponent = createComponentFactory({
     component: UnlockSedDisksComponent,
-    imports: [ReactiveFormsModule],
     providers: [
       mockApi([
         mockJob('core.bulk', { state: JobState.Success, result: mockBulkResponse as JobResult<WebUiApiDirectory, 'core.bulk'> }),
@@ -55,8 +56,8 @@ describe('UnlockSedDisksComponent', () => {
     ],
   });
 
-  function getGlobalPassword(harnessLoader: HarnessLoader = loader): Promise<TnInputHarness> {
-    return harnessLoader.getHarness(TnInputHarness.with({ selector: '[formControlName="globalPassword"]' }));
+  function getGlobalPassword(harnessLoader: HarnessLoader = loader): Promise<TnFormControlHarness> {
+    return harnessLoader.getHarness(TnFormControlHarness.with({ label: 'Global SED Password' }));
   }
 
   function getUnlockButton(harnessLoader: HarnessLoader = loader): Promise<TnButtonHarness> {
@@ -136,13 +137,11 @@ describe('UnlockSedDisksComponent', () => {
     const addButton = await loader.getHarness(TnButtonHarness.with({ label: 'Add Disk Exception' }));
     await addButton.click();
 
-    const diskSelects = await loader.getAllHarnesses(
-      TnSelectHarness.with({ selector: '[formControlName="diskName"]' }),
-    );
+    const diskSelects = await loader.getAllHarnesses(TnSelectHarness);
     expect(diskSelects).toHaveLength(1);
 
     const passwordInputs = await loader.getAllHarnesses(
-      TnInputHarness.with({ selector: '[formControlName="password"]' }),
+      TnInputHarness.with({ ancestor: '.exception-item' }),
     );
     expect(passwordInputs).toHaveLength(1);
   });
@@ -156,9 +155,7 @@ describe('UnlockSedDisksComponent', () => {
     await addButton.click();
 
     expect(await addButton.isDisabled()).toBe(true);
-    expect(await loader.getAllHarnesses(
-      TnSelectHarness.with({ selector: '[formControlName="diskName"]' }),
-    )).toHaveLength(2);
+    expect(await loader.getAllHarnesses(TnSelectHarness)).toHaveLength(2);
   });
 
   it('gives each exception row its own test ids and remove-button label', async () => {
@@ -182,6 +179,49 @@ describe('UnlockSedDisksComponent', () => {
     )).toEqual(['Remove disk exception 1', 'Remove disk exception 2']);
   });
 
+  it('unlocks a disk with its own password when it has an exception', async () => {
+    await (await getGlobalPassword()).setValue('testpassword');
+
+    const addButton = await loader.getHarness(TnButtonHarness.with({ label: 'Add Disk Exception' }));
+    await addButton.click();
+    expect(await (await getUnlockButton()).isDisabled()).toBe(true);
+
+    await (await loader.getHarness(TnSelectHarness)).selectOption('ada1 - WD Red Pro 4TB (WD-WCC7K3KRH2K9)');
+    await (await loader.getHarness(TnInputHarness.with({ ancestor: '.exception-item' }))).setValue('ada1password');
+    await (await getUnlockButton()).click();
+
+    expect(spectator.inject(ApiService).job).toHaveBeenCalledWith('core.bulk', [
+      'disk.unlock_sed',
+      [
+        [{ name: 'ada0', password: 'testpassword' }],
+        [{ name: 'ada1', password: 'ada1password' }],
+      ],
+    ]);
+  });
+
+  it('removes the exception row that was asked for and keeps the others', async () => {
+    const addButton = await loader.getHarness(TnButtonHarness.with({ label: 'Add Disk Exception' }));
+    await addButton.click();
+    await addButton.click();
+    const [, secondSelect] = await loader.getAllHarnesses(TnSelectHarness);
+    await secondSelect.selectOption('ada0 - Samsung 870 EVO 2TB (S5XYNS0T123456A)');
+
+    const [removeFirst] = await loader.getAllHarnesses(TnIconButtonHarness.with({ ancestor: '.exception-item' }));
+    await removeFirst.click();
+
+    const selects = await loader.getAllHarnesses(TnSelectHarness);
+    expect(selects).toHaveLength(1);
+    expect(await selects[0].getDisplayText()).toBe('ada0 - Samsung 870 EVO 2TB (S5XYNS0T123456A)');
+  });
+
+  it('reports unsaved changes once a field is edited', async () => {
+    expect(spectator.component.hasUnsavedChanges()).toBe(false);
+
+    await (await getGlobalPassword()).setValue('testpassword');
+
+    expect(spectator.component.hasUnsavedChanges()).toBe(true);
+  });
+
   describe('partial success', () => {
     const partialSuccessResponse: CoreBulkResponse[] = [
       { error: null, result: null },
@@ -190,7 +230,6 @@ describe('UnlockSedDisksComponent', () => {
 
     const createPartialComponent = createComponentFactory({
       component: UnlockSedDisksComponent,
-      imports: [ReactiveFormsModule],
       providers: [
         mockApi([
           mockJob('core.bulk', { state: JobState.Success, result: partialSuccessResponse as JobResult<WebUiApiDirectory, 'core.bulk'> }),
@@ -233,7 +272,6 @@ describe('UnlockSedDisksComponent', () => {
 
     const createFailComponent = createComponentFactory({
       component: UnlockSedDisksComponent,
-      imports: [ReactiveFormsModule],
       providers: [
         mockApi([
           mockJob('core.bulk', { state: JobState.Success, result: allFailResponse as JobResult<WebUiApiDirectory, 'core.bulk'> }),

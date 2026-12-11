@@ -1,7 +1,7 @@
 import {
-  ChangeDetectionStrategy, Component, OnInit, inject, input,
+  ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal,
 } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { form } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnFormFieldComponent,
@@ -10,6 +10,7 @@ import {
   TnSelectComponent,
   TnTestIdDirective,
 } from '@truenas/ui-components';
+import { isNull, omitBy } from 'lodash-es';
 import { filter, map, take } from 'rxjs/operators';
 import { DiskPowerLevel } from 'app/enums/disk-power-level.enum';
 import { DiskStandby } from 'app/enums/disk-standby.enum';
@@ -23,6 +24,8 @@ import {
   IxFormHostForm,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { translateOptions } from 'app/modules/translate/translate.helper';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -32,6 +35,12 @@ import {
 
 /** One `disk.update` argument pair, as `core.bulk` takes them. */
 type DiskBulkUpdate = [id: string, update: DiskUpdate];
+
+/** A `null` setting is one the selected disks disagree on, or have no value for; it is not saved. */
+interface DiskBulkEditModel {
+  hddstandby: DiskStandby | null;
+  advpowermgmt: DiskPowerLevel | null;
+}
 
 /** What a finished `core.bulk` leaves the form to act on: what applied, and every per-disk result. */
 interface DiskBulkResult {
@@ -47,32 +56,33 @@ interface DiskBulkResult {
   imports: [
     TnTestIdDirective,
     IxFormComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnIconComponent,
     TnSelectComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class DiskBulkEditComponent extends IxFormHostForm<DiskFormResponse> implements OnInit {
-  private fb = inject(NonNullableFormBuilder);
+export class DiskBulkEditComponent extends IxFormHostForm<DiskFormResponse, DiskBulkEditModel> implements OnInit {
   private dialogService = inject(DialogService);
   private api = inject(ApiService);
   private translate = inject(TranslateService);
   private snackbar = inject(SnackbarService);
+  private serverErrors = inject(SignalFormErrors);
 
   /** The disks being edited, supplied by the `<tn-side-panel>` host before `ngOnInit`. */
   readonly disksToEdit = input.required<Disk[]>();
 
   protected readonly requiredRoles = [Role.DiskWrite];
 
-  private diskIds: string[] = [];
+  protected readonly diskNames = computed(() => this.disksToEdit().map((disk) => disk.name));
 
-  protected form = this.fb.group({
-    disknames: [[] as string[]],
-    hddstandby: [null as DiskStandby | null],
-    advpowermgmt: [null as DiskPowerLevel | null],
+  private readonly model = signal<DiskBulkEditModel>({ hddstandby: null, advpowermgmt: null });
+
+  protected readonly form = form(this.model, (path) => {
+    this.serverErrors.apply(path);
   });
 
   protected readonly helptext = helptextDisks;
@@ -87,7 +97,12 @@ export class DiskBulkEditComponent extends IxFormHostForm<DiskFormResponse> impl
   protected readonly optionLabelTestId = advPowerManagementOptionTestId;
 
   ngOnInit(): void {
-    this.setFormDiskBulk(this.disksToEdit());
+    const disks = this.disksToEdit();
+
+    this.model.set({
+      hddstandby: this.commonValue(disks.map((disk) => disk.hddstandby)),
+      advpowermgmt: this.commonValue(disks.map((disk) => disk.advpowermgmt)),
+    });
   }
 
   protected readonly handleSubmit = (): SubmitResult<DiskFormResponse, DiskBulkResult> => {
@@ -148,39 +163,9 @@ export class DiskBulkEditComponent extends IxFormHostForm<DiskFormResponse> impl
     this.dialogService.error(messages.map((message) => ({ title, message })));
   }
 
-  private setFormDiskBulk(selectedDisks: Disk[]): void {
-    const setForm: Required<DiskBulkEditComponent['form']['value']> = {
-      disknames: [],
-      hddstandby: '' as DiskStandby,
-      advpowermgmt: '' as DiskPowerLevel,
-    };
-    const hddStandby: DiskStandby[] = [];
-    const advPowerMgt: DiskPowerLevel[] = [];
-
-    // Assigned, not appended to: a second call would otherwise submit each disk twice.
-    this.diskIds = selectedDisks.map((disk) => disk.identifier);
-
-    selectedDisks.forEach((disk) => {
-      setForm.disknames.push(disk.name);
-      hddStandby.push(disk.hddstandby);
-      advPowerMgt.push(disk.advpowermgmt);
-    });
-
-    // If all items match in an array, this fills in the value in the form; otherwise, blank
-    if (hddStandby.every((val, i, arr) => val === arr[0])) {
-      setForm.hddstandby = hddStandby[0] || null;
-    } else {
-      setForm.hddstandby = null;
-    }
-
-    if (advPowerMgt.every((val, i, arr) => val === arr[0])) {
-      setForm.advpowermgmt = advPowerMgt[0] || null;
-    } else {
-      setForm.advpowermgmt = null;
-    }
-
-    this.form.patchValue({ ...setForm });
-    this.form.controls.disknames.disable();
+  /** The value every disk shares, or `null` when they disagree. */
+  private commonValue<T>(values: T[]): T | null {
+    return values.every((value) => value === values[0]) ? (values[0] || null) : null;
   }
 
   private toResponse(entries: DiskBulkUpdate[]): DiskFormResponse {
@@ -188,16 +173,8 @@ export class DiskBulkEditComponent extends IxFormHostForm<DiskFormResponse> impl
   }
 
   private prepareDataSubmit(): DiskBulkUpdate[] {
-    // `form.value` (not getRawValue) so the disabled, display-only `disknames`
-    // control never leaks into the update payload.
-    const data = { ...this.form.value };
+    const update = omitBy(this.model(), isNull) as DiskUpdate;
 
-    Object.keys(data).forEach((key) => {
-      if (data[key as keyof typeof data] === null) {
-        delete data[key as keyof typeof data];
-      }
-    });
-
-    return this.diskIds.map((id) => [id, data]);
+    return this.disksToEdit().map((disk) => [disk.identifier, update]);
   }
 }

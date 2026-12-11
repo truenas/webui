@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="true"
   [submitHandler]="handleSubmit"
   (closed)="closed.emit($event)"
@@ -9,7 +9,7 @@
 
     <tn-form-field [tooltip]="helptext.enabledTooltip | translate">
       <tn-checkbox
-        formControlName="enabled"
+        [formField]="form.enabled"
         [label]="'Enabled' | translate"
       ></tn-checkbox>
     </tn-form-field>
@@ -27,7 +27,7 @@
       [hint]="helptext.maxConcurrentJobs | translate: concurrentJobsRange"
     >
       <tn-input
-        formControlName="max_concurrent_jobs"
+        [formField]="form.max_concurrent_jobs"
         [inputType]="InputType.Number"
       ></tn-input>
     </tn-form-field>
@@ -37,7 +37,7 @@
       [hint]="helptext.maxUsedPercentage | translate: maxUsedRange"
     >
       <tn-input
-        formControlName="max_used_percentage"
+        [formField]="form.max_used_percentage"
         [inputType]="InputType.Number"
       ></tn-input>
     </tn-form-field>
@@ -47,7 +47,7 @@
       [hint]="helptext.performanceTierReserve | translate: reserveRange"
     >
       <tn-input
-        formControlName="special_class_metadata_reserve_pct"
+        [formField]="form.special_class_metadata_reserve_pct"
         [inputType]="InputType.Number"
       ></tn-input>
     </tn-form-field>

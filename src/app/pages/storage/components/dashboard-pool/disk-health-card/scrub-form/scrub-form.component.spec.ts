@@ -1,14 +1,14 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import { TnButtonHarness, TnCheckboxHarness, TnInputHarness } from '@truenas/ui-components';
+import { TnButtonHarness, TnCheckboxHarness } from '@truenas/ui-components';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ScrubTask } from 'app/interfaces/pool-scrub.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { LocaleService } from 'app/modules/language/locale.service';
 import { SchedulerHarness } from 'app/modules/scheduler/components/scheduler/scheduler.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -37,9 +37,6 @@ describe('ScrubTaskFormComponent', () => {
   let loader: HarnessLoader;
   const createComponent = createComponentFactory({
     component: ScrubFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       ...ixFormTestingProviders(),
       mockProvider(LocaleService, {
@@ -62,12 +59,12 @@ describe('ScrubTaskFormComponent', () => {
     ],
   });
 
-  function getInput(formControlName: string): Promise<TnInputHarness> {
-    return loader.getHarness(TnInputHarness.with({ selector: `[formControlName="${formControlName}"]` }));
+  function getThreshold(): Promise<TnFormControlHarness> {
+    return loader.getHarness(TnFormControlHarness.with({ label: 'Threshold Days' }));
   }
 
-  function getCheckbox(formControlName: string): Promise<TnCheckboxHarness> {
-    return loader.getHarness(TnCheckboxHarness.with({ selector: `[formControlName="${formControlName}"]` }));
+  function getEnabledCheckbox(): Promise<TnCheckboxHarness> {
+    return loader.getHarness(TnCheckboxHarness.with({ label: 'Enabled' }));
   }
 
   // The only production opener is storage-health-card's `formPanel.open(ScrubFormComponent, { inputs:
@@ -86,7 +83,7 @@ describe('ScrubTaskFormComponent', () => {
       spectator.component.closed.subscribe(closed);
 
       await (await loader.getHarness(SchedulerHarness)).setValue('* * 1,2 * *');
-      await (await getInput('threshold')).setValue('30');
+      await (await getThreshold()).setValue('30');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -107,23 +104,37 @@ describe('ScrubTaskFormComponent', () => {
     });
   });
 
+  it('blocks Save until the threshold and schedule are valid', async () => {
+    setupWith({ poolId: 2, existingScrubTask: null });
+    expect(spectator.component.canSubmit()).toBe(false);
+
+    await (await loader.getHarness(SchedulerHarness)).setValue('0 * * * *');
+    expect(spectator.component.canSubmit()).toBe(true);
+
+    await (await getThreshold()).setValue('-1');
+    expect(spectator.component.canSubmit()).toBe(false);
+
+    await (await getThreshold()).setValue('');
+    expect(spectator.component.canSubmit()).toBe(false);
+  });
+
   describe('edits existing scrub task', () => {
     beforeEach(() => setupWith({ poolId: 2, existingScrubTask }));
 
     it('shows current values', async () => {
-      expect(await (await getCheckbox('enabled')).isChecked()).toBe(true);
+      expect(await (await getEnabledCheckbox()).isChecked()).toBe(true);
       expect(await (await loader.getHarness(SchedulerHarness)).getValue())
         .toBe('Custom At 15:10 (03:10 PM), on day 1 and 2 of the month, and on Sunday');
-      expect(await (await getInput('threshold')).getValue()).toBe('40');
+      expect(await (await getThreshold()).getValue()).toBe('40');
     });
 
     it('edits existing Scrub test task when form is opened for edit', async () => {
       const closed = jest.fn();
       spectator.component.closed.subscribe(closed);
 
-      await (await getCheckbox('enabled')).uncheck();
+      await (await getEnabledCheckbox()).uncheck();
       await (await loader.getHarness(SchedulerHarness)).setValue('0 * * * *');
-      await (await getInput('threshold')).setValue('20');
+      await (await getThreshold()).setValue('20');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
