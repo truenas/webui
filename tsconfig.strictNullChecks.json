@@ -359,7 +359,6 @@
     "./src/app/modules/dialog/components/redirect-dialog/redirect-dialog.component.ts",
     "./src/app/modules/dialog/components/session-expiring-dialog/session-expiring-dialog.component.ts",
     "./src/app/modules/empty/empty.service.ts",
-    "./src/app/modules/feedback/interfaces/feedback.interface.ts",
     "./src/app/modules/feedback/interfaces/file-ticket.interface.ts",
     "./src/app/modules/forms/ix-dynamic-form/components/ix-dynamic-form/classes/custom-untped-form-array.ts",
     "./src/app/modules/forms/ix-dynamic-form/components/ix-dynamic-form/classes/custom-untped-form-control.ts",

@@ -25,7 +25,6 @@ import { LicenseType } from 'app/enums/license-type.enum';
 import { ContractType, License, SystemInfo } from 'app/interfaces/system-info.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { FeedbackDialog } from 'app/modules/feedback/components/feedback-dialog/feedback-dialog.component';
-import { FeedbackType } from 'app/modules/feedback/interfaces/feedback.interface';
 import { LocaleService } from 'app/modules/language/locale.service';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SlideInResult } from 'app/modules/slide-ins/slide-in-result';
@@ -301,7 +300,7 @@ describe('SupportCardComponent', () => {
         const fileTicketButton = await loader.getHarness(TnButtonHarness.with({ label: 'File Ticket' }));
         await fileTicketButton.click();
 
-        expect(tnDialog.open).toHaveBeenCalledWith(FeedbackDialog, { data: FeedbackType.Bug });
+        expect(tnDialog.open).toHaveBeenCalledWith(FeedbackDialog);
       });
 
       it('opens LicenseComponent when Update License button is clicked', async () => {
