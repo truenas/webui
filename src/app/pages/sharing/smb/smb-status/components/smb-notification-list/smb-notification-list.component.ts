@@ -4,7 +4,7 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
-  TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective, TnCardHeaderDirective, TnCellDefDirective,
+  TnCardComponent, TnCardHeaderActionsDirective, TnCellDefDirective,
   TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
@@ -21,6 +21,7 @@ import {
   convertStringToId, createTable, dataProviderLoading, dataProviderRows, mapTnSortToTableSort, toDisplayedColumns,
 } from 'app/modules/tn-table/utils';
 import { ApiService } from 'app/modules/websocket/api.service';
+import { splitPath } from 'app/pages/sharing/utils/path-title.utils';
 
 @Component({
   selector: 'ix-smb-notification-list',
@@ -29,11 +30,9 @@ import { ApiService } from 'app/modules/websocket/api.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TnCardComponent,
-    TnCardHeaderDirective,
     TnCardHeaderActionsDirective,
     BasicSearchComponent,
     TableColumnPickerComponent,
-    TnButtonComponent,
     TnTestIdDirective,
     TnTableComponent,
     TnTableColumnDirective,
@@ -62,6 +61,7 @@ export class SmbNotificationListComponent implements OnInit {
   );
 
   dataProvider = new AsyncDataProvider<SmbNotificationInfo>(this.smbStatus$);
+  protected readonly splitPath = splitPath;
   protected readonly rows = dataProviderRows(this.dataProvider);
   protected readonly isLoading = dataProviderLoading(this.dataProvider);
   protected readonly emptyType = toSignal(this.dataProvider.emptyType$);
@@ -87,7 +87,8 @@ export class SmbNotificationListComponent implements OnInit {
     });
   }
 
-  protected loadData(): void {
+  /** Also called by the SMB Status page's Refresh, which sits above the tabs. */
+  loadData(): void {
     this.dataProvider.load();
   }
 

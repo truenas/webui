@@ -1,3 +1,7 @@
+@import '../../components/page-header-title-row';
+
+@include page-header-title-row;
+
 tn-tabs {
   display: block;
   margin-bottom: 16px;

@@ -1,6 +1,4 @@
 <tn-card [padContent]="false">
-  <h3 tnCardHeader class="tn-card__title">{{ 'Locks' | translate }}</h3>
-
   <ng-template tnCardHeaderActions>
     <div class="actions">
       <ix-basic-search [query]="searchQuery()" (queryChange)="onListFiltered($event)"></ix-basic-search>
@@ -10,19 +8,13 @@
         [columnPreferencesKey]="'smbLockList'"
         (columnsChange)="onColumnsChange($event)"
       ></ix-table-column-picker>
-
-      <tn-button
-        color="primary"
-        [testId]="'refresh-data'"
-        [label]="'Refresh' | translate"
-        (onClick)="loadData()"
-      ></tn-button>
     </div>
   </ng-template>
 
   <tn-table
     class="table"
     mobileLayout="cards"
+    [cardEmptyPlaceholder]="true"
     [testId]="'table-table'"
     [expandable]="true"
     [rowTestId]="uniqueRowTag"
@@ -43,7 +35,12 @@
 
     <ng-container [tnColumnDef]="'filename'" [label]="'Filename' | translate" [sortable]="true" [cardTitle]="true">
       <ng-template let-row tnCellDef>
-        <span tnTestIdType="text" [tnTestId]="['Filename', uniqueRowTag(row), 'row-text']">{{ row.filename }}</span>
+        @let path = splitPath(row.filename);
+        <span
+          class="path-title"
+          tnTestIdType="text"
+          [tnTestId]="['Filename', uniqueRowTag(row), 'row-text']"
+        ><span class="path-parent">{{ path.parent }}</span><span class="path-name">{{ path.name }}</span></span>
       </ng-template>
     </ng-container>
 

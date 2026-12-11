@@ -4,6 +4,7 @@
   <tn-table
     class="table"
     mobileLayout="cards"
+    [cardEmptyPlaceholder]="true"
     [testId]="'table-table'"
     [rowTestId]="uniqueRowTag"
     [dataSource]="rows()"
@@ -32,5 +33,9 @@
       </ng-template>
     </ng-container>
   </tn-table>
-  <tn-table-pager [dataProvider]="dataProvider()"></tn-table-pager>
+  <!-- The plain list in a Locks card hides the pager only when every file fits on its one page. -->
+  <tn-table-pager
+    [class.fits-one-page]="files().length <= defaultPageSize"
+    [dataProvider]="dataProvider()"
+  ></tn-table-pager>
 </tn-card>

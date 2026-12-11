@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import { TnButtonHarness, TnTableHarness, TnTableTesting } from '@truenas/ui-components';
+import { TnTableHarness, TnTableTesting } from '@truenas/ui-components';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { SmbShareInfo } from 'app/interfaces/smb-status.interface';
@@ -95,10 +95,9 @@ describe('SmbShareListComponent', () => {
     expect((await table.getAllRowTexts()).map((row) => row[4])).toEqual(['-', 'AES-128-GCM']);
   });
 
-  it('should call loadData when Refresh button is pressed', async () => {
+  it('reloads its rows when SMB Status asks it to', () => {
     jest.spyOn(spectator.component.dataProvider, 'load');
-    const refreshButton = await loader.getHarness(TnButtonHarness.with({ label: 'Refresh' }));
-    await refreshButton.click();
+    spectator.component.loadData();
     expect(spectator.component.dataProvider.load).toHaveBeenCalled();
   });
 });
