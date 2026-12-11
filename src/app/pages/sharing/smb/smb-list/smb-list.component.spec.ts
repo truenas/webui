@@ -1,7 +1,9 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Router } from '@angular/router';
-import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
+import {
+  Spectator, byText, createComponentFactory, mockProvider,
+} from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
   TnButtonHarness, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnSlideToggleHarness, TnTableHarness,
@@ -124,9 +126,10 @@ describe('SmbListComponent', () => {
 
   afterEach(() => restoreResizeObserver());
 
-  it('shows accurate page title', () => {
-    const title = spectator.query('h3');
-    expect(title).toHaveText('SMB');
+  it('shows the SMB service state and Add in the page header', () => {
+    const header = spectator.query('ix-page-header')!;
+    expect(header.querySelector('ix-service-state-button')).not.toBeNull();
+    expect(header).toContainText('Add');
   });
 
   it('opens the form in a side panel when "Add" is pressed', async () => {
@@ -213,6 +216,8 @@ describe('SmbListComponent', () => {
 
     expect(await table.getCardCount()).toBe(1);
     expect(await table.getCardTitle(0)).toBe('some-name');
+    // Enabled stays a primary field, so the card styles can lay it in the card header.
+    expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['enabled', 'path', 'comment', 'audit']);
     expect(await table.getCardFieldValue(0, 'path')).toBe('/some-path');
 
     const menu = await openRowMenu();
@@ -221,6 +226,16 @@ describe('SmbListComponent', () => {
       title: 'Edit SMB Share',
       inputs: { smbShareData: { existingSmbShare: shares[0] } },
     });
+  });
+
+  it('moves the SMB Sessions link from the card header to the sort bar in a narrow container', () => {
+    expect(spectator.query(byText('SMB Sessions', { selector: 'a' }))!.closest('.sort-bar-link')).toBeNull();
+
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(spectator.queryAll(byText('SMB Sessions', { selector: 'a' }))).toHaveLength(1);
+    expect(spectator.query(byText('SMB Sessions', { selector: 'a' }))!.closest('.sort-bar-link')).not.toBeNull();
   });
 
   describe('with exported pool shares', () => {
