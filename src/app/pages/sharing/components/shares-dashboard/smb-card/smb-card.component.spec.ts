@@ -243,6 +243,8 @@ describe('SmbCardComponent', () => {
 
       expect(await table.getCardCount()).toBe(1);
       expect(await table.getCardTitle(0)).toBe('smb123');
+      // Enabled stays a primary field, so the card styles can lay it in the card header.
+      expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['enabled', 'path', 'comment']);
       expect(await table.getCardFieldValue(0, 'path')).toBe('/mnt/APPS/smb1');
 
       const menu = await openRowMenu();
