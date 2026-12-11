@@ -66,7 +66,7 @@ export class ReportsGlobalControlsComponent implements OnInit {
   protected tabOptions$ = new BehaviorSubject<SelectOption[]>([]);
 
   protected activeTab: ReportTab | undefined;
-  protected allTabs: ReportTab[];
+  protected allTabs: ReportTab[] = [];
   private diskDevices$ = this.reportsService.getDiskDevices();
   private diskMetrics$ = this.reportsService.getDiskMetrics();
   protected diskDevices = toSignal(this.diskDevices$, { initialValue: [] });
@@ -83,13 +83,15 @@ export class ReportsGlobalControlsComponent implements OnInit {
   }
 
   private setupTabs(): void {
+    // The tab is known from the route before `reporting.netdata_graphs` answers, so the Disk pickers are
+    // set up on entry. The Category options wait for the graphs: only then is it known whether UPS is
+    // among them, and adding it later would shift the list under the pointer.
+    this.updateTabs();
+
     this.reportsService.getReportGraphs()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-        this.allTabs = this.reportsService.getReportTabs();
-        this.activeTab = this.allTabs.find((tab) => {
-          return tab.value === (this.route.routeConfig?.path as ReportType);
-        });
+        this.updateTabs();
 
         /**
          * set `tabOptions$` by filtering on `supportedReportTypes` - unsupported report
@@ -111,6 +113,13 @@ export class ReportsGlobalControlsComponent implements OnInit {
       if (value) {
         this.router.navigate(['/reportsdashboard', value]);
       }
+    });
+  }
+
+  private updateTabs(): void {
+    this.allTabs = this.reportsService.getReportTabs();
+    this.activeTab = this.allTabs.find((tab) => {
+      return tab.value === (this.route.routeConfig?.path as ReportType);
     });
   }
 

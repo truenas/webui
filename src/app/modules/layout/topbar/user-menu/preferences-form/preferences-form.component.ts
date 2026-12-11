@@ -16,6 +16,7 @@ import {
   TnSelectOption,
 } from '@truenas/ui-components';
 import { formatDuration } from 'date-fns';
+import { pickBy } from 'lodash-es';
 import {
   Subscription, defer, merge, of, startWith,
 } from 'rxjs';
@@ -157,7 +158,9 @@ export class PreferencesFormComponent extends IxFormHostForm implements OnInit {
 
     this.store$.pipe(waitForPreferences, takeUntilDestroyed(this.destroyRef)).subscribe((preferences) => {
       this.storedLifetime.set(preferences.lifetime || defaultPreferences.lifetime);
-      this.form.patchValue({
+      // Preferences reload while the form is open (Advanced Settings refreshes them as it opens), and
+      // a reload must not undo what the user has already typed: only untouched fields follow it.
+      this.form.patchValue(pickBy({
         theme: preferences.userTheme,
         syncThemeWithOS: preferences.syncThemeWithOS ?? false,
         lightTheme: preferences.lightTheme ?? defaultPreferences.lightTheme,
@@ -166,7 +169,7 @@ export class PreferencesFormComponent extends IxFormHostForm implements OnInit {
         date_format: preferences.dateFormat || defaultPreferences.dateFormat,
         time_format: preferences.timeFormat || defaultPreferences.timeFormat,
         token_lifetime: secondsToMinutes(this.storedLifetime()),
-      });
+      }, (_, name) => this.form.controls[name as keyof typeof this.form.controls].pristine));
     });
 
     this.form.controls.syncThemeWithOS.valueChanges.pipe(

@@ -26,8 +26,10 @@ import {
   EMPTY, Observable, catchError, filter, map, of, switchMap, tap,
 } from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
+import { Direction } from 'app/enums/direction.enum';
 import { JobState } from 'app/enums/job-state.enum';
 import { Role } from 'app/enums/role.enum';
+import { BusyRows } from 'app/helpers/busy-rows.helper';
 import { tapOnce } from 'app/helpers/operators/tap-once.operator';
 import { helptextCloudSync } from 'app/helptext/data-protection/cloudsync/cloudsync';
 import { CloudSyncTaskUi, toCloudSyncTask } from 'app/interfaces/cloud-sync-task.interface';
@@ -57,6 +59,7 @@ import { CloudSyncWizardComponent } from 'app/pages/data-protection/cloudsync/cl
 import { CloudSyncDataTransformer } from 'app/pages/data-protection/cloudsync/utils/cloudsync-data-transformer';
 import { JobTaskCardBase } from 'app/pages/data-protection/utils/job-task-card-base.directive';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+import { PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 import { TaskService } from 'app/services/task.service';
 
 @Component({
@@ -91,6 +94,7 @@ import { TaskService } from 'app/services/task.service';
 export class CloudSyncTaskCardComponent extends JobTaskCardBase<CloudSyncTaskUi> {
   private errorHandler = inject(ErrorHandlerService);
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private dialogService = inject(DialogService);
   private formPanel = inject(FormSidePanelService);
   private taskService = inject(TaskService);
@@ -106,6 +110,8 @@ export class CloudSyncTaskCardComponent extends JobTaskCardBase<CloudSyncTaskUi>
   protected readonly sortColumn = signal<string>(this.defaultSortProperty);
   protected readonly sortDirection = signal<TnSortEvent['direction']>('asc');
   protected readonly addTestId = 'cloudsync-task-add';
+  /** Rows whose toggle is between the path conflict check and the end of the save. */
+  protected readonly busyRows = new BusyRows<number>();
   protected readonly runMethod = 'cloudsync.sync' as const;
 
   protected readonly actions: IconActionConfig<CloudSyncTaskUi>[] = [
@@ -293,18 +299,32 @@ export class CloudSyncTaskCardComponent extends JobTaskCardBase<CloudSyncTaskUi>
   }
 
   protected onChangeEnabledState(cloudsyncTask: CloudSyncTaskUi, toggle: TableToggleCellComponent): void {
-    this.api
-      .call('cloudsync.update', [cloudsyncTask.id, { enabled: !cloudsyncTask.enabled }])
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.reload();
-        },
-        error: (error: unknown) => {
+    const enabled = !cloudsyncTask.enabled;
+    let isSaved = false;
+    // Only an enabled pull writes to its path; a push only reads it.
+    this.pathConflicts.confirmConflictsWhen(
+      enabled && cloudsyncTask.direction === Direction.Pull,
+      () => this.api.call('cloudsync.path_compatibility_checks', [[cloudsyncTask.path]]),
+    ).pipe(
+      switchMap((options) => this.api.call('cloudsync.update', [cloudsyncTask.id, { enabled }, options])),
+      this.busyRows.track(cloudsyncTask.id),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: () => {
+        isSaved = true;
+        this.reload();
+      },
+      error: (error: unknown) => {
+        toggle.revert();
+        this.errorHandler.showErrorModal(error);
+      },
+      complete: () => {
+        // Declined to share the path with its other consumers.
+        if (!isSaved) {
           toggle.revert();
-          this.errorHandler.showErrorModal(error);
-        },
-      });
+        }
+      },
+    });
   }
 
   private updateRowStateAndJob(row: CloudSyncTaskUi, state: JobState, job: Job | null): void {

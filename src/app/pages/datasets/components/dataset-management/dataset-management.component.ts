@@ -133,6 +133,8 @@ export class DatasetsManagementComponent implements OnInit, AfterViewInit {
   private revealedDatasetId: string | null = null;
   /** The search query whose matches were last revealed; see {@link revealSearchMatches}. */
   private revealedQuery = '';
+  /** Ancestors already opened for {@link revealedQuery}, so a reload opens only ones it brings in. */
+  private revealedAncestorIds = new Set<string>();
   /** Ids of the datasets that were expanded when the current search began; null while no search runs. */
   private expandedBeforeSearch: string[] | null = null;
   showMobileDetails = false;
@@ -483,20 +485,31 @@ export class DatasetsManagementComponent implements OnInit, AfterViewInit {
    * Opens the ancestors of every match when the search query changes, and puts back what was open before
    * the search once it is cleared, keeping the selected dataset in view. Called from the filter predicate:
    * the data source offers no hook after it filters, and a reload during a search runs the predicate
-   * again with the same query, which must not reopen what the user collapsed since.
+   * again with the same query, which must not reopen what the user collapsed since. It still opens the
+   * ancestors of a match that reload brought in: a search typed before the datasets loaded found none.
    */
   private revealSearchMatches(query: string, ancestorIds: string[]): void {
-    if (query === this.revealedQuery) {
-      return;
-    }
-    this.revealedQuery = query;
-
     const { expansionModel } = this.treeControl;
     if (query) {
-      this.expandedBeforeSearch ??= [...expansionModel.selected];
-      expansionModel.select(...ancestorIds);
+      if (query !== this.revealedQuery) {
+        this.revealedQuery = query;
+        this.revealedAncestorIds.clear();
+        this.expandedBeforeSearch ??= [...expansionModel.selected];
+      }
+
+      const newAncestorIds = ancestorIds.filter((id) => !this.revealedAncestorIds.has(id));
+      newAncestorIds.forEach((id) => this.revealedAncestorIds.add(id));
+      if (newAncestorIds.length) {
+        expansionModel.select(...newAncestorIds);
+      }
       return;
     }
+
+    if (!this.revealedQuery) {
+      return;
+    }
+    this.revealedQuery = '';
+    this.revealedAncestorIds.clear();
 
     const selectedAncestorIds = (this.datasetStore.selectedBranch() ?? []).slice(0, -1).map((dataset) => dataset.id);
     expansionModel.setSelection(...(this.expandedBeforeSearch ?? []), ...selectedAncestorIds);

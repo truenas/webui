@@ -27,6 +27,7 @@ describe('CloudSyncWizardComponent', () => {
     providers: [
       mockAuth(),
       mockApi([
+        mockCall('cloudsync.path_compatibility_checks', {}),
         mockQuery('cloudsync.credentials.query', [googlePhotosCreds as CloudSyncCredentialEntry]),
         mockCall('cloudsync.credentials.create', googlePhotosCreds as CloudSyncCredentialEntry),
         mockCall('cloudsync.credentials.update', googlePhotosCreds as CloudSyncCredentialEntry),
@@ -118,7 +119,7 @@ describe('CloudSyncWizardComponent', () => {
       snapshot: false,
       transfer_mode: TransferMode.Copy,
       transfers: 4,
-    }]);
+    }, { force_path_conflicts: false }]);
 
     expect(spectator.inject(SnackbarService).success).toHaveBeenCalledWith('Task created');
   });

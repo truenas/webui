@@ -46,6 +46,7 @@ import { DatasetService } from 'app/services/dataset/dataset.service';
 import { EntitlementsService } from 'app/services/entitlements.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { FilesystemService } from 'app/services/filesystem.service';
+import { PathConflictOptions, PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 import { checkIfServiceIsEnabled } from 'app/store/services/services.actions';
 import { ServicesState } from 'app/store/services/services.reducer';
 
@@ -122,6 +123,7 @@ const defaultModel: NfsFormModel = {
 })
 export class NfsFormComponent extends IxFormHostForm<boolean, NfsFormModel> implements OnInit {
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private entitlements = inject(EntitlementsService);
   private translate = inject(TranslateService);
   private filesystemService = inject(FilesystemService);
@@ -250,9 +252,15 @@ export class NfsFormComponent extends IxFormHostForm<boolean, NfsFormModel> impl
       delete nfsShare.expose_snapshots;
     }
 
-    const apiCall$: Observable<unknown> = this.existingNfsShare
-      ? this.api.call('sharing.nfs.update', [this.existingNfsShare.id, nfsShare])
-      : this.api.call('sharing.nfs.create', [nfsShare]);
+    const saveShare$ = (options: PathConflictOptions): Observable<unknown> => (this.existingNfsShare
+      ? this.api.call('sharing.nfs.update', [this.existingNfsShare.id, nfsShare, options])
+      : this.api.call('sharing.nfs.create', [nfsShare, options]));
+    // Only an enabled share is a consumer of its path.
+    const options$ = this.pathConflicts.confirmConflictsWhen(
+      Boolean(nfsShare.enabled),
+      () => this.api.call('sharing.nfs.path_compatibility_checks', [[nfsShare.path]]),
+    );
+    const apiCall$ = options$.pipe(switchMap((options) => saveShare$(options)));
 
     // The root-level dataset warning prompts confirmation before the create/update fires;
     // a cancel completes the chain without emitting, so the wrapper just resets its loading state.

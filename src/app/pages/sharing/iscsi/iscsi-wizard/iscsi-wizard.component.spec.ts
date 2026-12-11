@@ -1,6 +1,5 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { Store } from '@ngrx/store';
 import { provideMockStore } from '@ngrx/store/testing';
@@ -8,7 +7,6 @@ import {
   TnButtonHarness,
   TnChipInputHarness,
   TnFormListHarness,
-  TnInputHarness,
   TnSelectHarness,
   TnFilePickerHarness,
   TnRadioGroupHarness,
@@ -16,7 +14,7 @@ import {
 import { BehaviorSubject, of } from 'rxjs';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
-import { IscsiExtentType, IscsiExtentUsefor } from 'app/enums/iscsi.enum';
+import { IscsiExtentType } from 'app/enums/iscsi.enum';
 import { ServiceName } from 'app/enums/service-name.enum';
 import { ServiceStatus } from 'app/enums/service-status.enum';
 import { FibreChannelHost, FibreChannelPortChoices } from 'app/interfaces/fibre-channel.interface';
@@ -30,6 +28,7 @@ import { fillControlValues, indexFormControls } from 'app/modules/forms/ix-forms
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { IscsiWizardComponent } from 'app/pages/sharing/iscsi/iscsi-wizard/iscsi-wizard.component';
+import { IscsiWizardExtentModel } from 'app/pages/sharing/iscsi/iscsi-wizard/iscsi-wizard.model';
 import { ExtentWizardStepComponent } from 'app/pages/sharing/iscsi/iscsi-wizard/steps/extent-wizard-step/extent-wizard-step.component';
 import { ProtocolOptionsWizardStepComponent } from 'app/pages/sharing/iscsi/iscsi-wizard/steps/protocol-options-wizard-step/protocol-options-wizard-step.component';
 import { TargetWizardStepComponent } from 'app/pages/sharing/iscsi/iscsi-wizard/steps/target-wizard-step/target-wizard-step.component';
@@ -48,7 +47,6 @@ describe('IscsiWizardComponent', () => {
   const createComponent = createComponentFactory({
     component: IscsiWizardComponent,
     imports: [
-      ReactiveFormsModule,
       TargetWizardStepComponent,
       ExtentWizardStepComponent,
       ProtocolOptionsWizardStepComponent,
@@ -117,18 +115,6 @@ describe('IscsiWizardComponent', () => {
     ],
   });
 
-  const getTnInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getTnSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getTnChipInput = (name: string): Promise<TnChipInputHarness> => loader.getHarness(
-    TnChipInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getDatasetExplorer = (): Promise<TnFilePickerHarness> => loader.getHarness(
-    TnFilePickerHarness.with({ selector: '[formControlName="dataset"]' }),
-  );
 
   /**
    * Fills controls by visible label; `IxFormHarness` needs a `<form>`, which this wizard lacks. Repeated
@@ -140,6 +126,13 @@ describe('IscsiWizardComponent', () => {
       await fillControlValues(await indexFormControls(loader), { [label]: value });
     }
   };
+
+  /** Names the extent and makes a new 1 GiB zvol for it under /mnt/new_pool. */
+  async function fillExtentStep(name: string): Promise<void> {
+    await fillByLabel({ Name: name, Device: 'Create New' });
+    await (await loader.getHarness(TnFilePickerHarness)).setValue('/mnt/new_pool');
+    await fillByLabel({ Size: '1024 MiB' });
+  }
 
   beforeEach(() => {
     hasFibreChannel$.next(true);
@@ -162,16 +155,13 @@ describe('IscsiWizardComponent', () => {
     await clickNext();
 
     // Extent step
-    await (await getTnInput('name')).setValue('test-name');
-    await (await getTnSelect('disk')).selectOption('Create New');
-    await (await getDatasetExplorer()).setValue('/mnt/new_pool');
-    await (await getTnInput('volsize')).setValue('1024 MiB');
+    await fillExtentStep('test-name');
     await clickNext();
 
     // Protocol Options step
-    await (await getTnSelect('portal')).selectOption('Create New');
+    await fillByLabel({ Portal: 'Create New' });
 
-    const initiatorsInput = await getTnChipInput('initiators');
+    const initiatorsInput = await loader.getHarness(TnChipInputHarness);
     await initiatorsInput.addChip('initiator1');
     await initiatorsInput.addChip('initiator2');
 
@@ -278,10 +268,7 @@ describe('IscsiWizardComponent', () => {
     await clickNext();
 
     // Extent step
-    await (await getTnInput('name')).setValue('test-name');
-    await (await getTnSelect('disk')).selectOption('Create New');
-    await (await getDatasetExplorer()).setValue('/mnt/new_pool');
-    await (await getTnInput('volsize')).setValue('1024 MiB');
+    await fillExtentStep('test-name');
     await clickNext();
 
     // Protocol Options step: FC mode swaps portals/initiators for Fibre Channel ports
@@ -322,10 +309,7 @@ describe('IscsiWizardComponent', () => {
       await clickNext();
 
       // Extent step
-      await (await getTnInput('name')).setValue('test-fc-target');
-      await (await getTnSelect('disk')).selectOption('Create New');
-      await (await getDatasetExplorer()).setValue('/mnt/new_pool');
-      await (await getTnInput('volsize')).setValue('1024 MiB');
+      await fillExtentStep('test-fc-target');
       await clickNext();
 
       // Now on the Protocol Options step
@@ -431,56 +415,57 @@ describe('IscsiWizardComponent', () => {
   });
 
   describe('extentPayload getter - snapshot handling', () => {
+    const setExtent = (values: Partial<IscsiWizardExtentModel>): void => {
+      spectator.component.form.extent().value.update((extent) => ({ ...extent, ...values }));
+    };
+
     it('returns ro=true when disk is a ZFS snapshot (contains @)', () => {
-      const extentGroup = spectator.component.form.controls.extent;
-      extentGroup.controls.name.setValue('test-extent');
-      extentGroup.controls.type.setValue(IscsiExtentType.Disk);
-      extentGroup.controls.disk.setValue('zvol/tank/my-zvol@snapshot1');
-      extentGroup.controls.usefor.setValue(IscsiExtentUsefor.Vmware);
-      extentGroup.controls.product_id.setValue('');
-      extentGroup.controls.ro.setValue(true);
+      setExtent({
+        name: 'test-extent', type: IscsiExtentType.Disk, disk: 'zvol/tank/my-zvol@snapshot1', ro: true,
+      });
 
       const payload = spectator.component.extentPayload;
 
       expect(payload.ro).toBe(true);
       expect(payload.disk).toBe('zvol/tank/my-zvol@snapshot1');
+      expect(payload.product_id).toBeNull();
     });
 
     it('returns ro=false when disk is a regular zvol (no @)', () => {
-      const extentGroup = spectator.component.form.controls.extent;
-      extentGroup.controls.name.setValue('test-extent');
-      extentGroup.controls.type.setValue(IscsiExtentType.Disk);
-      extentGroup.controls.disk.setValue('zvol/tank/my-zvol');
-      extentGroup.controls.usefor.setValue(IscsiExtentUsefor.Vmware);
-      extentGroup.controls.product_id.setValue('');
+      setExtent({ name: 'test-extent', type: IscsiExtentType.Disk, disk: 'zvol/tank/my-zvol' });
 
       const payload = spectator.component.extentPayload;
 
       expect(payload.ro).toBe(false);
       expect(payload.disk).toBe('zvol/tank/my-zvol');
     });
-
-    it('correctly detects snapshot from disk path with @ symbol', () => {
-      const extentGroup = spectator.component.form.controls.extent;
-      extentGroup.controls.type.setValue(IscsiExtentType.Disk);
-      extentGroup.controls.disk.setValue('zvol/tank/my-zvol@snapshot1');
-      extentGroup.controls.ro.setValue(true);
-
-      const payload = spectator.component.extentPayload;
-
-      expect(payload.disk?.includes('@')).toBe(true);
-      expect(payload.ro).toBe(true);
-    });
-
-    it('correctly detects regular zvol without @ symbol', () => {
-      const extentGroup = spectator.component.form.controls.extent;
-      extentGroup.controls.type.setValue(IscsiExtentType.Disk);
-      extentGroup.controls.disk.setValue('zvol/tank/my-zvol');
-
-      const payload = spectator.component.extentPayload;
-
-      expect(payload.disk?.includes('@')).toBe(false);
-      expect(payload.ro).toBe(false);
-    });
   });
+
+  it('enables Save on the Extent step for an existing target, whatever Protocol Options holds', () => {
+    spectator.component.form.target.target().value.set(7);
+    setExtentForSave();
+    spectator.detectChanges();
+
+    expect(spectator.component.form().invalid()).toBe(false);
+    expect(spectator.component.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('goes back to iSCSI mode, with no portal picked, when Create New is picked as the target again', async () => {
+    await fillByLabel({ Mode: 'Fibre Channel' });
+    const { form } = spectator.component;
+    expect(form.options.fcPorts().value()).toHaveLength(1);
+
+    form.target.target().value.set(7);
+    spectator.detectChanges();
+    form.target.target().value.set('NEW');
+    spectator.detectChanges();
+
+    expect(form.target.mode().value()).toBe('ISCSI');
+    expect(form.options.portal().value()).toBeNull();
+    expect(form.options.portal().disabled()).toBe(false);
+  });
+
+  function setExtentForSave(): void {
+    spectator.component.form.extent().value.update((extent) => ({ ...extent, name: 'existing', disk: 'zvol/tank/vol' }));
+  }
 });

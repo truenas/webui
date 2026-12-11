@@ -1,7 +1,9 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, computed, input, inject,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ReactiveFormsModule } from '@angular/forms';
+import { FieldTree, required, SchemaPathTree } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnFormFieldComponent, TnRadioGroupComponent, TnSelectComponent,
@@ -9,13 +11,17 @@ import {
 import { of, switchMap } from 'rxjs';
 import { IscsiTargetMode } from 'app/enums/iscsi.enum';
 import { idNameArrayToOptions } from 'app/helpers/operators/options.operators';
-import { stepCompletedSignal } from 'app/helpers/step-completed-signal.helper';
 import { helptextIscsi } from 'app/helptext/sharing';
 import { newOption, Option } from 'app/interfaces/option.interface';
-import { IxFormatterService } from 'app/modules/forms/ix-forms/services/ix-formatter.service';
-import { IscsiWizardComponent } from 'app/pages/sharing/iscsi/iscsi-wizard/iscsi-wizard.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { IscsiWizardTargetModel } from 'app/pages/sharing/iscsi/iscsi-wizard/iscsi-wizard.model';
 import { IscsiService } from 'app/services/iscsi.service';
 import { LicenseService } from 'app/services/license.service';
+
+/** The rules of the Target step, applied by the wizard: `apply(path.target, targetStepSchema)`. */
+export function targetStepSchema(path: SchemaPathTree<IscsiWizardTargetModel>): void {
+  required(path.target);
+}
 
 @Component({
   selector: 'ix-target-wizard-step',
@@ -23,7 +29,7 @@ import { LicenseService } from 'app/services/license.service';
   styleUrls: ['./target-wizard-step.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     TranslateModule,
     TnFormFieldComponent,
     TnRadioGroupComponent,
@@ -35,12 +41,9 @@ export class TargetWizardStepComponent {
   private iscsiService = inject(IscsiService);
   private translate = inject(TranslateService);
   private license = inject(LicenseService);
-  formatter = inject(IxFormatterService);
 
-  form = input.required<IscsiWizardComponent['form']['controls']['target']>();
-
-  // Drives the stepper's "finished step" indicator.
-  readonly completed = stepCompletedSignal(this.form);
+  /** The wizard's `target` group. Its rules are {@link targetStepSchema}. */
+  readonly form = input.required<FieldTree<IscsiWizardTargetModel>>();
 
   readonly helptextSharingIscsi = helptextIscsi;
 
@@ -63,7 +66,5 @@ export class TargetWizardStepComponent {
 
   readonly hasFibreChannel = toSignal(this.license.hasFibreChannel$);
 
-  get isNewTarget(): boolean {
-    return this.form().enabled && this.form().value.target === newOption;
-  }
+  protected readonly isNewTarget = computed(() => this.form().target().value() === newOption);
 }

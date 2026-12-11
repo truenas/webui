@@ -177,6 +177,8 @@ export const datasetFormProviders = [
   ...ixFormTestingProviders(),
   mockAuth(),
   mockApi([
+    mockCall('sharing.smb.path_compatibility_checks', {}),
+    mockCall('sharing.nfs.path_compatibility_checks', {}),
     mockCall('zfs.resource.checksum_choices', { on: 'on', sha256: 'sha256', sha512: 'sha512' }),
     mockCall('zfs.resource.compression_choices', { lz4: 'lz4', lzjb: 'lzjb', off: 'off' }),
     mockCall('zfs.resource.recordsize_choices', ['1K', '16K', '64K', '128K', '1M']),

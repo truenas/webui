@@ -53,6 +53,7 @@ import { RestartSmbDialog } from 'app/pages/sharing/smb/smb-form/restart-smb-dia
 import { SmbUsersWarningComponent } from 'app/pages/sharing/smb/smb-form/smb-users-warning/smb-users-warning.component';
 import { EntitlementsService } from 'app/services/entitlements.service';
 import { FilesystemService } from 'app/services/filesystem.service';
+import { PathConsumer } from 'app/services/path-conflicts/path-conflicts.service';
 import { UserService } from 'app/services/user.service';
 import { AppState } from 'app/store';
 import { checkIfServiceIsEnabled } from 'app/store/services/services.actions';
@@ -212,6 +213,7 @@ describe('SmbFormComponent', () => {
       mockAuth(),
       mockEntitlements(),
       mockApi([
+        mockCall('sharing.smb.path_compatibility_checks', {}),
         mockQuery('group.query', [{ id: 1, group: 'test', builtin: false }] as WebUiQueryEntity<'group.query'>[]),
         mockQuery('user.query', []),
         mockCall('sharing.smb.create', { ...existingShareEntry }),
@@ -478,7 +480,44 @@ describe('SmbFormComponent', () => {
           hostsallow: [],
           hostsdeny: [],
         },
-      }]);
+      }, { force_path_conflicts: false }]);
+    });
+
+    describe('path used by another consumer', () => {
+      beforeEach(async () => {
+        spectator.inject(MockApiService).mockCall('sharing.smb.path_compatibility_checks', {
+          '/mnt/pool123/ds222': [
+            {
+              service: 'container', id: 1, name: 'c1', path: '/mnt/pool123/ds222',
+            } as PathConsumer,
+          ],
+        });
+        await selectPurpose('Default Share');
+        await applyCommonValues();
+      });
+
+      it('creates the share with force_path_conflicts once the user accepts the conflict', async () => {
+        const dialog = spectator.inject(DialogService);
+        jest.mocked(dialog.confirm).mockClear().mockReturnValueOnce(of(true));
+
+        await clickSave();
+
+        expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Path Used Elsewhere' }));
+        expect(api.call).toHaveBeenLastCalledWith('sharing.smb.create', [
+          expect.objectContaining({ path: '/mnt/pool123/ds222' }),
+          { force_path_conflicts: true },
+        ]);
+      });
+
+      it('does not create the share when the user cancels', async () => {
+        const dialog = spectator.inject(DialogService);
+        jest.mocked(dialog.confirm).mockClear().mockReturnValueOnce(of(false));
+
+        await clickSave();
+
+        expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Path Used Elsewhere' }));
+        expect(api.call).not.toHaveBeenCalledWith('sharing.smb.create', expect.anything());
+      });
     });
 
     it('creates time machine share', async () => {
@@ -506,6 +545,7 @@ describe('SmbFormComponent', () => {
             hostsdeny: [],
           },
         }),
+        { force_path_conflicts: false },
       ]);
     });
 
@@ -525,6 +565,7 @@ describe('SmbFormComponent', () => {
             hostsdeny: [],
           },
         }),
+        { force_path_conflicts: false },
       ]);
     });
 
@@ -546,6 +587,7 @@ describe('SmbFormComponent', () => {
             hostsdeny: [],
           },
         }),
+        { force_path_conflicts: false },
       ]);
     });
 
@@ -569,6 +611,7 @@ describe('SmbFormComponent', () => {
             hostsdeny: [],
           },
         }),
+        { force_path_conflicts: false },
       ]);
     });
 
@@ -588,6 +631,7 @@ describe('SmbFormComponent', () => {
             remote_path: ['192.168.0.1\\SHARE'],
           },
         }),
+        { force_path_conflicts: false },
       ]);
     });
 
@@ -605,6 +649,7 @@ describe('SmbFormComponent', () => {
             hostsdeny: [],
           },
         }),
+        { force_path_conflicts: false },
       ]);
     });
 
@@ -635,6 +680,7 @@ describe('SmbFormComponent', () => {
             hostsdeny: [],
           },
         }),
+        { force_path_conflicts: false },
       ]);
     });
 
@@ -656,6 +702,7 @@ describe('SmbFormComponent', () => {
             hostsdeny: ['172.16.0.0/16'],
           }),
         }),
+        { force_path_conflicts: false },
       ]);
     });
   });
@@ -675,6 +722,7 @@ describe('SmbFormComponent', () => {
         expect.objectContaining({
           options: expect.objectContaining({ timemachine_quota: 10 * MiB }),
         }),
+        { force_path_conflicts: false },
       ]);
     });
 
@@ -697,6 +745,7 @@ describe('SmbFormComponent', () => {
         expect.objectContaining({
           options: expect.objectContaining({ timemachine_quota: 1500 * MiB }),
         }),
+        { force_path_conflicts: false },
       ]);
     });
 
@@ -723,6 +772,7 @@ describe('SmbFormComponent', () => {
         expect.objectContaining({
           options: expect.objectContaining({ timemachine_quota: 1500 * MiB }),
         }),
+        { force_path_conflicts: false },
       ]);
     });
   });
@@ -1605,6 +1655,7 @@ describe('SmbFormComponent', () => {
             dataset_naming_schema: null,
           }),
         }),
+        { force_path_conflicts: false },
       ]);
     });
 
@@ -1637,6 +1688,7 @@ describe('SmbFormComponent', () => {
             dataset_naming_schema: null, // Should be converted to null
           }),
         }),
+        { force_path_conflicts: false },
       ]);
     });
 
@@ -1681,6 +1733,7 @@ describe('SmbFormComponent', () => {
             dataset_naming_schema: 'custom-schema',
           }),
         }),
+        { force_path_conflicts: false },
       ]);
     });
 
@@ -1716,6 +1769,7 @@ describe('SmbFormComponent', () => {
             dataset_naming_schema: null, // Should send null for server defaults
           }),
         }),
+        { force_path_conflicts: false },
       ]);
     });
   });

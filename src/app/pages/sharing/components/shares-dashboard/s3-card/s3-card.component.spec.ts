@@ -55,6 +55,7 @@ describe('S3CardComponent', () => {
   const commonProviders = [
     mockAuth(),
     mockApi([
+      mockCall('sharing.s3.path_compatibility_checks', {}),
       mockCall('sharing.s3.delete', null),
       mockCall('sharing.s3.update', { id: 10 } as WebUiQueryEntity<'sharing.s3.query'>),
       mockQuery('pool.query', [{ path: '/mnt/tank' }] as WebUiQueryEntity<'pool.query'>[]),
@@ -172,8 +173,24 @@ describe('S3CardComponent', () => {
 
     await toggle.uncheck();
 
-    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('sharing.s3.update', [10, { enabled: false }]);
+    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
+      'sharing.s3.update',
+      [10, { enabled: false }, { force_path_conflicts: false }],
+    );
     expect(spectator.inject(SnackbarService).success).toHaveBeenCalledWith('S3 bucket «photos» disabled');
+  });
+
+  it('keeps the toggle disabled while saving and reverts it when the update fails', async () => {
+    const toggle = await loader.getHarness(TnSlideToggleHarness.with({ ancestor: 'tn-table' }));
+    const update$ = new Subject<S3Bucket>();
+    jest.spyOn(spectator.inject(ApiService), 'call').mockReturnValue(update$ as never);
+
+    await toggle.uncheck();
+    expect(await toggle.isDisabled()).toBe(true);
+    update$.error(new Error('nope'));
+
+    expect(await toggle.isChecked()).toBe(true);
+    expect(await toggle.isDisabled()).toBe(false);
   });
 
   it('does not offer Change Storage Tier when tiering is disabled', async () => {

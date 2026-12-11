@@ -11,12 +11,15 @@ import {
   TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective, TnTooltipDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
-import { map, of, tap } from 'rxjs';
+import {
+  map, of, switchMap, tap,
+} from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
 import { Role } from 'app/enums/role.enum';
 import { ServiceName } from 'app/enums/service-name.enum';
+import { BusyRows } from 'app/helpers/busy-rows.helper';
 import { shared } from 'app/helptext/sharing';
 import {
   SmbSharePurpose, SmbShare, ExternalSmbShareOptions, toSmbShare,
@@ -47,6 +50,7 @@ import { getFilesystemAclUnavailableReason, getUnavailableReason, isShareUnavail
 import { isRootShare } from 'app/pages/sharing/utils/smb.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { poolStore } from 'app/services/global-store/stores.constant';
+import { PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 import { ServicesState } from 'app/store/services/services.reducer';
 import { selectService } from 'app/store/services/services.selectors';
 
@@ -83,6 +87,7 @@ import { selectService } from 'app/store/services/services.selectors';
 export class SmbListComponent implements OnInit {
   private loader = inject(LoaderService);
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private translate = inject(TranslateService);
   private dialog = inject(DialogService);
   private errorHandler = inject(ErrorHandlerService);
@@ -114,6 +119,8 @@ export class SmbListComponent implements OnInit {
   protected readonly rows = dataProviderRows(this.dataProvider);
   protected readonly isLoading = dataProviderLoading(this.dataProvider);
   protected readonly emptyType = toSignal(this.dataProvider.emptyType$);
+  /** Rows whose toggle is between the path conflict check and the end of the save. */
+  protected readonly busyRows = new BusyRows<number>();
   protected readonly currentPageCount = toSignal(this.dataProvider.currentPageCount$);
 
   private smbShares: SmbShare[] = [];
@@ -318,17 +325,34 @@ export class SmbListComponent implements OnInit {
     this.columns.set([...columns]);
   }
 
-  protected onChangeEnabledState(row: SmbShare): void {
-    this.api.call('sharing.smb.update', [row.id, { enabled: !row.enabled }]).pipe(
-      this.loader.withLoader(),
+  protected onChangeEnabledState(row: SmbShare, toggle: TableToggleCellComponent): void {
+    const enabled = !row.enabled;
+    let isSaved = false;
+    // Only an enabled share on a local path is a consumer of that path.
+    this.pathConflicts.confirmConflictsWhen(
+      enabled && row.path.startsWith('/'),
+      () => this.api.call('sharing.smb.path_compatibility_checks', [[row.path]]),
+    ).pipe(
+      switchMap((options) => this.api.call('sharing.smb.update', [row.id, { enabled }, options]).pipe(
+        this.loader.withLoader(),
+      )),
+      this.busyRows.track(row.id),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {
+        isSaved = true;
         this.dataProvider.load();
       },
       error: (error: unknown) => {
-        this.dataProvider.load();
+        // A reload re-emits the unchanged row, so the optimistic flip has to be undone on the cell itself.
+        toggle.revert();
         this.errorHandler.showErrorModal(error);
+      },
+      complete: () => {
+        // Declined to share the path with its other consumers.
+        if (!isSaved) {
+          toggle.revert();
+        }
       },
     });
   }
