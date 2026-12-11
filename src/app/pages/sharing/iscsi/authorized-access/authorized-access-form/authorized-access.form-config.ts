@@ -31,8 +31,16 @@ export function getAuthorizedAccessFormConfig(
   translate: TranslateService,
   editingAccess: IscsiAuthAccess | undefined,
 ): FormDefinition<AuthorizedAccessFormValues> {
+  // Peer credentials also serve target-level Mutual CHAP, so they are always offered. Discovery Mutual
+  // CHAP needs them, and middleware takes a peer user and peer secret only as a pair.
   const isMutualChap = (value: AuthorizedAccessFormValues): boolean => {
     return value.discovery_auth === IscsiAuthMethod.ChapMutual;
+  };
+  const needsPeerUser = (value: AuthorizedAccessFormValues): boolean => {
+    return isMutualChap(value) || Boolean(value.peersecret);
+  };
+  const needsPeerSecret = (value: AuthorizedAccessFormValues): boolean => {
+    return isMutualChap(value) || Boolean(value.peeruser);
   };
 
   return {
@@ -98,14 +106,14 @@ export function getAuthorizedAccessFormConfig(
         ],
       },
       {
-        // Shown (and validated) only for Mutual CHAP; hidden fields are disabled,
-        // so their required/length rules and the peer cross-field validators all
-        // fall away automatically when another auth method is selected.
         title: T('Peer User'),
-        visibleWhen: isMutualChap,
         fields: [
           {
-            name: 'peeruser', type: 'input', label: T('Peer User'), tooltip: tooltips.peeruserTooltip, required: true,
+            name: 'peeruser',
+            type: 'input',
+            label: T('Peer User'),
+            tooltip: tooltips.peeruserTooltip,
+            requiredWhen: needsPeerUser,
           },
           {
             name: 'peersecret',
@@ -113,7 +121,7 @@ export function getAuthorizedAccessFormConfig(
             inputType: 'password',
             label: T('Peer Secret'),
             tooltip: tooltips.peersecretTooltip,
-            required: true,
+            requiredWhen: needsPeerSecret,
             validators: [Validators.minLength(12), Validators.maxLength(16)],
           },
           {
@@ -121,21 +129,19 @@ export function getAuthorizedAccessFormConfig(
             type: 'input',
             inputType: 'password',
             label: T('Peer Secret (Confirm)'),
-            required: true,
+            requiredWhen: needsPeerSecret,
           },
         ],
       },
     ],
     submit: (event) => {
       const values = event.allValues;
-      const mutual = isMutualChap(values);
       const payload = {
         tag: values.tag,
         user: values.user,
         secret: values.secret,
-        // Peer credentials are meaningful only for Mutual CHAP; clear them otherwise.
-        peeruser: mutual ? values.peeruser : '',
-        peersecret: mutual ? values.peersecret : '',
+        peeruser: values.peeruser,
+        peersecret: values.peersecret,
         discovery_auth: values.discovery_auth,
       };
 

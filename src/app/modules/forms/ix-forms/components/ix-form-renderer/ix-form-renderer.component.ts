@@ -63,6 +63,8 @@ interface RenderField {
   visibleWhen: ((value: object) => boolean) | undefined;
   /** Enables the (visible) field only when true. */
   enabledWhen: ((value: object) => boolean) | undefined;
+  /** Makes the field required only when true. */
+  requiredWhen: ((value: object) => boolean) | undefined;
 }
 
 interface RenderSection {
@@ -221,14 +223,17 @@ implements OnInit, SidePanelHostForm {
   }
 
   /**
-   * Wires `visibleWhen`/`enabledWhen` and re-applies them on every value change. Both disable the
-   * control so it drops out of validation and `.value`; visibility also toggles the `@if`. When an
-   * `editData`/`loadData` patch is coming, only visibility is seeded now and enable/disable waits for
-   * the patch's `valueChanges`, so it runs against patched values rather than defaults.
+   * Wires `visibleWhen`/`enabledWhen`/`requiredWhen` and re-applies them on every value change. The
+   * first two disable the control so it drops out of validation and `.value`; visibility also toggles
+   * the `@if`. When an `editData`/`loadData` patch is coming, only visibility is seeded now and the
+   * control changes wait for the patch's `valueChanges`, so they run against patched values rather
+   * than defaults.
    */
   private setupConditionalState(): void {
     const hasConditionalLogic = this.sections.some(
-      (section) => section.visibleWhen || section.fields.some((field) => field.visibleWhen || field.enabledWhen),
+      (section) => section.visibleWhen || section.fields.some(
+        (field) => field.visibleWhen || field.enabledWhen || field.requiredWhen,
+      ),
     );
     if (!hasConditionalLogic) {
       return;
@@ -248,6 +253,7 @@ implements OnInit, SidePanelHostForm {
   private applyConditionalState(value: object = this.form.getRawValue() as object, toggleControls = true): void {
     const fieldVisibility: Record<string, boolean> = {};
     const sectionVisibility: Record<number, boolean> = {};
+    let requiredChanged = false;
 
     this.sections.forEach((section, index) => {
       const sectionShown = section.visibleWhen ? section.visibleWhen(value) : true;
@@ -259,6 +265,10 @@ implements OnInit, SidePanelHostForm {
         const fieldShown = sectionShown && (field.visibleWhen ? field.visibleWhen(value) : true);
         if (field.visibleWhen) {
           fieldVisibility[field.name] = fieldShown;
+        }
+
+        if (toggleControls && field.requiredWhen) {
+          requiredChanged = this.applyRequired(field.name, field.requiredWhen(value)) || requiredChanged;
         }
 
         const managed = Boolean(section.visibleWhen) || Boolean(field.visibleWhen) || Boolean(field.enabledWhen);
@@ -278,6 +288,12 @@ implements OnInit, SidePanelHostForm {
       }
     });
 
+    if (requiredChanged) {
+      // Re-run the group's own validators, which `onlySelf` skipped. Silent, because this runs inside
+      // the group's `valueChanges`, and the `statusChanges` that follows it reads the updated status.
+      this.form.updateValueAndValidity({ emitEvent: false });
+    }
+
     // Only push when the maps actually change — signals use reference equality,
     // so re-setting an equal-by-value object on every keystroke would tick CD.
     if (!isEqual(this.fieldVisible(), fieldVisibility)) {
@@ -286,6 +302,24 @@ implements OnInit, SidePanelHostForm {
     if (!isEqual(this.sectionVisible(), sectionVisibility)) {
       this.sectionVisible.set(sectionVisibility);
     }
+  }
+
+  /**
+   * Adds or removes `Validators.required` on one control and returns whether it changed. The control
+   * re-validates on its own, emitting, so `tn-form-field` picks up the new `*` and error.
+   */
+  private applyRequired(name: string, required: boolean): boolean {
+    const control = this.form.controls[name];
+    if (!control || control.hasValidator(Validators.required) === required) {
+      return false;
+    }
+    if (required) {
+      control.addValidators(Validators.required);
+    } else {
+      control.removeValidators(Validators.required);
+    }
+    control.updateValueAndValidity({ onlySelf: true });
+    return true;
   }
 
   /** Template guard: fields without `visibleWhen` are always shown. */
@@ -425,6 +459,7 @@ implements OnInit, SidePanelHostForm {
       allowCustomValue: field.type === 'chips' ? (field.allowCustomValue ?? true) : true,
       visibleWhen: field.visibleWhen as ((value: object) => boolean) | undefined,
       enabledWhen: field.enabledWhen as ((value: object) => boolean) | undefined,
+      requiredWhen: field.requiredWhen as ((value: object) => boolean) | undefined,
     };
   }
 
