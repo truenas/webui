@@ -60,6 +60,7 @@
     <tn-table
       class="table"
       mobileLayout="cards"
+      [cardEmptyPlaceholder]="true"
       [rowTestId]="uniqueRowTag"
       [dataSource]="(dataProvider.currentPage$ | async) ?? []"
       [displayedColumns]="displayedColumns()"
@@ -71,11 +72,13 @@
     >
       <ng-container [tnColumnDef]="'path'" [label]="'Path' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
+          @let path = splitPath(row.path);
           <span
+            class="path-title"
             tnTestIdType="text"
             [tnTestId]="['Path', cellRowTag(row), 'row-text']"
             [tnTooltip]="row.path ? (row.path | translate) : ''"
-          >{{ row.path }}</span>
+          ><span class="path-parent">{{ path.parent }}</span><span class="path-name">{{ path.name }}</span></span>
         </ng-template>
       </ng-container>
 
@@ -89,7 +92,13 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'enabled'" [label]="'Enabled' | translate" [sortable]="true" [width]="'70px'">
+      <ng-container
+        [tnColumnDef]="'enabled'"
+        [label]="'Enabled' | translate"
+        [sortable]="true"
+        [width]="'70px'"
+        [cardPriority]="1"
+      >
         <ng-template let-row tnCellDef>
           <ix-table-toggle-cell
             #enabledToggle
