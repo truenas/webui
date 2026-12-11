@@ -1,6 +1,5 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { Store } from '@ngrx/store';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
@@ -13,23 +12,22 @@ import {
   TnDialog,
   TnFormFieldHarness,
   TnFormListHarness,
-  TnInputHarness,
   TnRadioGroupHarness,
-  TnSelectHarness,
   TnTooltipDirective,
   TnFilePickerComponent,
-  TnFilePickerHarness,
 } from '@truenas/ui-components';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { mockEntitlements } from 'app/core/testing/utils/mock-entitlements.utils';
+import { ApiErrorName, JsonRpcErrorCode } from 'app/enums/api.enum';
 import { EntitlementFeature } from 'app/enums/entitlement-feature.enum';
 import {
   S3Access, S3BucketLayout, S3MultipartEtag, S3ObjectLockMode, S3ObjectOwnership, S3PermissionsModel, S3PrincipalType,
   S3GrantAction, S3Versioning,
 } from 'app/enums/s3.enum';
 import { ServiceName } from 'app/enums/service-name.enum';
+import { ApiErrorDetails } from 'app/interfaces/api-error.interface';
 import { S3Bucket, S3RecoverableBucket } from 'app/interfaces/s3.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import {
@@ -37,6 +35,7 @@ import {
 } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-user-combobox.component';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
 import { IxFormHarness } from 'app/modules/forms/ix-forms/testing/ix-form.harness';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { IxUserComboboxHarness } from 'app/modules/forms/ix-forms/testing/user-group-picker.harnesses';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -47,6 +46,7 @@ import {
 } from 'app/pages/sharing/s3/s3-bucket-recover-form/s3-bucket-recover-form.component';
 import { s3UserFormPreset } from 'app/pages/sharing/s3/utils/s3-user-picker.utils';
 import { EntitlementsService } from 'app/services/entitlements.service';
+import { ApiCallError } from 'app/services/errors/error.classes';
 import { AppState } from 'app/store';
 import { entitlementsLoadFailed } from 'app/store/entitlements/entitlements.actions';
 import { entitlementsReducer } from 'app/store/entitlements/entitlements.reducer';
@@ -94,29 +94,20 @@ describe('S3BucketFormComponent', () => {
     locked: false,
   } as S3Bucket;
 
-  const getParentDatasetExplorer = (): Promise<TnFilePickerHarness> => loader.getHarness(
-    TnFilePickerHarness.with({ selector: '[formControlName="parent_dataset"]' }),
-  );
-  const getExistingDatasetExplorer = (): Promise<TnFilePickerHarness> => loader.getHarness(
-    TnFilePickerHarness.with({ selector: '[formControlName="dataset"]' }),
-  );
   const getLayout = (): Promise<TnRadioGroupHarness> => loader.getHarness(TnRadioGroupHarness);
   /** What a picker lists when opened, and when the first thing listed is opened in turn. */
-  const browsePicker = async (controlName: string): Promise<{ opened: string[]; inside: string[] }> => {
-    const picker = spectator.query(`[formControlName="${controlName}"]`, { read: TnFilePickerComponent });
+  const browsePicker = async (): Promise<{ opened: string[]; inside: string[] }> => {
+    const picker = spectator.query(TnFilePickerComponent);
     const source = picker.source();
     const opened = await source.callbacks.getChildren(source.startPath);
     const inside = await source.callbacks.getChildren(opened[0].path);
     return { opened: opened.map((item) => item.path), inside: inside.map((item) => item.path) };
   };
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getField = (label: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
   );
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getCheckbox = (label: string): Promise<TnCheckboxHarness> => loader.getHarness(
+    TnCheckboxHarness.with({ label }),
   );
   // `ix-user-combobox` is its own CVA, so `IxFormHarness` — which indexes ix-* controls and
   // `tn-form-field`s — does not reach it. Drive it through its own harness.
@@ -136,7 +127,6 @@ describe('S3BucketFormComponent', () => {
 
   const createComponent = createComponentFactory({
     component: S3BucketFormComponent,
-    imports: [ReactiveFormsModule],
     providers: [
       // The owner picker reads users through `UserDirectoryService`, and the grant rows' principal
       // pickers read them directly.
@@ -206,25 +196,25 @@ describe('S3BucketFormComponent', () => {
     it('defaults a new bucket to the Minted multipart ETag', async () => {
       await clickAdvancedOptions();
 
-      expect(await (await getSelect('multipart_etag')).getDisplayText()).toBe('Minted (opaque token)');
+      expect(await (await getField('Multipart ETag')).getValue()).toBe('Minted (opaque token)');
     });
 
     it('turns versioning on and leaves no default retention rule when object lock is enabled', async () => {
       await clickAdvancedOptions();
-      expect(await (await getSelect('versioning')).getDisplayText()).toBe('Off');
+      expect(await (await getField('Versioning')).getValue()).toBe('Off');
 
-      await (await getCheckbox('object_lock')).check();
+      await (await getCheckbox('Enable Object Lock')).check();
 
-      const versioning = await getSelect('versioning');
-      expect(await versioning.getDisplayText()).toBe('Enabled');
+      const versioning = await getField('Versioning');
+      expect(await versioning.getValue()).toBe('Enabled');
       expect(await versioning.isDisabled()).toBe(true);
-      expect(await (await getSelect('object_lock_default_mode')).getDisplayText()).toBe('No default rule');
+      expect(await (await getField('Default Retention Mode')).getValue()).toBe('');
       expect(await loader.hasHarness(TnFormFieldHarness.with({ label: 'Default Retention Days' }))).toBe(false);
 
-      await (await getCheckbox('object_lock')).uncheck();
-      const released = await getSelect('versioning');
+      await (await getCheckbox('Enable Object Lock')).uncheck();
+      const released = await getField('Versioning');
       expect(await released.isDisabled()).toBe(false);
-      expect(await released.getDisplayText()).toBe('Off');
+      expect(await released.getValue()).toBe('Off');
     });
 
     it('warns that object lock is permanent while it is ticked but not yet saved', async () => {
@@ -234,18 +224,18 @@ describe('S3BucketFormComponent', () => {
 
       expect(objectLockSection()).not.toContain('permanent');
 
-      await (await getCheckbox('object_lock')).check();
+      await (await getCheckbox('Enable Object Lock')).check();
       expect(objectLockSection()).toContain('permanent once saved');
 
-      await (await getCheckbox('object_lock')).uncheck();
+      await (await getCheckbox('Enable Object Lock')).uncheck();
       expect(objectLockSection()).not.toContain('permanent');
     });
 
     it('creates a bucket with object lock and versioning but no default rule unless one is picked', async () => {
-      await (await getInput('name')).setValue('backups');
-      await (await getParentDatasetExplorer()).setValue('tank');
+      await (await getField('Name')).setValue('backups');
+      await (await getField('Parent Dataset')).setValue('tank');
       await setOwner('alice');
-      await (await getCheckbox('object_lock')).check();
+      await (await getCheckbox('Enable Object Lock')).check();
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -259,12 +249,12 @@ describe('S3BucketFormComponent', () => {
     });
 
     it('creates a bucket with the Compliance default rule when it is picked', async () => {
-      await (await getInput('name')).setValue('backups');
-      await (await getParentDatasetExplorer()).setValue('tank');
+      await (await getField('Name')).setValue('backups');
+      await (await getField('Parent Dataset')).setValue('tank');
       await setOwner('alice');
-      await (await getCheckbox('object_lock')).check();
-      await (await getSelect('object_lock_default_mode')).selectOption('Compliance');
-      await (await getInput('object_lock_default_days')).setValue('30');
+      await (await getCheckbox('Enable Object Lock')).check();
+      await (await getField('Default Retention Mode')).setValue('Compliance');
+      await (await getField('Default Retention Days')).setValue('30');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -278,11 +268,11 @@ describe('S3BucketFormComponent', () => {
     });
 
     it('does not leave versioning on after object lock is checked and unchecked in basic mode', async () => {
-      await (await getInput('name')).setValue('plain');
-      await (await getParentDatasetExplorer()).setValue('tank');
+      await (await getField('Name')).setValue('plain');
+      await (await getField('Parent Dataset')).setValue('tank');
       await setOwner('alice');
-      await (await getCheckbox('object_lock')).check();
-      await (await getCheckbox('object_lock')).uncheck();
+      await (await getCheckbox('Enable Object Lock')).check();
+      await (await getCheckbox('Enable Object Lock')).uncheck();
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -295,37 +285,37 @@ describe('S3BucketFormComponent', () => {
 
     it('does not offer object lock with the Multiprotocol permissions model', async () => {
       await clickAdvancedOptions();
-      await (await getSelect('permissions_model')).selectOption('Multiprotocol');
+      await (await getField('Permissions Model')).setValue('Multiprotocol');
 
-      const objectLock = await getCheckbox('object_lock');
+      const objectLock = await getCheckbox('Enable Object Lock');
       expect(await objectLock.isDisabled()).toBe(true);
       expect(await objectLock.isChecked()).toBe(false);
     });
 
     it('holds object ownership at Object Writer while Multiprotocol is selected, then restores the choice', async () => {
       await clickAdvancedOptions();
-      const ownership = await getSelect('object_ownership');
-      expect(await ownership.getDisplayText()).toBe('Bucket Owner Enforced');
-      await ownership.selectOption('Bucket Owner Preferred');
+      const ownership = await getField('Object Ownership');
+      expect(await ownership.getValue()).toBe('Bucket Owner Enforced');
+      await ownership.setValue('Bucket Owner Preferred');
 
-      await (await getSelect('permissions_model')).selectOption('Multiprotocol');
+      await (await getField('Permissions Model')).setValue('Multiprotocol');
 
-      expect(await (await getSelect('object_ownership')).getDisplayText()).toBe('Object Writer');
-      expect(await (await getSelect('object_ownership')).isDisabled()).toBe(true);
+      expect(await (await getField('Object Ownership')).getValue()).toBe('Object Writer');
+      expect(await (await getField('Object Ownership')).isDisabled()).toBe(true);
 
-      await (await getSelect('permissions_model')).selectOption('S3');
+      await (await getField('Permissions Model')).setValue('S3');
 
-      const released = await getSelect('object_ownership');
+      const released = await getField('Object Ownership');
       expect(await released.isDisabled()).toBe(false);
-      expect(await released.getDisplayText()).toBe('Bucket Owner Preferred');
+      expect(await released.getValue()).toBe('Bucket Owner Preferred');
     });
 
     it('sends Object Writer ownership for a Multiprotocol bucket', async () => {
-      await (await getInput('name')).setValue('shared');
-      await (await getParentDatasetExplorer()).setValue('tank');
+      await (await getField('Name')).setValue('shared');
+      await (await getField('Parent Dataset')).setValue('tank');
       await setOwner('alice');
       await clickAdvancedOptions();
-      await (await getSelect('permissions_model')).selectOption('Multiprotocol');
+      await (await getField('Permissions Model')).setValue('Multiprotocol');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -337,45 +327,41 @@ describe('S3BucketFormComponent', () => {
     });
 
     it('lets the parent dataset picker open a pool onto its child datasets', async () => {
-      expect(await browsePicker('parent_dataset')).toEqual({ opened: ['/tank'], inside: ['/tank/buckets'] });
+      expect(await browsePicker()).toEqual({ opened: ['/tank'], inside: ['/tank/buckets'] });
     });
 
     it('rejects the /mnt root as a parent dataset', async () => {
-      await (await getInput('name')).setValue('photos');
-      await (await getParentDatasetExplorer()).setValue('/mnt');
+      await (await getField('Name')).setValue('photos');
+      await (await getField('Parent Dataset')).setValue('/mnt');
       await setOwner('alice');
 
       expect(spectator.component.canSubmit()).toBe(false);
-      expect(spectator.component.form.controls.parent_dataset.errors).toMatchObject({
-        customValidator: { message: 'Select a pool or dataset. The /mnt directory itself is not a dataset.' },
-      });
+      expect(await (await getField('Parent Dataset')).getErrorMessage())
+        .toBe('Select a pool or dataset. The /mnt directory itself is not a dataset.');
     });
 
     it('rejects a bucket whose dataset already exists under the parent', async () => {
-      await (await getInput('name')).setValue('photos');
-      await (await getParentDatasetExplorer()).setValue('tank/buckets');
+      await (await getField('Name')).setValue('photos');
+      await (await getField('Parent Dataset')).setValue('tank/buckets');
       await setOwner('alice');
 
       expect(spectator.component.canSubmit()).toBe(false);
-      expect(spectator.component.form.controls.name.errors).toMatchObject({
-        customValidator: { message: 'A dataset with this name already exists under the selected parent dataset.' },
-      });
+      expect(await (await getField('Name')).getErrorMessage())
+        .toBe('A dataset with this name already exists under the selected parent dataset.');
 
-      await (await getInput('name')).setValue('videos');
+      await (await getField('Name')).setValue('videos');
       expect(spectator.component.canSubmit()).toBe(true);
       expect(await loader.hasHarness(TnBannerHarness)).toBe(false);
     });
 
     it('offers to recover the deleted bucket a new one would land on, and swaps the panel over to it', async () => {
-      await (await getInput('name')).setValue('archive');
-      await (await getParentDatasetExplorer()).setValue('tank/buckets');
+      await (await getField('Name')).setValue('archive');
+      await (await getField('Parent Dataset')).setValue('tank/buckets');
       await setOwner('alice');
       await spectator.fixture.whenStable();
 
       expect(spectator.component.canSubmit()).toBe(false);
-      expect(spectator.component.form.controls.name.errors).toMatchObject({
-        customValidator: { message: 'A deleted bucket is on this dataset.' },
-      });
+      expect(await (await getField('Name')).getErrorMessage()).toBe('A deleted bucket is on this dataset.');
       const banner = await loader.getHarness(TnBannerHarness);
       expect(await banner.getText()).toContain('Recover the bucket to register it again');
 
@@ -389,8 +375,8 @@ describe('S3BucketFormComponent', () => {
     });
 
     it('creates a bucket under the chosen parent dataset', async () => {
-      await (await getInput('name')).setValue('videos');
-      await (await getParentDatasetExplorer()).setValue('tank/buckets');
+      await (await getField('Name')).setValue('videos');
+      await (await getField('Parent Dataset')).setValue('tank/buckets');
       await setOwner('alice');
 
       const closed = jest.fn();
@@ -424,16 +410,16 @@ describe('S3BucketFormComponent', () => {
     });
 
     it('adds grants in advanced mode', async () => {
-      await (await getInput('name')).setValue('shared');
-      await (await getParentDatasetExplorer()).setValue('tank');
+      await (await getField('Name')).setValue('shared');
+      await (await getField('Parent Dataset')).setValue('tank');
       await setOwner('alice');
 
       await clickAdvancedOptions();
 
       const grants = await loader.getHarness(TnFormListHarness.with({ label: 'Grants' }));
       await grants.add();
-      await (await getSelect('principal_type')).selectOption('Everyone');
-      await (await getSelect('access')).selectOption('Read Only');
+      await (await getField('Principal')).setValue('Everyone');
+      await (await getField('Access')).setValue('Read Only');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -445,23 +431,23 @@ describe('S3BucketFormComponent', () => {
     });
 
     it('adds a grant that lists its own actions', async () => {
-      await (await getInput('name')).setValue('shared');
-      await (await getParentDatasetExplorer()).setValue('tank');
+      await (await getField('Name')).setValue('shared');
+      await (await getField('Parent Dataset')).setValue('tank');
       await setOwner('alice');
 
       await clickAdvancedOptions();
 
       const grants = await loader.getHarness(TnFormListHarness.with({ label: 'Grants' }));
       await grants.add();
-      await (await getSelect('principal_type')).selectOption('Everyone');
-      await (await getSelect('access')).selectOption('Custom');
+      await (await getField('Principal')).setValue('Everyone');
+      await (await getField('Access')).setValue('Custom');
 
       // The list starts empty, and a grant must allow at least one action.
       expect(spectator.component.canSubmit()).toBe(false);
 
-      const actions = await getSelect('actions');
-      await actions.selectOption('GetObject');
-      await actions.selectOption('ListBucket');
+      const actions = await getField('Actions');
+      await actions.setValue('GetObject');
+      await actions.setValue('ListBucket');
       expect(spectator.component.canSubmit()).toBe(true);
 
       spectator.component.submit();
@@ -477,23 +463,21 @@ describe('S3BucketFormComponent', () => {
     });
 
     it('drops a half-filled action list when the grant goes back to a preset', async () => {
-      await (await getInput('name')).setValue('shared');
-      await (await getParentDatasetExplorer()).setValue('tank');
+      await (await getField('Name')).setValue('shared');
+      await (await getField('Parent Dataset')).setValue('tank');
       await setOwner('alice');
 
       await clickAdvancedOptions();
 
       const grants = await loader.getHarness(TnFormListHarness.with({ label: 'Grants' }));
       await grants.add();
-      await (await getSelect('principal_type')).selectOption('Everyone');
-      await (await getSelect('access')).selectOption('Custom');
+      await (await getField('Principal')).setValue('Everyone');
+      await (await getField('Access')).setValue('Custom');
       expect(spectator.component.canSubmit()).toBe(false);
 
-      await (await getSelect('access')).selectOption('Read / Write');
+      await (await getField('Access')).setValue('Read / Write');
 
-      expect(await loader.getHarnessOrNull(
-        TnSelectHarness.with({ selector: '[formControlName="actions"]' }),
-      )).toBeNull();
+      expect(await loader.hasHarness(TnFormControlHarness.with({ label: 'Actions' }))).toBe(false);
       expect(spectator.component.canSubmit()).toBe(true);
 
       spectator.component.submit();
@@ -519,7 +503,7 @@ describe('S3BucketFormComponent', () => {
       it('lets the dataset picker open a pool onto its child datasets', async () => {
         await chooseExistingDataset();
 
-        expect(await browsePicker('dataset')).toEqual({ opened: ['/tank'], inside: ['/tank/buckets'] });
+        expect(await browsePicker()).toEqual({ opened: ['/tank'], inside: ['/tank/buckets'] });
       });
 
       it('asks for the dataset to serve rather than a parent, and hides object lock', async () => {
@@ -536,14 +520,14 @@ describe('S3BucketFormComponent', () => {
 
         expect(await loader.hasHarness(TnFormFieldHarness.with({ label: 'Versioning' }))).toBe(false);
         expect(await loader.hasHarness(TnFormFieldHarness.with({ label: 'Snapshot Versions' }))).toBe(false);
-        expect(await (await getSelect('permissions_model')).getDisplayText()).toBe('Multiprotocol');
-        expect(await (await getSelect('object_ownership')).getDisplayText()).toBe('Object Writer');
+        expect(await (await getField('Permissions Model')).getValue()).toBe('Multiprotocol');
+        expect(await (await getField('Object Ownership')).getValue()).toBe('Object Writer');
       });
 
       it('creates a bucket on the chosen dataset with the DATASET layout', async () => {
         await chooseExistingDataset();
-        await (await getInput('name')).setValue('media');
-        await (await getExistingDatasetExplorer()).setValue('tank/buckets/photos');
+        await (await getField('Name')).setValue('media');
+        await (await getField('Dataset')).setValue('tank/buckets/photos');
         await setOwner('alice');
 
         spectator.component.submit();
@@ -563,19 +547,19 @@ describe('S3BucketFormComponent', () => {
 
       it('does not hold the bucket name to the datasets a new bucket would clash with', async () => {
         await chooseExistingDataset();
-        await (await getInput('name')).setValue('archive');
-        await (await getExistingDatasetExplorer()).setValue('tank/buckets/archive');
+        await (await getField('Name')).setValue('archive');
+        await (await getField('Dataset')).setValue('tank/buckets/archive');
         await setOwner('alice');
         await spectator.fixture.whenStable();
 
-        expect(spectator.component.form.controls.name.errors).toBeNull();
+        expect(await (await getField('Name')).hasError()).toBe(false);
         expect(spectator.component.canSubmit()).toBe(true);
         expect(await loader.hasHarness(TnBannerHarness)).toBe(false);
       });
 
       it('requires the dataset', async () => {
         await chooseExistingDataset();
-        await (await getInput('name')).setValue('media');
+        await (await getField('Name')).setValue('media');
         await setOwner('alice');
 
         expect(spectator.component.canSubmit()).toBe(false);
@@ -586,11 +570,11 @@ describe('S3BucketFormComponent', () => {
         await (await loader.getHarness(
           TnChipInputHarness.with({ testId: 'chip-input-snapshot-versions' }),
         )).addChip('auto-*');
-        await (await getCheckbox('object_lock')).check();
+        await (await getCheckbox('Enable Object Lock')).check();
 
         await chooseExistingDataset();
-        await (await getInput('name')).setValue('media');
-        await (await getExistingDatasetExplorer()).setValue('tank/buckets/photos');
+        await (await getField('Name')).setValue('media');
+        await (await getField('Dataset')).setValue('tank/buckets/photos');
         await setOwner('alice');
 
         spectator.component.submit();
@@ -610,7 +594,7 @@ describe('S3BucketFormComponent', () => {
         await clickAdvancedOptions();
 
         expect(await loader.hasHarness(TnFormFieldHarness.with({ label: 'Parent Dataset' }))).toBe(true);
-        expect(await (await getSelect('permissions_model')).getDisplayText()).toBe('S3');
+        expect(await (await getField('Permissions Model')).getValue()).toBe('S3');
         expect(await loader.hasHarness(TnCheckboxHarness.with({ label: 'Enable Object Lock' }))).toBe(true);
       });
     });
@@ -717,7 +701,7 @@ describe('S3BucketFormComponent', () => {
       expect(premiumBadge('ZFS Snapshots')).toBeNull();
 
       // Offered with versioning Off, and the listing limit arrives with the first pattern.
-      expect(spectator.component.form.controls.versioning.value).toBe(S3Versioning.Off);
+      expect(await (await getField('Versioning')).getValue()).toBe('Off');
       expect(await loader.hasHarness(TnFormFieldHarness.with({ label: 'Snapshot Versions Listed' }))).toBe(false);
       const snapshotVersions = await loader.getHarness(
         TnChipInputHarness.with({ testId: 'chip-input-snapshot-versions' }),
@@ -725,8 +709,8 @@ describe('S3BucketFormComponent', () => {
       await snapshotVersions.addChip('auto-*');
       expect(await loader.hasHarness(TnFormFieldHarness.with({ label: 'Snapshot Versions Listed' }))).toBe(true);
 
-      await (await getInput('name')).setValue('videos');
-      await (await getParentDatasetExplorer()).setValue('tank/buckets');
+      await (await getField('Name')).setValue('videos');
+      await (await getField('Parent Dataset')).setValue('tank/buckets');
       await setOwner('alice');
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -762,7 +746,7 @@ describe('S3BucketFormComponent', () => {
       api = spectator.inject(ApiService);
 
       await form.fillForm({ Name: 'videos' });
-      await (await getParentDatasetExplorer()).setValue('tank/buckets');
+      await (await getField('Parent Dataset')).setValue('tank/buckets');
       await form.fillForm({ Owner: 'alice' });
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -797,7 +781,7 @@ describe('S3BucketFormComponent', () => {
       api = spectator.inject(ApiService);
 
       await form.fillForm({ Name: 'videos' });
-      await (await getParentDatasetExplorer()).setValue('tank/buckets');
+      await (await getField('Parent Dataset')).setValue('tank/buckets');
       await form.fillForm({ Owner: 'alice' });
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -845,23 +829,68 @@ describe('S3BucketFormComponent', () => {
       api = spectator.inject(ApiService);
     });
 
+    it('opens without unsaved changes from a frozen row, even where loading overrides a stored value', async () => {
+      const grant = Object.freeze(existingBucket.grants[0]);
+      spectator = createComponent({
+        props: {
+          bucket: Object.freeze({
+            ...existingBucket,
+            grants: Object.freeze([grant]) as unknown as S3Bucket['grants'],
+            // Middleware folds Multiprotocol to Object Writer, so the form shows that instead.
+            permissions_model: S3PermissionsModel.Multiprotocol,
+          }),
+        },
+      });
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+      await clickAdvancedOptions();
+
+      expect(await (await getField('Object Ownership')).getValue()).toBe('Object Writer');
+      expect(spectator.component.hasUnsavedChanges()).toBe(false);
+
+      await (await getField('Name')).setValue('pictures');
+      expect(spectator.component.hasUnsavedChanges()).toBe(true);
+    });
+
+    it('shows a name middleware refused under the field, and takes it back when the name is edited', async () => {
+      jest.spyOn(api, 'call').mockReturnValue(throwError(() => new ApiCallError({
+        code: JsonRpcErrorCode.CallError,
+        message: 'Validation error',
+        data: {
+          error: 11,
+          errname: ApiErrorName.Validation,
+          reason: '',
+          trace: null,
+          extra: [['sharing_s3_update.name', 'Another bucket already uses this name.', 22]],
+        } as unknown as ApiErrorDetails,
+      })));
+
+      spectator.component.submit();
+      await spectator.fixture.whenStable();
+
+      expect(await (await getField('Name')).getErrorMessage()).toBe('Another bucket already uses this name.');
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      await (await getField('Name')).setValue('pictures');
+      expect(spectator.component.canSubmit()).toBe(true);
+    });
+
     it('shows existing values with the dataset read only', async () => {
       await clickAdvancedOptions();
 
-      expect(await (await getInput('name')).getValue()).toBe('photos');
-      const dataset = await loader.getHarness(TnInputHarness.with({ name: 'dataset' }));
+      expect(await (await getField('Name')).getValue()).toBe('photos');
+      const dataset = await getField('Dataset');
       expect(await dataset.getValue()).toBe('tank/buckets/photos');
       expect(await dataset.isDisabled()).toBe(true);
-      expect(await (await getCheckbox('enabled')).isChecked()).toBe(true);
-      expect(await (await getSelect('permissions_model')).getDisplayText()).toBe('S3');
-      expect(await (await getSelect('object_ownership')).getDisplayText()).toBe('Bucket Owner Preferred');
-      expect(await (await getSelect('versioning')).getDisplayText()).toBe('Enabled');
+      expect(await (await getCheckbox('Enabled')).isChecked()).toBe(true);
+      expect(await (await getField('Permissions Model')).getValue()).toBe('S3');
+      expect(await (await getField('Object Ownership')).getValue()).toBe('Bucket Owner Preferred');
+      expect(await (await getField('Versioning')).getValue()).toBe('Enabled');
       const snapshotVersions = await loader.getHarness(
         TnChipInputHarness.with({ testId: 'chip-input-snapshot-versions' }),
       );
       expect(await snapshotVersions.getChips()).toEqual(['auto-*']);
-      expect(await (await getSelect('principal_type')).getDisplayText()).toBe('Group');
-      expect(await (await getSelect('access')).getDisplayText()).toBe('Read / Write');
+      expect(await (await getField('Principal')).getValue()).toBe('Group');
+      expect(await (await getField('Access')).getValue()).toBe('Read / Write');
     });
 
     it('keeps a stored "no default rule" when object lock is unchecked and re-checked', async () => {
@@ -870,10 +899,10 @@ describe('S3BucketFormComponent', () => {
       });
       loader = TestbedHarnessEnvironment.loader(spectator.fixture);
 
-      await (await getCheckbox('object_lock')).uncheck();
-      await (await getCheckbox('object_lock')).check();
+      await (await getCheckbox('Enable Object Lock')).uncheck();
+      await (await getCheckbox('Enable Object Lock')).check();
 
-      expect(spectator.component.form.controls.object_lock_default_mode.value).toBeNull();
+      expect(await (await getField('Default Retention Mode')).getValue()).toBe('');
     });
 
     it('loads a stored Multiprotocol bucket with its ownership held at Object Writer', async () => {
@@ -889,10 +918,10 @@ describe('S3BucketFormComponent', () => {
       loader = TestbedHarnessEnvironment.loader(spectator.fixture);
       await clickAdvancedOptions();
 
-      const ownership = await getSelect('object_ownership');
-      expect(await ownership.getDisplayText()).toBe('Object Writer');
+      const ownership = await getField('Object Ownership');
+      expect(await ownership.getValue()).toBe('Object Writer');
       expect(await ownership.isDisabled()).toBe(true);
-      expect(await (await getCheckbox('object_lock')).isDisabled()).toBe(true);
+      expect(await (await getCheckbox('Enable Object Lock')).isDisabled()).toBe(true);
     });
 
     it('shows a grant that lists its actions as Custom and saves the list back unchanged', async () => {
@@ -913,8 +942,8 @@ describe('S3BucketFormComponent', () => {
       api = spectator.inject(ApiService);
       await clickAdvancedOptions();
 
-      expect(await (await getSelect('access')).getDisplayText()).toBe('Custom');
-      expect(await (await getSelect('actions')).getDisplayText()).toContain('GetObject');
+      expect(await (await getField('Access')).getValue()).toBe('Custom');
+      expect(await (await getField('Actions')).getValue()).toContain('GetObject');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -942,12 +971,11 @@ describe('S3BucketFormComponent', () => {
       loader = TestbedHarnessEnvironment.loader(spectator.fixture);
       await clickAdvancedOptions();
 
-      const xid = spectator.component.form.controls.grants.at(0).controls.xid;
-      expect(xid.disabled).toBe(true);
+      expect(spectator.component.canSubmit()).toBe(true);
 
-      await (await getSelect('principal_type')).selectOption('User');
+      await (await getField('Principal')).setValue('User');
 
-      expect(xid.enabled).toBe(true);
+      expect(await (await getField('User')).getValue()).toBe('');
       expect(spectator.component.canSubmit()).toBe(false);
     });
 
@@ -957,7 +985,7 @@ describe('S3BucketFormComponent', () => {
       // The row loads as the group `staff` (gid 1001) and `bob` carries the same number as a uid,
       // so the picker has to name the principal it actually fetched, not the one the row was
       // loaded with.
-      await (await getSelect('principal_type')).selectOption('User');
+      await (await getField('Principal')).setValue('User');
 
       // The owner picker is an autocomplete too, so scope to the grant row.
       const principal = await loader.getHarness(TnAutocompleteHarness.with({ ancestor: 'tn-form-list-item' }));
@@ -965,43 +993,46 @@ describe('S3BucketFormComponent', () => {
       await principal.blur();
 
       expect(await principal.getInputValue()).toBe('bob');
-      expect(spectator.component.form.controls.grants.at(0).controls.xid.value).toBe(1001);
+
+      spectator.component.submit();
+      await spectator.fixture.whenStable();
+
+      expect(api.call).toHaveBeenCalledWith('sharing.s3.update', [7, expect.objectContaining({
+        grants: [{ principal_type: S3PrincipalType.User, xid: 1001, access: S3Access.ReadWrite }],
+      })]);
     });
 
     it('requires retention days once object lock is on with a default retention mode', async () => {
-      await (await getCheckbox('object_lock')).check();
+      await (await getCheckbox('Enable Object Lock')).check();
       expect(spectator.component.canSubmit()).toBe(true);
 
-      await (await getSelect('object_lock_default_mode')).selectOption('Compliance');
+      await (await getField('Default Retention Mode')).setValue('Compliance');
 
-      expect(spectator.component.form.controls.object_lock_default_days.errors).toMatchObject({ required: true });
       expect(spectator.component.canSubmit()).toBe(false);
     });
 
     it('stops requiring retention days once object lock is turned off again', async () => {
-      await (await getCheckbox('object_lock')).check();
-      await (await getSelect('object_lock_default_mode')).selectOption('Compliance');
+      await (await getCheckbox('Enable Object Lock')).check();
+      await (await getField('Default Retention Mode')).setValue('Compliance');
       expect(spectator.component.canSubmit()).toBe(false);
 
-      await (await getCheckbox('object_lock')).uncheck();
+      await (await getCheckbox('Enable Object Lock')).uncheck();
 
-      expect(spectator.component.form.controls.object_lock_default_days.errors).toBeNull();
       expect(spectator.component.canSubmit()).toBe(true);
     });
 
     it('refuses to take versioning back to Off on a bucket that already has it', async () => {
       await clickAdvancedOptions();
-      const versioning = await getSelect('versioning');
+      const versioning = await getField('Versioning');
 
       // Middleware gates the transition, not the state: a bucket that arrived versioned may move
       // between Enabled and Suspended, never back to Off. Said here rather than left to the save.
-      await versioning.selectOption('Off');
-      expect(await versioning.getDisplayText()).toBe('Enabled');
-      expect(spectator.component.form.controls.versioning.value).toBe(S3Versioning.Enabled);
+      await versioning.setValue('Off');
+      expect(await versioning.getValue()).toBe('Enabled');
 
       // Suspended is still reachable — it keeps the stored versions.
-      await versioning.selectOption('Suspended');
-      expect(spectator.component.form.controls.versioning.value).toBe(S3Versioning.Suspended);
+      await versioning.setValue('Suspended');
+      expect(await versioning.getValue()).toBe('Suspended');
 
       // And the hint says where the deliberate way through lives.
       const field = await loader.getHarness(TnFormFieldHarness.with({ label: 'Versioning' }));
@@ -1017,7 +1048,7 @@ describe('S3BucketFormComponent', () => {
       });
       loader = TestbedHarnessEnvironment.loader(spectator.fixture);
 
-      const lock = await getCheckbox('object_lock');
+      const lock = await getCheckbox('Enable Object Lock');
       expect(await lock.isChecked()).toBe(true);
       expect(await lock.isDisabled()).toBe(true);
 
@@ -1073,7 +1104,7 @@ describe('S3BucketFormComponent', () => {
     it('does not let a hidden snapshot listing limit block Save, and sends the stored limit instead', async () => {
       await clickAdvancedOptions();
       // The CDK harness cannot type an empty string, so an out-of-range value stands in for a blank one.
-      await (await getInput('snapshot_versions_max')).setValue('0');
+      await (await getField('Snapshot Versions Listed')).setValue('0');
       expect(spectator.component.canSubmit()).toBe(false);
 
       // The limit applies to a selection, so clearing the patterns hides it — and a hidden field
@@ -1084,7 +1115,6 @@ describe('S3BucketFormComponent', () => {
       await snapshotVersions.removeChip('auto-*');
 
       expect(await loader.hasHarness(TnFormFieldHarness.with({ label: 'Snapshot Versions Listed' }))).toBe(false);
-      expect(spectator.component.form.controls.snapshot_versions_max.errors).toBeNull();
       expect(spectator.component.canSubmit()).toBe(true);
 
       spectator.component.submit();
@@ -1101,10 +1131,10 @@ describe('S3BucketFormComponent', () => {
       const [toggle] = spectator.component.footerActions;
       expect(toggle.disabled()).toBe(false);
 
-      await (await getInput('snapshot_versions_max')).setValue('0');
+      await (await getField('Snapshot Versions Listed')).setValue('0');
       expect(toggle.disabled()).toBe(true);
 
-      await (await getInput('snapshot_versions_max')).setValue('5');
+      await (await getField('Snapshot Versions Listed')).setValue('5');
       expect(toggle.disabled()).toBe(false);
 
       const grants = await loader.getHarness(TnFormListHarness.with({ label: 'Grants' }));
@@ -1113,20 +1143,19 @@ describe('S3BucketFormComponent', () => {
     });
 
     it('does not let a hidden out-of-range retention period block Save', async () => {
-      await (await getCheckbox('object_lock')).check();
-      await (await getSelect('object_lock_default_mode')).selectOption('Governance');
-      await (await getInput('object_lock_default_days')).setValue('0');
+      await (await getCheckbox('Enable Object Lock')).check();
+      await (await getField('Default Retention Mode')).setValue('Governance');
+      await (await getField('Default Retention Days')).setValue('0');
       expect(spectator.component.canSubmit()).toBe(false);
 
-      await (await getCheckbox('object_lock')).uncheck();
+      await (await getCheckbox('Enable Object Lock')).uncheck();
 
-      expect(spectator.component.form.controls.object_lock_default_days.errors).toBeNull();
       expect(spectator.component.canSubmit()).toBe(true);
     });
 
     it('updates the bucket without sending the dataset', async () => {
       await setOwner('bob');
-      await (await getCheckbox('enabled')).uncheck();
+      await (await getCheckbox('Enabled')).uncheck();
 
       const closed = jest.fn();
       spectator.component.closed.subscribe(closed);

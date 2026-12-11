@@ -1,10 +1,10 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal,
+  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, input, signal, untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
-  AbstractControl, FormControl, NonNullableFormBuilder, ReactiveFormsModule, Validators,
-} from '@angular/forms';
+  applyEach, disabled, form, hidden, max, maxLength, min, minLength, pattern, required, SchemaPath, validate,
+} from '@angular/forms/signals';
 import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -14,8 +14,9 @@ import {
   TnTestIdDirective, TnTooltipDirective,
   type TnSelectOption, TnFilePickerComponent,
 } from '@truenas/ui-components';
+import { isEqual } from 'lodash-es';
 import {
-  filter, map, merge, Observable, startWith, switchMap,
+  filter, map, Observable, switchMap,
 } from 'rxjs';
 import { emptyRootNode } from 'app/constants/basic-root-nodes.constant';
 import {
@@ -28,12 +29,10 @@ import {
   S3AuditMode,
   S3AuditOverflow,
   S3BucketLayout,
-  S3MultipartEtag,
   S3ObjectLockMode,
   S3ObjectOwnership,
   S3PermissionsModel,
   S3Versioning,
-  s3AuditAll,
   s3AuditModeLabels,
   s3AuditOverflowLabels,
   s3BucketLayoutLabels,
@@ -48,25 +47,29 @@ import { choicesToOptions } from 'app/helpers/operators/options.operators';
 import { mapToOptions } from 'app/helpers/options.helper';
 import { helptextSharingS3 } from 'app/helptext/sharing';
 import {
-  S3AuditMask, S3Bucket, S3BucketCreate, toS3Bucket, toS3BucketCreateArgs, toS3BucketUpdateArgs,
+  S3Bucket, S3BucketCreate, toS3Bucket, toS3BucketCreateArgs, toS3BucketUpdateArgs,
 } from 'app/interfaces/s3.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { FilePickerSourcePipe } from 'app/modules/forms/file-picker/file-picker-source.pipe';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import {
-  FormSubmitEvent, IxFormComponent, SubmitResult,
+  IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
 import { IxUserComboboxComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-user-combobox.component';
-import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import {
   advancedModeOptionLabels, SidePanelFooterAction,
 } from 'app/modules/slide-ins/form-side-panel/side-panel-footer-actions';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
+import {
+  defaultSnapshotVersionsMax, editBucketModel, formToAuditMask, newBucketModel, S3BucketFormModel,
+} from 'app/pages/sharing/s3/s3-bucket-form/s3-bucket-form.model';
 import { S3BucketRecoverFormComponent } from 'app/pages/sharing/s3/s3-bucket-recover-form/s3-bucket-recover-form.component';
-import { createS3GrantFormGroup, S3GrantFormGroup, toS3Grants } from 'app/pages/sharing/s3/s3-grants-list/s3-grant-form-group';
-import { S3GrantsListComponent } from 'app/pages/sharing/s3/s3-grants-list/s3-grants-list.component';
+import { s3GrantRowRules, s3GrantRowsToGrants } from 'app/pages/sharing/s3/s3-grants-list/s3-grant-row';
+import { S3GrantsFieldListComponent } from 'app/pages/sharing/s3/s3-grants-list/s3-grants-field-list.component';
 import { s3BucketNamePattern } from 'app/pages/sharing/s3/utils/s3-bucket.utils';
 import { s3UserDirectoryOptions, s3UserFormPreset } from 'app/pages/sharing/s3/utils/s3-user-picker.utils';
 import { DatasetService } from 'app/services/dataset/dataset.service';
@@ -85,7 +88,7 @@ import { checkIfServiceIsEnabled } from 'app/store/services/services.actions';
     FilePickerSourcePipe,
     PremiumFeatureDirective,
     RequiresRolesDirective,
-    ReactiveFormsModule,
+    signalFormImports,
     TnBannerComponent,
     TnBannerActionDirective,
     TnButtonComponent,
@@ -99,21 +102,21 @@ import { checkIfServiceIsEnabled } from 'app/store/services/services.actions';
     TnChipInputComponent,
     TnSelectComponent,
     IxUserComboboxComponent,
-    S3GrantsListComponent,
+    S3GrantsFieldListComponent,
     TranslateModule,
     TnTestIdDirective,
   ],
+  providers: [SignalFormErrors],
 })
-export class S3BucketFormComponent extends IxFormHostForm implements OnInit {
+export class S3BucketFormComponent extends IxFormHostForm<boolean, S3BucketFormModel> implements OnInit {
   private api = inject(ApiService);
   private dialog = inject(DialogService);
   private snackbar = inject(SnackbarService);
   private errorHandler = inject(ErrorHandlerService);
-  private fb = inject(NonNullableFormBuilder);
+  private serverErrors = inject(SignalFormErrors);
   private translate = inject(TranslateService);
   private entitlements = inject(EntitlementsService);
   private datasetService = inject(DatasetService);
-  private validatorsService = inject(IxValidatorsService);
   private formPanel = inject(FormSidePanelService);
   private store$ = inject(Store<AppState>);
   private destroyRef = inject(DestroyRef);
@@ -185,122 +188,119 @@ export class S3BucketFormComponent extends IxFormHostForm implements OnInit {
 
   protected readonly S3AuditMode = S3AuditMode;
 
+  private readonly model = signal<S3BucketFormModel>(newBucketModel());
+
+  protected readonly form = form(this.model, (path) => {
+    required(path.name);
+    minLength(path.name, 3);
+    maxLength(path.name, 63);
+    pattern(path.name, s3BucketNamePattern);
+    // Two messages for one clash: a deleted bucket's dataset is worth recovering rather than renaming around.
+    // Both are about the dataset a new bucket creates, so an existing dataset's bucket name is free of them.
+    validate(path.name, () => {
+      const dataset = this.newDataset();
+      if (!dataset) {
+        return null;
+      }
+      if (this.isRecoverable(dataset)) {
+        return { kind: 'deletedBucket', message: this.translate.instant(this.helptext.deletedBucketNameError) };
+      }
+      return this.existingDatasets().includes(dataset)
+        ? {
+            kind: 'datasetExists',
+            message: this.translate.instant(
+              'A dataset with this name already exists under the selected parent dataset.',
+            ),
+          }
+        : null;
+    });
+
+    // Exactly one of these two is shown while adding, by layout. An edited bucket shows its dataset, read-only.
+    hidden(path.parent_dataset, { when: () => !this.isNew() || this.isExistingDataset() });
+    this.validateDatasetPicker(path.parent_dataset);
+    hidden(path.dataset, { when: () => this.isNew() && !this.isExistingDataset() });
+    disabled(path.dataset, { when: () => !this.isNew() });
+    this.validateDatasetPicker(path.dataset);
+
+    required(path.owner);
+    applyEach(path.grants, s3GrantRowRules);
+
+    // Every rule on a field that is only rendered in some state is gated on that state: a stale error on a
+    // hidden field would disable Save with nothing on screen to fix.
+    hidden(path.snapshot_versions_max, { when: () => !this.hasSnapshotVersions() });
+    required(path.snapshot_versions_max);
+    min(path.snapshot_versions_max, 1);
+
+    // A default retention rule needs both a mode and a period, and only exists while object lock is on:
+    // the payload ignores the mode otherwise.
+    hidden(path.object_lock_default_days, {
+      when: ({ valueOf }) => !valueOf(path.object_lock) || !valueOf(path.object_lock_default_mode),
+    });
+    required(path.object_lock_default_days);
+    min(path.object_lock_default_days, 1);
+    max(path.object_lock_default_days, 36500);
+
+    // Held, not dropped: the model keeps their values, see `settle`.
+    disabled(path.object_lock, { when: () => this.objectLockIsLatched() || !this.canUseObjectLock() });
+    disabled(path.versioning, { when: () => this.isObjectLockOn() });
+    disabled(path.object_ownership, { when: () => this.isMultiprotocol() });
+
+    this.serverErrors.apply(path);
+  });
+
+  constructor() {
+    super();
+    effect(() => {
+      const model = this.model();
+      untracked(() => this.settle(model));
+    });
+    effect(() => {
+      if (this.existingDatasets().includes(this.newDataset())) {
+        untracked(() => this.scanForDeletedBuckets());
+      }
+    });
+  }
+
   /**
    * The explorer offers the /mnt root as a node. A dataset name never starts with a slash, so that is the one
    * selection to refuse.
    */
-  private readonly datasetPickerValidators = [
-    Validators.required,
-    this.validatorsService.customValidator(
-      (control) => !String(control.value ?? '').startsWith('/'),
-      this.translate.instant('Select a pool or dataset. The /mnt directory itself is not a dataset.'),
-    ),
-  ];
-
-  form = this.fb.group({
-    // Create-time only: middleware refuses to change it later.
-    layout: [S3BucketLayout.Bucket],
-    name: ['', [
-      Validators.required,
-      Validators.minLength(3),
-      Validators.maxLength(63),
-      Validators.pattern(s3BucketNamePattern),
-      // Two messages for one clash: a deleted bucket's dataset is worth recovering rather than renaming around.
-      // Both are about the dataset a new bucket creates, so an existing dataset's bucket name is free of them.
-      this.validatorsService.customValidator(
-        (control) => {
-          const dataset = this.bucketDatasetOf(control);
-          return !this.createsDataset(control)
-            || !this.existingDatasets().includes(dataset)
-            || this.isRecoverable(dataset);
-        },
-        this.translate.instant('A dataset with this name already exists under the selected parent dataset.'),
-      ),
-      this.validatorsService.customValidator(
-        (control) => !this.createsDataset(control) || !this.isRecoverable(this.bucketDatasetOf(control)),
-        this.translate.instant(helptextSharingS3.deletedBucketNameError),
-      ),
-    ]],
-    // Exactly one of these two is enabled while adding, by layout: a disabled control is not validated.
-    parent_dataset: ['', this.datasetPickerValidators],
-    dataset: [{ value: '', disabled: true }, this.datasetPickerValidators],
-    owner: ['', Validators.required],
-    enabled: [true],
-    // The middleware defaults: S3 with Bucket Owner Enforced ownership, the pairing under which
-    // the grants are the whole of the access control and a grantee needs no permissions on the dataset.
-    // The right defaults for a form that hides both in basic mode.
-    permissions_model: [S3PermissionsModel.S3],
-    object_ownership: [S3ObjectOwnership.BucketOwnerEnforced],
-    grants: this.fb.array<S3GrantFormGroup>([]),
-    versioning: [S3Versioning.Off],
-    snapshot_versions: [[] as string[]],
-    // Every validator on a field that is only rendered in some state is gated on that state: a
-    // stale error on a hidden control would disable Save with nothing on screen to fix.
-    snapshot_versions_max: [64, [
-      this.validatorsService.validateOnCondition(
-        (control) => !!(control.parent?.get('snapshot_versions')?.value as string[] | undefined)?.length,
-        Validators.compose([Validators.required, Validators.min(1)]),
-      ),
-    ]],
-    object_lock: [false],
-    object_lock_default_mode: [null as S3ObjectLockMode | null],
-    object_lock_default_days: [null as number | null, [
-      // A default retention rule needs both a mode and a period, and only exists while object lock is on:
-      // the payload ignores the mode otherwise.
-      this.validatorsService.validateOnCondition(
-        (control) => !!control.parent?.get('object_lock')?.value
-          && !!control.parent?.get('object_lock_default_mode')?.value,
-        Validators.compose([Validators.required, Validators.min(1), Validators.max(36500)]),
-      ),
-    ]],
-    multipart_etag: [S3MultipartEtag.Minted],
-    audit_mode: [S3AuditMode.Inherit],
-    audit_actions: [[] as string[]],
-    audit_overflow: [null as S3AuditOverflow | null],
-  });
-
-  /**
-   * The dataset is the bucket's identity and cannot change after creation, so it is shown read-only.
-   */
-  protected readonly datasetControl = new FormControl({ value: '', disabled: true });
-
-  /**
-   * `getRawValue()` rather than the emitted value: a disabled control is omitted from
-   * `valueChanges`, and controls here are disabled to hold a one-way field (object lock) rather
-   * than to drop it. Reading the emitted value would make `isObjectLockOn()` go false the moment
-   * the latch disabled the box, and the sections that depend on it would follow.
-   */
-  private readonly formValue = toSignal(
-    this.form.valueChanges.pipe(map(() => this.form.getRawValue())),
-    { initialValue: this.form.getRawValue() },
-  );
+  private validateDatasetPicker(path: SchemaPath<string>): void {
+    // Only while adding: the read-only dataset of an edited bucket would otherwise get the required asterisk.
+    required(path, { when: () => this.isNew() });
+    validate(path, ({ value }) => (value()?.startsWith('/')
+      ? {
+          kind: 'notADataset',
+          message: this.translate.instant('Select a pool or dataset. The /mnt directory itself is not a dataset.'),
+        }
+      : null));
+  }
 
   /**
    * Serving an existing dataset read-only rather than creating a bucket dataset. Picked when adding and fixed
    * after; an edited bucket reads it from its stored layout. Rules out versioning, object lock and snapshot
    * versions, which middleware refuses on such a bucket.
    */
-  protected readonly isExistingDataset = computed(() => this.formValue().layout === S3BucketLayout.Dataset);
+  protected readonly isExistingDataset = computed(() => this.model().layout === S3BucketLayout.Dataset);
+
+  /**
+   * The dataset submitting would create, from the parent and the name; null when nothing would be created or
+   * either is still blank.
+   */
+  private readonly newDataset = computed(() => {
+    const { parent_dataset: parent, name } = this.model();
+    return this.isNew() && !this.isExistingDataset() && parent && name ? `${parent}/${name}` : null;
+  });
 
   protected readonly datasetHint = computed(() => {
-    if (!this.isNew()) {
-      return '';
-    }
-    const { parent_dataset: parent, name } = this.formValue();
-    if (!parent || !name) {
-      return '';
-    }
-    return this.translate.instant('Bucket dataset: {dataset}', { dataset: `${parent}/${name}` });
+    const dataset = this.newDataset();
+    return dataset ? this.translate.instant('Bucket dataset: {dataset}', { dataset }) : '';
   });
 
   /** The dataset a new bucket would be created on, when it holds a deleted bucket that can be recovered instead. */
   protected readonly deletedBucketDataset = computed(() => {
-    if (!this.isNew()) {
-      return null;
-    }
-    const { parent_dataset: parent, name } = this.formValue();
-    const dataset = `${parent}/${name}`;
-    return parent && name && this.isRecoverable(dataset) ? dataset : null;
+    const dataset = this.newDataset();
+    return dataset && this.isRecoverable(dataset) ? dataset : null;
   });
 
   /**
@@ -316,7 +316,7 @@ export class S3BucketFormComponent extends IxFormHostForm implements OnInit {
   }
 
   protected readonly isMultiprotocol = computed(() => {
-    return this.formValue().permissions_model === S3PermissionsModel.Multiprotocol;
+    return this.model().permissions_model === S3PermissionsModel.Multiprotocol;
   });
 
   /**
@@ -386,10 +386,10 @@ export class S3BucketFormComponent extends IxFormHostForm implements OnInit {
     });
   }
 
-  protected readonly isObjectLockOn = computed(() => !!this.formValue().object_lock);
+  protected readonly isObjectLockOn = computed(() => !!this.model().object_lock);
 
   /** Whether any snapshot is selected: the listing limit applies to a selection and renders only beside one. */
-  protected readonly hasSnapshotVersions = computed(() => !!this.formValue().snapshot_versions.length);
+  protected readonly hasSnapshotVersions = computed(() => !!this.model().snapshot_versions.length);
 
   /** Multiprotocol cannot be picked while object lock is on, for the same reason. */
   protected readonly permissionsModelOptions = computed<TnSelectOption<S3PermissionsModel>[]>(() => {
@@ -414,10 +414,6 @@ export class S3BucketFormComponent extends IxFormHostForm implements OnInit {
    * Object lock is latched on the dataset root and middleware refuses to lower it — "Object lock
    * cannot be disabled once enabled". So a bucket that arrived locked shows the box ticked and
    * held, rather than letting it be unticked into a save that can only fail.
-   *
-   * Held at the view rather than by disabling the FormControl: a disabled control drops out of
-   * `valueChanges`, which `isObjectLockOn()` reads, and the section below it would then behave as
-   * though object lock were off.
    */
   protected readonly objectLockIsLatched = computed(() => !!this.bucket()?.object_lock);
 
@@ -460,13 +456,11 @@ export class S3BucketFormComponent extends IxFormHostForm implements OnInit {
     return this.isMultiprotocol() ? this.translate.instant(this.helptext.objectOwnershipMultiprotocolHint) : '';
   });
 
-  /** Controls that only render in advanced mode. */
-  private readonly advancedControls = [
+  /** Fields that only render in advanced mode. */
+  private readonly advancedFields = [
     'permissions_model', 'object_ownership', 'grants', 'versioning', 'snapshot_versions', 'snapshot_versions_max',
     'multipart_etag', 'audit_mode', 'audit_actions', 'audit_overflow',
   ] as const;
-
-  private readonly formStatus = toSignal(this.form.statusChanges.pipe(startWith(this.form.status)));
 
   /**
    * Whether any advanced field currently fails validation. Save is gated on the whole form, so
@@ -474,8 +468,7 @@ export class S3BucketFormComponent extends IxFormHostForm implements OnInit {
    * screen to fix; the toggle stays disabled until the field is corrected instead.
    */
   protected readonly hasInvalidAdvancedField = computed(() => {
-    this.formStatus();
-    return this.advancedControls.some((name) => this.form.controls[name].invalid);
+    return this.advancedFields.some((name) => this.form[name]().invalid());
   });
 
   /**
@@ -497,18 +490,13 @@ export class S3BucketFormComponent extends IxFormHostForm implements OnInit {
   ngOnInit(): void {
     const bucket = this.bucket();
     if (bucket) {
-      this.setBucketForEdit(bucket);
+      this.model.set(editBucketModel(bucket));
     } else {
-      this.setupExistingDatasetCheck();
-    }
-    this.setupObjectLockDependency();
-    this.setupObjectOwnershipDependency();
-    if (!bucket) {
-      this.setupLayoutDependency();
+      this.loadExistingDatasets();
     }
   }
 
-  protected handleSubmit = (_: FormSubmitEvent): SubmitResult => {
+  protected handleSubmit = (): SubmitResult => {
     const payload = this.buildPayload();
     const bucket = this.bucket();
 
@@ -531,31 +519,15 @@ export class S3BucketFormComponent extends IxFormHostForm implements OnInit {
     };
   };
 
-  private setupExistingDatasetCheck(): void {
+  private loadExistingDatasets(): void {
     this.api.call('pool.filesystem_choices').pipe(takeUntilDestroyed(this.destroyRef)).subscribe((datasets) => {
       this.existingDatasets.set(datasets);
-      this.form.controls.name.updateValueAndValidity();
-      this.scanForDeletedBucketOnClash();
     });
-
-    // The check spans two fields, so a parent change has to re-run the name's validators.
-    this.form.controls.parent_dataset.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      this.form.controls.name.updateValueAndValidity();
-    });
-
-    merge(
-      this.form.controls.name.valueChanges,
-      this.form.controls.parent_dataset.valueChanges,
-    ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.scanForDeletedBucketOnClash());
   }
 
   /** Asks once, on the first clash. A failed scan only costs the offer, so it falls back to the plain message. */
-  private scanForDeletedBucketOnClash(): void {
+  private scanForDeletedBuckets(): void {
     if (this.recoverableDatasets() || this.isScanningForDeletedBuckets) {
-      return;
-    }
-    const nameControl = this.form.controls.name;
-    if (!this.createsDataset(nameControl) || !this.existingDatasets().includes(this.bucketDatasetOf(nameControl))) {
       return;
     }
 
@@ -564,186 +536,79 @@ export class S3BucketFormComponent extends IxFormHostForm implements OnInit {
       map((buckets) => new Set(buckets.map((bucket) => bucket.dataset))),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
-      next: (datasets) => {
-        this.recoverableDatasets.set(datasets);
-        this.form.controls.name.updateValueAndValidity();
-      },
+      next: (datasets) => this.recoverableDatasets.set(datasets),
       error: () => this.recoverableDatasets.set(new Set()),
     });
-  }
-
-  private bucketDatasetOf(nameControl: AbstractControl): string {
-    return `${String(nameControl.parent?.get('parent_dataset')?.value ?? '')}/${String(nameControl.value ?? '')}`;
   }
 
   private isRecoverable(dataset: string): boolean {
     return !!this.recoverableDatasets()?.has(dataset);
   }
 
-  /**
-   * Whether submitting creates the bucket's dataset from the parent and the name, which is what the name's
-   * clash checks are about. Read off the sibling control rather than `isExistingDataset()`: validators run while
-   * the value is changing, before the signal has caught up.
-   */
-  private createsDataset(nameControl: AbstractControl): boolean {
-    return this.isNew() && nameControl.parent?.get('layout')?.value !== S3BucketLayout.Dataset;
-  }
-
-  /** What the permissions model was before an existing dataset switched it, restored when switching back. */
+  /** Whether `settle` last saw an existing dataset picked, so it can tell switching to one from editing one. */
+  private wasExistingDataset = false;
+  /** What a choice had before another one overrode it, restored when that other one is undone. */
   private permissionsModelBeforeExistingDataset: S3PermissionsModel | null = null;
-
-  /**
-   * Swaps the dataset picker for the layout, and steers the fields middleware treats differently on an existing
-   * dataset. Multiprotocol is middleware's own default there, since SMB or NFS users own the filesystem
-   * permissions; it also clears object lock, through `syncObjectLockAvailability`. Versioning and snapshot
-   * versions are cleared outright: middleware refuses them on such a bucket, and their sections are hidden.
-   */
-  private setupLayoutDependency(): void {
-    this.form.controls.layout.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((layout) => {
-      const controls = this.form.controls;
-      if (layout === S3BucketLayout.Dataset) {
-        controls.parent_dataset.disable();
-        controls.dataset.enable();
-        this.permissionsModelBeforeExistingDataset = controls.permissions_model.value;
-        controls.permissions_model.setValue(S3PermissionsModel.Multiprotocol);
-        controls.versioning.setValue(S3Versioning.Off);
-        controls.snapshot_versions.setValue([]);
-      } else {
-        controls.dataset.disable();
-        controls.parent_dataset.enable();
-        if (this.permissionsModelBeforeExistingDataset !== null) {
-          controls.permissions_model.setValue(this.permissionsModelBeforeExistingDataset);
-          this.permissionsModelBeforeExistingDataset = null;
-        }
-      }
-      controls.name.updateValueAndValidity();
-    });
-  }
-
-  private setBucketForEdit(bucket: S3Bucket): void {
-    const [auditMode, auditActions] = this.auditMaskToForm(bucket.audit);
-    // The rows are built from the grants above; patching them again would write a listed grant's
-    // actions over the row's `Custom` choice.
-    const { grants, ...rest } = bucket;
-    grants.forEach((grant) => this.form.controls.grants.push(createS3GrantFormGroup(grant)));
-    this.form.patchValue({
-      ...rest,
-      audit_mode: auditMode,
-      audit_actions: auditActions,
-      audit_overflow: bucket.audit_overflow,
-    });
-    this.datasetControl.setValue(bucket.dataset);
-    this.form.controls.parent_dataset.disable();
-  }
-
-  private setupObjectLockDependency(): void {
-    this.syncObjectLockAvailability();
-    this.syncVersioningLock(this.form.controls.object_lock.value);
-    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      this.syncObjectLockAvailability();
-    });
-    // Turning object lock on leaves the default retention mode alone. No default rule is middleware's
-    // default and what backup software such as Veeam expects, since it sets retention per object itself;
-    // a Compliance rule picked for the user would make every new object undeletable for its period.
-    this.form.controls.object_lock.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((objectLock) => {
-      this.syncVersioningLock(objectLock);
-    });
-    // The gated validators above read sibling controls, so the switches they depend on re-run them.
-    merge(
-      this.form.controls.object_lock.valueChanges,
-      this.form.controls.object_lock_default_mode.valueChanges,
-    ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      this.form.controls.object_lock_default_days.updateValueAndValidity();
-    });
-    this.form.controls.snapshot_versions.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      this.form.controls.snapshot_versions_max.updateValueAndValidity();
-    });
-  }
-
-  /**
-   * Middleware folds a Multiprotocol bucket to Object Writer ownership whatever it is given — the
-   * other protocols' users own the filesystem permissions, so only the caller's own account may act,
-   * and such a bucket supports no S3 ACLs under any value. The select shows that rather than offering
-   * a choice middleware would overrule: it is set to Object Writer and held there while Multiprotocol
-   * is selected, and the previous choice comes back when the model changes again.
-   */
-  private setupObjectOwnershipDependency(): void {
-    this.syncObjectOwnership(this.form.controls.permissions_model.value);
-    this.form.controls.permissions_model.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((model) => {
-      this.syncObjectOwnership(model);
-    });
-  }
-
-  /** What ownership was set to before Multiprotocol folded it, restored when the model changes back. */
   private ownershipBeforeMultiprotocol: S3ObjectOwnership | null = null;
-
-  private syncObjectOwnership(model: S3PermissionsModel): void {
-    const ownership = this.form.controls.object_ownership;
-    if (model === S3PermissionsModel.Multiprotocol) {
-      if (ownership.value !== S3ObjectOwnership.ObjectWriter) {
-        this.ownershipBeforeMultiprotocol = ownership.value;
-        ownership.setValue(S3ObjectOwnership.ObjectWriter);
-      }
-      ownership.disable({ emitEvent: false });
-    } else if (ownership.disabled) {
-      ownership.enable({ emitEvent: false });
-      if (this.ownershipBeforeMultiprotocol !== null) {
-        ownership.setValue(this.ownershipBeforeMultiprotocol);
-        this.ownershipBeforeMultiprotocol = null;
-      }
-    }
-  }
-
-  /** What versioning was set to before object lock forced it on, restored when object lock is released. */
   private versioningBeforeLock: S3Versioning | null = null;
 
   /**
-   * Object lock requires versioning, so the select is set to Enabled and held there while it is on.
-   * Releasing it puts the previous choice back, so a check-then-uncheck in basic mode (where the
-   * select is not even rendered) is a no-op rather than a silent switch to versioning.
+   * Carries a choice over to the fields it decides, in order, since each step can set off the next. What a
+   * choice overrode comes back when it is undone, so a check-then-uncheck of object lock in basic mode, where
+   * versioning is not even rendered, is a no-op.
    */
-  private syncVersioningLock(objectLock: boolean): void {
-    const versioning = this.form.controls.versioning;
-    if (objectLock) {
-      if (versioning.value !== S3Versioning.Enabled) {
-        this.versioningBeforeLock = versioning.value;
-        versioning.setValue(S3Versioning.Enabled);
-      }
-      versioning.disable({ emitEvent: false });
-    } else if (versioning.disabled) {
-      versioning.enable({ emitEvent: false });
-      if (this.versioningBeforeLock !== null) {
-        versioning.setValue(this.versioningBeforeLock);
-        this.versioningBeforeLock = null;
-      }
-    }
-  }
+  private settle(model: S3BucketFormModel): void {
+    const settled = { ...model };
 
-  private syncObjectLockAvailability(): void {
-    const control = this.form.controls.object_lock;
-    // Latched buckets keep the box ticked and inert: middleware refuses to lower object lock, so
-    // offering the untick would only produce a save that fails.
-    if (this.objectLockIsLatched()) {
-      if (control.enabled) {
-        control.disable({ emitEvent: false });
-      }
-      return;
+    // Multiprotocol is middleware's own default on an existing dataset, since SMB or NFS users own the filesystem
+    // permissions.
+    const isSwitchingLayout = this.isNew() && this.isExistingDataset() !== this.wasExistingDataset;
+    this.wasExistingDataset = this.isExistingDataset();
+    if (isSwitchingLayout && this.isExistingDataset()) {
+      this.permissionsModelBeforeExistingDataset = settled.permissions_model;
+      settled.permissions_model = S3PermissionsModel.Multiprotocol;
+    } else if (isSwitchingLayout) {
+      settled.permissions_model = this.permissionsModelBeforeExistingDataset ?? settled.permissions_model;
+      this.permissionsModelBeforeExistingDataset = null;
     }
-    if (this.canUseObjectLock()) {
-      if (control.disabled) {
-        control.enable({ emitEvent: false });
+
+    // Multiprotocol rules out object lock, and middleware folds such a bucket to Object Writer ownership
+    // whatever it is given: the select shows that rather than a choice that would be overruled.
+    if (settled.permissions_model === S3PermissionsModel.Multiprotocol) {
+      settled.object_lock = this.objectLockIsLatched();
+      if (settled.object_ownership !== S3ObjectOwnership.ObjectWriter) {
+        this.ownershipBeforeMultiprotocol = settled.object_ownership;
+        settled.object_ownership = S3ObjectOwnership.ObjectWriter;
       }
-    } else if (control.enabled) {
-      control.setValue(false, { emitEvent: false });
-      control.disable({ emitEvent: false });
-      // Cleared silently above, so the dependants have to be updated by hand for the same reason.
-      this.syncVersioningLock(false);
-      this.form.controls.object_lock_default_days.updateValueAndValidity();
+    } else if (this.ownershipBeforeMultiprotocol !== null) {
+      settled.object_ownership = this.ownershipBeforeMultiprotocol;
+      this.ownershipBeforeMultiprotocol = null;
+    }
+
+    // Object lock requires versioning. The default retention mode is left alone: no default rule is middleware's
+    // default and what backup software such as Veeam expects, since it sets retention per object itself; a
+    // Compliance rule picked for the user would make every new object undeletable for its period.
+    if (settled.object_lock && settled.versioning !== S3Versioning.Enabled) {
+      this.versioningBeforeLock = settled.versioning;
+      settled.versioning = S3Versioning.Enabled;
+    } else if (!settled.object_lock && this.versioningBeforeLock !== null) {
+      settled.versioning = this.versioningBeforeLock;
+      this.versioningBeforeLock = null;
+    }
+
+    // Cleared outright: middleware refuses both on an existing dataset, and their sections are hidden.
+    if (isSwitchingLayout && this.isExistingDataset()) {
+      settled.versioning = S3Versioning.Off;
+      settled.snapshot_versions = [];
+    }
+
+    if (!isEqual(settled, model)) {
+      this.model.set(settled);
     }
   }
 
   private buildPayload(): S3BucketCreate {
-    const values = this.form.getRawValue();
+    const values = this.model();
     const objectLock = values.object_lock;
     const hasDefaultRule = objectLock && values.object_lock_default_mode !== null;
 
@@ -757,7 +622,7 @@ export class S3BucketFormComponent extends IxFormHostForm implements OnInit {
       enabled: values.enabled,
       permissions_model: values.permissions_model,
       object_ownership: values.object_ownership,
-      grants: toS3Grants(this.form.controls.grants.controls),
+      grants: s3GrantRowsToGrants(values.grants),
       versioning: values.versioning,
       // Independent of `versioning` since NAS-143800: a bucket that was never versioned can still
       // serve its dataset's ZFS snapshots as read-only versions, and needs no entitlement to.
@@ -766,7 +631,7 @@ export class S3BucketFormComponent extends IxFormHostForm implements OnInit {
       // validators are off, so send the value the bucket already has rather than whatever was left behind.
       snapshot_versions_max: values.snapshot_versions.length
         ? values.snapshot_versions_max
-        : (this.bucket()?.snapshot_versions_max ?? 64),
+        : (this.bucket()?.snapshot_versions_max ?? defaultSnapshotVersionsMax),
       multipart_etag: values.multipart_etag,
       object_lock: objectLock,
       object_lock_default_mode: hasDefaultRule ? values.object_lock_default_mode : null,
@@ -779,36 +644,10 @@ export class S3BucketFormComponent extends IxFormHostForm implements OnInit {
     // `undefined` is the map still loading, and the fields are live on screen meanwhile, so
     // dropping them then would silently discard what the user typed.
     if (this.hasAudit() !== false) {
-      payload.audit = this.formToAuditMask(values.audit_mode, values.audit_actions);
+      payload.audit = formToAuditMask(values.audit_mode, values.audit_actions);
       payload.audit_overflow = values.audit_overflow;
     }
 
     return payload;
-  }
-
-  private auditMaskToForm(mask: S3AuditMask | null): [S3AuditMode, string[]] {
-    if (mask === null) {
-      return [S3AuditMode.Inherit, []];
-    }
-    if (mask === s3AuditAll) {
-      return [S3AuditMode.All, []];
-    }
-    if (!mask.length) {
-      return [S3AuditMode.None, []];
-    }
-    return [S3AuditMode.Selected, mask];
-  }
-
-  private formToAuditMask(mode: S3AuditMode, actions: string[]): S3AuditMask | null {
-    switch (mode) {
-      case S3AuditMode.All:
-        return s3AuditAll;
-      case S3AuditMode.None:
-        return [];
-      case S3AuditMode.Selected:
-        return actions;
-      default:
-        return null;
-    }
   }
 }
