@@ -140,8 +140,10 @@ describe('ManagePortsDialog', () => {
     spectator.detectChanges();
 
     expect(await table.getCardCount()).toBe(2);
-    expect(await table.getCardTitle(0)).toBe('10.120.120.120');
-    expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['addr_trtype', 'addr_trsvcid', 'usedInSubsystems']);
+    // The title carries the type and port, so the card doesn't repeat them as fields.
+    // ix-port-description spans lines in its template; the page collapses them to spaces.
+    expect((await table.getCardTitle(0)).replace(/\s+/g, ' ')).toBe('TCP — 10.120.120.120:7000');
+    expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['usedInSubsystems']);
 
     const editButton = (await loader.getAllHarnesses(TnIconButtonHarness.with({ name: 'mdi-pencil' })))[0];
     await editButton.click();
