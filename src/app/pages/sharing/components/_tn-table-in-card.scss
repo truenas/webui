@@ -25,12 +25,9 @@
     border-top: 1px solid var(--tn-lines);
   }
 
-  // TEMP: tn-table rounds all four corners via the internal .tn-table__table
-  // border-radius, which rounds the header's top corners. Square them so the
-  // table sits flush inside the card. Remove once the library exposes control
-  // over the table's corner radius.
-  :host ::ng-deep tn-table .tn-table__table {
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
+  // A table on a card has square corners. Since 0.10.5 tn-table rounds its host, and its
+  // scroller inherits the radius and clips the header row to it.
+  :host ::ng-deep tn-table {
+    border-radius: 0;
   }
 }
