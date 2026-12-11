@@ -9,7 +9,8 @@ import {
 import { Store } from '@ngrx/store';
 import { provideMockStore } from '@ngrx/store/testing';
 import { TnButtonHarness, TnSelectHarness, TnSlideToggleHarness } from '@truenas/ui-components';
-import { of } from 'rxjs';
+import { of, ReplaySubject } from 'rxjs';
+import { ReportingGraph } from 'app/interfaces/reporting-graph.interface';
 import {
   ReportsGlobalControlsComponent,
 } from 'app/pages/reports-dashboard/components/reports-global-controls/reports-global-controls.component';
@@ -30,11 +31,13 @@ type SelectHarnesses = Partial<{
 describe('ReportsGlobalControlsComponent', () => {
   let spectator: Spectator<ReportsGlobalControlsComponent>;
   let loader: HarnessLoader;
+  /** What `reporting.netdata_graphs` has answered; nothing yet until a test calls `next`. */
+  let graphs$: ReplaySubject<ReportingGraph[]>;
   const createComponent = createComponentFactory({
     component: ReportsGlobalControlsComponent,
     providers: [
       mockProvider(ReportsService, {
-        getReportGraphs: jest.fn(() => of([])),
+        getReportGraphs: jest.fn(() => graphs$),
         getReportTabs: jest.fn(() => [
           { label: 'Disk', value: ReportType.Disk },
           { label: 'CPU', value: ReportType.Cpu },
@@ -74,6 +77,8 @@ describe('ReportsGlobalControlsComponent', () => {
   });
 
   beforeEach(() => {
+    graphs$ = new ReplaySubject(1);
+    graphs$.next([]);
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
   });
@@ -104,6 +109,30 @@ describe('ReportsGlobalControlsComponent', () => {
       await categorySelect.selectOption('CPU');
 
       expect(router.navigate).toHaveBeenCalledWith(['/reportsdashboard', ReportType.Cpu]);
+    });
+  });
+
+  describe('before the graphs have loaded', () => {
+    beforeEach(() => {
+      graphs$ = new ReplaySubject(1);
+      spectator = createComponent();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    });
+
+    it('offers no categories until the graphs answer, then all of them at once', async () => {
+      const { categorySelect } = await getSelectHarnesses();
+      expect(await categorySelect.getOptions()).toEqual([]);
+
+      graphs$.next([]);
+      spectator.detectChanges();
+
+      expect(await categorySelect.getOptions()).toEqual(['Disk', 'CPU', 'UPS']);
+    });
+
+    it('sets up the disk pickers of the tab it was opened on', async () => {
+      const { devicesSelect } = await getSelectHarnesses();
+
+      expect(await devicesSelect.getDisplayText()).toBe('sda');
     });
   });
 

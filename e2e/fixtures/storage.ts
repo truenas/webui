@@ -504,29 +504,55 @@ export async function ensureZvolPresent(client: E2eApiClient, name: string): Pro
 }
 
 /**
+ * How many times, and how far apart, a delete is retried while the dataset is briefly busy.
+ *
+ * `force` does not cover it: right after the UI edits a dataset, something on the appliance can still hold
+ * the mountpoint for a moment, and `zfs_umount()` refuses with `EZFS_BUSY`. A second try a moment later
+ * goes through.
+ */
+const busyDeleteAttempts = 5;
+const busyDeleteIntervalMs = 2_000;
+
+function isDatasetBusy(error: unknown): boolean {
+  // The same reading `runCleanupSteps` reports, so what it prints is what this matched against.
+  return (error instanceof Error ? error.message : String(error)).includes('EZFS_BUSY');
+}
+
+/**
  * Deletes a dataset or zvol and everything under it, if present.
  *
  * `force` because a zvol the UI displayed can stay briefly held after its page is gone. Already-gone is tolerated
  * after the query too: a UI-driven delete may still be in flight, so middleware can answer `[ENOENT] … not found`,
- * and reporting that would bury what the test was saying. Anything else still throws.
+ * and reporting that would bury what the test was saying. `EZFS_BUSY` is retried a few times; anything else still
+ * throws.
  */
 export async function ensureDatasetAbsent(client: E2eApiClient, name: string): Promise<void> {
-  if (!await findDataset(client, name)) {
-    return;
-  }
-
-  try {
-    await firstValueFrom(
-      client.api
-        .call('pool.dataset.delete', [name, { recursive: true, force: true }])
-        .pipe(timeout(slowCallTimeoutMs)),
-    );
-  } catch (error) {
-    // Same race as `ensurePoolAbsent`, and answered the same way: a UI-driven
-    // deletion can remove the row between the query above and this call.
-    if (await findDataset(client, name)) {
-      throw error;
+  for (let attempt = 1; ; attempt++) {
+    if (!await findDataset(client, name)) {
+      return;
     }
+
+    try {
+      await firstValueFrom(
+        client.api
+          .call('pool.dataset.delete', [name, { recursive: true, force: true }])
+          .pipe(timeout(slowCallTimeoutMs)),
+      );
+      return;
+    } catch (error) {
+      // Same race as `ensurePoolAbsent`, and answered the same way: a UI-driven
+      // deletion can remove the row between the query above and this call.
+      if (!await findDataset(client, name)) {
+        return;
+      }
+      if (!isDatasetBusy(error) || attempt >= busyDeleteAttempts) {
+        throw error;
+      }
+    }
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, busyDeleteIntervalMs);
+    });
   }
 }
 
