@@ -138,6 +138,13 @@ describe('WebShareListComponent', () => {
     expect(spectator.component.dataProvider).toBeDefined();
   });
 
+  it('shows the Early Access badge, the service state and Add in the page header', () => {
+    const header = spectator.query('ix-page-header')!;
+    expect(header.querySelector('.experimental-badge.early-access')).not.toBeNull();
+    expect(header.querySelector('ix-service-state-button')).not.toBeNull();
+    expect(header.querySelector('tn-button')).not.toBeNull();
+  });
+
   it('should open form when Add button is clicked', () => {
     spectator.component.doAdd();
     spectator.detectChanges();
