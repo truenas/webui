@@ -24,11 +24,13 @@ import {
   TnTooltipDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
-import { BehaviorSubject, map } from 'rxjs';
+import {
+  BehaviorSubject, finalize, map, switchMap,
+} from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { Role } from 'app/enums/role.enum';
 import { ServiceName, serviceNames } from 'app/enums/service-name.enum';
-import { LoadingMap, accumulateLoadingState } from 'app/helpers/operators/accumulate-loading-state.helper';
+import { LoadingMap } from 'app/helpers/operators/accumulate-loading-state.helper';
 import { NfsShare, toNfsShare } from 'app/interfaces/nfs-share.interface';
 import { CardAlertBadgeComponent } from 'app/modules/alerts/components/card-alert-badge/card-alert-badge.component';
 import { AuthService } from 'app/modules/auth/auth.service';
@@ -57,6 +59,7 @@ import { NfsFormComponent } from 'app/pages/sharing/nfs/nfs-form/nfs-form.compon
 import { getUnavailableReason, isShareUnavailable } from 'app/pages/sharing/utils/share-exported-pool.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { poolStore } from 'app/services/global-store/stores.constant';
+import { PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 import { ServicesState } from 'app/store/services/services.reducer';
 import { selectService } from 'app/store/services/services.selectors';
 
@@ -95,6 +98,7 @@ export class NfsCardComponent implements OnInit {
   private translate = inject(TranslateService);
   private errorHandler = inject(ErrorHandlerService);
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private dialogService = inject(DialogService);
   private store$ = inject<Store<ServicesState>>(Store);
   protected emptyService = inject(EmptyService);
@@ -106,6 +110,7 @@ export class NfsCardComponent implements OnInit {
   private snackbar = inject(SnackbarService);
 
   loadingMap$ = new BehaviorSubject<LoadingMap>(new Map());
+  private loadingRows = toSignal(this.loadingMap$, { requireSync: true });
   requiredRoles = [Role.SharingNfsWrite, Role.SharingWrite];
   service$ = this.store$.select(selectService(ServiceName.Nfs));
   protected service = toSignal(this.service$);
@@ -180,6 +185,10 @@ export class NfsCardComponent implements OnInit {
     return isShareUnavailable(row, this.activePoolPaths());
   }
 
+  protected isRowLoading(row: NfsShare): boolean {
+    return Boolean(this.loadingRows().get(row.id));
+  }
+
   protected getEnabledTooltip(row: NfsShare): string {
     return this.isToggleDisabled(row)
       ? this.translate.instant(getUnavailableReason(row, this.activePoolPaths()))
@@ -246,11 +255,20 @@ export class NfsCardComponent implements OnInit {
   protected onChangeEnabledState(row: NfsShare, toggle: TableToggleCellComponent): void {
     const enabled = !row.enabled;
 
-    this.api.call('sharing.nfs.update', [row.id, { enabled }]).pipe(
-      accumulateLoadingState(row.id, this.loadingMap$),
+    let isSaved = false;
+    // The row stays busy from the conflict check, through the confirmation, until the update is done.
+    this.setRowLoading(row.id, true);
+    // Only an enabled share is a consumer of its path.
+    this.pathConflicts.confirmConflictsWhen(
+      enabled,
+      () => this.api.call('sharing.nfs.path_compatibility_checks', [[row.path]]),
+    ).pipe(
+      switchMap((options) => this.api.call('sharing.nfs.update', [row.id, { enabled }, options])),
+      finalize(() => this.setRowLoading(row.id, false)),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {
+        isSaved = true;
         this.dataProvider.load();
         this.snackbar.success(
           enabled
@@ -262,7 +280,18 @@ export class NfsCardComponent implements OnInit {
         toggle.revert();
         this.errorHandler.showErrorModal(error);
       },
+      complete: () => {
+        // Declined to share the path with its other consumers.
+        if (!isSaved) {
+          toggle.revert();
+        }
+      },
     });
+  }
+
+  private setRowLoading(id: number, isLoading: boolean): void {
+    // A new map, so that `loadingRows` changes and the toggle re-renders.
+    this.loadingMap$.next(new Map(this.loadingMap$.getValue()).set(id, isLoading));
   }
 
   protected setDefaultSort(): void {

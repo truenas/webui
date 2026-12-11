@@ -23,10 +23,11 @@ import {
   TnTooltipDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
-import { map, of } from 'rxjs';
+import { map, of, switchMap } from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { Role } from 'app/enums/role.enum';
 import { ServiceName, serviceNames } from 'app/enums/service-name.enum';
+import { BusyRows } from 'app/helpers/busy-rows.helper';
 import { helptextSharingS3 } from 'app/helptext/sharing';
 import { S3Bucket, toS3Bucket } from 'app/interfaces/s3.interface';
 import { CardAlertBadgeComponent } from 'app/modules/alerts/components/card-alert-badge/card-alert-badge.component';
@@ -55,6 +56,7 @@ import {
 } from 'app/pages/sharing/utils/share-exported-pool.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { poolStore } from 'app/services/global-store/stores.constant';
+import { PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 import { ServicesState } from 'app/store/services/services.reducer';
 import { selectService } from 'app/store/services/services.selectors';
 
@@ -93,6 +95,7 @@ export class S3CardComponent implements OnInit {
   private translate = inject(TranslateService);
   private errorHandler = inject(ErrorHandlerService);
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private dialogService = inject(DialogService);
   private router = inject(Router);
   private store$ = inject<Store<ServicesState>>(Store);
@@ -107,6 +110,8 @@ export class S3CardComponent implements OnInit {
   requiredRoles = [Role.SharingS3Write, Role.SharingWrite];
   service$ = this.store$.select(selectService(ServiceName.S3));
   protected service = toSignal(this.service$);
+  /** Rows whose toggle is between the path conflict check and the end of the save. */
+  protected readonly busyRows = new BusyRows<number>();
   private hasAddRole = toSignal(this.authService.hasRole(this.requiredRoles), { initialValue: false });
 
   protected serviceStatus = computed(() => this.actionsMenu.buildCardHeaderStatus(this.service()));
@@ -266,10 +271,18 @@ export class S3CardComponent implements OnInit {
   protected onChangeEnabledState(row: S3Bucket, toggle: TableToggleCellComponent): void {
     const enabled = !row.enabled;
 
-    this.api.call('sharing.s3.update', [row.id, { enabled }]).pipe(
+    let isSaved = false;
+    // Only an enabled bucket is a consumer of its dataset.
+    this.pathConflicts.confirmConflictsWhen(
+      enabled,
+      () => this.api.call('sharing.s3.path_compatibility_checks', [[row.dataset]]),
+    ).pipe(
+      switchMap((options) => this.api.call('sharing.s3.update', [row.id, { enabled }, options])),
+      this.busyRows.track(row.id),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {
+        isSaved = true;
         this.dataProvider.load();
         this.snackbar.success(
           enabled
@@ -280,6 +293,12 @@ export class S3CardComponent implements OnInit {
       error: (error: unknown) => {
         toggle.revert();
         this.errorHandler.showErrorModal(error);
+      },
+      complete: () => {
+        // Declined to share the dataset with its other consumers.
+        if (!isSaved) {
+          toggle.revert();
+        }
       },
     });
   }

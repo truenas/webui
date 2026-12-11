@@ -20,7 +20,7 @@ import {
   catchError,
   debounceTime,
   distinctUntilChanged,
-  filter, map, take, tap,
+  filter, map, switchMap, take, tap,
 } from 'rxjs/operators';
 import { customApp } from 'app/constants/catalog.constants';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
@@ -66,6 +66,7 @@ import { ApplicationsService } from 'app/pages/apps/services/applications.servic
 import { DockerStore } from 'app/pages/apps/store/docker.store';
 import { extractAppVersion } from 'app/pages/apps/utils/version-formatting.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+import { PathConflictOptions, PathConflicts, PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 import { AppSchemaService } from 'app/services/schema/app-schema.service';
 
 @Component({
@@ -103,6 +104,7 @@ export class AppWizardComponent implements OnInit, OnDestroy {
   private errorHandler = inject(ErrorHandlerService);
   private dockerStore = inject(DockerStore);
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private authService = inject(AuthService);
   private tnDialog = inject(TnDialog);
   private unsavedChangesService = inject(UnsavedChangesService);
@@ -266,54 +268,54 @@ export class AppWizardComponent implements OnInit, OnDestroy {
    */
   protected handleSubmit = (): SubmitResult => {
     const data = this.buildPayload();
-    let job$: Observable<Job>;
+    let check$: Observable<PathConflicts>;
+    let job$: (options: PathConflictOptions) => Observable<Job>;
 
     if (this.isNew) {
       const version = data.version;
       delete data.version;
-      job$ = this.api.job('app.create', [
-        {
-          values: data,
-          catalog_app: this.catalogApp.name,
-          app_name: data.release_name,
-          train: this.train,
-          version,
-        },
-      ]);
+      const appCreate = {
+        values: data,
+        catalog_app: this.catalogApp.name,
+        app_name: data.release_name,
+        train: this.train,
+        version,
+      };
+      check$ = this.api.call('app.path_compatibility_checks', [appCreate]);
+      job$ = (options) => this.api.job('app.create', [appCreate, options]);
     } else {
       delete data.release_name;
-      job$ = this.api.job('app.update', [
-        this.config.release_name as string,
-        { values: data },
-      ]);
+      const appName = this.config.release_name as string;
+      check$ = this.api.call('app.path_compatibility_checks', [{ values: data }, appName]);
+      job$ = (options) => this.api.job('app.update', [appName, { values: data }, options]);
     }
 
     return {
-      request$: this.dialogService.jobDialog(job$, {
-        title: this.isNew
-          ? this.translate.instant(helptextApps.installing)
-          : this.translate.instant(helptextApps.updating),
-      })
-        .afterClosed()
-        .pipe(
-          catchError((error: unknown) => {
-            // The app library rejecting the values (e.g. an invalid port) fails with just the reason.
-            // Any other exception that escapes the job is reported as EINVAL too, so only a CallError counts.
-            if (
-              isFailedJobError(error)
-              && error.apiErrorDetails?.errname === ApiErrorName.Validation
-              && error.job.exc_info?.type === JobExceptionType.CallError
-            ) {
-              this.dialogService.warn(
-                this.isNew ? this.translate.instant('Cannot Install App') : this.translate.instant('Cannot Update App'),
-                error.apiErrorDetails.reason.replace('[EINVAL] ', ''),
-              );
-            } else {
-              this.errorHandler.showErrorModal(error);
-            }
-            return EMPTY;
-          }),
-        ),
+      // Host paths shared with a share or task are confirmed before the job dialog opens.
+      request$: this.pathConflicts.confirmConflicts(check$).pipe(
+        switchMap((options) => this.dialogService.jobDialog(job$(options), {
+          title: this.isNew
+            ? this.translate.instant(helptextApps.installing)
+            : this.translate.instant(helptextApps.updating),
+        }).afterClosed()),
+        catchError((error: unknown) => {
+          // The app library rejecting the values (e.g. an invalid port) fails with just the reason.
+          // Any other exception that escapes the job is reported as EINVAL too, so only a CallError counts.
+          if (
+            isFailedJobError(error)
+            && error.apiErrorDetails?.errname === ApiErrorName.Validation
+            && error.job.exc_info?.type === JobExceptionType.CallError
+          ) {
+            this.dialogService.warn(
+              this.isNew ? this.translate.instant('Cannot Install App') : this.translate.instant('Cannot Update App'),
+              error.apiErrorDetails.reason.replace('[EINVAL] ', ''),
+            );
+          } else {
+            this.errorHandler.showErrorModal(error);
+          }
+          return EMPTY;
+        }),
+      ),
       successMessage: null,
       onSuccess: () => this.onSuccess(),
     };

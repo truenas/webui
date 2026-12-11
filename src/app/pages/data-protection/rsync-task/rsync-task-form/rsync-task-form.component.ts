@@ -10,7 +10,9 @@ import {
   TnInputComponent, TnSelectComponent, TnSelectOption, TnSlideToggleComponent, TnFilePickerComponent,
 } from '@truenas/ui-components';
 import { omit } from 'lodash-es';
-import { Observable, map } from 'rxjs';
+import {
+  Observable, map, switchMap,
+} from 'rxjs';
 import { Direction } from 'app/enums/direction.enum';
 import { mntPath } from 'app/enums/mnt-path.enum';
 import { Role } from 'app/enums/role.enum';
@@ -35,6 +37,7 @@ import { scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-cront
 import { ignoreTranslation } from 'app/modules/translate/translate.helper';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { FilesystemService } from 'app/services/filesystem.service';
+import { PathConflictOptions, PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 
 interface RsyncTaskFormModel {
   path: string;
@@ -123,6 +126,7 @@ const maxPort = 65535;
 export class RsyncTaskFormComponent implements OnInit {
   private translate = inject(TranslateService);
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private serverErrors = inject(SignalFormErrors);
   private filesystemService = inject(FilesystemService);
 
@@ -264,9 +268,16 @@ export class RsyncTaskFormComponent implements OnInit {
     } as RsyncTaskUpdate;
 
     const task = this.taskToEdit();
-    const request$: Observable<RsyncTask> = task
-      ? this.api.call('rsynctask.update', [task.id, values]).pipe(map(toRsyncTask))
-      : this.api.call('rsynctask.create', [values]).pipe(map(toRsyncTask));
+    const saveTask$ = (options: PathConflictOptions): Observable<RsyncTask> => (task
+      ? this.api.call('rsynctask.update', [task.id, values, options])
+      : this.api.call('rsynctask.create', [values, options])
+    ).pipe(map(toRsyncTask));
+    // Only an enabled pull writes to its path; a push only reads it.
+    const options$ = this.pathConflicts.confirmConflictsWhen(
+      Boolean(values.enabled && values.direction === Direction.Pull),
+      () => this.api.call('rsynctask.path_compatibility_checks', [[values.path]]),
+    );
+    const request$ = options$.pipe(switchMap((options) => saveTask$(options)));
 
     return {
       request$,

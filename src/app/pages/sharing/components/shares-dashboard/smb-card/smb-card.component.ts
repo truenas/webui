@@ -25,12 +25,12 @@ import {
   type TnSortEvent,
 } from '@truenas/ui-components';
 import {
-  map, BehaviorSubject, of,
+  finalize, map, BehaviorSubject, of, switchMap,
 } from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { Role } from 'app/enums/role.enum';
 import { ServiceName, serviceNames } from 'app/enums/service-name.enum';
-import { LoadingMap, accumulateLoadingState } from 'app/helpers/operators/accumulate-loading-state.helper';
+import { LoadingMap } from 'app/helpers/operators/accumulate-loading-state.helper';
 import {
   ExternalSmbShareOptions, LegacySmbShareOptions, SmbShare, SmbSharesec, toSmbShare,
 } from 'app/interfaces/smb-share.interface';
@@ -64,6 +64,7 @@ import { getFilesystemAclUnavailableReason, getUnavailableReason, isShareUnavail
 import { isRootShare } from 'app/pages/sharing/utils/smb.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { poolStore } from 'app/services/global-store/stores.constant';
+import { PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 import { ServicesState } from 'app/store/services/services.reducer';
 import { selectService } from 'app/store/services/services.selectors';
 
@@ -103,6 +104,7 @@ export class SmbCardComponent implements OnInit {
   private translate = inject(TranslateService);
   private errorHandler = inject(ErrorHandlerService);
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private dialogService = inject(DialogService);
   protected emptyService = inject(EmptyService);
   private router = inject(Router);
@@ -116,6 +118,7 @@ export class SmbCardComponent implements OnInit {
 
   requiredRoles = [Role.SharingSmbWrite, Role.SharingWrite];
   loadingMap$ = new BehaviorSubject<LoadingMap>(new Map());
+  private loadingRows = toSignal(this.loadingMap$, { requireSync: true });
   protected readonly cardMenuPath = ['sharing', 'smb'];
 
   service$ = this.store$.select(selectService(ServiceName.Cifs));
@@ -209,6 +212,10 @@ export class SmbCardComponent implements OnInit {
 
   protected isToggleDisabled(row: SmbShare): boolean {
     return isShareUnavailable(row, this.activePoolPaths());
+  }
+
+  protected isRowLoading(row: SmbShare): boolean {
+    return Boolean(this.loadingRows().get(row.id));
   }
 
   protected getEnabledTooltip(row: SmbShare): string {
@@ -315,11 +322,20 @@ export class SmbCardComponent implements OnInit {
   protected onChangeEnabledState(row: SmbShare, toggle: TableToggleCellComponent): void {
     const enabled = !row.enabled;
 
-    this.api.call('sharing.smb.update', [row.id, { enabled }]).pipe(
-      accumulateLoadingState(row.id, this.loadingMap$),
+    let isSaved = false;
+    // The row stays busy from the conflict check, through the confirmation, until the update is done.
+    this.setRowLoading(row.id, true);
+    // Only an enabled share on a local path is a consumer of that path.
+    this.pathConflicts.confirmConflictsWhen(
+      enabled && row.path.startsWith('/'),
+      () => this.api.call('sharing.smb.path_compatibility_checks', [[row.path]]),
+    ).pipe(
+      switchMap((options) => this.api.call('sharing.smb.update', [row.id, { enabled }, options])),
+      finalize(() => this.setRowLoading(row.id, false)),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {
+        isSaved = true;
         this.dataProvider.load();
         this.snackbar.success(
           enabled
@@ -331,7 +347,18 @@ export class SmbCardComponent implements OnInit {
         toggle.revert();
         this.errorHandler.showErrorModal(error);
       },
+      complete: () => {
+        // Declined to share the path with its other consumers.
+        if (!isSaved) {
+          toggle.revert();
+        }
+      },
     });
+  }
+
+  private setRowLoading(id: number, isLoading: boolean): void {
+    // A new map, so that `loadingRows` changes and the toggle re-renders.
+    this.loadingMap$.next(new Map(this.loadingMap$.getValue()).set(id, isLoading));
   }
 
   protected setDefaultSort(): void {

@@ -6,7 +6,7 @@ import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectat
 import { TnInputHarness } from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
 import { of } from 'rxjs';
-import { mockApi, mockJob } from 'app/core/testing/utils/mock-api.utils';
+import { mockApi, mockCall, mockJob } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { AppState } from 'app/enums/app-state.enum';
 import { JobState } from 'app/enums/job-state.enum';
@@ -78,6 +78,7 @@ describe('CustomAppFormComponent', () => {
         })),
       }),
       mockApi([
+        mockCall('app.path_compatibility_checks', {}),
         mockJob('app.create', { state: JobState.Success }),
         mockJob('app.update', { state: JobState.Success }),
       ]),
@@ -113,7 +114,7 @@ describe('CustomAppFormComponent', () => {
           custom_app: true,
           custom_compose_config_string: 'config',
           app_name: 'test',
-        }],
+        }, { force_path_conflicts: false }],
       );
       expect(spectator.inject(DialogService).jobDialog).toHaveBeenCalled();
     });
@@ -140,6 +141,7 @@ describe('CustomAppFormComponent', () => {
       expect(spectator.inject(ApiService).job).toHaveBeenCalledWith('app.update', [
         'test-app-one',
         { custom_compose_config_string: jsonToYaml(fakeApp.config) },
+        { force_path_conflicts: false },
       ]);
       expect(spectator.inject(DialogService).jobDialog).toHaveBeenCalled();
     });

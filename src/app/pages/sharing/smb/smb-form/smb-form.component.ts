@@ -82,6 +82,7 @@ import { validateNotRootDataset } from 'app/pages/sharing/utils/root-datasets-va
 import { DatasetService } from 'app/services/dataset/dataset.service';
 import { EntitlementsService } from 'app/services/entitlements.service';
 import { FilesystemService } from 'app/services/filesystem.service';
+import { PathConflictOptions, PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 import { checkIfServiceIsEnabled } from 'app/store/services/services.actions';
 import { ServicesState } from 'app/store/services/services.reducer';
 import { selectService } from 'app/store/services/services.selectors';
@@ -220,6 +221,7 @@ export class SmbFormComponent extends IxFormHostForm<boolean, SmbFormModel> impl
   private tnDialog = inject(TnDialog);
   private dialogService = inject(DialogService);
   private datasetService = inject(DatasetService);
+  private pathConflicts = inject(PathConflictsService);
   private translate = inject(TranslateService);
   private router = inject(Router);
   protected loader = inject(LoaderService);
@@ -794,10 +796,16 @@ export class SmbFormComponent extends IxFormHostForm<boolean, SmbFormModel> impl
     }
 
     const payload = toSmbShareCreateArgs(smbShare);
-    const apiCall$ = (this.existingSmbShare
-      ? this.api.call('sharing.smb.update', [this.existingSmbShare.id, payload])
-      : this.api.call('sharing.smb.create', [payload])
+    const saveShare$ = (options: PathConflictOptions): Observable<SmbShare> => (this.existingSmbShare
+      ? this.api.call('sharing.smb.update', [this.existingSmbShare.id, payload, options])
+      : this.api.call('sharing.smb.create', [payload, options])
     ).pipe(map((share) => toSmbShare(share)));
+    // Only an enabled share on a local path is a consumer of that path.
+    const options$ = this.pathConflicts.confirmConflictsWhen(
+      Boolean(smbShare.enabled && smbShare.path?.startsWith('/')),
+      () => this.api.call('sharing.smb.path_compatibility_checks', [[smbShare.path]]),
+    );
+    const apiCall$ = options$.pipe(switchMap((options) => saveShare$(options)));
 
     // The root-level dataset warning prompts confirmation before the create/update fires;
     // a cancel completes the chain without emitting, so the wrapper just resets its loading state.

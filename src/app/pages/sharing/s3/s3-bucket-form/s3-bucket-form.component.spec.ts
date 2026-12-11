@@ -131,6 +131,7 @@ describe('S3BucketFormComponent', () => {
       // The owner picker reads users through `UserDirectoryService`, and the grant rows' principal
       // pickers read them directly.
       mockApi([
+        mockCall('sharing.s3.path_compatibility_checks', {}),
         mockQuery('user.query', users as WebUiQueryEntity<'user.query'>[]),
         mockQuery('group.query', groups as WebUiQueryEntity<'group.query'>[]),
         mockCall('sharing.s3.create', {} as WebUiQueryEntity<'sharing.s3.query'>),
@@ -245,7 +246,7 @@ describe('S3BucketFormComponent', () => {
         object_lock: true,
         object_lock_default_mode: null,
         object_lock_default_days: null,
-      })]);
+      }), { force_path_conflicts: false }]);
     });
 
     it('creates a bucket with the Compliance default rule when it is picked', async () => {
@@ -264,7 +265,7 @@ describe('S3BucketFormComponent', () => {
         object_lock: true,
         object_lock_default_mode: S3ObjectLockMode.Compliance,
         object_lock_default_days: 30,
-      })]);
+      }), { force_path_conflicts: false }]);
     });
 
     it('does not leave versioning on after object lock is checked and unchecked in basic mode', async () => {
@@ -280,7 +281,7 @@ describe('S3BucketFormComponent', () => {
       expect(api.call).toHaveBeenCalledWith('sharing.s3.create', [expect.objectContaining({
         versioning: S3Versioning.Off,
         object_lock: false,
-      })]);
+      }), { force_path_conflicts: false }]);
     });
 
     it('does not offer object lock with the Multiprotocol permissions model', async () => {
@@ -323,7 +324,7 @@ describe('S3BucketFormComponent', () => {
       expect(api.call).toHaveBeenCalledWith('sharing.s3.create', [expect.objectContaining({
         permissions_model: S3PermissionsModel.Multiprotocol,
         object_ownership: S3ObjectOwnership.ObjectWriter,
-      })]);
+      }), { force_path_conflicts: false }]);
     });
 
     it('lets the parent dataset picker open a pool onto its child datasets', async () => {
@@ -402,7 +403,7 @@ describe('S3BucketFormComponent', () => {
         object_lock: false,
         object_lock_default_mode: null,
         object_lock_default_days: null,
-      }]);
+      }, { force_path_conflicts: false }]);
       expect(store$.dispatch).toHaveBeenCalledWith(checkIfServiceIsEnabled({ serviceName: ServiceName.S3 }));
       expect(closed).toHaveBeenCalledWith(true);
       // Only a name landing on an existing dataset is worth the scan for deleted buckets.
@@ -427,7 +428,7 @@ describe('S3BucketFormComponent', () => {
       expect(api.call).toHaveBeenCalledWith('sharing.s3.create', [expect.objectContaining({
         dataset: 'tank/shared',
         grants: [{ principal_type: S3PrincipalType.Everyone, xid: null, access: S3Access.ReadOnly }],
-      })]);
+      }), { force_path_conflicts: false }]);
     });
 
     it('adds a grant that lists its own actions', async () => {
@@ -459,7 +460,7 @@ describe('S3BucketFormComponent', () => {
           xid: null,
           access: [S3GrantAction.GetObject, S3GrantAction.ListBucket],
         }],
-      })]);
+      }), { force_path_conflicts: false }]);
     });
 
     it('drops a half-filled action list when the grant goes back to a preset', async () => {
@@ -485,7 +486,7 @@ describe('S3BucketFormComponent', () => {
 
       expect(api.call).toHaveBeenCalledWith('sharing.s3.create', [expect.objectContaining({
         grants: [{ principal_type: S3PrincipalType.Everyone, xid: null, access: S3Access.ReadWrite }],
-      })]);
+      }), { force_path_conflicts: false }]);
     });
 
     describe('serving an existing dataset read-only', () => {
@@ -542,7 +543,7 @@ describe('S3BucketFormComponent', () => {
           versioning: S3Versioning.Off,
           snapshot_versions: [],
           object_lock: false,
-        })]);
+        }), { force_path_conflicts: false }]);
       });
 
       it('does not hold the bucket name to the datasets a new bucket would clash with', async () => {
@@ -585,7 +586,7 @@ describe('S3BucketFormComponent', () => {
           versioning: S3Versioning.Off,
           snapshot_versions: [],
           object_lock: false,
-        })]);
+        }), { force_path_conflicts: false }]);
       });
 
       it('puts the parent picker and the permissions model back when switching to New Dataset', async () => {
@@ -719,7 +720,7 @@ describe('S3BucketFormComponent', () => {
         versioning: S3Versioning.Off,
         snapshot_versions: ['auto-*'],
         snapshot_versions_max: 64,
-      })]);
+      }), { force_path_conflicts: false }]);
     });
 
     it('tags object lock as well as versioning without the S3_VERSIONING key', async () => {
@@ -817,7 +818,7 @@ describe('S3BucketFormComponent', () => {
         object_lock: true,
         object_lock_default_mode: S3ObjectLockMode.Compliance,
         object_lock_default_days: 30,
-      })]);
+      }), { force_path_conflicts: false }]);
     });
   });
 
@@ -954,7 +955,7 @@ describe('S3BucketFormComponent', () => {
           xid: null,
           access: [S3GrantAction.GetObject, S3GrantAction.PutObject],
         }],
-      })]);
+      }), { force_path_conflicts: false }]);
     });
 
     it('lets an EVERYONE grant be switched to a user grant', async () => {
@@ -1123,7 +1124,7 @@ describe('S3BucketFormComponent', () => {
       expect(api.call).toHaveBeenCalledWith('sharing.s3.update', [7, expect.objectContaining({
         snapshot_versions: [],
         snapshot_versions_max: 64,
-      })]);
+      }), { force_path_conflicts: false }]);
     });
 
     it('keeps the Basic toggle disabled while an advanced field is invalid', async () => {
@@ -1178,7 +1179,7 @@ describe('S3BucketFormComponent', () => {
         object_lock: false,
         object_lock_default_mode: null,
         object_lock_default_days: null,
-      }]);
+      }, { force_path_conflicts: false }]);
       expect(closed).toHaveBeenCalledWith(true);
     });
     describe('of an existing dataset', () => {
