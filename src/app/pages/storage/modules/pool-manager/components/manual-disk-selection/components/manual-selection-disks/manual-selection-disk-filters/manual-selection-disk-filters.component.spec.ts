@@ -1,7 +1,6 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { TnCheckboxHarness, TnInputHarness, TnSelectHarness } from '@truenas/ui-components';
 import { GiB } from 'app/constants/bytes.constant';
@@ -20,9 +19,6 @@ describe('ManualSelectionDiskFiltersComponent', () => {
   const filtersUpdated = jest.fn();
   const createComponent = createComponentFactory({
     component: ManualSelectionDiskFiltersComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockProvider(ManualDiskSelectionStore, {
         inventory: signal([
@@ -43,16 +39,16 @@ describe('ManualSelectionDiskFiltersComponent', () => {
     ],
   });
 
-  function getDiskTypeSelect(): Promise<TnSelectHarness> {
-    return loader.getHarness(TnSelectHarness.with({ selector: '[formControlName="diskType"]' }));
+  async function getDiskTypeSelect(): Promise<TnSelectHarness> {
+    return (await loader.getAllHarnesses(TnSelectHarness))[0];
   }
 
-  function getDiskSizeSelect(): Promise<TnSelectHarness> {
-    return loader.getHarness(TnSelectHarness.with({ selector: '[formControlName="diskSize"]' }));
+  async function getDiskSizeSelect(): Promise<TnSelectHarness> {
+    return (await loader.getAllHarnesses(TnSelectHarness))[1];
   }
 
   function getSedCheckbox(): Promise<TnCheckboxHarness> {
-    return loader.getHarness(TnCheckboxHarness.with({ selector: '[formControlName="sedCapable"]' }));
+    return loader.getHarness(TnCheckboxHarness.with({ label: 'SED Capable' }));
   }
 
   beforeEach(() => {
@@ -130,6 +126,17 @@ describe('ManualSelectionDiskFiltersComponent', () => {
 
       expect(await checkbox.isChecked()).toBe(true);
       expect(await checkbox.isDisabled()).toBe(true);
+    });
+
+    it('leaves the locked SED Capable filter out of (filtersUpdated)', async () => {
+      const search = await loader.getHarness(TnInputHarness);
+      await search.setValue('S1234');
+
+      expect(filtersUpdated).toHaveBeenLastCalledWith({
+        search: 'S1234',
+        diskType: '',
+        diskSize: '',
+      });
     });
   });
 

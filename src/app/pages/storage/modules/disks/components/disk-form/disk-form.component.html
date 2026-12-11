@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [editData]="diskToEdit()"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
@@ -8,20 +8,18 @@
   <tn-form-section [heading]="helptext.generalTitle | translate">
     <tn-form-field [label]="'Name' | translate">
       <tn-input
-        formControlName="name"
-        [readonly]="true"
+        [formField]="form.name"
       ></tn-input>
     </tn-form-field>
 
     <tn-form-field [label]="'Serial' | translate">
       <tn-input
-        formControlName="serial"
-        [readonly]="true"
+        [formField]="form.serial"
       ></tn-input>
     </tn-form-field>
 
     <tn-form-field [label]="'Description' | translate">
-      <tn-input formControlName="description"></tn-input>
+      <tn-input [formField]="form.description"></tn-input>
     </tn-form-field>
   </tn-form-section>
 
@@ -29,20 +27,20 @@
     <tn-form-field
       [label]="'HDD Standby' | translate"
       [tooltip]="helptext.standbyTooltip | translate"
-      [required]="isHddStandbyRequired"
+      [required]="form.hddstandby().required()"
     >
       <tn-select
-        formControlName="hddstandby"
+        [formField]="form.hddstandby"
         [options]="hddstandbyOptions"
       ></tn-select>
     </tn-form-field>
 
     <tn-form-field
       [label]="'Advanced Power Management' | translate"
-      [required]="isAdvPowerManagementRequired"
+      [required]="form.advpowermgmt().required()"
     >
       <tn-select
-        formControlName="advpowermgmt"
+        [formField]="form.advpowermgmt"
         [options]="advpowermgmtOptions"
         [optionTestIdKey]="optionLabelTestId"
       ></tn-select>
@@ -61,7 +59,7 @@
           password can still be checked.
         -->
         <tn-input
-          formControlName="passwd"
+          [formField]="form.passwd"
           [testId]="'passwd'"
           [inputType]="InputType.Password"
           [showPasswordToggle]="true"
@@ -70,7 +68,7 @@
 
       <tn-form-field>
         <tn-checkbox
-          formControlName="clear_pw"
+          [formField]="form.clear_pw"
           [label]="'Clear SED Password' | translate"
         ></tn-checkbox>
       </tn-form-field>

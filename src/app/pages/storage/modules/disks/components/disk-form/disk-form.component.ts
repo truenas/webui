@@ -1,6 +1,9 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, OnInit, inject, input } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ReactiveFormsModule, NonNullableFormBuilder, Validators } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, computed, effect, inject, input, signal,
+} from '@angular/core';
+import {
+  disabled, form, readonly, required,
+} from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   InputType, TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnSelectComponent,
@@ -18,6 +21,8 @@ import {
 import {
   FormSubmitEvent, IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { translateOptions } from 'app/modules/translate/translate.helper';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { EntitlementsService } from 'app/services/entitlements.service';
@@ -32,7 +37,7 @@ export type DiskFormResponse = (DiskUpdate & { identifier: string })[];
  */
 export const advPowerManagementOptionTestId = (option: TnSelectOption<DiskPowerLevel>): string => option.label;
 
-interface DiskFormValues {
+interface DiskFormModel {
   name: string;
   serial: string;
   description: string;
@@ -48,7 +53,7 @@ interface DiskFormValues {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     IxFormComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnInputComponent,
@@ -56,13 +61,13 @@ interface DiskFormValues {
     TnCheckboxComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class DiskFormComponent extends IxFormHostForm<DiskFormResponse> implements OnInit {
+export class DiskFormComponent extends IxFormHostForm<DiskFormResponse, DiskFormModel> {
   private translate = inject(TranslateService);
   private api = inject(ApiService);
   private entitlements = inject(EntitlementsService);
-  private fb = inject(NonNullableFormBuilder);
-  private destroyRef = inject(DestroyRef);
+  private serverErrors = inject(SignalFormErrors);
 
   /** The disk being edited, supplied by the `<tn-side-panel>` host before `ngOnInit`. */
   readonly diskToEdit = input.required<Disk>();
@@ -70,15 +75,27 @@ export class DiskFormComponent extends IxFormHostForm<DiskFormResponse> implemen
   protected readonly requiredRoles = [Role.DiskWrite];
   protected readonly InputType = InputType;
 
-  protected form = this.fb.group({
-    name: [''],
-    serial: [''],
-    description: [''],
-    // `Validators.required` is added in `ngOnInit`, per field — see `isHddStandbyRequired`.
-    hddstandby: [null as DiskStandby | null],
-    advpowermgmt: [null as DiskPowerLevel | null],
-    passwd: [''],
-    clear_pw: [false],
+  private readonly model = signal<DiskFormModel>({
+    name: '',
+    serial: '',
+    description: '',
+    hddstandby: null,
+    advpowermgmt: null,
+    passwd: '',
+    clear_pw: false,
+  });
+
+  /**
+   * Power-management fields are required only when the disk arrived with a value; requiring an empty one
+   * would block Save on a field the user never touched.
+   */
+  protected readonly form = form(this.model, (path) => {
+    readonly(path.name);
+    readonly(path.serial);
+    required(path.hddstandby, { when: () => Boolean(this.diskToEdit().hddstandby) });
+    required(path.advpowermgmt, { when: () => Boolean(this.diskToEdit().advpowermgmt) });
+    disabled(path.passwd, { when: ({ valueOf }) => valueOf(path.clear_pw) });
+    this.serverErrors.apply(path);
   });
 
   protected readonly helptext = helptextDisks;
@@ -90,42 +107,22 @@ export class DiskFormComponent extends IxFormHostForm<DiskFormResponse> implemen
 
   protected readonly optionLabelTestId = advPowerManagementOptionTestId;
 
-  /**
-   * Power-management fields are required only when the disk arrived with a value; requiring an empty one
-   * would block Save on a field the user never touched. Plain fields, set together with the validators in
-   * `ngOnInit`, so the asterisk and the validator can't drift apart.
-   */
-  protected isHddStandbyRequired = false;
-  protected isAdvPowerManagementRequired = false;
-
   private readonly hasSedEntitlement = this.entitlements.entitled(EntitlementFeature.Sed);
   // Entitlement alone by design (NAS-143012): an already-set SED password is not a bypass.
   protected readonly showSedSection = computed(() => Boolean(this.hasSedEntitlement()));
 
-  ngOnInit(): void {
-    const disk = this.diskToEdit();
+  constructor() {
+    super();
 
-    this.isHddStandbyRequired = Boolean(disk?.hddstandby);
-    if (this.isHddStandbyRequired) {
-      this.form.controls.hddstandby.addValidators(Validators.required);
-      // `addValidators` deliberately doesn't re-run validation. Do it here rather than relying on
-      // `<ix-form>`'s own `ngOnInit` patch to revalidate as a side effect, which would make the
-      // control's validity depend on the order two components' hooks happen to run in.
-      this.form.controls.hddstandby.updateValueAndValidity({ emitEvent: false });
-    }
-
-    this.isAdvPowerManagementRequired = Boolean(disk?.advpowermgmt);
-    if (this.isAdvPowerManagementRequired) {
-      this.form.controls.advpowermgmt.addValidators(Validators.required);
-      this.form.controls.advpowermgmt.updateValueAndValidity({ emitEvent: false });
-    }
-
-    // Wired unconditionally: the entitlement resolves asynchronously, and the subscription is
-    // inert while the SED section is hidden, so there is nothing to gate here.
-    this.clearPasswordField();
+    // Clearing the stored password drops whatever was typed as its replacement.
+    effect(() => {
+      if (this.form.clear_pw().value()) {
+        this.form.passwd().value.set('');
+      }
+    });
   }
 
-  protected readonly handleSubmit = (event: FormSubmitEvent<DiskFormValues>): SubmitResult<DiskFormResponse> => {
+  protected readonly handleSubmit = (event: FormSubmitEvent<DiskFormModel>): SubmitResult<DiskFormResponse> => {
     const diskId = this.diskToEdit().identifier;
     const valuesDiskUpdate = this.prepareUpdate(event.allValues);
 
@@ -137,26 +134,8 @@ export class DiskFormComponent extends IxFormHostForm<DiskFormResponse> implemen
     };
   };
 
-  private clearPasswordField(): void {
-    this.form.controls.clear_pw.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(
-        (state) => {
-          const controlPasswd = this.form.controls.passwd;
-          if (state) {
-            // clear the password AND disable the form so as not to confuse users
-            controlPasswd.setValue('');
-            controlPasswd.markAsPristine();
-            controlPasswd.disable();
-          } else {
-            controlPasswd.enable();
-          }
-        },
-      );
-  }
-
-  private prepareUpdate(value: DiskFormValues): DiskUpdate {
-    const transformedValue: Partial<DiskFormValues> = { ...value };
+  private prepareUpdate(value: DiskFormModel): DiskUpdate {
+    const transformedValue: Partial<DiskFormModel> = { ...value };
 
     if (transformedValue.passwd === '') {
       delete transformedValue.passwd;

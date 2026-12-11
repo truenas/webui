@@ -1,16 +1,15 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
-import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
+import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
 import {
-  TnBannerHarness, TnButtonHarness, TnCheckboxHarness, TnFormFieldHarness, TnInputHarness,
+  TnBannerHarness, TnButtonHarness, TnCheckboxHarness, TnFormFieldHarness,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ZfsTierConfig } from 'app/interfaces/zfs-tier.interface';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { TierConfigFormComponent } from 'app/pages/storage/components/tier-config-form/tier-config-form.component';
 
@@ -30,14 +29,12 @@ describe('TierConfigFormComponent', () => {
   // in-form Save, so submission is driven by the panel footer calling `submit()`.
   const createComponent = createComponentFactory({
     component: TierConfigFormComponent,
-    imports: [ReactiveFormsModule],
     providers: [
       ...ixFormTestingProviders(),
       mockApi([
         mockCall('zfs.tier.config', mockConfig),
         mockCall('zfs.tier.update', mockConfig),
       ]),
-      mockProvider(FormErrorHandlerService),
       mockAuth(),
     ],
   });
@@ -48,18 +45,24 @@ describe('TierConfigFormComponent', () => {
     api = spectator.inject(ApiService);
   });
 
-  function getInput(formControlName: string): Promise<TnInputHarness> {
-    return loader.getHarness(TnInputHarness.with({ selector: `[formControlName="${formControlName}"]` }));
+  const labels = {
+    max_concurrent_jobs: 'Max Concurrent Jobs',
+    max_used_percentage: 'Max Used Percentage',
+    special_class_metadata_reserve_pct: 'Performance Tier Reserve',
+  };
+
+  function getInput(name: keyof typeof labels): Promise<TnFormControlHarness> {
+    return loader.getHarness(TnFormControlHarness.with({ label: labels[name] }));
   }
 
-  function getCheckbox(formControlName: string): Promise<TnCheckboxHarness> {
-    return loader.getHarness(TnCheckboxHarness.with({ selector: `[formControlName="${formControlName}"]` }));
+  function getEnabledCheckbox(): Promise<TnCheckboxHarness> {
+    return loader.getHarness(TnCheckboxHarness.with({ label: 'Enabled' }));
   }
 
   it('loads config on init and populates form fields', async () => {
     expect(api.call).toHaveBeenCalledWith('zfs.tier.config');
 
-    expect(await (await getCheckbox('enabled')).isChecked()).toBe(true);
+    expect(await (await getEnabledCheckbox()).isChecked()).toBe(true);
     expect(await (await getInput('max_concurrent_jobs')).getValue()).toBe('3');
     expect(await (await getInput('max_used_percentage')).getValue()).toBe('80');
     expect(await (await getInput('special_class_metadata_reserve_pct')).getValue()).toBe('25');
@@ -86,7 +89,7 @@ describe('TierConfigFormComponent', () => {
     const closed = jest.fn();
     spectator.component.closed.subscribe(closed);
 
-    await (await getCheckbox('enabled')).uncheck();
+    await (await getEnabledCheckbox()).uncheck();
     await (await getInput('max_concurrent_jobs')).setValue('5');
     await (await getInput('max_used_percentage')).setValue('90');
     await (await getInput('special_class_metadata_reserve_pct')).setValue('20');
@@ -118,7 +121,7 @@ describe('TierConfigFormComponent', () => {
 
     expect(await loader.getHarnessOrNull(TnBannerHarness)).toBeNull();
 
-    await (await getCheckbox('enabled')).check();
+    await (await getEnabledCheckbox()).check();
 
     const banner = await loader.getHarness(TnBannerHarness);
     expect(await banner.getText()).toContain('Shares will be locked to a single dataset');

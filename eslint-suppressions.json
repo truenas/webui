@@ -469,11 +469,6 @@
       "count": 1
     }
   },
-  "src/app/pages/storage/components/dashboard-pool/disk-health-card/scrub-form/scrub-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/storage/components/dashboard-pool/export-disconnect-modal/export-disconnect-modal.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
@@ -489,32 +484,7 @@
       "count": 1
     }
   },
-  "src/app/pages/storage/components/import-pool/import-pool.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/storage/components/import-pool/unlock-sed-disks/unlock-sed-disks.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
-    }
-  },
-  "src/app/pages/storage/components/tier-config-form/tier-config-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/storage/components/unused-resources/unused-disk-card/manage-unused-disk-dialog/manage-unused-disk-dialog.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/storage/modules/disks/components/disk-bulk-edit/disk-bulk-edit.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/storage/modules/disks/components/disk-form/disk-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }
@@ -535,11 +505,6 @@
     }
   },
   "src/app/pages/storage/modules/disks/components/disk-wipe-dialog/disk-wipe-dialog.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/storage/modules/pool-manager/components/manual-disk-selection/components/manual-selection-disks/manual-selection-disk-filters/manual-selection-disk-filters.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }
@@ -580,11 +545,6 @@
     }
   },
   "src/app/pages/storage/modules/vdevs/components/disk-info-card/replace-disk-dialog/replace-disk-dialog.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/storage/modules/vdevs/components/sed-disk-password/sed-disk-password.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }

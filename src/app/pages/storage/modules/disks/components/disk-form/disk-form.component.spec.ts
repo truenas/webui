@@ -1,6 +1,5 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import {
   createComponentFactory, mockProvider, Spectator,
 } from '@ngneat/spectator/jest';
@@ -16,6 +15,7 @@ import { Disk } from 'app/interfaces/disk.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormMinSubmitFeedbackMs } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
@@ -40,9 +40,6 @@ describe('DiskFormComponent', () => {
 
   const createComponent = createComponentFactory({
     component: DiskFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       ...ixFormTestingProviders(),
       // The side-panel host otherwise holds a successful submit for the
@@ -68,12 +65,23 @@ describe('DiskFormComponent', () => {
     ],
   });
 
-  function getInput(controlName: string): Promise<TnInputHarness> {
-    return loader.getHarness(TnInputHarness.with({ selector: `[formControlName="${controlName}"]` }));
+  const labels = {
+    name: 'Name',
+    serial: 'Serial',
+    description: 'Description',
+    hddstandby: 'HDD Standby',
+    advpowermgmt: 'Advanced Power Management',
+    passwd: 'SED Password',
+  };
+
+  /** An input or select, read and filled through its field's label. */
+  function getField(name: keyof typeof labels): Promise<TnFormControlHarness> {
+    return loader.getHarness(TnFormControlHarness.with({ label: labels[name] }));
   }
 
-  function getSelect(controlName: string): Promise<TnSelectHarness> {
-    return loader.getHarness(TnSelectHarness.with({ selector: `[formControlName="${controlName}"]` }));
+  /** The SED password is the form's last input. */
+  async function getPasswordInput(): Promise<TnInputHarness> {
+    return (await loader.getAllHarnesses(TnInputHarness)).at(-1)!;
   }
 
   beforeEach(() => {
@@ -96,7 +104,7 @@ describe('DiskFormComponent', () => {
 
     it('does not show SED section', async () => {
       expect(await loader.getHarnessOrNull(
-        TnInputHarness.with({ selector: '[formControlName="passwd"]' }),
+        TnFormControlHarness.with({ label: labels.passwd }),
       )).toBeNull();
       expect(await loader.getHarnessOrNull(
         TnCheckboxHarness.with({ label: 'Clear SED Password' }),
@@ -104,7 +112,8 @@ describe('DiskFormComponent', () => {
     });
 
     it('keeps the legacy label-derived option test ids for advanced power management', async () => {
-      await (await getSelect('advpowermgmt')).open();
+      const [, powerManagement] = await loader.getAllHarnesses(TnSelectHarness);
+      await powerManagement.open();
 
       const optionTestIds = Array.from(document.querySelectorAll('.tn-select-option'))
         .map((option) => option.getAttribute('data-test'));
@@ -113,17 +122,25 @@ describe('DiskFormComponent', () => {
     });
 
     it('sets disk settings when form is opened', async () => {
-      expect(await (await getInput('name')).getValue()).toBe('sdc');
-      expect(await (await getInput('serial')).getValue()).toBe('VB9fbb6dfe-9cf26570');
-      expect(await (await getInput('description')).getValue()).toBe('Some disk description');
-      expect(await (await getSelect('hddstandby')).getDisplayText()).toBe('10');
-      expect(await (await getSelect('advpowermgmt')).getDisplayText())
+      expect(await (await getField('name')).getValue()).toBe('sdc');
+      expect(await (await getField('serial')).getValue()).toBe('VB9fbb6dfe-9cf26570');
+      expect(await (await getField('description')).getValue()).toBe('Some disk description');
+      expect(await (await getField('hddstandby')).getValue()).toBe('10');
+      expect(await (await getField('advpowermgmt')).getValue())
         .toBe('Level 127 - Maximum power usage with Standby');
     });
 
+    it('does not let the name and serial be edited', () => {
+      const [name, serial, description] = spectator.queryAll<HTMLInputElement>('tn-input input');
+
+      expect(name.readOnly).toBe(true);
+      expect(serial.readOnly).toBe(true);
+      expect(description.readOnly).toBe(false);
+    });
+
     it('saves disk settings when form is saved', async () => {
-      await (await getInput('description')).setValue('New disk description');
-      await (await getSelect('advpowermgmt')).selectOption('Level 64 - Intermediate power usage with Standby');
+      await (await getField('description')).setValue('New disk description');
+      await (await getField('advpowermgmt')).setValue('Level 64 - Intermediate power usage with Standby');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -161,7 +178,7 @@ describe('DiskFormComponent', () => {
     });
 
     it('does not require them, so an edit to another field can still be saved', async () => {
-      await (await getInput('description')).setValue('New disk description');
+      await (await getField('description')).setValue('New disk description');
 
       // Requiring a value the disk never had would leave the panel Save permanently disabled.
       expect(spectator.component.canSubmit()).toBe(true);
@@ -189,7 +206,7 @@ describe('DiskFormComponent', () => {
     });
 
     it('disables and clears \'SED Password\' when \'Clear SED Password\' is checked', async () => {
-      const sedPassword = await getInput('passwd');
+      const sedPassword = await getPasswordInput();
       await sedPassword.setValue('sedPassword');
 
       // make sure the password is there
@@ -204,8 +221,25 @@ describe('DiskFormComponent', () => {
       expect(await sedPassword.getValue()).toBe('');
     });
 
+    it('lets the user type a password again after unchecking \'Clear SED Password\'', async () => {
+      await (await getField('passwd')).setValue('sedPassword');
+      const clearPassword = await loader.getHarness(TnCheckboxHarness.with({ label: 'Clear SED Password' }));
+      await clearPassword.check();
+      await clearPassword.uncheck();
+
+      expect(await (await getPasswordInput()).isDisabled()).toBe(false);
+      await (await getField('passwd')).setValue('another');
+      spectator.component.submit();
+      await spectator.fixture.whenStable();
+
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('disk.update', [
+        '{serial}VB9fbb6dfe-9cf26570',
+        expect.objectContaining({ passwd: 'another' }),
+      ]);
+    });
+
     it('lets the user reveal the SED password they typed', async () => {
-      const sedPassword = await getInput('passwd');
+      const sedPassword = await getPasswordInput();
       await sedPassword.setValue('sedPassword');
 
       expect(await sedPassword.hasPasswordToggle()).toBe(true);
@@ -217,17 +251,17 @@ describe('DiskFormComponent', () => {
     });
 
     it('sets disk settings when form is opened', async () => {
-      expect(await (await getInput('name')).getValue()).toBe('sdc');
-      expect(await (await getInput('passwd')).getValue()).toBe('');
+      expect(await (await getField('name')).getValue()).toBe('sdc');
+      expect(await (await getField('passwd')).getValue()).toBe('');
 
       const clearPassword = await loader.getHarness(TnCheckboxHarness.with({ label: 'Clear SED Password' }));
       expect(await clearPassword.isChecked()).toBe(false);
     });
 
     it('saves disk settings when form is saved', async () => {
-      await (await getInput('description')).setValue('New disk description');
-      await (await getSelect('advpowermgmt')).selectOption('Level 64 - Intermediate power usage with Standby');
-      await (await getInput('passwd')).setValue('123456');
+      await (await getField('description')).setValue('New disk description');
+      await (await getField('advpowermgmt')).setValue('Level 64 - Intermediate power usage with Standby');
+      await (await getField('passwd')).setValue('123456');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -242,7 +276,7 @@ describe('DiskFormComponent', () => {
     });
 
     it('sends an empty password when \'Clear SED Password\' is checked', async () => {
-      await (await getInput('passwd')).setValue('123456');
+      await (await getField('passwd')).setValue('123456');
 
       const clearPassword = await loader.getHarness(TnCheckboxHarness.with({ label: 'Clear SED Password' }));
       await clearPassword.check();

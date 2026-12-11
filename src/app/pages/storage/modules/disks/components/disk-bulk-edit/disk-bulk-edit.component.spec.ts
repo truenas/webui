@@ -1,10 +1,8 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { JobResult } from '@truenas/api-client';
-import { TnSelectHarness } from '@truenas/ui-components';
 import { of, throwError } from 'rxjs';
 import { fakeSuccessfulJob } from 'app/core/testing/utils/fake-job.utils';
 import { mockApi, mockJob } from 'app/core/testing/utils/mock-api.utils';
@@ -19,8 +17,9 @@ import {
 import { Disk } from 'app/interfaces/disk.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormMinSubmitFeedbackMs } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
@@ -57,7 +56,6 @@ describe('DiskBulkEditComponent', () => {
 
   const createComponent = createComponentFactory({
     component: DiskBulkEditComponent,
-    imports: [ReactiveFormsModule],
     providers: [
       mockAuth(),
       ...ixFormTestingProviders(),
@@ -71,13 +69,15 @@ describe('DiskBulkEditComponent', () => {
     ],
   });
 
-  function getSelect(controlName: string): Promise<TnSelectHarness> {
-    return loader.getHarness(TnSelectHarness.with({ selector: `[formControlName="${controlName}"]` }));
+  const labels = { hddstandby: 'HDD Standby', advpowermgmt: 'Advanced Power Management' };
+
+  function getField(name: keyof typeof labels): Promise<TnFormControlHarness> {
+    return loader.getHarness(TnFormControlHarness.with({ label: labels[name] }));
   }
 
   async function fillSettings(): Promise<void> {
-    await (await getSelect('hddstandby')).selectOption('10');
-    await (await getSelect('advpowermgmt')).selectOption('Level 64 - Intermediate power usage with Standby');
+    await (await getField('hddstandby')).setValue('10');
+    await (await getField('advpowermgmt')).setValue('Level 64 - Intermediate power usage with Standby');
   }
 
   beforeEach(() => {
@@ -88,8 +88,8 @@ describe('DiskBulkEditComponent', () => {
 
   it('sets disks settings when form is opened', async () => {
     // the two disks disagree on both settings, so neither select is pre-filled
-    expect(await (await getSelect('hddstandby')).getDisplayText()).toBe('Select an option');
-    expect(await (await getSelect('advpowermgmt')).getDisplayText()).toBe('Select an option');
+    expect(await (await getField('hddstandby')).getValue()).toBe('');
+    expect(await (await getField('advpowermgmt')).getValue()).toBe('');
 
     const diskNames = spectator.queryAll('[role="listitem"]').map((item) => item.textContent.trim());
     expect(diskNames).toEqual(['sda', 'sdc']);
@@ -226,7 +226,10 @@ describe('DiskBulkEditComponent', () => {
   });
 
   it('handles validation errors on exception', async () => {
-    const errorHandler = spectator.inject(FormErrorHandlerService);
+    const handleValidationErrors = jest.spyOn(
+      spectator.inject(SignalFormErrors, true),
+      'handleValidationErrors',
+    );
     const jobSpy = jest.spyOn(api, 'job');
 
     jobSpy.mockImplementation((job) => {
@@ -244,6 +247,6 @@ describe('DiskBulkEditComponent', () => {
     await spectator.fixture.whenStable();
 
     expect(api.job).toHaveBeenCalledWith('core.bulk', expect.anything());
-    expect(errorHandler.handleValidationErrors).toHaveBeenCalled();
+    expect(handleValidationErrors).toHaveBeenCalled();
   });
 });

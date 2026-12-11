@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="true"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
@@ -33,7 +33,7 @@
         tabindex="0"
         [attr.aria-label]="'Disks to be edited' | translate"
       >
-        @for (diskName of form.controls.disknames.value; track diskName) {
+        @for (diskName of diskNames(); track diskName) {
           <div class="disk-item" role="listitem">
             <tn-icon
               name="hdd"
@@ -59,14 +59,14 @@
       [tooltip]="helptext.standbyTooltip | translate"
     >
       <tn-select
-        formControlName="hddstandby"
+        [formField]="form.hddstandby"
         [options]="hddstandbyOptions"
       ></tn-select>
     </tn-form-field>
 
     <tn-form-field [label]="'Advanced Power Management' | translate">
       <tn-select
-        formControlName="advpowermgmt"
+        [formField]="form.advpowermgmt"
         [options]="advpowermgmtOptions"
         [optionTestIdKey]="optionLabelTestId"
       ></tn-select>

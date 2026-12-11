@@ -1,8 +1,9 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, signal, inject,
+  ChangeDetectionStrategy, Component, computed, OnInit, signal, inject,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  form, max, min, required,
+} from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   InputType,
@@ -13,7 +14,17 @@ import { helptextTiering } from 'app/helptext/storage/tiering';
 import { ZfsTierConfig } from 'app/interfaces/zfs-tier.interface';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { patchModelValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { ApiService } from 'app/modules/websocket/api.service';
+
+interface TierConfigFormModel {
+  enabled: boolean;
+  max_concurrent_jobs: number | null;
+  max_used_percentage: number | null;
+  special_class_metadata_reserve_pct: number | null;
+}
 
 @Component({
   selector: 'ix-tier-config-form',
@@ -21,7 +32,7 @@ import { ApiService } from 'app/modules/websocket/api.service';
   styleUrls: ['./tier-config-form.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -30,16 +41,14 @@ import { ApiService } from 'app/modules/websocket/api.service';
     TnBannerComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class TierConfigFormComponent extends IxFormHostForm implements OnInit {
-  private fb = inject(FormBuilder);
+export class TierConfigFormComponent extends IxFormHostForm<boolean, TierConfigFormModel> implements OnInit {
   private api = inject(ApiService);
   private translate = inject(TranslateService);
-  private destroyRef = inject(DestroyRef);
+  private serverErrors = inject(SignalFormErrors);
 
   protected readonly InputType = InputType;
-
-  protected showEnabledWarning = signal(false);
 
   protected readonly helptext = helptextTiering;
 
@@ -48,51 +57,41 @@ export class TierConfigFormComponent extends IxFormHostForm implements OnInit {
   protected readonly maxUsedRange = { min: 70, max: 95 };
   protected readonly reserveRange = { min: 10, max: 30 };
 
-  private static readonly defaultMaxConcurrentJobs = 1;
-  private static readonly defaultMaxUsedPercent = 80;
-  private static readonly defaultReservePercent = 25;
-
-  protected readonly form = this.fb.nonNullable.group({
-    enabled: [false],
-    max_concurrent_jobs: [
-      TierConfigFormComponent.defaultMaxConcurrentJobs,
-      [
-        Validators.required,
-        Validators.min(this.concurrentJobsRange.min),
-        Validators.max(this.concurrentJobsRange.max),
-      ],
-    ],
-    max_used_percentage: [
-      TierConfigFormComponent.defaultMaxUsedPercent,
-      [Validators.required, Validators.min(this.maxUsedRange.min), Validators.max(this.maxUsedRange.max)],
-    ],
-    special_class_metadata_reserve_pct: [
-      TierConfigFormComponent.defaultReservePercent,
-      [Validators.required, Validators.min(this.reserveRange.min), Validators.max(this.reserveRange.max)],
-    ],
+  private readonly model = signal<TierConfigFormModel>({
+    enabled: false,
+    max_concurrent_jobs: 1,
+    max_used_percentage: 80,
+    special_class_metadata_reserve_pct: 25,
   });
 
-  private initialEnabled = false;
+  protected readonly form = form(this.model, (path) => {
+    required(path.max_concurrent_jobs);
+    min(path.max_concurrent_jobs, this.concurrentJobsRange.min);
+    max(path.max_concurrent_jobs, this.concurrentJobsRange.max);
 
-  constructor() {
-    super();
+    required(path.max_used_percentage);
+    min(path.max_used_percentage, this.maxUsedRange.min);
+    max(path.max_used_percentage, this.maxUsedRange.max);
 
-    this.form.controls.enabled.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((enabled) => {
-      this.showEnabledWarning.set(enabled && !this.initialEnabled);
-    });
-  }
+    required(path.special_class_metadata_reserve_pct);
+    min(path.special_class_metadata_reserve_pct, this.reserveRange.min);
+    max(path.special_class_metadata_reserve_pct, this.reserveRange.max);
+
+    this.serverErrors.apply(path);
+  });
+
+  private readonly initialEnabled = signal(false);
+  protected readonly showEnabledWarning = computed(() => this.model().enabled && !this.initialEnabled());
 
   ngOnInit(): void {
     this.loadFormConfig(this.api.call('zfs.tier.config'), (config: ZfsTierConfig) => {
-      this.initialEnabled = config.enabled;
-      this.form.patchValue(config);
+      this.initialEnabled.set(config.enabled);
+      this.model.set(patchModelValue(this.model(), config));
     });
   }
 
   protected handleSubmit = (): SubmitResult => ({
-    request$: this.api.call('zfs.tier.update', [this.form.getRawValue()]),
+    request$: this.api.call('zfs.tier.update', [this.model()]),
     successMessage: this.translate.instant('Tiering configuration updated.'),
   });
 }

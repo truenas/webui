@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, signal, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import { form, required } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
@@ -24,6 +24,8 @@ import { FormActionsComponent } from 'app/modules/forms/ix-forms/components/form
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
 import { optionTestIdByLabel } from 'app/modules/forms/ix-forms/constants/tn-select-option-test-id.constant';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { DatasetApiService } from 'app/services/dataset/dataset-api.service';
@@ -39,13 +41,17 @@ enum ImportStep {
   Import = 'import',
 }
 
+interface ImportPoolModel {
+  guid: string;
+}
+
 @Component({
   selector: 'ix-import-pool',
   templateUrl: './import-pool.component.html',
   styleUrls: ['./import-pool.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnSpinnerComponent,
     TnFormSectionComponent,
@@ -58,9 +64,9 @@ enum ImportStep {
     LockedSedDisksComponent,
     UnlockSedDisksComponent,
   ],
+  providers: [SignalFormErrors],
 })
-export class ImportPoolComponent extends IxFormHostForm implements OnInit {
-  private fb = inject(FormBuilder);
+export class ImportPoolComponent extends IxFormHostForm<boolean, ImportPoolModel> implements OnInit {
   private api = inject(ApiService);
   private datasetApi = inject(DatasetApiService);
   private errorHandler = inject(ErrorHandlerService);
@@ -68,6 +74,7 @@ export class ImportPoolComponent extends IxFormHostForm implements OnInit {
   private translate = inject(TranslateService);
   private router = inject(Router);
   private loader = inject(LoaderService);
+  private serverErrors = inject(SignalFormErrors);
   private destroyRef = inject(DestroyRef);
 
   protected readonly requiredRoles = [Role.PoolWrite];
@@ -90,8 +97,11 @@ export class ImportPoolComponent extends IxFormHostForm implements OnInit {
     id?: number;
   }[] = [];
 
-  protected readonly form = this.fb.nonNullable.group({
-    guid: ['' as string, Validators.required],
+  private readonly model = signal<ImportPoolModel>({ guid: '' });
+
+  protected readonly form = form(this.model, (path) => {
+    required(path.guid);
+    this.serverErrors.apply(path);
   });
 
   protected readonly poolLabel = helptextImport.poolLabel;
@@ -227,7 +237,7 @@ export class ImportPoolComponent extends IxFormHostForm implements OnInit {
   });
 
   private importJob(): Observable<Job> {
-    const { guid } = this.form.getRawValue();
+    const { guid } = this.model();
     const offlinePoolId = this.importablePools.find((pool) => pool.guid === guid)?.id;
     return offlinePoolId === undefined
       ? this.api.job('pool.import_pool', [{ guid }])
@@ -235,7 +245,7 @@ export class ImportPoolComponent extends IxFormHostForm implements OnInit {
   }
 
   private checkIfUnlockNeeded(): Observable<[Dataset[], boolean]> {
-    const selectedPool = this.importablePools.find((pool) => pool.guid === this.form.value.guid);
+    const selectedPool = this.importablePools.find((pool) => pool.guid === this.model().guid);
     if (!selectedPool) {
       return of([[], false]);
     }
