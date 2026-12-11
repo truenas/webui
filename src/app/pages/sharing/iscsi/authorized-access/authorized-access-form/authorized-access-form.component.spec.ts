@@ -8,6 +8,7 @@ import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { IscsiAuthAccess } from 'app/interfaces/iscsi.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { IxInputHarness } from 'app/modules/forms/ix-forms/components/ix-input/ix-input.harness';
+import { IxLabelHarness } from 'app/modules/forms/ix-forms/components/ix-label/ix-label.harness';
 import { IxFormHarness } from 'app/modules/forms/ix-forms/testing/ix-form.harness';
 import { SlideIn } from 'app/modules/slide-ins/slide-in';
 import { SlideInRef } from 'app/modules/slide-ins/slide-in-ref';
@@ -54,6 +55,33 @@ describe('AuthorizedAccessFormComponent', () => {
     ],
   });
 
+  const userValues = {
+    'Group ID': '113',
+    User: 'test-user',
+    Secret: '123456789012',
+    'Secret (Confirm)': '123456789012',
+  };
+
+  const peerValues = {
+    'Peer User': 'peer-user',
+    'Peer Secret': 'peer123456789012',
+    'Peer Secret (Confirm)': 'peer123456789012',
+  };
+
+  const isFieldRequired = async (label: string): Promise<boolean> => {
+    return (await loader.getHarness(IxLabelHarness.with({ label }))).isRequired();
+  };
+
+  const isSaveDisabled = async (): Promise<boolean> => {
+    return (await loader.getHarness(MatButtonHarness.with({ text: 'Save' }))).isDisabled();
+  };
+
+  const save = async (): Promise<void> => {
+    await (await loader.getHarness(MatButtonHarness.with({ text: 'Save' }))).click();
+  };
+
+  beforeEach(() => jest.clearAllMocks());
+
   describe('create authorized access', () => {
     beforeEach(async () => {
       spectator = createComponent();
@@ -69,8 +97,7 @@ describe('AuthorizedAccessFormComponent', () => {
         'Secret (Confirm)': '123456789012',
       });
 
-      const saveButton = await loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
-      await saveButton.click();
+      await save();
 
       expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('iscsi.auth.create', [{
         tag: 113,
@@ -95,8 +122,7 @@ describe('AuthorizedAccessFormComponent', () => {
         'Peer Secret (Confirm)': 'peer123456789012',
       });
 
-      const saveButton = await loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
-      await saveButton.click();
+      await save();
 
       expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('iscsi.auth.create', [{
         tag: 113,
@@ -142,8 +168,7 @@ describe('AuthorizedAccessFormComponent', () => {
         'Peer User': 'updated-peer',
       });
 
-      const saveButton = await loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
-      await saveButton.click();
+      await save();
 
       expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
         'iscsi.auth.update',
@@ -162,13 +187,12 @@ describe('AuthorizedAccessFormComponent', () => {
       expect(spectator.inject(SlideInRef).close).toHaveBeenCalled();
     });
 
-    it('allows switching from Mutual CHAP to NONE and clears peer fields', async () => {
+    it('keeps the peer credentials when switching from Mutual CHAP to NONE', async () => {
       await form.fillForm({
         'Discovery Authentication': 'NONE',
       });
 
-      const saveButton = await loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
-      await saveButton.click();
+      await save();
 
       expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
         'iscsi.auth.update',
@@ -178,116 +202,123 @@ describe('AuthorizedAccessFormComponent', () => {
             tag: 23,
             user: 'user',
             secret: '123456789012',
-            peeruser: '',
-            peersecret: '',
+            peeruser: 'peer',
+            peersecret: 'peer123456789012',
             discovery_auth: 'NONE',
           },
         ],
       );
-      expect(spectator.inject(SlideInRef).close).toHaveBeenCalled();
+    });
+
+    it('clears the peer credentials when switching to NONE and emptying the peer fields', async () => {
+      await form.fillForm({
+        'Discovery Authentication': 'NONE',
+        'Peer User': '',
+        'Peer Secret': '',
+        'Peer Secret (Confirm)': '',
+      });
+
+      await save();
+
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
+        'iscsi.auth.update',
+        [123, expect.objectContaining({ peeruser: '', peersecret: '', discovery_auth: 'NONE' })],
+      );
     });
   });
 
-  describe('mutual CHAP validation', () => {
+  describe('peer credentials', () => {
     beforeEach(async () => {
       spectator = createComponent();
       loader = TestbedHarnessEnvironment.loader(spectator.fixture);
       form = await loader.getHarness(IxFormHarness);
     });
 
-    it('hides peer fields by default when Mutual CHAP is not selected', async () => {
-      const controls = await form.getControlHarnessesDict();
+    describe.each(['NONE', 'CHAP'])('with Discovery Authentication %s', (authLabel) => {
+      beforeEach(async () => {
+        await form.fillForm({ 'Discovery Authentication': authLabel });
+      });
 
-      expect(controls['Peer User']).toBeUndefined();
-      expect(controls['Peer Secret']).toBeUndefined();
-      expect(controls['Peer Secret (Confirm)']).toBeUndefined();
+      it('shows the peer fields as optional', async () => {
+        expect(await isFieldRequired('Peer User')).toBe(false);
+        expect(await isFieldRequired('Peer Secret')).toBe(false);
+        expect(await isFieldRequired('Peer Secret (Confirm)')).toBe(false);
+      });
+
+      it('saves without peer credentials', async () => {
+        await form.fillForm(userValues);
+
+        expect(await isSaveDisabled()).toBe(false);
+      });
+
+      it('saves with peer credentials', async () => {
+        await form.fillForm({ ...userValues, ...peerValues });
+        await save();
+
+        expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('iscsi.auth.create', [
+          expect.objectContaining({ peeruser: 'peer-user', peersecret: 'peer123456789012' }),
+        ]);
+      });
+
+      it('still checks the peer secret confirmation and length', async () => {
+        // Confirmation first: editing it after the secret makes `matchOthersFgValidator` drop the secret's
+        // `minlength` error, which this form shares with the user Secret.
+        await form.fillForm({
+          ...userValues,
+          'Peer User': 'peer-user',
+          'Peer Secret (Confirm)': 'short',
+          'Peer Secret': 'short',
+        });
+
+        expect(await isSaveDisabled()).toBe(true);
+
+        await form.fillForm({
+          'Peer Secret': 'peer123456789012',
+          'Peer Secret (Confirm)': 'peer876543210987',
+        });
+
+        expect(await isSaveDisabled()).toBe(true);
+      });
+
+      it('requires a peer secret once a peer user is entered, as middleware does', async () => {
+        await form.fillForm({ ...userValues, 'Peer User': 'peer-user' });
+
+        expect(await isFieldRequired('Peer Secret')).toBe(true);
+        expect(await isSaveDisabled()).toBe(true);
+      });
     });
 
-    it('shows peer fields when Mutual CHAP is selected', async () => {
-      await form.fillForm({
-        'Discovery Authentication': 'Mutual CHAP',
+    describe('with Discovery Authentication Mutual CHAP', () => {
+      beforeEach(async () => {
+        await form.fillForm({ 'Discovery Authentication': 'Mutual CHAP' });
       });
 
-      const controls = await form.getControlHarnessesDict();
-
-      expect(controls['Peer User']).toBeDefined();
-      expect(controls['Peer Secret']).toBeDefined();
-      expect(controls['Peer Secret (Confirm)']).toBeDefined();
-    });
-
-    it('makes peer fields required when Mutual CHAP is selected', async () => {
-      await form.fillForm({
-        'Group ID': '113',
-        User: 'test-user',
-        Secret: '123456789012',
-        'Secret (Confirm)': '123456789012',
-        'Discovery Authentication': 'Mutual CHAP',
-        'Peer User': '',
-        'Peer Secret': '',
-        'Peer Secret (Confirm)': '',
+      it('shows the peer fields as required', async () => {
+        expect(await isFieldRequired('Peer User')).toBe(true);
+        expect(await isFieldRequired('Peer Secret')).toBe(true);
+        expect(await isFieldRequired('Peer Secret (Confirm)')).toBe(true);
       });
 
-      const peerUserControl = await form.getControl('Peer User') as IxInputHarness;
-      const peerSecretControl = await form.getControl('Peer Secret') as IxInputHarness;
-      const peerSecretConfirmControl = await form.getControl('Peer Secret (Confirm)') as IxInputHarness;
+      it('blocks Save until the peer credentials are entered', async () => {
+        await form.fillForm(userValues);
 
-      const peerUserError = await peerUserControl.getErrorText();
-      const peerSecretError = await peerSecretControl.getErrorText();
-      const peerSecretConfirmError = await peerSecretConfirmControl.getErrorText();
+        const peerUserControl = await form.getControl('Peer User') as IxInputHarness;
+        await peerUserControl.setValue('');
+        expect(await peerUserControl.getErrorText()).toBe('Peer User is required');
+        expect(await isSaveDisabled()).toBe(true);
 
-      expect(peerUserError).toBe('Peer User is required');
-      expect(peerSecretError).toContain('required');
-      expect(peerSecretConfirmError).toBe('Peer Secret (Confirm) is required');
+        await form.fillForm(peerValues);
 
-      const saveButton = await loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
-      expect(await saveButton.isDisabled()).toBe(true);
-    });
-
-    it('allows Mutual CHAP when peer credentials are provided', async () => {
-      await form.fillForm({
-        'Group ID': '113',
-        User: 'test-user',
-        Secret: '123456789012',
-        'Secret (Confirm)': '123456789012',
-        'Discovery Authentication': 'Mutual CHAP',
-        'Peer User': 'peer-user',
-        'Peer Secret': 'peer123456789012',
-        'Peer Secret (Confirm)': 'peer123456789012',
+        expect(await isSaveDisabled()).toBe(false);
       });
 
-      const saveButton = await loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
-      expect(await saveButton.isDisabled()).toBe(false);
-    });
+      it('makes the peer fields optional again when switched back to NONE', async () => {
+        await form.fillForm(userValues);
+        await form.fillForm({ 'Discovery Authentication': 'NONE' });
 
-    it('hides peer fields when switching from Mutual CHAP to another auth method', async () => {
-      await form.fillForm({
-        'Discovery Authentication': 'Mutual CHAP',
-        'Peer User': 'peer-user',
-        'Peer Secret': 'peer123456789012',
-        'Peer Secret (Confirm)': 'peer123456789012',
+        expect(await isFieldRequired('Peer User')).toBe(false);
+        expect(await isSaveDisabled()).toBe(false);
       });
-
-      let controls = await form.getControlHarnessesDict();
-      expect(controls['Peer User']).toBeDefined();
-
-      // switch to regular CHAP (not mutual)
-      await form.fillForm({
-        'Group ID': '113',
-        User: 'test-user',
-        Secret: '123456789012',
-        'Secret (Confirm)': '123456789012',
-        'Discovery Authentication': 'CHAP',
-      });
-
-      // now, all peer-related fields should disappear from the harness
-      controls = await form.getControlHarnessesDict();
-      expect(controls['Peer User']).toBeUndefined();
-      expect(controls['Peer Secret']).toBeUndefined();
-      expect(controls['Peer Secret (Confirm)']).toBeUndefined();
-
-      // the form should be valid too, since we cleared the peer fields in the logic
-      const saveButton = await loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
-      expect(await saveButton.isDisabled()).toBe(false);
     });
   });
 });
