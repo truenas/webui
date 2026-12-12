@@ -479,6 +479,49 @@ describe('IxFormRendererComponent', () => {
     });
   });
 
+  describe('requiredWhen', () => {
+    const requiredWhenDefinition = {
+      title: asTranslated('Conditional Required'),
+      fields: [
+        {
+          name: 'enabled', type: 'checkbox', label: asTranslated('Enabled'), value: false,
+        },
+        {
+          name: 'name',
+          type: 'input',
+          label: asTranslated('Name'),
+          requiredWhen: (value: SampleForm) => value.enabled,
+        },
+      ],
+      submit: submitHandler,
+    } as unknown as FormDefinition<SampleForm>;
+
+    beforeEach(() => {
+      spectator = createComponent({ props: { definition: requiredWhenDefinition } });
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    });
+
+    it('leaves the field optional while the predicate is false', async () => {
+      const name = await loader.getHarness(TnFormFieldHarness.with({ label: 'Name' }));
+
+      expect(await name.isRequired()).toBe(false);
+      expect(spectator.component.canSubmit()).toBe(true);
+    });
+
+    it('requires the field and blocks Save while the predicate is true', async () => {
+      await (await loader.getHarness(TnCheckboxHarness.with({ label: 'Enabled' }))).check();
+
+      const name = await loader.getHarness(TnFormFieldHarness.with({ label: 'Name' }));
+      expect(await name.isRequired()).toBe(true);
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      await (await loader.getHarness(TnCheckboxHarness.with({ label: 'Enabled' }))).uncheck();
+
+      expect(await name.isRequired()).toBe(false);
+      expect(spectator.component.canSubmit()).toBe(true);
+    });
+  });
+
   describe('visibleWhen', () => {
     const visibleWhenDefinition = {
       title: asTranslated('Conditional Visibility'),
