@@ -136,7 +136,10 @@ describe('AddHostMenuComponent', () => {
 
       await menu.clickItem({ label: 'Manage Hosts' });
 
-      expect(spectator.inject(TnDialog).open).toHaveBeenCalledWith(ManageHostsDialog, { minWidth: '450px', maxWidth: '768px' });
+      expect(spectator.inject(TnDialog).open).toHaveBeenCalledWith(ManageHostsDialog, {
+        minWidth: 'min(450px, 90vw)',
+        maxWidth: 'min(768px, 90vw)',
+      });
     });
   });
 });

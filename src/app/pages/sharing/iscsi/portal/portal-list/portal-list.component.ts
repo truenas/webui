@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, DestroyRef,
+  ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild, DestroyRef,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
@@ -123,6 +123,9 @@ export class PortalListComponent implements OnInit {
       propertyName: 'comment',
     }),
   ]));
+
+  private readonly table = viewChild<TnTableComponent<IscsiPortal>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
 
   protected readonly displayedColumns = computed<string[]>(() => toDisplayedColumns(this.columns()));
 

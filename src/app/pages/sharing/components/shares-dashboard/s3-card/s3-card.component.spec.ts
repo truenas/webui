@@ -6,6 +6,7 @@ import { createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
   TnButtonHarness, TnDialog, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnSlideToggleHarness, TnTableHarness,
+  TnTableTesting,
 } from '@truenas/ui-components';
 import { Subject, of } from 'rxjs';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
@@ -110,12 +111,17 @@ describe('S3CardComponent', () => {
     return TnMenuTesting.rootLoader(spectator.fixture).getHarness(TnMenuHarness);
   }
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     listedBuckets = buckets;
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
   });
+
+  afterEach(() => restoreResizeObserver());
 
   it('shows table rows', async () => {
     expect(await table.getHeaderTexts()).toEqual(['Name', 'Dataset', 'Owner', 'Enabled']);
@@ -196,6 +202,22 @@ describe('S3CardComponent', () => {
   it('does not offer Change Storage Tier when tiering is disabled', async () => {
     const menu = await openRowMenu();
     expect(await menu.getItemLabels()).not.toContain('Change Storage Tier');
+  });
+
+  it('shows each bucket as a card in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(1);
+    expect(await table.getCardTitle(0)).toBe('photos');
+    expect(await table.getCardFieldValue(0, 'dataset')).toBe('tank/buckets/photos');
+
+    const menu = await openRowMenu();
+    await menu.clickItem({ label: /^Edit$/ });
+    expect(spectator.inject(FormSidePanelService).open).toHaveBeenCalledWith(S3BucketFormComponent, {
+      title: 'Edit S3 Bucket',
+      inputs: { bucket: expect.objectContaining(buckets[0]) },
+    });
   });
 
   describe('with tiering enabled', () => {

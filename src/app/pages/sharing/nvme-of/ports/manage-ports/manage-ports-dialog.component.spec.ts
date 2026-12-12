@@ -3,7 +3,9 @@ import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnButtonHarness, TnDialog, TnIconButtonHarness, TnTableHarness } from '@truenas/ui-components';
+import {
+  TnButtonHarness, TnDialog, TnIconButtonHarness, TnTableHarness, TnTableTesting,
+} from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -68,11 +70,16 @@ describe('ManagePortsDialog', () => {
     ],
   });
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
   });
+
+  afterEach(() => restoreResizeObserver());
 
   it('shows a list of ports', async () => {
     expect(await table.getHeaderTexts()).toEqual(['Type', 'Address', 'Port', 'Used In Subsystems']);
@@ -126,5 +133,23 @@ describe('ManagePortsDialog', () => {
     expect(spectator.inject(FormSidePanelService).open).toHaveBeenCalledWith(PortFormComponent, { title: 'Add Port' });
     expect(spectator.inject(NvmeOfStore).reloadPorts).toHaveBeenCalled();
     expect(spectator.inject(DialogRef).close).not.toHaveBeenCalled();
+  });
+
+  it('shows each port as a card in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(2);
+    // The title carries the type and port, so the card doesn't repeat them as fields.
+    // ix-port-description spans lines in its template; the page collapses them to spaces.
+    expect((await table.getCardTitle(0)).replace(/\s+/g, ' ')).toBe('TCP — 10.120.120.120:7000');
+    expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['usedInSubsystems']);
+
+    const editButton = (await loader.getAllHarnesses(TnIconButtonHarness.with({ name: 'mdi-pencil' })))[0];
+    await editButton.click();
+    expect(spectator.inject(FormSidePanelService).open).toHaveBeenCalledWith(
+      PortFormComponent,
+      { title: 'Edit Port', inputs: { port: expect.objectContaining(ports[0]) } },
+    );
   });
 });

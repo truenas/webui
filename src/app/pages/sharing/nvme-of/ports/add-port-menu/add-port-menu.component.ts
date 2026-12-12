@@ -86,8 +86,9 @@ export class AddPortMenuComponent {
 
   protected onManagePorts(): void {
     this.tnDialog.open(ManagePortsDialog, {
-      minWidth: '450px',
-      maxWidth: '768px',
+      // Capped to the screen: a fixed minimum overflows a phone, and min-width beats max-width.
+      minWidth: 'min(450px, 90vw)',
+      maxWidth: 'min(768px, 90vw)',
     });
   }
 }

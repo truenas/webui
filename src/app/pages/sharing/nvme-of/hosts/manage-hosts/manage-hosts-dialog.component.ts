@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, computed, inject,
+  ChangeDetectionStrategy, Component, DestroyRef, computed, inject, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -60,6 +60,11 @@ export class ManageHostsDialog {
   protected readonly requiredRoles = [Role.SharingNvmeTargetWrite];
 
   protected readonly displayedColumns = ['hostnqn', 'description', 'dhchap_key', 'usedInSubsystems'];
+
+  private readonly table = viewChild<TnTableComponent<NvmeOfHostAndUsage>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+  /** A card judges a field empty by its raw value, but a host without a key still reads "No". */
+  protected readonly isNeverEmpty = (): boolean => false;
 
   protected readonly trackByHostId = (_: number, row: NvmeOfHostAndUsage): number => row.id;
 

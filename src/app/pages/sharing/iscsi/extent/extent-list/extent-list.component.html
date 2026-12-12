@@ -1,6 +1,5 @@
 <tn-card
   [padContent]="false"
-  [title]="'Extents' | translate"
   [ixUiSearch]="searchableElements.elements.list"
 >
   <ng-template tnCardHeaderActions>
@@ -28,6 +27,8 @@
 
   <tn-table
     class="table"
+    mobileLayout="cards"
+    [cardEmptyPlaceholder]="true"
     [testId]="'table-table'"
     [rowTestId]="uniqueRowTag"
     [dataSource]="rows()"
@@ -49,7 +50,12 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'path'" [label]="'Device/File' | translate" [cardPriority]="2">
+    <ng-container
+      [tnColumnDef]="'path'"
+      [label]="'Device/File' | translate"
+      [cardPriority]="2"
+      [cardIsEmpty]="hasNoDevicePath"
+    >
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"

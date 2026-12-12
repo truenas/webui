@@ -1,6 +1,8 @@
 <tn-dialog-shell testId="dialog" [title]="'Hosts' | translate">
   <tn-table
     class="table"
+    mobileLayout="cards"
+    [cardEmptyPlaceholder]="true"
     [testId]="'table-table'"
     [rowTestId]="uniqueRowTag"
     [dataSource]="rows()"
@@ -11,7 +13,7 @@
     [emptyDescription]="emptyService.descriptionForType(emptyType())"
     [emptyIcon]="emptyService.iconForType(emptyType())"
   >
-    <ng-container [tnColumnDef]="'hostnqn'" [label]="'NQN' | translate">
+    <ng-container [tnColumnDef]="'hostnqn'" [label]="'NQN' | translate" [cardLabel]="'Host NQN' | translate">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -20,16 +22,21 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'description'" [label]="'Description' | translate">
+    <!-- A card is titled by the host's description; a host without one is named by its NQN there instead. -->
+    <ng-container [tnColumnDef]="'description'" [label]="'Description' | translate" [cardTitle]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
           [tnTestId]="['Description', uniqueRowTag(row), 'row-text']"
-        >{{ row.description }}</span>
+        >{{ row.description || (isCardMode() ? row.hostnqn : '') }}</span>
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'dhchap_key'" [label]="'Has Host Authentication' | translate">
+    <ng-container
+      [tnColumnDef]="'dhchap_key'"
+      [label]="'Has Host Authentication' | translate"
+      [cardIsEmpty]="isNeverEmpty"
+    >
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"

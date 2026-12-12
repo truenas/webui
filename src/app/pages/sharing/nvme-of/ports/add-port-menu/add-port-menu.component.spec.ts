@@ -120,7 +120,10 @@ describe('AddPortMenuComponent', () => {
 
       await menu.clickItem({ label: 'Manage Ports' });
 
-      expect(spectator.inject(TnDialog).open).toHaveBeenCalledWith(ManagePortsDialog, { minWidth: '450px', maxWidth: '768px' });
+      expect(spectator.inject(TnDialog).open).toHaveBeenCalledWith(ManagePortsDialog, {
+        minWidth: 'min(450px, 90vw)',
+        maxWidth: 'min(768px, 90vw)',
+      });
     });
   });
 });

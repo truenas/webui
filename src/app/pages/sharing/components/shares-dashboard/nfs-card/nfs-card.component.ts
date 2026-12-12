@@ -56,6 +56,7 @@ import {
 import { SharingTierService } from 'app/pages/sharing/components/sharing-tier.service';
 import { TierStatusComponent } from 'app/pages/sharing/components/tier-status/tier-status.component';
 import { NfsFormComponent } from 'app/pages/sharing/nfs/nfs-form/nfs-form.component';
+import { splitPath } from 'app/pages/sharing/utils/path-title.utils';
 import { getUnavailableReason, isShareUnavailable } from 'app/pages/sharing/utils/share-exported-pool.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { poolStore } from 'app/services/global-store/stores.constant';
@@ -157,6 +158,8 @@ export class NfsCardComponent implements OnInit {
    * displayed when tiering is enabled — replacing the old `hidden`/`setColumns`
    * mutation with reactive membership driven by `tierService.tierEnabled()`.
    */
+  protected readonly splitPath = splitPath;
+
   protected readonly displayedColumns = computed<string[]>(() => {
     const columns = ['path', 'comment', 'enabled'];
     if (this.tierService.tierEnabled()) {

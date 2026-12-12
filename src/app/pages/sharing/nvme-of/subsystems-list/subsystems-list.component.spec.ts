@@ -1,7 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnIconButtonHarness, TnTableHarness } from '@truenas/ui-components';
+import { TnIconButtonHarness, TnTableHarness, TnTableTesting } from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import {
@@ -67,7 +67,10 @@ describe('SubsystemsListComponent', () => {
     ],
   });
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     const mockSubsystemsDataProvicer = new ArrayDataProvider<NvmeOfSubsystemDetails>();
     mockSubsystemsDataProvicer.setRows(mockSubsystems);
     spectator = createComponent({
@@ -78,6 +81,8 @@ describe('SubsystemsListComponent', () => {
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
   });
+
+  afterEach(() => restoreResizeObserver());
 
   it('shows table rows', async () => {
     expect(await table.getHeaderTexts()).toEqual(['Name', 'Namespaces', 'Ports', 'Hosts']);
@@ -97,5 +102,26 @@ describe('SubsystemsListComponent', () => {
     expect(spectator.component.dataProvider().expandedRow).toBe(mockSubsystems[0]);
     expect(spectator.component.toggleShowMobileDetails.emit).toHaveBeenCalledTimes(1);
     expect(spectator.component.toggleShowMobileDetails.emit).toHaveBeenCalledWith(true);
+  });
+
+  it('shows each subsystem as a card that opens its details in a narrow container', async () => {
+    jest.spyOn(spectator.component.toggleShowMobileDetails, 'emit');
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(2);
+    expect(await table.getCardTitle(0)).toBe('subsys-1');
+    expect(await table.getCardFieldValue(0, 'ports')).toBe('4');
+
+    await table.clickCard(1);
+    expect(spectator.component.dataProvider().expandedRow).toBe(mockSubsystems[1]);
+    expect(await table.isRowActive(1)).toBe(true);
+
+    const chevron = (await loader.getAllHarnesses(
+      TnIconButtonHarness.with({ name: 'chevron-right', ancestor: 'tn-table' }),
+    ))[0];
+    await chevron.click();
+    expect(spectator.component.dataProvider().expandedRow).toBe(mockSubsystems[0]);
+    expect(spectator.component.toggleShowMobileDetails.emit).toHaveBeenLastCalledWith(true);
   });
 });

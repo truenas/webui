@@ -2,6 +2,7 @@
 @import '../card-service-toggle';
 
 @include card-flush-table;
+@include tn-table-card-header-field('enabled', 16px);
 @include card-service-toggle;
 
 .card-title-link {
