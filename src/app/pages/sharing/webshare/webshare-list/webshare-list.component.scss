@@ -1,7 +1,11 @@
 @import '../../components/tn-table-in-card';
+@import '../../components/card-search-header';
+@import '../../components/page-header-title-row';
 @import '../../components/experimental-badge';
 
 @include tn-table-in-card;
+@include card-search-header;
+@include page-header-title-row;
 @include experimental-badge;
 
 :host {
@@ -9,18 +13,11 @@
   max-width: 1080px;
 }
 
-.header-title {
+// Beside the page title, through ix-page-header's [title-badge] slot.
+.title-badges {
   align-items: center;
-  display: flex;
+  display: inline-flex;
   gap: 8px;
-}
-
-.actions {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-end;
 }
 
 tn-banner {

@@ -1,6 +1,4 @@
 <tn-card [padContent]="false">
-  <h3 tnCardHeader class="tn-card__title">{{ 'Shares' | translate }}</h3>
-
   <ng-template tnCardHeaderActions>
     <div class="actions">
       <ix-basic-search [query]="searchQuery()" (queryChange)="onListFiltered($event)"></ix-basic-search>
@@ -10,18 +8,13 @@
         [columnPreferencesKey]="'smbShareList'"
         (columnsChange)="onColumnsChange($event)"
       ></ix-table-column-picker>
-
-      <tn-button
-        color="primary"
-        [testId]="'refresh-data'"
-        [label]="'Refresh' | translate"
-        (onClick)="loadData()"
-      ></tn-button>
     </div>
   </ng-template>
 
   <tn-table
     class="table"
+    mobileLayout="cards"
+    [cardEmptyPlaceholder]="true"
     [testId]="'table-table'"
     [rowTestId]="uniqueRowTag"
     [dataSource]="rows()"
@@ -57,13 +50,13 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'encryption'" [label]="'Encryption' | translate" [sortable]="true">
+    <ng-container [tnColumnDef]="'encryption'" [label]="'Encryption' | translate" [sortable]="true" [cardIsEmpty]="hasNoEncryption">
       <ng-template let-row tnCellDef>
         <span tnTestIdType="text" [tnTestId]="['Encryption', uniqueRowTag(row), 'row-text']">{{ row.encryption.cipher }}</span>
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'signing'" [label]="'Signing' | translate" [sortable]="true">
+    <ng-container [tnColumnDef]="'signing'" [label]="'Signing' | translate" [sortable]="true" [cardIsEmpty]="hasNoSigning">
       <ng-template let-row tnCellDef>
         <span tnTestIdType="text" [tnTestId]="['Signing', uniqueRowTag(row), 'row-text']">{{ row.signing.cipher }}</span>
       </ng-template>

@@ -6,7 +6,8 @@ import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectat
 import { provideMockStore } from '@ngrx/store/testing';
 import { CallResponse } from '@truenas/api-client';
 import {
-  TnBannerHarness, TnButtonHarness, TnSlideToggleHarness, TnTableHarness, TnTooltipHarness, type TnMenuItem,
+  TnBannerHarness, TnButtonHarness, TnIconButtonHarness, TnSlideToggleHarness, TnTableHarness, TnTableTesting,
+  TnTooltipHarness, type TnMenuItem,
 } from '@truenas/ui-components';
 import { EMPTY, of } from 'rxjs';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
@@ -135,13 +136,18 @@ describe('WebShareCardComponent', () => {
     ],
   });
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
     jest.clearAllMocks();
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     spectator = createComponent();
     await spectator.fixture.whenStable();
     spectator.detectChanges();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
   });
+
+  afterEach(() => restoreResizeObserver());
 
   it('shows table with WebShare entries', async () => {
     const table = await loader.getHarness(TnTableHarness);
@@ -254,6 +260,23 @@ describe('WebShareCardComponent', () => {
     spectator.detectChanges();
 
     expect(spectator.inject(ApiService).call).not.toHaveBeenCalledWith('sharing.webshare.delete', expect.anything());
+  });
+
+  it('shows each share as a card in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    const table = await loader.getHarness(TnTableHarness);
+    expect(await table.getCardCount()).toBe(2);
+    expect(await table.getCardTitle(0)).toBe('documents');
+    expect(await table.getCardFieldValue(0, 'path')).toBe('/mnt/tank/documents');
+
+    const [deleteButton] = await loader.getAllHarnesses(TnIconButtonHarness.with({ name: 'mdi-delete' }));
+    await deleteButton.click();
+
+    expect(spectator.inject(DialogService).confirmDelete).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Delete WebShare' }),
+    );
   });
 
   it('does not show the TrueNAS Connect banner when TrueNAS Connect is configured', async () => {

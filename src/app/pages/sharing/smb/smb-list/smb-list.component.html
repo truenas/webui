@@ -1,11 +1,28 @@
-<tn-card [padContent]="false">
-  <div tnCardHeader class="header-title">
-    <h3 class="tn-card__title">{{ 'SMB' | translate }}</h3>
-    <ix-service-state-button
-      [service]="service()"
-    ></ix-service-state-button>
-  </div>
+<ix-page-header>
+  <ix-service-state-button title-badge [service]="service()"></ix-service-state-button>
 
+  <tn-button
+    *ixRequiresRoles="requiredRoles"
+    color="primary"
+    [testId]="'add-smb-share'"
+    [ixUiSearch]="searchableElements.elements.createSmbShare"
+    [label]="'Add' | translate"
+    (onClick)="doAdd()"
+  ></tn-button>
+</ix-page-header>
+
+<!-- Kept as a real anchor (not tn-button) to preserve link semantics and the
+  legacy link-smb-sessions test id (tn-button would compose button-smb-sessions). -->
+<ng-template #sessionsLink>
+  <a
+    class="sessions-link"
+    tnTestIdType="link"
+    [tnTestId]="'smb-sessions'"
+    [routerLink]="['/sharing', 'smb', 'status', 'sessions']"
+  >{{ 'SMB Sessions' | translate }}</a>
+</ng-template>
+
+<tn-card [padContent]="false">
   <ng-template tnCardHeaderActions>
     <div class="actions">
       <ix-basic-search
@@ -13,31 +30,15 @@
         (queryChange)="onListFiltered($event)"
       ></ix-basic-search>
 
-      <!-- Kept as a real anchor (not tn-button) to preserve link semantics and the
-        legacy link-smb-sessions test id (tn-button would compose button-smb-sessions). -->
-      <a
-        class="sessions-link"
-        tnTestIdType="link"
-        [tnTestId]="'smb-sessions'"
-        [routerLink]="['/sharing', 'smb', 'status', 'sessions']"
-      >
-        {{ 'SMB Sessions' | translate }}
-      </a>
+      @if (!isCardMode()) {
+        <ng-container [ngTemplateOutlet]="sessionsLink"></ng-container>
+      }
 
       <ix-table-column-picker
         [columns]="columns()"
         [columnPreferencesKey]="'smbList'"
         (columnsChange)="onColumnsChange($event)"
       ></ix-table-column-picker>
-
-      <tn-button
-        *ixRequiresRoles="requiredRoles"
-        color="primary"
-        [testId]="'add-smb-share'"
-        [ixUiSearch]="searchableElements.elements.createSmbShare"
-        [label]="'Add' | translate"
-        (onClick)="doAdd()"
-      ></tn-button>
     </div>
   </ng-template>
 
@@ -49,8 +50,18 @@
       [title]="'Well supported by all major operating systems, allows for easy authentication and authorization. Choose SMB for easy file sharing across mixed operating systems, especially in home or office networks.' | translate"
     ></tn-empty>
   } @else {
+    <!-- tn-table's card sort bar has no slot, so the link is laid over its right end. -->
+    @if (isCardMode()) {
+      <div class="sort-bar-link">
+        <ng-container [ngTemplateOutlet]="sessionsLink"></ng-container>
+      </div>
+    }
+
     <tn-table
       class="table"
+      mobileLayout="cards"
+      [cardEmptyPlaceholder]="true"
+      [cardPrimaryCount]="4"
       [testId]="'table-table'"
       [ixUiSearch]="searchableElements.elements.smbList"
       [rowTestId]="uniqueRowTag"
@@ -96,7 +107,13 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'enabled'" [label]="'Enabled' | translate" [sortable]="true" [width]="'70px'">
+      <ng-container
+        [tnColumnDef]="'enabled'"
+        [label]="'Enabled' | translate"
+        [sortable]="true"
+        [width]="'70px'"
+        [cardPriority]="1"
+      >
         <ng-template let-row tnCellDef>
           <ix-table-toggle-cell
             #enabledToggle

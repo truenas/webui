@@ -12,3 +12,54 @@
     padding-top: 8px;
   }
 }
+
+// Inside a Locks card (card mode) the open files are a plain list under a small "Open Files" label:
+// no card around them, no sort bar, and rows divided by a dashed rule. Desktop keeps the nested table.
+:host-context(.tn-table__card) {
+  display: block;
+
+  ::ng-deep {
+    tn-card > .tn-card {
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    tn-card > .tn-card > .tn-card__header {
+      border: 0;
+      min-height: 0;
+      padding: 10px 0 2px;
+    }
+
+    .tn-card__title {
+      color: var(--tn-fg2);
+      font-size: 12px;
+      font-weight: 400;
+    }
+
+    tn-table.tn-table--cards {
+      .tn-table__cards-toolbar {
+        display: none;
+      }
+
+      .tn-table__cards > .tn-table__card {
+        padding: 8px 0;
+
+        + .tn-table__card {
+          border-top-style: dashed;
+        }
+      }
+
+      .tn-table__card-title {
+        font-size: 14px;
+      }
+    }
+
+    tn-table-pager.fits-one-page {
+      display: none;
+    }
+  }
+}

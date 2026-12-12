@@ -6,7 +6,7 @@ import { provideMockStore } from '@ngrx/store/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { CallResponse } from '@truenas/api-client';
 import {
-  TnBannerHarness, TnDialog, TnEmptyHarness, TnTableHarness,
+  TnBannerHarness, TnDialog, TnEmptyHarness, TnIconButtonHarness, TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { EMPTY, of } from 'rxjs';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
@@ -116,7 +116,10 @@ describe('WebShareListComponent', () => {
     ],
   });
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     api = spectator.inject(ApiService);
@@ -126,11 +129,20 @@ describe('WebShareListComponent', () => {
     table = await loader.getHarness(TnTableHarness);
   });
 
+  afterEach(() => restoreResizeObserver());
+
   it('should display WebShare list on load', async () => {
     expect(await table.getRowCount()).toBe(3);
 
     // Verify that the data provider has the correct data
     expect(spectator.component.dataProvider).toBeDefined();
+  });
+
+  it('shows the Early Access badge, the service state and Add in the page header', () => {
+    const header = spectator.query('ix-page-header')!;
+    expect(header.querySelector('.experimental-badge.early-access')).not.toBeNull();
+    expect(header.querySelector('ix-service-state-button')).not.toBeNull();
+    expect(header.querySelector('tn-button')).not.toBeNull();
   });
 
   it('should open form when Add button is clicked', () => {
@@ -230,6 +242,22 @@ describe('WebShareListComponent', () => {
     expect(sorting.propertyName).toBe('name');
     expect(sorting.direction).toBe('asc');
     expect(await table.getSortDirection('name')).toBe('ascending');
+  });
+
+  it('shows each share as a card in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(3);
+    expect(await table.getCardTitle(0)).toBe('documents');
+    expect(await table.getCardFieldValue(0, 'path')).toBe('/mnt/tank/documents');
+
+    const [deleteButton] = await loader.getAllHarnesses(TnIconButtonHarness.with({ name: 'mdi-delete' }));
+    await deleteButton.click();
+
+    expect(spectator.inject(DialogService).confirmDelete).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Delete WebShare' }),
+    );
   });
 
   it('should update columns when column selector changes', () => {

@@ -1,6 +1,13 @@
 @import '../../components/tn-table-in-card';
+@import '../../components/card-search-header';
+@import '../../components/page-header-title-row';
+@import '../../components/sort-bar-link';
 
 @include tn-table-in-card;
+@include card-search-header;
+@include page-header-title-row;
+@include sort-bar-link;
+@include tn-table-card-header-field('enabled');
 
 :host {
   display: block;
@@ -17,18 +24,4 @@
   &:focus-visible {
     text-decoration: underline;
   }
-}
-
-.header-title {
-  align-items: center;
-  display: flex;
-  gap: 8px;
-}
-
-.actions {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-end;
 }

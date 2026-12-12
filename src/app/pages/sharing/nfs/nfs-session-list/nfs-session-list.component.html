@@ -1,33 +1,4 @@
 <ix-page-header>
-  <span class="visually-hidden-label" [id]="nfsTypeToggleLabelId">{{ 'NFS Version' | translate }}</span>
-  <tn-button-toggle-group
-    [ngModel]="activeNfsType()"
-    [ariaLabelledby]="nfsTypeToggleLabelId"
-    (ngModelChange)="nfsTypeChanged($event)"
-  >
-    <tn-button-toggle [value]="NfsType.Nfs3" [testId]="['nfs', 'nfs-3']">NFS 3</tn-button-toggle>
-    <tn-button-toggle [value]="NfsType.Nfs4" [testId]="['nfs', 'nfs-4']">NFS 4</tn-button-toggle>
-  </tn-button-toggle-group>
-
-  <ix-basic-search
-    [query]="searchQuery()"
-    (queryChange)="onListFiltered($event)"
-  ></ix-basic-search>
-
-  @if (activeNfsType() === NfsType.Nfs3) {
-    <ix-table-column-picker
-      [columns]="nfs3Columns()"
-      [columnPreferencesKey]="'nfs3SessionList'"
-      (columnsChange)="onColumnsChange($event)"
-    ></ix-table-column-picker>
-  } @else {
-    <ix-table-column-picker
-      [columns]="nfs4Columns()"
-      [columnPreferencesKey]="'nfs4SessionList'"
-      (columnsChange)="onColumnsChange($event)"
-    ></ix-table-column-picker>
-  }
-
   <tn-button
     color="primary"
     [testId]="'refresh-data'"
@@ -36,177 +7,218 @@
   ></tn-button>
 </ix-page-header>
 
-<!-- With nothing mounted, each version shows its own empty state rather than the one tn-table
-  renders inside itself, which carries no id: these two are how a suite tells which version
-  answered. A search that matches nothing, a failed query and a load in progress stay in the table. -->
-@if (activeNfsType() === NfsType.Nfs3) {
-  @if (nfs3EmptyType() === EmptyType.NoPageData) {
-    <tn-empty
-      tnTestIdType="text"
-      iconSize="56px"
-      [tnTestId]="['nfs3-sessions', 'empty']"
-      [ixUiSearch]="searchableElements.elements.nfsSessions"
-      [icon]="emptyService.iconForType(EmptyType.NoPageData)"
-      [title]="emptyService.titleForType(EmptyType.NoPageData)"
-    ></tn-empty>
-  } @else {
-    <tn-table
-      class="table"
-      [testId]="'table-table'"
-      [ixUiSearch]="searchableElements.elements.nfsSessions"
-      [rowTestId]="uniqueRowTag3"
-      [dataSource]="nfs3Rows()"
-      [displayedColumns]="nfs3DisplayedColumns()"
-      [trackBy]="trackByNfs3"
-      [loading]="nfs3Loading()"
-      [emptyMessage]="emptyService.titleForType(nfs3EmptyType())"
-      [emptyDescription]="emptyService.descriptionForType(nfs3EmptyType())"
-      [emptyIcon]="emptyService.iconForType(nfs3EmptyType())"
-      (sortChange)="onNfs3SortChange($event)"
+<tn-card [padContent]="false">
+  <div tnCardHeader class="version">
+    <span class="visually-hidden-label" [id]="nfsTypeToggleLabelId">{{ 'NFS Version' | translate }}</span>
+    <tn-button-toggle-group
+      [ngModel]="activeNfsType()"
+      [ariaLabelledby]="nfsTypeToggleLabelId"
+      (ngModelChange)="nfsTypeChanged($event)"
     >
-      <ng-container [tnColumnDef]="'ip'" [label]="'IP' | translate" [sortable]="true">
-        <ng-template let-row tnCellDef>
-          <span
-            tnTestIdType="text"
-            [tnTestId]="['IP', uniqueRowTag3(row), 'row-text']"
-          >{{ row.ip }}</span>
-        </ng-template>
-      </ng-container>
+      <tn-button-toggle [value]="NfsType.Nfs3" [testId]="['nfs', 'nfs-3']">NFS 3</tn-button-toggle>
+      <tn-button-toggle [value]="NfsType.Nfs4" [testId]="['nfs', 'nfs-4']">NFS 4</tn-button-toggle>
+    </tn-button-toggle-group>
+  </div>
 
-      <ng-container [tnColumnDef]="'export'" [label]="'Export' | translate" [sortable]="true">
-        <ng-template let-row tnCellDef>
-          <span
-            tnTestIdType="text"
-            [tnTestId]="['Export', uniqueRowTag3(row), 'row-text']"
-          >{{ row.export }}</span>
-        </ng-template>
-      </ng-container>
-    </tn-table>
-    <tn-table-pager [dataProvider]="nfs3DataProvider"></tn-table-pager>
-  }
-} @else {
-  @if (nfs4EmptyType() === EmptyType.NoPageData) {
-    <tn-empty
-      tnTestIdType="text"
-      iconSize="56px"
-      [tnTestId]="['nfs4-sessions', 'empty']"
-      [ixUiSearch]="searchableElements.elements.nfsSessions"
-      [icon]="emptyService.iconForType(EmptyType.NoPageData)"
-      [title]="emptyService.titleForType(EmptyType.NoPageData)"
-    ></tn-empty>
+  <ng-template tnCardHeaderActions>
+    <div class="actions">
+      <ix-basic-search
+        [query]="searchQuery()"
+        (queryChange)="onListFiltered($event)"
+      ></ix-basic-search>
+
+      @if (activeNfsType() === NfsType.Nfs3) {
+        <ix-table-column-picker
+          [columns]="nfs3Columns()"
+          [columnPreferencesKey]="'nfs3SessionList'"
+          (columnsChange)="onColumnsChange($event)"
+        ></ix-table-column-picker>
+      } @else {
+        <ix-table-column-picker
+          [columns]="nfs4Columns()"
+          [columnPreferencesKey]="'nfs4SessionList'"
+          (columnsChange)="onColumnsChange($event)"
+        ></ix-table-column-picker>
+      }
+    </div>
+  </ng-template>
+
+  <!-- With nothing mounted, each version shows its own empty state rather than the one tn-table
+    renders inside itself, which carries no id: these two are how a suite tells which version
+    answered. A search that matches nothing, a failed query and a load in progress stay in the table. -->
+  @if (activeNfsType() === NfsType.Nfs3) {
+    @if (nfs3EmptyType() === EmptyType.NoPageData) {
+      <tn-empty
+        tnTestIdType="text"
+        iconSize="56px"
+        [tnTestId]="['nfs3-sessions', 'empty']"
+        [ixUiSearch]="searchableElements.elements.nfsSessions"
+        [icon]="emptyService.iconForType(EmptyType.NoPageData)"
+        [title]="emptyService.titleForType(EmptyType.NoPageData)"
+      ></tn-empty>
+    } @else {
+      <tn-table
+        class="table"
+        mobileLayout="cards"
+        [cardEmptyPlaceholder]="true"
+        [testId]="'table-table'"
+        [ixUiSearch]="searchableElements.elements.nfsSessions"
+        [rowTestId]="uniqueRowTag3"
+        [dataSource]="nfs3Rows()"
+        [displayedColumns]="nfs3DisplayedColumns()"
+        [trackBy]="trackByNfs3"
+        [loading]="nfs3Loading()"
+        [emptyMessage]="emptyService.titleForType(nfs3EmptyType())"
+        [emptyDescription]="emptyService.descriptionForType(nfs3EmptyType())"
+        [emptyIcon]="emptyService.iconForType(nfs3EmptyType())"
+        (sortChange)="onNfs3SortChange($event)"
+      >
+        <ng-container [tnColumnDef]="'ip'" [label]="'IP' | translate" [sortable]="true">
+          <ng-template let-row tnCellDef>
+            <span
+              tnTestIdType="text"
+              [tnTestId]="['IP', uniqueRowTag3(row), 'row-text']"
+            >{{ row.ip }}</span>
+          </ng-template>
+        </ng-container>
+
+        <ng-container [tnColumnDef]="'export'" [label]="'Export' | translate" [sortable]="true">
+          <ng-template let-row tnCellDef>
+            <span
+              tnTestIdType="text"
+              [tnTestId]="['Export', uniqueRowTag3(row), 'row-text']"
+            >{{ row.export }}</span>
+          </ng-template>
+        </ng-container>
+      </tn-table>
+      <tn-table-pager [dataProvider]="nfs3DataProvider"></tn-table-pager>
+    }
   } @else {
-    <tn-table
-      class="table"
-      [testId]="'table-table'"
-      [ixUiSearch]="searchableElements.elements.nfsSessions"
-      [rowTestId]="uniqueRowTag4"
-      [dataSource]="nfs4Rows()"
-      [displayedColumns]="nfs4DisplayedColumns()"
-      [trackBy]="trackByNfs4"
-      [loading]="nfs4Loading()"
-      [emptyMessage]="emptyService.titleForType(nfs4EmptyType())"
-      [emptyDescription]="emptyService.descriptionForType(nfs4EmptyType())"
-      [emptyIcon]="emptyService.iconForType(nfs4EmptyType())"
-      (sortChange)="onNfs4SortChange($event)"
-    >
-      <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate" [sortable]="true">
-        <ng-template let-row tnCellDef>
-          <span
-            tnTestIdType="text"
-            [tnTestId]="['Name', uniqueRowTag4(row), 'row-text']"
-          >{{ row.name }}</span>
-        </ng-template>
-      </ng-container>
+    @if (nfs4EmptyType() === EmptyType.NoPageData) {
+      <tn-empty
+        tnTestIdType="text"
+        iconSize="56px"
+        [tnTestId]="['nfs4-sessions', 'empty']"
+        [ixUiSearch]="searchableElements.elements.nfsSessions"
+        [icon]="emptyService.iconForType(EmptyType.NoPageData)"
+        [title]="emptyService.titleForType(EmptyType.NoPageData)"
+      ></tn-empty>
+    } @else {
+      <tn-table
+        class="table"
+        mobileLayout="cards"
+        [cardEmptyPlaceholder]="true"
+        [testId]="'table-table'"
+        [ixUiSearch]="searchableElements.elements.nfsSessions"
+        [rowTestId]="uniqueRowTag4"
+        [dataSource]="nfs4Rows()"
+        [displayedColumns]="nfs4DisplayedColumns()"
+        [trackBy]="trackByNfs4"
+        [loading]="nfs4Loading()"
+        [emptyMessage]="emptyService.titleForType(nfs4EmptyType())"
+        [emptyDescription]="emptyService.descriptionForType(nfs4EmptyType())"
+        [emptyIcon]="emptyService.iconForType(nfs4EmptyType())"
+        (sortChange)="onNfs4SortChange($event)"
+      >
+        <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate" [sortable]="true">
+          <ng-template let-row tnCellDef>
+            <span
+              tnTestIdType="text"
+              [tnTestId]="['Name', uniqueRowTag4(row), 'row-text']"
+            >{{ row.name }}</span>
+          </ng-template>
+        </ng-container>
 
-      <ng-container [tnColumnDef]="'clientid'" [label]="'Client ID' | translate" [sortable]="true">
-        <ng-template let-row tnCellDef>
-          <span
-            tnTestIdType="text"
-            [tnTestId]="['Client ID', uniqueRowTag4(row), 'row-text']"
-          >{{ row.clientid }}</span>
-        </ng-template>
-      </ng-container>
+        <ng-container [tnColumnDef]="'clientid'" [label]="'Client ID' | translate" [sortable]="true">
+          <ng-template let-row tnCellDef>
+            <span
+              tnTestIdType="text"
+              [tnTestId]="['Client ID', uniqueRowTag4(row), 'row-text']"
+            >{{ row.clientid }}</span>
+          </ng-template>
+        </ng-container>
 
-      <ng-container [tnColumnDef]="'address'" [label]="'Address' | translate" [sortable]="true">
-        <ng-template let-row tnCellDef>
-          <span
-            tnTestIdType="text"
-            [tnTestId]="['Address', uniqueRowTag4(row), 'row-text']"
-          >{{ row.address }}</span>
-        </ng-template>
-      </ng-container>
+        <ng-container [tnColumnDef]="'address'" [label]="'Address' | translate" [sortable]="true">
+          <ng-template let-row tnCellDef>
+            <span
+              tnTestIdType="text"
+              [tnTestId]="['Address', uniqueRowTag4(row), 'row-text']"
+            >{{ row.address }}</span>
+          </ng-template>
+        </ng-container>
 
-      <ng-container [tnColumnDef]="'status'" [label]="'Status' | translate" [sortable]="true">
-        <ng-template let-row tnCellDef>
-          <span
-            tnTestIdType="text"
-            [tnTestId]="['Status', uniqueRowTag4(row), 'row-text']"
-          >{{ formatStatus(row.status) }}</span>
-        </ng-template>
-      </ng-container>
+        <ng-container [tnColumnDef]="'status'" [label]="'Status' | translate" [sortable]="true">
+          <ng-template let-row tnCellDef>
+            <span
+              tnTestIdType="text"
+              [tnTestId]="['Status', uniqueRowTag4(row), 'row-text']"
+            >{{ formatStatus(row.status) }}</span>
+          </ng-template>
+        </ng-container>
 
-      <ng-container [tnColumnDef]="'seconds from last renew'" [label]="'Seconds From Last Renew' | translate" [sortable]="true">
-        <ng-template let-row tnCellDef>
-          <span
-            tnTestIdType="text"
-            [tnTestId]="['Seconds From Last Renew', uniqueRowTag4(row), 'row-text']"
-          >
-            {{ row['seconds from last renew'] }}
-          </span>
-        </ng-template>
-      </ng-container>
+        <ng-container [tnColumnDef]="'seconds from last renew'" [label]="'Seconds From Last Renew' | translate" [sortable]="true">
+          <ng-template let-row tnCellDef>
+            <span
+              tnTestIdType="text"
+              [tnTestId]="['Seconds From Last Renew', uniqueRowTag4(row), 'row-text']"
+            >
+              {{ row['seconds from last renew'] }}
+            </span>
+          </ng-template>
+        </ng-container>
 
-      <ng-container [tnColumnDef]="'minor version'" [label]="'Minor Version' | translate">
-        <ng-template let-row tnCellDef>
-          <span
-            tnTestIdType="text"
-            [tnTestId]="['Minor Version', uniqueRowTag4(row), 'row-text']"
-          >{{ row['minor version'] }}</span>
-        </ng-template>
-      </ng-container>
+        <ng-container [tnColumnDef]="'minor version'" [label]="'Minor Version' | translate">
+          <ng-template let-row tnCellDef>
+            <span
+              tnTestIdType="text"
+              [tnTestId]="['Minor Version', uniqueRowTag4(row), 'row-text']"
+            >{{ row['minor version'] }}</span>
+          </ng-template>
+        </ng-container>
 
-      <ng-container [tnColumnDef]="'Implementation domain'" [label]="'Implementation Domain' | translate">
-        <ng-template let-row tnCellDef>
-          <span
-            tnTestIdType="text"
-            [tnTestId]="['Implementation Domain', uniqueRowTag4(row), 'row-text']"
-          >
-            {{ row['Implementation domain'] }}
-          </span>
-        </ng-template>
-      </ng-container>
+        <ng-container [tnColumnDef]="'Implementation domain'" [label]="'Implementation Domain' | translate">
+          <ng-template let-row tnCellDef>
+            <span
+              tnTestIdType="text"
+              [tnTestId]="['Implementation Domain', uniqueRowTag4(row), 'row-text']"
+            >
+              {{ row['Implementation domain'] }}
+            </span>
+          </ng-template>
+        </ng-container>
 
-      <ng-container [tnColumnDef]="'Implementation name'" [label]="'Implementation Name' | translate">
-        <ng-template let-row tnCellDef>
-          <span
-            tnTestIdType="text"
-            [tnTestId]="['Implementation Name', uniqueRowTag4(row), 'row-text']"
-          >
-            {{ row['Implementation name'] }}
-          </span>
-        </ng-template>
-      </ng-container>
+        <ng-container [tnColumnDef]="'Implementation name'" [label]="'Implementation Name' | translate">
+          <ng-template let-row tnCellDef>
+            <span
+              tnTestIdType="text"
+              [tnTestId]="['Implementation Name', uniqueRowTag4(row), 'row-text']"
+            >
+              {{ row['Implementation name'] }}
+            </span>
+          </ng-template>
+        </ng-container>
 
-      <ng-container [tnColumnDef]="'callback state'" [label]="'Callback State' | translate">
-        <ng-template let-row tnCellDef>
-          <span
-            tnTestIdType="text"
-            [tnTestId]="['Callback State', uniqueRowTag4(row), 'row-text']"
-          >{{ row['callback state'] }}</span>
-        </ng-template>
-      </ng-container>
+        <ng-container [tnColumnDef]="'callback state'" [label]="'Callback State' | translate">
+          <ng-template let-row tnCellDef>
+            <span
+              tnTestIdType="text"
+              [tnTestId]="['Callback State', uniqueRowTag4(row), 'row-text']"
+            >{{ row['callback state'] }}</span>
+          </ng-template>
+        </ng-container>
 
-      <ng-container [tnColumnDef]="'callback address'" [label]="'Callback Address' | translate">
-        <ng-template let-row tnCellDef>
-          <span
-            tnTestIdType="text"
-            [tnTestId]="['Callback Address', uniqueRowTag4(row), 'row-text']"
-          >
-            {{ row['callback address'] }}
-          </span>
-        </ng-template>
-      </ng-container>
-    </tn-table>
-    <tn-table-pager [dataProvider]="nfs4DataProvider"></tn-table-pager>
+        <ng-container [tnColumnDef]="'callback address'" [label]="'Callback Address' | translate">
+          <ng-template let-row tnCellDef>
+            <span
+              tnTestIdType="text"
+              [tnTestId]="['Callback Address', uniqueRowTag4(row), 'row-text']"
+            >
+              {{ row['callback address'] }}
+            </span>
+          </ng-template>
+        </ng-container>
+      </tn-table>
+      <tn-table-pager [dataProvider]="nfs4DataProvider"></tn-table-pager>
+    }
   }
-}
+</tn-card>
