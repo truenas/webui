@@ -245,7 +245,7 @@ describe('AuthorizedAccessFormComponent', () => {
         expect(await isFieldRequired('Peer Secret (Confirm)')).toBe(false);
       });
 
-      it('saves without peer credentials', async () => {
+      it('enables Save without peer credentials', async () => {
         await form.fillForm(userValues);
 
         expect(await isSaveDisabled()).toBe(false);
