@@ -1,7 +1,14 @@
 @import '../../components/tn-table-in-card';
+@import '../../components/card-search-header';
+@import '../../components/page-header-title-row';
+@import '../../components/sort-bar-link';
 @import '../../components/experimental-badge';
 
 @include tn-table-in-card;
+@include card-search-header;
+@include page-header-title-row;
+@include sort-bar-link;
+@include tn-table-card-header-field('enabled');
 @include experimental-badge;
 
 :host {
@@ -9,18 +16,9 @@
   max-width: 1080px;
 }
 
-.header-title {
-  align-items: center;
-  display: flex;
-  gap: 8px;
-}
-
-.actions {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-end;
+// Beside the page title, in ix-page-header's title-badge slot.
+.experimental-badge {
+  margin-left: 12px;
 }
 
 .access-keys-link {

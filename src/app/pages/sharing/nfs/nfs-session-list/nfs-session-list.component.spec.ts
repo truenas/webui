@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import { TnButtonToggleHarness, TnTableHarness } from '@truenas/ui-components';
+import { TnButtonToggleHarness, TnTableHarness, TnTableTesting } from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockQuery } from 'app/core/testing/utils/mock-api.utils';
@@ -64,6 +64,14 @@ describe('NfsSessionListComponent', () => {
     ],
   });
 
+  let restoreResizeObserver: () => void;
+
+  beforeEach(() => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
+  });
+
+  afterEach(() => restoreResizeObserver());
+
   describe('NFS 3', () => {
     beforeEach(async () => {
       spectator = createComponent();
@@ -76,6 +84,15 @@ describe('NfsSessionListComponent', () => {
       expect(await table.getAllRowTexts()).toEqual([
         ['10.238.238.162', '10.238.238.162:/mnt/tank/nfs'],
       ]);
+    });
+
+    it('shows each NFS 3 session as a card in a narrow container', async () => {
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+
+      expect(await table.getCardCount()).toBe(1);
+      expect(await table.getCardTitle(0)).toBe('10.238.238.162');
+      expect(await table.getCardFieldValue(0, 'export')).toBe('10.238.238.162:/mnt/tank/nfs');
     });
   });
 
@@ -125,6 +142,15 @@ describe('NfsSessionListComponent', () => {
           '45',
         ],
       ]);
+    });
+
+    it('shows each NFS 4 session as a card in a narrow container', async () => {
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+
+      expect(await table.getCardCount()).toBe(1);
+      expect(await table.getCardTitle(0)).toBe('Linux NFSv4.2 debian12-hv');
+      expect(await table.getCardFieldValue(0, 'status')).toBe('Confirmed');
     });
   });
 });

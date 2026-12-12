@@ -3,8 +3,9 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Router } from '@angular/router';
 import { SpectatorRouting } from '@ngneat/spectator';
 import { createRoutingFactory } from '@ngneat/spectator/jest';
-import { TnTabsHarness } from '@truenas/ui-components';
-import { MockComponents } from 'ng-mocks';
+import { TnButtonHarness, TnTabsHarness } from '@truenas/ui-components';
+import { MockComponent, MockComponents } from 'ng-mocks';
+import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { SmbLockListComponent } from 'app/pages/sharing/smb/smb-status/components/smb-lock-list/smb-lock-list.component';
 import { SmbNotificationListComponent } from 'app/pages/sharing/smb/smb-status/components/smb-notification-list/smb-notification-list.component';
 import { SmbSessionListComponent } from 'app/pages/sharing/smb/smb-status/components/smb-session-list/smb-session-list.component';
@@ -19,6 +20,7 @@ describe('SmbStatusComponent', () => {
   const createComponent = createRoutingFactory({
     component: SmbStatusComponent,
     declarations: [
+      MockComponent(PageHeaderComponent),
       MockComponents(
         SmbSessionListComponent,
         SmbLockListComponent,
@@ -71,5 +73,16 @@ describe('SmbStatusComponent', () => {
     await tabs.selectTab({ label: 'Shares' });
 
     expect(router.navigate).toHaveBeenCalledWith(['/sharing/smb/status/shares']);
+  });
+
+  it('reloads the list on the active tab when Refresh is pressed', async () => {
+    spectator.setInput('activeTab', SmbStatusTab.Locks);
+    const lockList = spectator.query(SmbLockListComponent)!;
+    jest.spyOn(lockList, 'loadData');
+
+    const refreshButton = await loader.getHarness(TnButtonHarness.with({ label: 'Refresh' }));
+    await refreshButton.click();
+
+    expect(lockList.loadData).toHaveBeenCalled();
   });
 });

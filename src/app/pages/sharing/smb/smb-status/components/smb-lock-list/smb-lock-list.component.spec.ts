@@ -3,12 +3,13 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import { TnButtonHarness, TnTableHarness } from '@truenas/ui-components';
+import { TnTableHarness, TnTableTesting } from '@truenas/ui-components';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { SmbLockInfo, SmbOpenInfo } from 'app/interfaces/smb-status.interface';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
 import { SmbLockListComponent } from 'app/pages/sharing/smb/smb-status/components/smb-lock-list/smb-lock-list.component';
+import { SmbOpenFilesComponent } from 'app/pages/sharing/smb/smb-status/components/smb-open-files/smb-open-files.component';
 import { selectPreferences } from 'app/store/preferences/preferences.selectors';
 
 describe('SmbLockListComponent', () => {
@@ -79,11 +80,16 @@ describe('SmbLockListComponent', () => {
     ],
   });
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
   });
+
+  afterEach(() => restoreResizeObserver());
 
   it('should show table rows', async () => {
     expect(await table.getHeaderTexts()).toEqual([
@@ -120,10 +126,24 @@ describe('SmbLockListComponent', () => {
     expect((await table.getAllRowTexts()).map((row) => row[2])).toEqual(['9:1:0', '70:3:0', '70:30:0']);
   });
 
-  it('should call loadData when Refresh button is pressed', async () => {
+  it('shows each lock as a card whose Details hold the folded field and its open files', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(1);
+    expect(await table.getCardTitle(0)).toBe('.');
+    expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['service_path', 'opens', 'num_pending_deletes']);
+    expect(spectator.query(SmbOpenFilesComponent)).not.toExist();
+
+    await table.toggleCardDetail(0);
+
+    expect(await table.getCardFieldValue(0, 'fileid')).toBe('70:3:0');
+    expect(spectator.query(SmbOpenFilesComponent)!.lock()).toEqual(locks[0]);
+  });
+
+  it('reloads its rows when SMB Status asks it to', () => {
     jest.spyOn(spectator.component.dataProvider, 'load');
-    const refreshButton = await loader.getHarness(TnButtonHarness.with({ label: 'Refresh' }));
-    await refreshButton.click();
+    spectator.component.loadData();
     expect(spectator.component.dataProvider.load).toHaveBeenCalled();
   });
 });

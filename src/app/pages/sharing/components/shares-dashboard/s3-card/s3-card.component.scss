@@ -3,6 +3,7 @@
 @import '../../experimental-badge';
 
 @include card-flush-table;
+@include tn-table-card-header-field('enabled', 16px);
 @include card-service-toggle;
 @include experimental-badge;
 
