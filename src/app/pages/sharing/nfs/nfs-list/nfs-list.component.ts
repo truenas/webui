@@ -40,6 +40,7 @@ import { TierStatusComponent } from 'app/pages/sharing/components/tier-status/ti
 import { NfsFormComponent } from 'app/pages/sharing/nfs/nfs-form/nfs-form.component';
 import { nfsListElements } from 'app/pages/sharing/nfs/nfs-list/nfs-list.elements';
 import { splitPath } from 'app/pages/sharing/utils/path-title.utils';
+import { createShareEnabledActions } from 'app/pages/sharing/utils/share-enabled-actions.utils';
 import { getUnavailableReason, isShareUnavailable } from 'app/pages/sharing/utils/share-exported-pool.utils';
 import { EntitlementsService } from 'app/services/entitlements.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
@@ -124,26 +125,40 @@ export class NfsListComponent implements OnInit {
     requiredRoles: this.requiredRoles,
   });
 
-  protected readonly actions: IconActionConfig<NfsShare>[] = [
-    {
-      iconName: tnIconMarker('pencil', 'mdi'),
-      tooltip: this.translate.instant('Edit'),
-      onClick: (row) => this.doEdit(row),
+  private readonly editAction: IconActionConfig<NfsShare> = {
+    iconName: tnIconMarker('pencil', 'mdi'),
+    tooltip: this.translate.instant('Edit'),
+    onClick: (row) => this.doEdit(row),
+  };
+
+  private readonly enabledActions = createShareEnabledActions<NfsShare>({
+    translate: this.translate,
+    requiredRoles: this.requiredRoles,
+    isUnavailable: (row) => this.isToggleDisabled(row),
+    unavailableReason: (row) => this.getEnabledTooltip(row),
+    onToggle: (row) => this.onChangeEnabledState(row),
+  });
+
+  private readonly deleteAction: IconActionConfig<NfsShare> = {
+    iconName: tnIconMarker('delete', 'mdi'),
+    tooltip: this.translate.instant('Delete'),
+    onClick: (row) => {
+      this.dialog.confirmDelete({
+        title: this.translate.instant('Delete {name}', { name: row.path }),
+        message: this.translate.instant(shared.deleteShareMessage),
+        call: () => this.api.call('sharing.nfs.delete', [row.id]),
+      }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.refresh());
     },
+    requiredRoles: this.requiredRoles,
+  };
+
+  /** A card has no Enabled switch, so it offers Enable or Disable here instead. */
+  protected readonly actions = computed(() => [
+    this.editAction,
+    ...(this.isCardMode() ? this.enabledActions : []),
     this.tierAction,
-    {
-      iconName: tnIconMarker('delete', 'mdi'),
-      tooltip: this.translate.instant('Delete'),
-      onClick: (row) => {
-        this.dialog.confirmDelete({
-          title: this.translate.instant('Delete {name}', { name: row.path }),
-          message: this.translate.instant(shared.deleteShareMessage),
-          call: () => this.api.call('sharing.nfs.delete', [row.id]),
-        }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.refresh());
-      },
-      requiredRoles: this.requiredRoles,
-    },
-  ];
+    this.deleteAction,
+  ]);
 
   // Column model retained purely to drive <ix-table-column-picker>
   // (visibility + saved prefs); tn-table renders cells from the template and

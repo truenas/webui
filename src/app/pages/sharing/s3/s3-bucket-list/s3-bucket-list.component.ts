@@ -42,6 +42,7 @@ import { S3BucketFormComponent } from 'app/pages/sharing/s3/s3-bucket-form/s3-bu
 import { s3BucketListElements } from 'app/pages/sharing/s3/s3-bucket-list/s3-bucket-list.elements';
 import { S3BucketRecoverFormComponent } from 'app/pages/sharing/s3/s3-bucket-recover-form/s3-bucket-recover-form.component';
 import { bucketDataPath, bucketToShareRow } from 'app/pages/sharing/s3/utils/s3-bucket.utils';
+import { createShareEnabledActions } from 'app/pages/sharing/utils/share-enabled-actions.utils';
 import {
   getFilesystemAclUnavailableReason, getUnavailableReason, isShareUnavailable,
 } from 'app/pages/sharing/utils/share-exported-pool.utils';
@@ -122,12 +123,21 @@ export class S3BucketListComponent implements OnInit {
     requiredRoles: this.requiredRoles,
   });
 
-  protected readonly actions: IconActionConfig<S3Bucket>[] = [
-    {
-      iconName: tnIconMarker('pencil', 'mdi'),
-      tooltip: this.translate.instant('Edit'),
-      onClick: (row) => this.doEdit(row),
-    },
+  private readonly editAction: IconActionConfig<S3Bucket> = {
+    iconName: tnIconMarker('pencil', 'mdi'),
+    tooltip: this.translate.instant('Edit'),
+    onClick: (row) => this.doEdit(row),
+  };
+
+  private readonly enabledActions = createShareEnabledActions<S3Bucket>({
+    translate: this.translate,
+    requiredRoles: this.requiredRoles,
+    isUnavailable: (row) => this.isToggleDisabled(row),
+    unavailableReason: (row) => this.getEnabledTooltip(row),
+    onToggle: (row) => this.onChangeEnabledState(row),
+  });
+
+  private readonly otherActions: IconActionConfig<S3Bucket>[] = [
     {
       iconName: tnIconMarker('security', 'mdi'),
       tooltip: this.translate.instant('Edit Filesystem ACL'),
@@ -151,6 +161,13 @@ export class S3BucketListComponent implements OnInit {
       requiredRoles: this.requiredRoles,
     },
   ];
+
+  /** A card has no Enabled switch, so it offers Enable or Disable here instead. */
+  protected readonly actions = computed(() => [
+    this.editAction,
+    ...(this.isCardMode() ? this.enabledActions : []),
+    ...this.otherActions,
+  ]);
 
   // Column model retained purely to drive <ix-table-column-picker>; tn-table renders
   // cells from the template and derives `displayedColumns` from these. The
@@ -337,7 +354,8 @@ export class S3BucketListComponent implements OnInit {
     this.dataProvider.load();
   }
 
-  protected onChangeEnabledState(row: S3Bucket, toggle: TableToggleCellComponent): void {
+  /** `toggle` is the table's switch, put back if the change fails; a card's menu has none. */
+  protected onChangeEnabledState(row: S3Bucket, toggle?: TableToggleCellComponent): void {
     this.api.call('sharing.s3.update', [row.id, { enabled: !row.enabled }]).pipe(
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
@@ -346,7 +364,7 @@ export class S3BucketListComponent implements OnInit {
       },
       error: (error: unknown) => {
         // A reload re-emits the unchanged row, so the optimistic flip has to be undone on the cell itself.
-        toggle.revert();
+        toggle?.revert();
         this.errorHandler.showErrorModal(error);
       },
     });
