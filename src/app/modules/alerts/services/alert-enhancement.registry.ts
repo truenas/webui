@@ -83,7 +83,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
       category: SmartAlertCategory.Hardware,
       relatedMenuPath: ['system', 'general'],
       contextualHelp: T('Your system is running on hardware that is not officially supported by iXsystems. This may affect stability, performance, and support eligibility.'),
-      documentationUrl: 'https://www.truenas.com/docs/scale/gettingstarted/scalehardwareguide/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/gettingstarted/tnhardwareguide/',
       actions: [
         {
           label: T('Manage License'),
@@ -103,7 +103,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
           label: T('View Documentation'),
           type: SmartAlertActionType.ExternalLink,
           icon: tnIconMarker('book-open-variant', 'mdi'),
-          externalUrl: 'https://www.truenas.com/docs/scale/gettingstarted/scalehardwareguide/',
+          externalUrl: 'https://www.truenas.com/docs/scale/gettingstarted/tnhardwareguide/',
         },
       ],
     },
@@ -115,7 +115,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
       category: SmartAlertCategory.Security,
       relatedMenuPath: ['credentials', 'certificates'],
       contextualHelp: T('Certificate issues can prevent secure connections and service access. Review and renew certificates before expiration.'),
-      documentationUrl: 'https://www.truenas.com/docs/scale/credentials/certificates/certificatesscale/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/credentials/certificates/',
       actions: [
         {
           label: T('Renew Certificate'),
@@ -128,7 +128,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
           label: T('Certificate Guide'),
           type: SmartAlertActionType.ExternalLink,
           icon: tnIconMarker('book-open-variant', 'mdi'),
-          externalUrl: 'https://www.truenas.com/docs/scale/credentials/certificates/certificatesscale/',
+          externalUrl: 'https://www.truenas.com/docs/scale/credentials/certificates/',
         },
       ],
     },
@@ -140,7 +140,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
       category: SmartAlertCategory.Security,
       relatedMenuPath: ['credentials', 'users'],
       contextualHelp: T('Using the root account for routine tasks poses security risks. Create dedicated administrator accounts with unique credentials for better security and accountability.'),
-      documentationUrl: 'https://www.truenas.com/docs/scale/credentials/managelocalusersscale/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/credentials/users/manageusers/',
       actions: [
         {
           label: T('Manage Users'),
@@ -153,7 +153,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
           label: T('User Management Guide'),
           type: SmartAlertActionType.ExternalLink,
           icon: tnIconMarker('book-open-variant', 'mdi'),
-          externalUrl: 'https://www.truenas.com/docs/scale/credentials/managelocalusersscale/',
+          externalUrl: 'https://www.truenas.com/docs/scale/credentials/users/manageusers/',
         },
       ],
     },
@@ -212,7 +212,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
       groupSummary: T('{count, plural, other {# pools are not healthy}}'),
       contextualHelp: T('Storage pool health is critical for data integrity. Investigate and resolve pool issues immediately to prevent data loss.'),
       detailedHelp: T('Common pool issues include: degraded pools (missing/failed drives), scrub errors, capacity warnings, and replication problems.'),
-      documentationUrl: 'https://www.truenas.com/docs/scale/storage/managepoolsscale/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/storage/pools/managepools/',
       extractApiParams: () => {
         // VolumeStatus alerts only provide pool name in args.volume, not pool ID
         // Since we can't synchronously resolve pool name to ID, navigate to storage dashboard instead
@@ -230,7 +230,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
           label: T('Managing Pools Guide'),
           type: SmartAlertActionType.ExternalLink,
           icon: tnIconMarker('book-open-variant', 'mdi'),
-          externalUrl: 'https://www.truenas.com/docs/scale/storage/managepoolsscale/',
+          externalUrl: 'https://www.truenas.com/docs/scale/storage/pools/managepools/',
         },
         {
           label: T('Storage Documentation'),
@@ -257,7 +257,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
           label: T('Managing Pools Guide'),
           type: SmartAlertActionType.ExternalLink,
           icon: tnIconMarker('book-open-variant', 'mdi'),
-          externalUrl: 'https://www.truenas.com/docs/scale/storage/managepoolsscale/',
+          externalUrl: 'https://www.truenas.com/docs/scale/storage/pools/managepools/',
         },
       ],
     },
@@ -352,7 +352,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
           label: T('Release Notes'),
           type: SmartAlertActionType.ExternalLink,
           icon: tnIconMarker('note-text', 'mdi'),
-          externalUrl: 'https://www.truenas.com/docs/scale/gettingstarted/scalereleasenotes/',
+          externalUrl: 'https://www.truenas.com/docs/scale/gettingstarted/versionnotes/',
         },
       ],
     },
@@ -522,7 +522,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
       relatedMenuPath: ['data-protection', 'rsync'],
       groupSummary: T('{count, plural, other {# rsync tasks failed}}'),
       contextualHelp: T('Rsync task failures may be due to connectivity issues, permission problems, or incorrect paths.'),
-      documentationUrl: 'https://www.truenas.com/docs/scale/dataprotection/rsynctasksscale/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/dataprotection/rsync/rsynctasks/',
       actions: [
         {
           label: T('Rerun Rsync Task'),
@@ -1598,7 +1598,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
     [AlertClassName.KmipConnectionFailed]: {
       category: SmartAlertCategory.Security,
       relatedMenuPath: ['credentials', 'kmip'],
-      documentationUrl: 'https://www.truenas.com/docs/scale/credentials/configuringkmipscale/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/27/credentials/kmip/configuringkmip/',
       actions: [{
         label: T('Go to KMIP'),
         type: SmartAlertActionType.Navigate,
@@ -1611,7 +1611,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
     [AlertClassName.KmipSedGlobalPasswordSyncFailure]: {
       category: SmartAlertCategory.Security,
       relatedMenuPath: ['credentials', 'kmip'],
-      documentationUrl: 'https://www.truenas.com/docs/scale/credentials/configuringkmipscale/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/27/credentials/kmip/configuringkmip/',
       actions: [{
         label: T('Go to KMIP'),
         type: SmartAlertActionType.Navigate,
@@ -1624,7 +1624,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
     [AlertClassName.KmipSedDisksSyncFailure]: {
       category: SmartAlertCategory.Security,
       relatedMenuPath: ['credentials', 'kmip'],
-      documentationUrl: 'https://www.truenas.com/docs/scale/credentials/configuringkmipscale/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/27/credentials/kmip/configuringkmip/',
       actions: [{
         label: T('Go to KMIP'),
         type: SmartAlertActionType.Navigate,
@@ -1637,7 +1637,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
     [AlertClassName.KmipZfsDatasetsSyncFailure]: {
       category: SmartAlertCategory.Security,
       relatedMenuPath: ['credentials', 'kmip'],
-      documentationUrl: 'https://www.truenas.com/docs/scale/credentials/configuringkmipscale/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/27/credentials/kmip/configuringkmip/',
       actions: [{
         label: T('Go to KMIP'),
         type: SmartAlertActionType.Navigate,
@@ -1728,7 +1728,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
       category: SmartAlertCategory.Services,
       relatedMenuPath: ['sharing', 'smb'],
       groupSummary: T('{count, plural, other {# SMB shares have a path problem}}'),
-      documentationUrl: 'https://www.truenas.com/docs/scale/shares/smb/managesmbshares/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/shares/smb/addmanagesmbshares/',
       actions: [{
         label: T('Go to SMB shares'),
         type: SmartAlertActionType.Navigate,
@@ -1741,7 +1741,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
     [AlertClassName.SmbLegacyProtocol]: {
       category: SmartAlertCategory.Services,
       relatedMenuPath: ['sharing', 'smb'],
-      documentationUrl: 'https://www.truenas.com/docs/scale/systemsettings/services/smbservicescale/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/systemsettings/services/smbservice/',
       actions: [{
         label: T('Go to SMB sessions'),
         type: SmartAlertActionType.Navigate,
@@ -1980,7 +1980,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
       category: SmartAlertCategory.Storage,
       relatedMenuPath: ['datasets'],
       groupSummary: T('{count, plural, other {# datasets have exceeded their quota}}'),
-      documentationUrl: 'https://www.truenas.com/docs/scale/datasets/managequotas/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/datasets/quotas/managequotas/',
       actions: [{
         label: T('Go to Datasets'),
         type: SmartAlertActionType.Navigate,
@@ -1994,7 +1994,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
       category: SmartAlertCategory.Storage,
       relatedMenuPath: ['datasets'],
       groupSummary: T('{count, plural, other {# datasets are approaching their quota}}'),
-      documentationUrl: 'https://www.truenas.com/docs/scale/datasets/managequotas/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/datasets/quotas/managequotas/',
       actions: [{
         label: T('Go to Datasets'),
         type: SmartAlertActionType.Navigate,
@@ -2679,7 +2679,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
     VMWareLoginFailed: {
       category: SmartAlertCategory.Tasks,
       relatedMenuPath: ['data-protection', 'vmware-snapshots'],
-      documentationUrl: 'https://www.truenas.com/docs/scale/dataprotection/creatingvmwaresnapshots/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/dataprotection/vmware/creatingvmwaresnapshots/',
       actions: [{
         label: T('Go to VMWare Snapshots'),
         type: SmartAlertActionType.Navigate,
@@ -2693,7 +2693,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
       category: SmartAlertCategory.Tasks,
       relatedMenuPath: ['data-protection', 'vmware-snapshots'],
       groupSummary: T('{count, plural, other {# VMware snapshots could not be deleted}}'),
-      documentationUrl: 'https://www.truenas.com/docs/scale/dataprotection/creatingvmwaresnapshots/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/dataprotection/vmware/creatingvmwaresnapshots/',
       actions: [{
         label: T('Go to VMWare Snapshots'),
         type: SmartAlertActionType.Navigate,
@@ -2707,7 +2707,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
       category: SmartAlertCategory.Tasks,
       relatedMenuPath: ['data-protection', 'vmware-snapshots'],
       groupSummary: T('{count, plural, other {# VMware snapshots could not be created}}'),
-      documentationUrl: 'https://www.truenas.com/docs/scale/dataprotection/creatingvmwaresnapshots/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/dataprotection/vmware/creatingvmwaresnapshots/',
       actions: [{
         label: T('Go to VMWare Snapshots'),
         type: SmartAlertActionType.Navigate,
@@ -2807,7 +2807,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
     UPSCommbad: {
       category: SmartAlertCategory.Hardware,
       relatedMenuPath: ['system', 'services'],
-      documentationUrl: 'https://www.truenas.com/docs/scale/systemsettings/services/upsservicesscale/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/systemsettings/services/upsservices/',
       actions: [{
         label: T('Go to UPS service'),
         type: SmartAlertActionType.Navigate,
@@ -2822,7 +2822,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
       category: SmartAlertCategory.Hardware,
       relatedMenuPath: ['system', 'services'],
       contextualHelp: T('The UPS battery is low. Shut down or restore mains power before it runs out.'),
-      documentationUrl: 'https://www.truenas.com/docs/scale/systemsettings/services/upsservicesscale/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/systemsettings/services/upsservices/',
       actions: [{
         label: T('Go to UPS service'),
         type: SmartAlertActionType.Navigate,
@@ -2837,7 +2837,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
       category: SmartAlertCategory.Hardware,
       relatedMenuPath: ['system', 'services'],
       contextualHelp: T('The UPS reports that its battery needs replacing. It may not carry the system through the next outage.'),
-      documentationUrl: 'https://www.truenas.com/docs/scale/systemsettings/services/upsservicesscale/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/systemsettings/services/upsservices/',
       actions: [{
         label: T('Go to UPS service'),
         type: SmartAlertActionType.Navigate,
@@ -2852,7 +2852,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
       category: SmartAlertCategory.Hardware,
       relatedMenuPath: ['system', 'services'],
       contextualHelp: T('Mains power was lost and the system is running on UPS battery.'),
-      documentationUrl: 'https://www.truenas.com/docs/scale/systemsettings/services/upsservicesscale/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/systemsettings/services/upsservices/',
       actions: [{
         label: T('Go to UPS service'),
         type: SmartAlertActionType.Navigate,
@@ -2867,7 +2867,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
       category: SmartAlertCategory.Hardware,
       relatedMenuPath: ['system', 'services'],
       contextualHelp: T('Mains power was restored and the UPS is back on line power.'),
-      documentationUrl: 'https://www.truenas.com/docs/scale/systemsettings/services/upsservicesscale/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/systemsettings/services/upsservices/',
       actions: [{
         label: T('Go to UPS service'),
         type: SmartAlertActionType.Navigate,
@@ -2882,7 +2882,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
       category: SmartAlertCategory.Hardware,
       relatedMenuPath: ['system', 'services'],
       contextualHelp: T('Communication with the UPS was restored.'),
-      documentationUrl: 'https://www.truenas.com/docs/scale/systemsettings/services/upsservicesscale/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/systemsettings/services/upsservices/',
       actions: [{
         label: T('Go to UPS service'),
         type: SmartAlertActionType.Navigate,
