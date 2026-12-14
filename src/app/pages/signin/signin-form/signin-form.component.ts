@@ -1,6 +1,6 @@
 import {
   ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit,
-  afterRenderEffect, computed, effect, inject, input, signal, viewChild,
+  ViewChild, afterRenderEffect, computed, effect, inject, input, signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -64,7 +64,13 @@ export class SigninFormComponent implements OnInit {
   protected isLastOtpAttemptFailed = false;
   protected lastLoginError: string;
 
-  private readonly otpInput = viewChild<IxInputComponent>('otpInput');
+  private readonly otpInput = signal<IxInputComponent | undefined>(undefined);
+
+  // A decorator query rather than `viewChild()`: ng-mocks on this branch cannot mock a signal query.
+  @ViewChild('otpInput')
+  protected set otpInputRef(otpInput: IxInputComponent | undefined) {
+    this.otpInput.set(otpInput);
+  }
 
   form = this.formBuilder.group({
     username: [''],
