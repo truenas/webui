@@ -379,6 +379,7 @@ export class InstalledAppsListComponent implements OnInit {
     // This prevents router scroll behavior from resetting the scroll position
     this.location.replaceState(`/apps/installed/${app.metadata.train}/${app.id}`);
     this.selectAppForDetails(app.id);
+    this.toggleShowMobileDetails.emit(true);
   }
 
   protected showActionRequired(app: App): void {
@@ -451,7 +452,14 @@ export class InstalledAppsListComponent implements OnInit {
     // reflects the initial deep-link — falling back to it on every refresh would
     // snap the selection back to the wrong app (or selectFirstApp) and rewrite
     // the URL. Only use it when nothing is selected yet.
-    this.selectAppForDetails(this.selectedApp?.id ?? this.appId() ?? null);
+    const deepLinkedAppId = this.selectedApp ? undefined : this.appId();
+    this.selectAppForDetails(this.selectedApp?.id ?? deepLinkedAppId ?? null);
+    // Only the user opens the mobile details: by tapping an app, or by following a link that
+    // names one. A refresh keeps the selection behind the list, or the details reopen every
+    // few seconds as the app states and stats come in.
+    if (deepLinkedAppId && this.selectedApp?.id === deepLinkedAppId) {
+      this.toggleShowMobileDetails.emit(true);
+    }
     this.cdr.markForCheck();
   }
 
@@ -680,7 +688,6 @@ export class InstalledAppsListComponent implements OnInit {
     const selectedApp = appId && this.dataSource().find((app) => app.id === appId);
     if (selectedApp) {
       this.selectedApp = selectedApp;
-      this.toggleShowMobileDetails.emit(true);
       this.cdr.markForCheck();
 
       return;

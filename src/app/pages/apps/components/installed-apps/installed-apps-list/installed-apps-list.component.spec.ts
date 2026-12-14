@@ -252,6 +252,40 @@ describe('InstalledAppsListComponent', () => {
     expect(locationSpy).not.toHaveBeenCalled();
   });
 
+  describe('mobile layout', () => {
+    let openDetails: jest.Mock;
+
+    beforeEach(() => {
+      spectator.setInput('isMobileView', true);
+      openDetails = jest.fn();
+      spectator.output('toggleShowMobileDetails').subscribe(openDetails);
+    });
+
+    it('does not open any app\'s details when the list refreshes before the user picks one', () => {
+      installedApps.set(apps.map((app) => ({ ...app })));
+      spectator.detectChanges();
+      installedApps.set(apps.map((app) => ({ ...app, state: AppState.Deploying })));
+      spectator.detectChanges();
+
+      expect(openDetails).not.toHaveBeenCalled();
+    });
+
+    it('keeps the app the user picked without opening its details again when the list refreshes', async () => {
+      const table = await loader.getHarness(TnTableHarness);
+      await table.clickRow(1);
+      expect(openDetails).toHaveBeenCalledTimes(1);
+      expect(openDetails).toHaveBeenCalledWith(true);
+
+      installedApps.set(apps.map((app) => ({ ...app })));
+      spectator.detectChanges();
+      installedApps.set(apps.map((app) => ({ ...app, state: AppState.Stopped })));
+      spectator.detectChanges();
+
+      expect(spectator.component.selectedApp?.id).toBe('ix-test-app-2');
+      expect(openDetails).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('keeps the ticked apps when the list refreshes with new app objects', async () => {
     const table = await loader.getHarness(TnTableHarness);
     await table.toggleRowSelection(1);
