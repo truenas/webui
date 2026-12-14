@@ -338,7 +338,23 @@ describe('S3BucketFormComponent', () => {
 
       expect(spectator.component.canSubmit()).toBe(false);
       expect(await (await getField('Parent Dataset')).getErrorMessage())
-        .toBe('Select a pool or dataset. The /mnt directory itself is not a dataset.');
+        .toBe('Enter a dataset such as tank/data, or pick one from the tree.');
+    });
+
+    it('takes a typed mount path as the dataset it mounts', async () => {
+      await (await getField('Name')).setValue('videos');
+      await (await getField('Parent Dataset')).setValue('/mnt/tank/buckets');
+      await setOwner('alice');
+
+      expect(spectator.component.canSubmit()).toBe(true);
+      expect(await (await getField('Parent Dataset')).getValue()).toBe('tank/buckets');
+
+      spectator.component.submit();
+      await spectator.fixture.whenStable();
+
+      expect(api.call).toHaveBeenCalledWith('sharing.s3.create', [expect.objectContaining({
+        dataset: 'tank/buckets/videos',
+      }), { force_path_conflicts: false }]);
     });
 
     it('rejects a bucket whose dataset already exists under the parent', async () => {
@@ -543,6 +559,21 @@ describe('S3BucketFormComponent', () => {
           versioning: S3Versioning.Off,
           snapshot_versions: [],
           object_lock: false,
+        }), { force_path_conflicts: false }]);
+      });
+
+      it('takes a typed mount path as the dataset to serve', async () => {
+        await chooseExistingDataset();
+        await (await getField('Name')).setValue('media');
+        await (await getField('Dataset')).setValue('/mnt/tank/buckets/photos');
+        await setOwner('alice');
+
+        spectator.component.submit();
+        await spectator.fixture.whenStable();
+
+        expect(api.call).toHaveBeenCalledWith('sharing.s3.create', [expect.objectContaining({
+          layout: S3BucketLayout.Dataset,
+          dataset: 'tank/buckets/photos',
         }), { force_path_conflicts: false }]);
       });
 
