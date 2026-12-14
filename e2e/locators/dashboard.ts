@@ -43,10 +43,7 @@ export const dashboardLocators = {
     /** Slot 0 keeps the bare `button-slot`; later slots are `button-slot-<n>`. */
     firstSlot: '[data-test="button-slot"]',
     category: '[data-test="select-category"]',
-    /**
-     * The CPU category. A category option's label carries a count of the cards the layout can hold
-     * in it, `CPU (6 cards)`, and the option id comes from the label, so only its head is stable.
-     */
+    /** The CPU category. The option id comes from its label, `CPU`; the selector matches its head. */
     categoryCpu: '[data-test^="option-category-cpu-"]',
     type: '[data-test="select-type"]',
     /** The option labelled with the CPU widget's name, `CPU Overview`. */
