@@ -130,6 +130,19 @@ describe('S3BucketListComponent', () => {
     expect(spectator.inject(DialogService).confirmDelete).toHaveBeenCalled();
   });
 
+  it('turns a bucket off from its card\'s ⋮ menu, since a card has no Enabled switch', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await loader.getAllHarnesses(TnSlideToggleHarness.with({ ancestor: 'tn-table' }))).toHaveLength(0);
+
+    const menu = await openRowMenu();
+    expect(await menu.getItemLabels()).toEqual(['Edit', 'Disable', 'Edit Filesystem ACL', 'Delete']);
+    await menu.clickItem({ label: 'Disable' });
+
+    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('sharing.s3.update', [1, { enabled: false }]);
+  });
+
   it('opens the recover panel when Recover is pressed and reloads however it is closed', async () => {
     const formPanel = spectator.inject(FormSidePanelService);
     // A cancel: a recovery that partly failed is closed this way, with some buckets already back.

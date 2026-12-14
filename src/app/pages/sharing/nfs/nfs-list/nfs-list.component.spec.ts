@@ -18,6 +18,7 @@ import { DialogService } from 'app/modules/dialog/dialog.service';
 import { EmptyService } from 'app/modules/empty/empty.service';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SlideInResult } from 'app/modules/slide-ins/slide-in-result';
+import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { mockSharingTierService } from 'app/pages/sharing/components/testing/mock-sharing-tier.utils';
 import { NfsFormComponent } from 'app/pages/sharing/nfs/nfs-form/nfs-form.component';
@@ -32,6 +33,14 @@ const shares: Partial<NfsShare>[] = [
     networks: ['network1', 'network2'],
     comment: 'comment',
     path: 'some-path',
+  },
+  {
+    id: 2,
+    enabled: false,
+    hosts: [],
+    networks: [],
+    comment: '',
+    path: 'switched-off-path',
   },
 ];
 
@@ -77,9 +86,9 @@ describe('NfsListComponent', () => {
     ],
   });
 
-  async function openRowMenu(): Promise<TnMenuHarness> {
-    const trigger = await loader.getHarness(TnIconButtonHarness.with({ name: 'dots-vertical' }));
-    await trigger.click();
+  async function openRowMenu(rowIndex = 0): Promise<TnMenuHarness> {
+    const triggers = await loader.getAllHarnesses(TnIconButtonHarness.with({ name: 'dots-vertical' }));
+    await triggers[rowIndex].click();
     return TnMenuTesting.rootLoader(spectator.fixture).getHarness(TnMenuHarness);
   }
 
@@ -111,6 +120,8 @@ describe('NfsListComponent', () => {
 
   it('opens the form with the row data when "Edit" is pressed', async () => {
     const menu = await openRowMenu();
+    // The table's Enabled switch turns a share on and off, so the menu doesn't.
+    expect(await menu.getItemLabels()).toEqual(['Edit', 'Delete']);
     await menu.clickItem({ label: 'Edit' });
     spectator.detectChanges();
 
@@ -148,6 +159,7 @@ describe('NfsListComponent', () => {
     ]);
     expect(await table.getAllRowTexts()).toEqual([
       ['some-path', 'comment', 'network1, network2', 'host1, host2', '', 'No'],
+      ['switched-off-path', '', '', '', '', 'No'],
     ]);
   });
 
@@ -155,10 +167,9 @@ describe('NfsListComponent', () => {
     TnTableTesting.emitContainerWidth(320);
     spectator.detectChanges();
 
-    expect(await table.getCardCount()).toBe(1);
+    expect(await table.getCardCount()).toBe(2);
     expect(await table.getCardTitle(0)).toBe('some-path');
-    // Enabled stays a primary field, so the card styles can lay it in the card header.
-    expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['enabled', 'comment', 'networks', 'hosts']);
+    expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['comment', 'networks', 'hosts']);
     expect(await table.getCardFieldValue(0, 'hosts')).toBe('host1, host2');
 
     const menu = await openRowMenu();
@@ -167,6 +178,32 @@ describe('NfsListComponent', () => {
       title: 'Edit NFS Share',
       inputs: { nfsShareData: { existingNfsShare: shares[0] } },
     });
+  });
+
+  it('marks a disabled share with a badge by its card title instead of an Enabled switch', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await loader.getAllHarnesses(TnSlideToggleHarness.with({ ancestor: 'tn-table' }))).toHaveLength(0);
+    expect(await table.getCardTitle(0)).toBe('some-path');
+    // The badge follows the path in the title row.
+    expect(await table.getCardTitle(1)).toBe('switched-off-pathDisabled');
+  });
+
+  it('turns a share off and on from its card\'s ⋮ menu', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+    const api = spectator.inject(ApiService);
+
+    const enabledShareMenu = await openRowMenu(0);
+    expect(await enabledShareMenu.getItemLabels()).toEqual(['Edit', 'Disable', 'Delete']);
+    await enabledShareMenu.clickItem({ label: 'Disable' });
+    expect(api.call).toHaveBeenCalledWith('sharing.nfs.update', [1, { enabled: false }]);
+
+    const disabledShareMenu = await openRowMenu(1);
+    expect(await disabledShareMenu.getItemLabels()).toEqual(['Edit', 'Enable', 'Delete']);
+    await disabledShareMenu.clickItem({ label: 'Enable' });
+    expect(api.call).toHaveBeenCalledWith('sharing.nfs.update', [2, { enabled: true }]);
   });
 
   it('moves the NFS Sessions link from the card header to the sort bar in a narrow container', () => {

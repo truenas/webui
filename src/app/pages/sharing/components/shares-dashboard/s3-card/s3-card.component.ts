@@ -1,6 +1,6 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal,
+  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -50,6 +50,7 @@ import { SharingTierService } from 'app/pages/sharing/components/sharing-tier.se
 import { TierStatusComponent } from 'app/pages/sharing/components/tier-status/tier-status.component';
 import { S3BucketFormComponent } from 'app/pages/sharing/s3/s3-bucket-form/s3-bucket-form.component';
 import { bucketDataPath, bucketToShareRow } from 'app/pages/sharing/s3/utils/s3-bucket.utils';
+import { createShareEnabledActions } from 'app/pages/sharing/utils/share-enabled-actions.utils';
 import {
   getFilesystemAclUnavailableReason, getUnavailableReason, isShareUnavailable,
 } from 'app/pages/sharing/utils/share-exported-pool.utils';
@@ -130,12 +131,24 @@ export class S3CardComponent implements OnInit {
     requiredRoles: this.requiredRoles,
   });
 
-  protected readonly actions: IconActionConfig<S3Bucket>[] = [
-    {
-      iconName: tnIconMarker('pencil', 'mdi'),
-      tooltip: this.translate.instant('Edit'),
-      onClick: (row) => this.openForm(row),
-    },
+  private readonly table = viewChild<TnTableComponent<S3Bucket>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  private readonly editAction: IconActionConfig<S3Bucket> = {
+    iconName: tnIconMarker('pencil', 'mdi'),
+    tooltip: this.translate.instant('Edit'),
+    onClick: (row) => this.openForm(row),
+  };
+
+  private readonly enabledActions = createShareEnabledActions<S3Bucket>({
+    translate: this.translate,
+    requiredRoles: this.requiredRoles,
+    isUnavailable: (row) => this.isToggleDisabled(row),
+    unavailableReason: (row) => this.getEnabledTooltip(row),
+    onToggle: (row) => this.onChangeEnabledState(row),
+  });
+
+  private readonly otherActions: IconActionConfig<S3Bucket>[] = [
     {
       iconName: tnIconMarker('security', 'mdi'),
       tooltip: this.translate.instant('Edit Filesystem ACL'),
@@ -153,6 +166,13 @@ export class S3CardComponent implements OnInit {
       requiredRoles: this.requiredRoles,
     },
   ];
+
+  /** A card has no Enabled switch, so it offers Enable or Disable here instead. */
+  protected readonly actions = computed(() => [
+    this.editAction,
+    ...(this.isCardMode() ? this.enabledActions : []),
+    ...this.otherActions,
+  ]);
 
   /** The `tier` column is only displayed when tiering is enabled. */
   protected readonly displayedColumns = computed<string[]>(() => {
@@ -263,7 +283,8 @@ export class S3CardComponent implements OnInit {
     });
   }
 
-  protected onChangeEnabledState(row: S3Bucket, toggle: TableToggleCellComponent): void {
+  /** `toggle` is the table's switch, put back if the change fails; a card's menu has none. */
+  protected onChangeEnabledState(row: S3Bucket, toggle?: TableToggleCellComponent): void {
     const enabled = !row.enabled;
 
     this.api.call('sharing.s3.update', [row.id, { enabled }]).pipe(
@@ -278,7 +299,7 @@ export class S3CardComponent implements OnInit {
         );
       },
       error: (error: unknown) => {
-        toggle.revert();
+        toggle?.revert();
         this.errorHandler.showErrorModal(error);
       },
     });

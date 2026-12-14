@@ -2,13 +2,14 @@
 @import '../../components/card-search-header';
 @import '../../components/page-header-title-row';
 @import '../../components/sort-bar-link';
+@import '../../components/share-disabled-badge';
 @import '../../components/experimental-badge';
 
 @include tn-table-in-card;
 @include card-search-header;
 @include page-header-title-row;
 @include sort-bar-link;
-@include tn-table-card-header-field('enabled');
+@include share-disabled-badge;
 @include experimental-badge;
 
 :host {

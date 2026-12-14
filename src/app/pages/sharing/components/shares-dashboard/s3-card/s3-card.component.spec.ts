@@ -203,6 +203,20 @@ describe('S3CardComponent', () => {
     });
   });
 
+  it('turns a bucket off from its card\'s ⋮ menu, since a card has no Enabled switch', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await loader.getAllHarnesses(TnSlideToggleHarness.with({ ancestor: 'tn-table' }))).toHaveLength(0);
+
+    const menu = await openRowMenu();
+    expect(await menu.getItemLabels()).toEqual(['Edit', 'Disable', 'Edit Filesystem ACL', 'Delete']);
+    await menu.clickItem({ label: 'Disable' });
+
+    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('sharing.s3.update', [10, { enabled: false }]);
+    expect(spectator.inject(SnackbarService).success).toHaveBeenCalledWith('S3 bucket «photos» disabled');
+  });
+
   describe('with tiering enabled', () => {
     const tier = { tier_type: DatasetTier.Regular, tier_job: null };
 

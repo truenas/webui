@@ -204,6 +204,20 @@ describe('NfsCardComponent', () => {
       await menu.clickItem({ label: 'Delete' });
       expect(spectator.inject(DialogService).confirmDelete).toHaveBeenCalled();
     });
+
+    it('turns a share off from its card\'s ⋮ menu, since a card has no Enabled switch', async () => {
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+
+      expect(await loader.getAllHarnesses(TnSlideToggleHarness.with({ ancestor: 'tn-table' }))).toHaveLength(0);
+
+      const menu = await openRowMenu();
+      expect(await menu.getItemLabels()).toEqual(['Edit', 'Disable', 'Delete']);
+      await menu.clickItem({ label: 'Disable' });
+
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('sharing.nfs.update', [10, { enabled: false }]);
+      expect(spectator.inject(SnackbarService).success).toHaveBeenCalledWith('NFS share «/mnt/x» disabled');
+    });
   });
 
   describe('with exported pool shares', () => {
@@ -254,15 +268,29 @@ describe('NfsCardComponent', () => {
       ],
     });
 
+    let restoreResizeObserver: () => void;
+
     beforeEach(async () => {
+      restoreResizeObserver = TnTableTesting.installResizeObserver();
       spectator = createLockedComponent();
       loader = TestbedHarnessEnvironment.loader(spectator.fixture);
       table = await loader.getHarness(TnTableHarness);
     });
 
+    afterEach(() => restoreResizeObserver());
+
     it('should disable toggle when share is locked', async () => {
       const toggle = await loader.getHarness(TnSlideToggleHarness.with({ ancestor: 'tn-table' }));
       expect(await toggle.isDisabled()).toBe(true);
+    });
+
+    it('disables Disable in a card\'s ⋮ menu and says why', async () => {
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+
+      const menu = await openRowMenu();
+      expect(await menu.isItemDisabled({ label: 'Disable' })).toBe(true);
+      expect(await menu.getItemTooltip({ label: 'Disable' })).toBe('Dataset is locked');
     });
   });
 });
