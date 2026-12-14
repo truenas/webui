@@ -216,8 +216,7 @@ describe('SmbListComponent', () => {
 
     expect(await table.getCardCount()).toBe(1);
     expect(await table.getCardTitle(0)).toBe('some-name');
-    // Enabled stays a primary field, so the card styles can lay it in the card header.
-    expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['enabled', 'path', 'comment', 'audit']);
+    expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['path', 'comment', 'audit']);
     expect(await table.getCardFieldValue(0, 'path')).toBe('/some-path');
 
     const menu = await openRowMenu();
@@ -226,6 +225,19 @@ describe('SmbListComponent', () => {
       title: 'Edit SMB Share',
       inputs: { smbShareData: { existingSmbShare: shares[0] } },
     });
+  });
+
+  it('turns a share off from its card\'s ⋮ menu, since a card has no Enabled switch', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await loader.getAllHarnesses(TnSlideToggleHarness.with({ ancestor: 'tn-table' }))).toHaveLength(0);
+
+    const menu = await openRowMenu();
+    expect(await menu.getItemLabels()).toContain('Disable');
+    await menu.clickItem({ label: 'Disable' });
+
+    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('sharing.smb.update', [1, { enabled: false }]);
   });
 
   it('moves the SMB Sessions link from the card header to the sort bar in a narrow container', () => {

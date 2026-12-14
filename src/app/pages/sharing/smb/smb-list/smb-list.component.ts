@@ -45,6 +45,7 @@ import { TierStatusComponent } from 'app/pages/sharing/components/tier-status/ti
 import { SmbAclComponent } from 'app/pages/sharing/smb/smb-acl/smb-acl.component';
 import { SmbFormComponent } from 'app/pages/sharing/smb/smb-form/smb-form.component';
 import { smbListElements } from 'app/pages/sharing/smb/smb-list/smb-list.elements';
+import { createShareEnabledActions } from 'app/pages/sharing/utils/share-enabled-actions.utils';
 import { getFilesystemAclUnavailableReason, getUnavailableReason, isShareUnavailable } from 'app/pages/sharing/utils/share-exported-pool.utils';
 import { isRootShare } from 'app/pages/sharing/utils/smb.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
@@ -129,12 +130,21 @@ export class SmbListComponent implements OnInit {
     requiredRoles: this.requiredRoles,
   });
 
-  protected readonly actions: IconActionConfig<SmbShare>[] = [
-    {
-      iconName: tnIconMarker('pencil', 'mdi'),
-      tooltip: this.translate.instant('Edit'),
-      onClick: (row) => this.doEdit(row),
-    },
+  private readonly editAction: IconActionConfig<SmbShare> = {
+    iconName: tnIconMarker('pencil', 'mdi'),
+    tooltip: this.translate.instant('Edit'),
+    onClick: (row) => this.doEdit(row),
+  };
+
+  private readonly enabledActions = createShareEnabledActions<SmbShare>({
+    translate: this.translate,
+    requiredRoles: this.requiredRoles,
+    isUnavailable: (row) => this.isToggleDisabled(row),
+    unavailableReason: (row) => this.getEnabledTooltip(row),
+    onToggle: (row) => this.onChangeEnabledState(row),
+  });
+
+  private readonly otherActions: IconActionConfig<SmbShare>[] = [
     {
       iconName: tnIconMarker('share-variant', 'mdi'),
       tooltip: this.translate.instant('Edit Share ACL'),
@@ -173,6 +183,13 @@ export class SmbListComponent implements OnInit {
       },
     },
   ];
+
+  /** A card has no Enabled switch, so it offers Enable or Disable here instead. */
+  protected readonly actions = computed(() => [
+    this.editAction,
+    ...(this.isCardMode() ? this.enabledActions : []),
+    ...this.otherActions,
+  ]);
 
   // Column model retained purely to drive <ix-table-column-picker>;
   // tn-table renders cells from the template and derives `displayedColumns` via

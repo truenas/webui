@@ -1,8 +1,9 @@
 @import '../card-flush-table';
 @import '../card-service-toggle';
+@import '../../share-disabled-badge';
 
 @include card-flush-table;
-@include tn-table-card-header-field('enabled', 16px);
+@include share-disabled-badge;
 @include card-service-toggle;
 
 .card-title-link {
