@@ -79,6 +79,13 @@
             [tnTestId]="['Path', cellRowTag(row), 'row-text']"
             [tnTooltip]="row.path ? (row.path | translate) : ''"
           ><span class="path-parent">{{ path.parent }}</span><span class="path-name">{{ path.name }}</span></span>
+          @if (isCardMode() && !row.enabled) {
+            <span
+              class="share-disabled-badge"
+              tnTestIdType="text"
+              [tnTestId]="['Disabled', cellRowTag(row)]"
+            >{{ 'Disabled' | translate }}</span>
+          }
         </ng-template>
       </ng-container>
 
@@ -92,12 +99,14 @@
         </ng-template>
       </ng-container>
 
+      <!-- Turning a share off is rare, so a card has no switch: Enable and Disable are in ⋮ (see
+        `actions`), and a disabled share shows a badge beside its title. -->
       <ng-container
         [tnColumnDef]="'enabled'"
         [label]="'Enabled' | translate"
         [sortable]="true"
         [width]="'70px'"
-        [cardPriority]="1"
+        [cardHidden]="true"
       >
         <ng-template let-row tnCellDef>
           <ix-table-toggle-cell
@@ -122,7 +131,7 @@
 
       <ng-template let-row tnRowActionsDef>
         <ix-table-actions-cell
-          [actions]="actions"
+          [actions]="actions()"
           [row]="row"
           [uniqueRowTag]="uniqueRowTag(row)"
           [ariaLabel]="ariaLabel(row)"

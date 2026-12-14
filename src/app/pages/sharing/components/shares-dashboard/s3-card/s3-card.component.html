@@ -79,6 +79,13 @@
             [tnTestId]="['Name', uniqueRowTag(row), 'row-text']"
             [tnTooltip]="row.name || ''"
           >{{ row.name }}</span>
+          @if (isCardMode() && !row.enabled) {
+            <span
+              class="share-disabled-badge"
+              tnTestIdType="text"
+              [tnTestId]="['Disabled', uniqueRowTag(row)]"
+            >{{ 'Disabled' | translate }}</span>
+          }
         </ng-template>
       </ng-container>
 
@@ -101,12 +108,14 @@
         </ng-template>
       </ng-container>
 
+      <!-- Turning a bucket off is rare, so a card has no switch: Enable and Disable are in ⋮ (see
+        `actions`), and a disabled bucket shows a badge beside its name. -->
       <ng-container
         [tnColumnDef]="'enabled'"
         [label]="'Enabled' | translate"
         [sortable]="true"
         [width]="'70px'"
-        [cardPriority]="1"
+        [cardHidden]="true"
       >
         <ng-template let-row tnCellDef>
           <ix-table-toggle-cell
@@ -131,7 +140,7 @@
 
       <ng-template let-row tnRowActionsDef>
         <ix-table-actions-cell
-          [actions]="actions"
+          [actions]="actions()"
           [row]="row"
           [uniqueRowTag]="uniqueRowTag(row)"
           [ariaLabel]="ariaLabel(row)"

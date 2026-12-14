@@ -1,0 +1,26 @@
+// A disabled share's badge, which its card's title cell renders after the title. It sits at the end of the title
+// row, beside the row actions (⋮), and wears tn-card's neutral status chip, the one a stopped service shows.
+@mixin share-disabled-badge {
+  :host ::ng-deep tn-table.tn-table--cards .tn-table__card-title:has(> .share-disabled-badge) {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+    justify-content: space-between;
+
+    > :first-child {
+      min-width: 0;
+    }
+  }
+
+  .share-disabled-badge {
+    background-color: rgba(107, 114, 128, 0.1);
+    border-radius: 12px;
+    color: var(--tn-fg2);
+    flex-shrink: 0;
+    font-size: var(--tn-font-size-xs, max(12px, 0.75rem));
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    padding: 4px 12px;
+    text-transform: uppercase;
+  }
+}
