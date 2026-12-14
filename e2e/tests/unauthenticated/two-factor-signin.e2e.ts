@@ -77,6 +77,8 @@ test('the password is followed by a code step, and the right code signs the user
 
     await expect(page.locator(signinLocators.otp)).toBeVisible({ timeout: signInTimeoutMs });
     await expect(page.locator(signinLocators.username)).toBeHidden();
+    // The user is looking at their authenticator by now, so the code goes straight in (NAS-145789).
+    await expect(page.locator(signinLocators.otp)).toBeFocused();
   });
 
   await test.step('the code the secret gives now signs them in', async () => {
