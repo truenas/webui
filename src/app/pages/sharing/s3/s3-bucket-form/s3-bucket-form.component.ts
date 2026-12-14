@@ -80,10 +80,14 @@ import { PathConflictOptions, PathConflictsService } from 'app/services/path-con
 import { AppState } from 'app/store';
 import { checkIfServiceIsEnabled } from 'app/store/services/services.actions';
 
-/** `/mnt/tank/data` to `tank/data`. Anything else, `/mnt` itself included, is left for the validator to judge. */
-function mountpointToDataset(value: string): string {
+/**
+ * `/mnt/tank/data/` and `tank/data/` to `tank/data`. Anything still starting with a slash, `/mnt` itself included,
+ * is left as it is for the validator to judge.
+ */
+function typedPathToDataset(value: string): string {
   const prefix = `${mntPath}/`;
-  return value.startsWith(prefix) && value.length > prefix.length ? value.slice(prefix.length) : value;
+  const dataset = value.startsWith(prefix) && value.length > prefix.length ? value.slice(prefix.length) : value;
+  return dataset.startsWith('/') ? dataset : dataset.replace(/\/+$/, '');
 }
 
 @Component({
@@ -579,9 +583,9 @@ export class S3BucketFormComponent extends IxFormHostForm<boolean, S3BucketFormM
     const settled = { ...model };
 
     // The pickers hold dataset names (`tank/data`), but commit typed text verbatim, and a mount path is what
-    // people type.
-    settled.parent_dataset = mountpointToDataset(settled.parent_dataset);
-    settled.dataset = mountpointToDataset(settled.dataset);
+    // people type, often with a trailing slash.
+    settled.parent_dataset = typedPathToDataset(settled.parent_dataset);
+    settled.dataset = typedPathToDataset(settled.dataset);
 
     // Multiprotocol is middleware's own default on an existing dataset, since SMB or NFS users own the filesystem
     // permissions.

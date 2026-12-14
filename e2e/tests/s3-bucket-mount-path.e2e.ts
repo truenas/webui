@@ -1,5 +1,5 @@
 /**
- * Story: an administrator types a parent dataset's mount path, `/mnt/<pool>/<dataset>`, rather than picking it from
+ * Story: an administrator types a parent dataset's mount path, `/mnt/<pool>/<dataset>/`, rather than picking it from
  * the tree, and the bucket is created under that dataset; `/mnt` alone is refused with a message saying what to enter.
  *
  * Only an appliance shows the dataset middleware actually creates from what was typed; the unit spec mocks the create.
@@ -40,8 +40,8 @@ test.afterEach(async ({ api, pool }) => {
   await cleanUp(api, pool);
 });
 
-test('an admin types a mount path as the parent dataset', async ({ page, api, pool }) => {
-  await createPlainS3Bucket(page, { name: bucket, parentDataset: `/mnt/${pool}/${parentDataset}`, owner });
+test('an admin types a mount path, with a trailing slash, as the parent dataset', async ({ page, api, pool }) => {
+  await createPlainS3Bucket(page, { name: bucket, parentDataset: `/mnt/${pool}/${parentDataset}/`, owner });
 
   expect(await findS3Bucket(api, bucket)).toMatchObject({
     layout: 'BUCKET',
