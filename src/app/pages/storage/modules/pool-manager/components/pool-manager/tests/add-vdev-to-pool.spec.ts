@@ -132,7 +132,7 @@ describe('AddVdevsComponent – Add Vdev to existing pool', () => {
         mockJob('pool.update', { state: JobState.Success }),
       ]),
       mockProvider(PoolWizardNameValidationService, {
-        validatePoolName: () => of(null),
+        checkName: () => of(null),
       }),
       mockProvider(AddVdevsStore, {
         initialize: jest.fn(),

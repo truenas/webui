@@ -122,7 +122,7 @@ describe('PoolManagerComponent – unsetting on fewer disks', () => {
         mockCall('pool.validate_name', true),
       ]),
       mockProvider(PoolWizardNameValidationService, {
-        validatePoolName: () => of(null),
+        checkName: () => of(null),
       }),
       mockAuth(),
     ],

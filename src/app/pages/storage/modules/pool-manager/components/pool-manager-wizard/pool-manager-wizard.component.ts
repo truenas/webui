@@ -119,7 +119,7 @@ export class PoolManagerWizardComponent implements OnInit, OnDestroy {
   }
 
   get isFormDirty(): boolean {
-    return this.generalStep()?.form?.dirty || this.enclosureStep()?.form?.dirty;
+    return Boolean(this.generalStep()?.form?.().dirty() || this.enclosureStep()?.form?.().dirty());
   }
 
   ngOnInit(): void {
@@ -183,8 +183,9 @@ export class PoolManagerWizardComponent implements OnInit, OnDestroy {
       this.errorHandler.withErrorHandler(),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(() => {
-      this.generalStep()?.form?.markAsPristine();
-      this.enclosureStep()?.form?.markAsPristine();
+      // `reset()` without a value only marks the fields pristine and untouched.
+      this.generalStep()?.form?.().reset();
+      this.enclosureStep()?.form?.().reset();
       this.snackbar.success(this.translate.instant('Pool created successfully'));
       this.router.navigate(['/storage']);
     });

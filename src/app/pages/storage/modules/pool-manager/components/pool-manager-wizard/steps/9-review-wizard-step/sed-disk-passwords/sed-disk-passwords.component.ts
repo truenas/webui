@@ -1,10 +1,10 @@
 import {
-  ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject,
+  ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
-  FormControl, FormGroup, ReactiveFormsModule, Validators,
-} from '@angular/forms';
+  applyEach, FieldTree, form, hidden, required, validate,
+} from '@angular/forms/signals';
 import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
@@ -12,12 +12,12 @@ import {
 } from '@truenas/ui-components';
 import { isEqual, sortBy } from 'lodash-es';
 import {
-  distinctUntilChanged, map, merge, of, startWith, switchMap,
+  distinctUntilChanged, map, of, startWith, switchMap,
 } from 'rxjs';
 import { SedStatus } from 'app/enums/sed-status.enum';
 import { helptextPoolCreation } from 'app/helptext/storage/volumes/pool-creation/pool-creation';
 import { DetailsDisk } from 'app/interfaces/disk.interface';
-import { matchOthersFgValidator } from 'app/modules/forms/ix-forms/validators/password-validation/password-validation';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { FileSizePipe } from 'app/modules/pipes/file-size/file-size.pipe';
 import { translateOptions } from 'app/modules/translate/translate.helper';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -29,11 +29,13 @@ import {
 } from 'app/pages/storage/modules/vdevs/components/sed-disk-password/sed-disk-password.component';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 
-type DiskPasswordForm = FormGroup<{
-  source: FormControl<SedPasswordSource>;
-  password: FormControl<string>;
-  passwordConfirm: FormControl<string>;
-}>;
+/** One row per disk, matched to it by `identifier`. */
+interface DiskPasswordModel {
+  identifier: string;
+  source: SedPasswordSource;
+  password: string;
+  passwordConfirm: string;
+}
 
 /**
  * Shows which password each uninitialized SED disk in the layout will be set up with, and lets the user
@@ -47,7 +49,7 @@ type DiskPasswordForm = FormGroup<{
   styleUrls: ['./sed-disk-passwords.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormFieldComponent,
     TnInputComponent,
     TnSelectComponent,
@@ -61,13 +63,27 @@ export class SedDiskPasswordsComponent {
   private store = inject(PoolManagerStore);
   private translate = inject(TranslateService);
   private errorHandler = inject(ErrorHandlerService);
-  private destroyRef = inject(DestroyRef);
 
   protected readonly InputType = InputType;
   protected readonly SedPasswordSource = SedPasswordSource;
   protected readonly helptext = helptextPoolCreation;
 
-  protected readonly form = new FormGroup<Record<string, DiskPasswordForm>>({});
+  private readonly model = signal<DiskPasswordModel[]>([]);
+
+  /** The password fields only count while they are shown. */
+  protected readonly form = form(this.model, (path) => {
+    applyEach(path, (row) => {
+      for (const passwordPath of [row.password, row.passwordConfirm]) {
+        hidden(passwordPath, { when: ({ valueOf }) => valueOf(row.source) !== SedPasswordSource.Individual });
+        required(passwordPath);
+      }
+      validate(row.passwordConfirm, ({ value, valueOf }) => {
+        return value() === valueOf(row.password)
+          ? null
+          : { kind: 'matchOther', message: this.translate.instant(T('Passwords do not match')) };
+      });
+    });
+  });
 
   protected readonly sourceOptions = translateOptions(this.translate, [
     { label: helptextPoolCreation.sedDiskPasswordGlobal, value: SedPasswordSource.Global },
@@ -112,16 +128,9 @@ export class SedDiskPasswordsComponent {
     { initialValue: undefined },
   );
 
-  private readonly formState = toSignal(
-    merge(this.form.valueChanges, this.form.statusChanges).pipe(
-      startWith(null),
-      map(() => ({ value: this.form.getRawValue(), isValid: this.form.valid })),
-    ),
-    { requireSync: true },
-  );
-
   constructor() {
-    // One group per disk, defaulting to what the job would do anyway: the disk's own password if it has one.
+    // One row per disk, defaulting to what the job would do anyway: the disk's own password if it has one.
+    // Rows of disks still in the layout are kept as they are, with whatever the user entered.
     effect(() => {
       const stored = this.storedPasswords();
       const identifiers = this.identifiers();
@@ -129,13 +138,15 @@ export class SedDiskPasswordsComponent {
         return;
       }
 
-      Object.keys(this.form.controls)
-        .filter((identifier) => !identifiers.includes(identifier))
-        .forEach((identifier) => this.form.removeControl(identifier));
-
-      identifiers
-        .filter((identifier) => !this.form.contains(identifier))
-        .forEach((identifier) => this.form.addControl(identifier, this.createDiskForm(stored.get(identifier) || '')));
+      untracked(() => {
+        const rows = this.model().filter((row) => identifiers.includes(row.identifier));
+        const newRows = identifiers
+          .filter((identifier) => !rows.some((row) => row.identifier === identifier))
+          .map((identifier) => createDiskRow(identifier, stored.get(identifier) || ''));
+        if (newRows.length || rows.length !== this.model().length) {
+          this.model.set([...rows, ...newRows]);
+        }
+      });
     });
 
     effect(() => {
@@ -146,12 +157,14 @@ export class SedDiskPasswordsComponent {
     });
   }
 
-  protected hasForm(identifier: string): boolean {
-    return Boolean(this.formState().value[identifier]);
+  /** The row of a disk, or `null` until its stored password has loaded. */
+  protected rowFor(identifier: string): FieldTree<DiskPasswordModel> | null {
+    const index = this.model().findIndex((row) => row.identifier === identifier);
+    return index === -1 ? null : this.form[index];
   }
 
-  protected isIndividual(identifier: string): boolean {
-    return this.formState().value[identifier]?.source === SedPasswordSource.Individual;
+  protected isIndividual(row: FieldTree<DiskPasswordModel>): boolean {
+    return row.source().value() === SedPasswordSource.Individual;
   }
 
   private readonly isValid = computed(() => {
@@ -159,19 +172,19 @@ export class SedDiskPasswordsComponent {
       return true;
     }
     const isLoaded = Boolean(this.storedPasswords())
-      && this.identifiers().every((identifier) => this.formState().value[identifier]);
-    return isLoaded && this.formState().isValid;
+      && this.identifiers().every((identifier) => this.model().some((row) => row.identifier === identifier));
+    return isLoaded && this.form().valid();
   });
 
   private readonly changes = computed<SedDiskPasswordChange[]>(() => {
     const stored = this.storedPasswords();
-    const values = this.formState().value;
+    const rows = this.model();
     if (!stored) {
       return [];
     }
 
     return this.disks().flatMap((disk) => {
-      const value = values[disk.identifier];
+      const value = rows.find((row) => row.identifier === disk.identifier);
       if (!value) {
         return [];
       }
@@ -182,38 +195,13 @@ export class SedDiskPasswordsComponent {
       return [{ identifier: disk.identifier, name: disk.devname, password }];
     });
   });
+}
 
-  private createDiskForm(storedPassword: string): DiskPasswordForm {
-    const group: DiskPasswordForm = new FormGroup({
-      source: new FormControl(
-        storedPassword ? SedPasswordSource.Individual : SedPasswordSource.Global,
-        { nonNullable: true },
-      ),
-      password: new FormControl(storedPassword, { nonNullable: true, validators: [Validators.required] }),
-      passwordConfirm: new FormControl(storedPassword, { nonNullable: true, validators: [Validators.required] }),
-    }, {
-      validators: [
-        matchOthersFgValidator('passwordConfirm', ['password'], this.translate.instant(T('Passwords do not match'))),
-      ],
-    });
-
-    // The password fields only count while they are shown.
-    const togglePasswordFields = (source: SedPasswordSource): void => {
-      const { password, passwordConfirm } = group.controls;
-      if (source === SedPasswordSource.Individual) {
-        password.enable({ emitEvent: false });
-        passwordConfirm.enable({ emitEvent: false });
-      } else {
-        password.disable({ emitEvent: false });
-        passwordConfirm.disable({ emitEvent: false });
-      }
-      group.updateValueAndValidity();
-    };
-    togglePasswordFields(group.controls.source.value);
-    group.controls.source.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(togglePasswordFields);
-
-    return group;
-  }
+function createDiskRow(identifier: string, storedPassword: string): DiskPasswordModel {
+  return {
+    identifier,
+    source: storedPassword ? SedPasswordSource.Individual : SedPasswordSource.Global,
+    password: storedPassword,
+    passwordConfirm: storedPassword,
+  };
 }
