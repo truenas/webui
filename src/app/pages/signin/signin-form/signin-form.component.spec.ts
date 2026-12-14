@@ -258,6 +258,31 @@ describe('SigninFormComponent', () => {
       expect(spectator.component.form.value.password).toBe('');
     });
 
+    it('focuses the code field once the code step appears', async () => {
+      jest.spyOn(spectator.inject(AuthService), 'login').mockReturnValue(of({
+        loginResult: LoginResult.NoOtp,
+        loginResponse: {
+          response_type: LoginExResponseType.OtpRequired,
+          username: 'testuser',
+        } as LoginExResponse,
+      }));
+
+      await form.fillForm({
+        Username: 'testuser',
+        Password: 'testpass',
+      });
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Log In' }))).click();
+
+      // `login()` awaits the store before it submits.
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 50);
+      });
+      spectator.detectChanges();
+      await spectator.fixture.whenStable();
+
+      expect(document.activeElement).toBe(spectator.query('input[autocomplete="one-time-code"]'));
+    });
+
     it('handles failed OTP login', async () => {
       const signinStore = spectator.inject(SigninStore);
 
