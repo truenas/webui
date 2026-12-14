@@ -125,7 +125,7 @@ describe('PoolManagerComponent – start over functionality', () => {
         mockQuery('pool.query', []),
       ]),
       mockProvider(PoolWizardNameValidationService, {
-        validatePoolName: () => of(null),
+        checkName: () => of(null),
       }),
       mockProvider(DialogService, {
         confirm: jest.fn(() => of(true)),

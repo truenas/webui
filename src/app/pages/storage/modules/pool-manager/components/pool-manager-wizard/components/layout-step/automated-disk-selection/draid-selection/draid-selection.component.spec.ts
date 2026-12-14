@@ -1,6 +1,5 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { TnSelectHarness } from '@truenas/ui-components';
 import { Subject } from 'rxjs';
@@ -12,6 +11,7 @@ import { IxFormControlHarness } from 'app/modules/forms/ix-forms/interfaces/ix-f
 import {
   fillControlValues, getDisabledStates, indexFormControls,
 } from 'app/modules/forms/ix-forms/testing/control-harnesses.helpers';
+import { getSelectByLabel } from 'app/pages/storage/modules/pool-manager/components/pool-manager/tests/select-field.harness';
 import {
   DiskSizeSelectsComponent,
 } from 'app/pages/storage/modules/pool-manager/components/pool-manager-wizard/components/layout-step/automated-disk-selection/disk-size-selects/disk-size-selects.component';
@@ -50,7 +50,6 @@ describe('DraidSelectionComponent', () => {
   const createComponent = createComponentFactory({
     component: DraidSelectionComponent,
     imports: [
-      ReactiveFormsModule,
       DiskSizeSelectsComponent,
     ],
     providers: [
@@ -83,8 +82,8 @@ describe('DraidSelectionComponent', () => {
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
   });
 
-  function getSelect(formControlName: string): Promise<TnSelectHarness> {
-    return loader.getHarness(TnSelectHarness.with({ selector: `[formControlName="${formControlName}"]` }));
+  function getSelect(label: string): Promise<TnSelectHarness> {
+    return getSelectByLabel(loader, label);
   }
 
   it('keeps inputs disabled until disks are selected', async () => {
@@ -115,7 +114,7 @@ describe('DraidSelectionComponent', () => {
       'Disk Size': '10 GiB (HDD)',
     });
 
-    const dataDevices = await getSelect('dataDevicesPerGroup');
+    const dataDevices = await getSelect('Data Devices');
     expect(await dataDevices.getOptions()).toEqual(['2', '3', '4']);
   });
 
@@ -127,12 +126,12 @@ describe('DraidSelectionComponent', () => {
       },
     );
 
-    const spares = await getSelect('spares');
+    const spares = await getSelect('Distributed Hot Spares');
     expect(await spares.getOptions()).toEqual(['0', '1', '2']);
     expect(await spares.getDisplayText()).toBe('0');
     await spares.close();
 
-    const children = await getSelect('children');
+    const children = await getSelect('Children');
     expect(await children.getOptions()).toEqual(['3', '4', '5']);
   });
 
@@ -145,7 +144,7 @@ describe('DraidSelectionComponent', () => {
       },
     );
 
-    const children = await getSelect('children');
+    const children = await getSelect('Children');
     expect(await children.getOptions()).toEqual(['4', '5']);
   });
 
@@ -157,7 +156,7 @@ describe('DraidSelectionComponent', () => {
       },
     );
 
-    const children = await getSelect('children');
+    const children = await getSelect('Children');
     expect(await children.getDisplayText()).toBe('5');
 
     await form.fillForm({
@@ -175,7 +174,7 @@ describe('DraidSelectionComponent', () => {
       },
     );
 
-    const vdevs = await getSelect('vdevsNumber');
+    const vdevs = await getSelect('Number of VDEVs');
     expect(await vdevs.getOptions()).toEqual(['1']);
     await vdevs.close();
 

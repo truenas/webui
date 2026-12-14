@@ -119,7 +119,7 @@ describe('PoolManagerComponent – creating dRAID pool', () => {
         mockJob('pool.create', { state: JobState.Success }),
       ]),
       mockProvider(PoolWizardNameValidationService, {
-        validatePoolName: () => of(null),
+        checkName: () => of(null),
       }),
       mockAuth(),
       mockProvider(Router),
@@ -215,7 +215,7 @@ describe('PoolManagerComponent – creating dRAID pool with a dedicated spare', 
         mockJob('pool.create', { state: JobState.Success }),
       ]),
       mockProvider(PoolWizardNameValidationService, {
-        validatePoolName: () => of(null),
+        checkName: () => of(null),
       }),
       mockAuth(),
       mockProvider(Router),
