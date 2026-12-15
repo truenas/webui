@@ -76,8 +76,10 @@ export const s3BucketLocators = {
      */
     layoutOption: (label: string) => `[data-test="radio-button-layout-${kebabTestSegment(label)}"]`,
     name: '[data-test="input-name"]',
-    /** Typable; a dataset name such as `tank/parent`, not a `/mnt` path. */
+    /** Typable: a dataset name such as `tank/parent`, or its `/mnt` path, which the form turns into the name. */
     parentDataset: '[data-test="input-parent-dataset"]',
+    /** `<tn-form-field testId="parent-dataset">` around it, which holds its error. */
+    parentDatasetField: '[data-test="form-field-parent-dataset"]',
     /**
      * The dataset an "Existing Dataset (Read-only)" bucket serves — a `tn-file-picker` bound to `dataset`,
      * typable like {@link parentDataset}, and rendered in its place.

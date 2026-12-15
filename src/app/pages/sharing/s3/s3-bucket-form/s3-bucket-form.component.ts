@@ -24,6 +24,7 @@ import {
 } from 'app/directives/premium-feature/premium-feature.directive';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { EntitlementFeature } from 'app/enums/entitlement-feature.enum';
+import { mntPath } from 'app/enums/mnt-path.enum';
 import { Role } from 'app/enums/role.enum';
 import {
   S3AuditMode,
@@ -78,6 +79,16 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { PathConflictOptions, PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 import { AppState } from 'app/store';
 import { checkIfServiceIsEnabled } from 'app/store/services/services.actions';
+
+/**
+ * `/mnt/tank/data/` and `tank/data/` to `tank/data`. Anything still starting with a slash, `/mnt` itself included,
+ * is left as it is for the validator to judge.
+ */
+function typedPathToDataset(value: string): string {
+  const prefix = `${mntPath}/`;
+  const dataset = value.startsWith(prefix) && value.length > prefix.length ? value.slice(prefix.length) : value;
+  return dataset.startsWith('/') ? dataset : dataset.replace(/\/+$/, '');
+}
 
 @Component({
   selector: 'ix-s3-bucket-form',
@@ -264,8 +275,8 @@ export class S3BucketFormComponent extends IxFormHostForm<boolean, S3BucketFormM
   }
 
   /**
-   * The explorer offers the /mnt root as a node. A dataset name never starts with a slash, so that is the one
-   * selection to refuse.
+   * A dataset name never starts with a slash. A typed mount path is turned into its dataset by `settle`, so what
+   * is left here is `/`, `/mnt` itself, or a path outside /mnt.
    */
   private validateDatasetPicker(path: SchemaPath<string>): void {
     // Only while adding: the read-only dataset of an edited bucket would otherwise get the required asterisk.
@@ -273,7 +284,7 @@ export class S3BucketFormComponent extends IxFormHostForm<boolean, S3BucketFormM
     validate(path, ({ value }) => (value()?.startsWith('/')
       ? {
           kind: 'notADataset',
-          message: this.translate.instant('Select a pool or dataset. The /mnt directory itself is not a dataset.'),
+          message: this.translate.instant('Enter a dataset such as tank/data, or pick one from the tree.'),
         }
       : null));
   }
@@ -570,6 +581,11 @@ export class S3BucketFormComponent extends IxFormHostForm<boolean, S3BucketFormM
    */
   private settle(model: S3BucketFormModel): void {
     const settled = { ...model };
+
+    // The pickers hold dataset names (`tank/data`), but commit typed text verbatim, and a mount path is what
+    // people type, often with a trailing slash.
+    settled.parent_dataset = typedPathToDataset(settled.parent_dataset);
+    settled.dataset = typedPathToDataset(settled.dataset);
 
     // Multiprotocol is middleware's own default on an existing dataset, since SMB or NFS users own the filesystem
     // permissions.
