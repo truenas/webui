@@ -22,9 +22,9 @@ import { bootListElements } from 'app/pages/system/bootenv/bootenv-list/bootenv-
  * Maps alert sources and classes to quick actions, contextual help, the menu paths that get
  * navigation badges, and a category.
  *
- * Docs links are written unversioned (`truenas.com/docs/scale/<page>/`). `SmartAlertService`
- * points them at the running release's docs (`docs/scale/28/<page>/`), so every page linked here
- * must exist in each release's docs tree. A link that names a version is used as written.
+ * Docs links are written unversioned (`truenas.com/docs/scale/<page>/`). `SmartAlertService` moves them
+ * into the running release's tree (`docs/28/<page>/`, `docs/nightly/<page>/` on MASTER), so each page
+ * linked here must exist in every release's tree. A link that names a version is used as written.
  */
 export const smartAlertRegistry: SmartAlertConfig = {
   bySource: {

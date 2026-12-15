@@ -144,7 +144,7 @@ describe('SmartAlertService', () => {
         klass: '' as AlertClassName,
       });
 
-      const docsUrl = 'https://www.truenas.com/docs/scale/28/systemsettings/general/addlicenseproactivesupport/';
+      const docsUrl = 'https://www.truenas.com/docs/28/systemsettings/general/addlicenseproactivesupport/';
       expect(enhanced.documentationUrl).toBe(docsUrl);
       expect(enhanced.actions?.map((action) => action.externalUrl).filter(Boolean)).toEqual([
         'https://support.ixsystems.com',

@@ -1,18 +1,36 @@
-import { versionDocsUrl } from 'app/helpers/docs-url.helper';
+import { getVersionedDocsRoot, versionDocsUrl } from 'app/helpers/docs-url.helper';
+
+describe('getVersionedDocsRoot', () => {
+  it('uses docs/<major>/ for a release from 28 on', () => {
+    expect(getVersionedDocsRoot('28.0.0-BETA.1')).toBe('https://www.truenas.com/docs/28/');
+    expect(getVersionedDocsRoot('TrueNAS-29.0.1')).toBe('https://www.truenas.com/docs/29/');
+  });
+
+  it('uses docs/nightly/ for a MASTER build', () => {
+    expect(getVersionedDocsRoot('28.0.0-MASTER+20261215-045533')).toBe('https://www.truenas.com/docs/nightly/');
+  });
+
+  it('has no versioned root while the version is unknown or for a release before 28', () => {
+    expect(getVersionedDocsRoot(undefined)).toBeUndefined();
+    expect(getVersionedDocsRoot(null)).toBeUndefined();
+    expect(getVersionedDocsRoot('')).toBeUndefined();
+    expect(getVersionedDocsRoot('27.0.1')).toBeUndefined();
+  });
+});
 
 describe('versionDocsUrl', () => {
   const poolsUrl = 'https://www.truenas.com/docs/scale/storage/pools/managepools/';
 
-  it('inserts the major version after docs/scale/', () => {
+  it('moves the page into the running release\'s tree, dropping scale/', () => {
     expect(versionDocsUrl(poolsUrl, '28.0.0-BETA.1'))
-      .toBe('https://www.truenas.com/docs/scale/28/storage/pools/managepools/');
-    expect(versionDocsUrl(poolsUrl, 'TrueNAS-SCALE-27.0.1'))
-      .toBe('https://www.truenas.com/docs/scale/27/storage/pools/managepools/');
+      .toBe('https://www.truenas.com/docs/28/storage/pools/managepools/');
+    expect(versionDocsUrl(poolsUrl, '28.0.0-MASTER+20261215-045533'))
+      .toBe('https://www.truenas.com/docs/nightly/storage/pools/managepools/');
   });
 
   it('keeps the fragment', () => {
     expect(versionDocsUrl('https://www.truenas.com/docs/scale/systemsettings/update/updatingtruenas/#manual', '28.0.0'))
-      .toBe('https://www.truenas.com/docs/scale/28/systemsettings/update/updatingtruenas/#manual');
+      .toBe('https://www.truenas.com/docs/28/systemsettings/update/updatingtruenas/#manual');
   });
 
   it('leaves a link that already names a version alone', () => {
@@ -27,10 +45,8 @@ describe('versionDocsUrl', () => {
     expect(versionDocsUrl('https://support.ixsystems.com', '28.0.0')).toBe('https://support.ixsystems.com');
   });
 
-  it('stays unversioned while the version is unknown or on a MASTER build', () => {
+  it('stays unversioned when there is no versioned tree to point at', () => {
     expect(versionDocsUrl(poolsUrl, undefined)).toBe(poolsUrl);
-    expect(versionDocsUrl(poolsUrl, null)).toBe(poolsUrl);
-    expect(versionDocsUrl(poolsUrl, '')).toBe(poolsUrl);
-    expect(versionDocsUrl(poolsUrl, 'TrueNAS-SCALE-29.0.0-MASTER-20261215-020000')).toBe(poolsUrl);
+    expect(versionDocsUrl(poolsUrl, '27.0.1')).toBe(poolsUrl);
   });
 });
