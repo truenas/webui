@@ -73,7 +73,8 @@ export class CronFormComponent extends IxFormHostForm<boolean, CronFormModel> {
     required(path.command);
     required(path.user);
     // The user picker checks this itself under `formControlName`, but has no control to attach it to here.
-    validatePrincipalExists(path.user, { kind: 'user' });
+    // Only an edited user is checked, as the picker did, so a job whose user was deleted still saves as loaded.
+    validatePrincipalExists(path.user, { kind: 'user', editedOnly: true });
     required(path.schedule);
     this.serverErrors.apply(path);
   });

@@ -160,6 +160,43 @@ describe('CronFormComponent', () => {
     });
   });
 
+  describe('edits a cron job whose user no longer exists', () => {
+    // Installed before the form loads: the existence check's debounce starts with the loaded user.
+    beforeEach(() => {
+      jest.useFakeTimers();
+      spectator = createComponent({ props: { editCronjob: { ...existingCronJob, user: 'ghost' } } });
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    });
+
+    afterEach(() => jest.useRealTimers());
+
+    /** Runs every debounce and lookup the form has queued, so the user check has its verdict. */
+    async function settleChecks(): Promise<void> {
+      for (let i = 0; i < 50 && jest.getTimerCount() > 0; i++) {
+        await jest.advanceTimersByTimeAsync(100);
+      }
+      await spectator.fixture.whenStable();
+      spectator.detectChanges();
+    }
+
+    it('still saves it as loaded, since only a user picked in the form is checked', async () => {
+      await settleChecks();
+      await (await getCheckbox('Enabled')).uncheck();
+      await settleChecks();
+
+      expect(spectator.query('tn-form-field:has(ix-user-combobox)')).not.toHaveText('does not exist');
+      expect(spectator.component.canSubmit()).toBe(true);
+
+      spectator.component.submit();
+      await settleChecks();
+
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('cronjob.update', [234, expect.objectContaining({
+        user: 'ghost',
+        enabled: false,
+      })]);
+    });
+  });
+
   describe('edits cron job', () => {
     beforeEach(async () => {
       spectator = createComponent({ props: { editCronjob: existingCronJob } });
