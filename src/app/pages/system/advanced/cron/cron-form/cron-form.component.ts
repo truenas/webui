@@ -1,7 +1,7 @@
 import {
-  ChangeDetectionStrategy, Component, inject, input,
+  ChangeDetectionStrategy, Component, inject, input, signal,
 } from '@angular/core';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import { form, required } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent,
@@ -15,6 +15,9 @@ import {
 import {
   IxUserComboboxComponent,
 } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-user-combobox.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { validatePrincipalExists } from 'app/modules/forms/signal-forms/validate-principal-exists';
 import { SchedulerComponent } from 'app/modules/scheduler/components/scheduler/scheduler.component';
 import { crontabToSchedule } from 'app/modules/scheduler/utils/crontab-to-schedule.utils';
 import { CronPresetValue } from 'app/modules/scheduler/utils/get-default-crontab-presets.utils';
@@ -22,12 +25,22 @@ import { scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-cront
 import { ApiService } from 'app/modules/websocket/api.service';
 import { CronjobRow } from 'app/pages/system/advanced/cron/cron-list/cronjob-row.interface';
 
+interface CronFormModel {
+  description: string;
+  command: string;
+  user: string;
+  schedule: string;
+  stdout: boolean;
+  stderr: boolean;
+  enabled: boolean;
+}
+
 @Component({
   selector: 'ix-cron-form',
   templateUrl: './cron-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -37,22 +50,32 @@ import { CronjobRow } from 'app/pages/system/advanced/cron/cron-list/cronjob-row
     TnCheckboxComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class CronFormComponent extends IxFormHostForm {
-  private fb = inject(FormBuilder);
+export class CronFormComponent extends IxFormHostForm<boolean, CronFormModel> {
   private api = inject(ApiService);
   private translate = inject(TranslateService);
+  private serverErrors = inject(SignalFormErrors);
 
   protected readonly requiredRoles = [Role.SystemCronWrite];
 
-  form = this.fb.nonNullable.group({
-    description: [''],
-    command: ['', Validators.required],
-    user: ['', Validators.required],
-    schedule: [CronPresetValue.Daily as string, Validators.required],
-    stdout: [true],
-    stderr: [false],
-    enabled: [true],
+  private readonly model = signal<CronFormModel>({
+    description: '',
+    command: '',
+    user: '',
+    schedule: CronPresetValue.Daily,
+    stdout: true,
+    stderr: false,
+    enabled: true,
+  });
+
+  protected readonly form = form(this.model, (path) => {
+    required(path.command);
+    required(path.user);
+    // The user picker checks this itself under `formControlName`, but has no control to attach it to here.
+    validatePrincipalExists(path.user, { kind: 'user' });
+    required(path.schedule);
+    this.serverErrors.apply(path);
   });
 
   readonly tooltips = {
@@ -67,13 +90,17 @@ export class CronFormComponent extends IxFormHostForm {
   readonly editCronjob = input<CronjobRow | undefined>(undefined);
 
   /** The row carries `schedule` as a crontab object; the form edits it as a crontab string. */
-  protected transformEditCronjob = (data: unknown): Record<string, unknown> => {
+  protected transformEditCronjob = (data: unknown): Partial<CronFormModel> => {
     const cronjob = data as CronjobRow;
-    return { ...cronjob, schedule: scheduleToCrontab(cronjob.schedule) };
+    return {
+      ...cronjob,
+      description: cronjob.description ?? '',
+      schedule: scheduleToCrontab(cronjob.schedule),
+    };
   };
 
-  protected handleSubmit = (event: FormSubmitEvent): SubmitResult => {
-    const rawValues = this.form.getRawValue();
+  protected handleSubmit = (event: FormSubmitEvent<CronFormModel>): SubmitResult => {
+    const rawValues = this.model();
     const values = {
       ...rawValues,
       schedule: crontabToSchedule(rawValues.schedule),

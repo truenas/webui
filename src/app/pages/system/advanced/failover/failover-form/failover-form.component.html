@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="true"
   [submitHandler]="handleSubmit"
   (closed)="closed.emit($event)"
@@ -7,7 +7,7 @@
   <tn-form-section>
     <tn-form-field>
       <tn-checkbox
-        formControlName="enabled"
+        [formField]="form.enabled"
         [label]="'Enable Automatic Failover' | translate"
       ></tn-checkbox>
     </tn-form-field>
@@ -16,7 +16,7 @@
       [label]="'Network Timeout Before Initiating Failover' | translate"
       [tooltip]="helptext.timeoutTooltip | translate"
     >
-      <tn-input formControlName="timeout" [inputType]="InputType.Number"></tn-input>
+      <tn-input [formField]="form.timeout" [inputType]="InputType.Number"></tn-input>
     </tn-form-field>
   </tn-form-section>
 

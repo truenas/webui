@@ -1,12 +1,11 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { createComponentFactory, mockProvider, Spectator, SpectatorFactory } from '@ngneat/spectator/jest';
 import { Store } from '@ngrx/store';
 import { provideMockStore } from '@ngrx/store/testing';
 import { CallResponse } from '@truenas/api-client';
-import { TnInputHarness, TnSlideToggleHarness } from '@truenas/ui-components';
+import { TnSlideToggleHarness } from '@truenas/ui-components';
 import { catchError, EMPTY, Observable, of, throwError } from 'rxjs';
 import { stigPasswordRequirements } from 'app/constants/stig-password-requirements.constants';
 import { MockAuthService } from 'app/core/testing/classes/mock-auth.service';
@@ -21,6 +20,7 @@ import { SystemSecurityConfig } from 'app/interfaces/system-security-config.inte
 import { User } from 'app/interfaces/user.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SlideInResult } from 'app/modules/slide-ins/slide-in-result';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
@@ -140,6 +140,51 @@ function createStigRequirementsApiMock(overrides: StigRequirementsApiOverrides =
   };
 }
 
+const stigToggleLabel = 'Enable TrueNAS STIG compatibility mode';
+
+const toggleLabels: Record<string, string> = {
+  enable_fips: 'Enable FIPS',
+  enable_gpos_stig: stigToggleLabel,
+  require_nts: 'Require NTS',
+};
+
+const inputLabels: Record<string, string> = {
+  min_password_age: 'Min Password Age',
+  max_password_age: 'Max Password Age',
+  min_password_length: 'Min Password Length',
+  password_history_length: 'Password History Length',
+};
+
+/** The component's signal form; protected, so read the way a spec reads a non-public member. */
+function formOf(spectator: Spectator<SystemSecurityFormComponent>): SystemSecurityFormComponent['form'] {
+  // eslint-disable-next-line @typescript-eslint/dot-notation -- `form` is protected
+  return spectator.component['form'];
+}
+
+/** Writes form values the way the user would leave them, without going through the controls. */
+function patchForm(
+  spectator: Spectator<SystemSecurityFormComponent>,
+  patch: Partial<ReturnType<ReturnType<SystemSecurityFormComponent['form']>['value']>>,
+): void {
+  formOf(spectator)().value.update((value) => ({ ...value, ...patch }));
+}
+
+/** A field's errors as `kind` to message, or `null` when it has none, the way Reactive `errors` read. */
+function errorsOf(field: () => { errors: () => { kind: string; message?: string }[] }): Record<string, string> | null {
+  const errors = field().errors();
+  return errors.length ? Object.fromEntries(errors.map((error) => [error.kind, error.message])) : null;
+}
+
+/** Flips STIG through its toggle, as the user does: that, not a model write, is what checks the requirements. */
+async function setStig(loader: HarnessLoader, checked: boolean): Promise<void> {
+  const toggle = await loader.getHarness(TnSlideToggleHarness.with({ label: stigToggleLabel }));
+  if (checked) {
+    await toggle.check();
+  } else {
+    await toggle.uncheck();
+  }
+}
+
 /**
  * Helper to set up a component with STIG mode enabled for testing requirement errors.
  * Returns the spectator for the test to make its own assertions.
@@ -156,10 +201,7 @@ async function setupStigRequirementTest(
   const validationLoader = TestbedHarnessEnvironment.loader(validationSpectator.fixture);
   validationSpectator.detectChanges();
 
-  const stigToggle = await validationLoader.getHarness(
-    TnSlideToggleHarness.with({ selector: '[formControlName="enable_gpos_stig"]' }),
-  );
-  await stigToggle.check();
+  await setStig(validationLoader, true);
 
   await validationSpectator.fixture.whenStable();
   validationSpectator.detectChanges();
@@ -172,9 +214,7 @@ describe('SystemSecurityFormComponent', () => {
   let loader: HarnessLoader;
 
   const setToggle = async (controlName: string, checked: boolean): Promise<void> => {
-    const toggle = await loader.getHarness(
-      TnSlideToggleHarness.with({ selector: `[formControlName="${controlName}"]` }),
-    );
+    const toggle = await loader.getHarness(TnSlideToggleHarness.with({ label: toggleLabels[controlName] }));
     if (checked) {
       await toggle.check();
     } else {
@@ -183,9 +223,7 @@ describe('SystemSecurityFormComponent', () => {
   };
 
   const setInput = async (controlName: string, value: number): Promise<void> => {
-    const input = await loader.getHarness(
-      TnInputHarness.with({ selector: `[formControlName="${controlName}"]` }),
-    );
+    const input = await loader.getHarness(TnFormControlHarness.with({ label: inputLabels[controlName] }));
     await input.setValue(String(value));
   };
 
@@ -197,7 +235,6 @@ describe('SystemSecurityFormComponent', () => {
 
   const createComponent = createComponentFactory({
     component: SystemSecurityFormComponent,
-    imports: [ReactiveFormsModule],
     providers: [
       ...ixFormTestingProviders(),
       provideMockStore({
@@ -240,10 +277,10 @@ describe('SystemSecurityFormComponent', () => {
 
     // `hasUnsavedChanges()` is what the `<tn-side-panel>` host's closeGuard calls.
     it('reports unsaved changes only once the form is dirty', () => {
-      spectator.component.form.markAsPristine();
+      formOf(spectator)().reset();
       expect(spectator.component.hasUnsavedChanges()).toBe(false);
 
-      spectator.component.form.markAsDirty();
+      formOf(spectator)().markAsDirty();
       expect(spectator.component.hasUnsavedChanges()).toBe(true);
     });
 
@@ -255,7 +292,7 @@ describe('SystemSecurityFormComponent', () => {
       await setInput('max_password_age', 120);
       await setInput('min_password_length', 10);
       await setInput('password_history_length', 4);
-      spectator.component.form.controls.password_complexity_ruleset.setValue([
+      formOf(spectator).password_complexity_ruleset().value.set([
         PasswordComplexityRuleset.Upper,
         PasswordComplexityRuleset.Lower,
       ]);
@@ -290,9 +327,10 @@ describe('SystemSecurityFormComponent', () => {
       expect(spectator.inject(RebootInfoDialogSuppressionService).unsuppress).toHaveBeenCalled();
     });
 
-    it('handles null password_complexity_ruleset when saving', () => {
-      // Set form values with null complexity ruleset
-      spectator.component.form.patchValue({
+    it('leaves a null password_complexity_ruleset out of the update', () => {
+      // What a config without a ruleset loads as. The Reactive form held `undefined` there, which the
+      // request dropped, so the update still leaves the ruleset alone.
+      patchForm(spectator, {
         enable_fips: true,
         enable_gpos_stig: false,
         min_password_age: 15,
@@ -309,33 +347,6 @@ describe('SystemSecurityFormComponent', () => {
         enable_gpos_stig: false,
         min_password_age: 15,
         max_password_age: 120,
-        password_complexity_ruleset: null,
-        min_password_length: 10,
-        password_history_length: 4,
-      }]);
-    });
-
-    it('handles undefined password_complexity_ruleset when saving', () => {
-      // Set form values with undefined complexity ruleset
-      spectator.component.form.patchValue({
-        enable_fips: true,
-        enable_gpos_stig: false,
-        min_password_age: 15,
-        max_password_age: 120,
-        min_password_length: 10,
-        password_history_length: 4,
-        password_complexity_ruleset: undefined,
-      });
-
-      saveForm();
-
-      // undefined should be passed as is
-      expect(spectator.inject(ApiService).job).toHaveBeenCalledWith('system.security.update', [{
-        enable_fips: true,
-        enable_gpos_stig: false,
-        min_password_age: 15,
-        max_password_age: 120,
-        password_complexity_ruleset: undefined,
         min_password_length: 10,
         password_history_length: 4,
       }]);
@@ -348,7 +359,7 @@ describe('SystemSecurityFormComponent', () => {
       await setInput('max_password_age', 120);
       await setInput('min_password_length', 10);
       await setInput('password_history_length', 4);
-      spectator.component.form.controls.password_complexity_ruleset.setValue([]);
+      formOf(spectator).password_complexity_ruleset().value.set([]);
 
       saveForm();
 
@@ -364,7 +375,7 @@ describe('SystemSecurityFormComponent', () => {
     });
 
     it('loads and displays current values from config', () => {
-      expect(spectator.component.form.value).toEqual({
+      expect(formOf(spectator)().value()).toEqual({
         enable_fips: false,
         enable_gpos_stig: false,
         require_nts: false,
@@ -381,14 +392,14 @@ describe('SystemSecurityFormComponent', () => {
       await setInput('max_password_age', 90);
       await setInput('min_password_length', 10);
       await setInput('password_history_length', 3);
-      spectator.component.form.controls.password_complexity_ruleset.setValue([
+      formOf(spectator).password_complexity_ruleset().value.set([
         PasswordComplexityRuleset.Upper,
         PasswordComplexityRuleset.Lower,
       ]);
 
       await setToggle('enable_gpos_stig', true);
 
-      expect(spectator.component.form.value).toMatchObject({
+      expect(formOf(spectator)().value()).toMatchObject({
         enable_fips: true,
         min_password_age: stigPasswordRequirements.minPasswordAge,
         max_password_age: stigPasswordRequirements.maxPasswordAge,
@@ -408,7 +419,7 @@ describe('SystemSecurityFormComponent', () => {
       await setInput('max_password_age', 45);
       await setInput('min_password_length', 16);
       await setInput('password_history_length', 6);
-      spectator.component.form.controls.password_complexity_ruleset.setValue([
+      formOf(spectator).password_complexity_ruleset().value.set([
         PasswordComplexityRuleset.Upper,
         PasswordComplexityRuleset.Lower,
         PasswordComplexityRuleset.Number,
@@ -417,7 +428,7 @@ describe('SystemSecurityFormComponent', () => {
 
       await setToggle('enable_gpos_stig', true);
 
-      expect(spectator.component.form.value).toMatchObject({
+      expect(formOf(spectator)().value()).toMatchObject({
         enable_fips: true,
         min_password_age: 1,
         max_password_age: 45,
@@ -437,7 +448,7 @@ describe('SystemSecurityFormComponent', () => {
       await setInput('max_password_age', 30);
       await setInput('min_password_length', 20);
       await setInput('password_history_length', 8);
-      spectator.component.form.controls.password_complexity_ruleset.setValue([
+      formOf(spectator).password_complexity_ruleset().value.set([
         PasswordComplexityRuleset.Upper,
         PasswordComplexityRuleset.Lower,
         PasswordComplexityRuleset.Number,
@@ -446,7 +457,7 @@ describe('SystemSecurityFormComponent', () => {
 
       await setToggle('enable_gpos_stig', true);
 
-      expect(spectator.component.form.value).toMatchObject({
+      expect(formOf(spectator)().value()).toMatchObject({
         enable_fips: true,
         min_password_age: 2,
         max_password_age: 30,
@@ -467,7 +478,7 @@ describe('SystemSecurityFormComponent', () => {
 
       await setToggle('enable_gpos_stig', false);
 
-      expect(spectator.component.form.value).toMatchObject({
+      expect(formOf(spectator)().value()).toMatchObject({
         enable_fips: true,
       });
     });
@@ -489,8 +500,7 @@ describe('SystemSecurityFormComponent', () => {
       await setInput('max_password_age', 90); // Above STIG maximum of 60
       await setInput('min_password_length', 10); // Below STIG minimum of 15
       await setInput('password_history_length', 3); // Below STIG minimum of 5
-      spectator.component.form.controls.password_complexity_ruleset.setValue([PasswordComplexityRuleset.Upper]);
-      spectator.component.form.controls.password_complexity_ruleset.updateValueAndValidity();
+      formOf(spectator).password_complexity_ruleset().value.set([PasswordComplexityRuleset.Upper]);
 
       // Form should be invalid due to STIG validation
       expect(spectator.component.canSubmit()).toBe(false);
@@ -498,14 +508,14 @@ describe('SystemSecurityFormComponent', () => {
 
     it('allows editing password settings when STIG is disabled', async () => {
       // Form starts with STIG disabled
-      expect(spectator.component.form.controls.enable_gpos_stig.value).toBe(false);
+      expect(formOf(spectator).enable_gpos_stig().value()).toBe(false);
 
       // Set values that would be invalid under STIG
       await setInput('min_password_age', 1); // This is valid even under basic validation
       await setInput('max_password_age', 365);
       await setInput('min_password_length', 8);
       await setInput('password_history_length', 1);
-      spectator.component.form.controls.password_complexity_ruleset.setValue([PasswordComplexityRuleset.Upper]);
+      formOf(spectator).password_complexity_ruleset().value.set([PasswordComplexityRuleset.Upper]);
 
       // Form should be valid since STIG validation is not active
       expect(spectator.component.canSubmit()).toBe(true);
@@ -516,16 +526,7 @@ describe('SystemSecurityFormComponent', () => {
     let stigSpectator: Spectator<SystemSecurityFormComponent>;
     let stigLoader: HarnessLoader;
 
-    const setStigToggle = async (checked: boolean): Promise<void> => {
-      const toggle = await stigLoader.getHarness(
-        TnSlideToggleHarness.with({ selector: '[formControlName="enable_gpos_stig"]' }),
-      );
-      if (checked) {
-        await toggle.check();
-      } else {
-        await toggle.uncheck();
-      }
-    };
+    const setStigToggle = (checked: boolean): Promise<void> => setStig(stigLoader, checked);
 
     beforeEach(async () => {
       stigSpectator = createComponent();
@@ -554,7 +555,7 @@ describe('SystemSecurityFormComponent', () => {
 
       // When STIG is enabled, the form automatically adds missing required rules
       // So the values should already include all required complexity rules
-      expect(stigSpectator.component.form.controls.password_complexity_ruleset.value).toEqual([
+      expect(formOf(stigSpectator).password_complexity_ruleset().value()).toEqual([
         PasswordComplexityRuleset.Upper,
         PasswordComplexityRuleset.Lower,
         PasswordComplexityRuleset.Number,
@@ -562,19 +563,14 @@ describe('SystemSecurityFormComponent', () => {
       ]);
 
       // Try to set incomplete complexity rules
-      stigSpectator.component.form.controls.password_complexity_ruleset.setValue([
+      formOf(stigSpectator).password_complexity_ruleset().value.set([
         PasswordComplexityRuleset.Upper,
         PasswordComplexityRuleset.Lower,
       ]);
-      stigSpectator.component.form.controls.password_complexity_ruleset.updateValueAndValidity();
 
       // Check that validation error is set
-      expect(stigSpectator.component.form.controls.password_complexity_ruleset.errors).toEqual({
-        stigPasswordComplexity: {
-          required: stigPasswordRequirements.passwordComplexity,
-          actual: [PasswordComplexityRuleset.Upper, PasswordComplexityRuleset.Lower],
-          message: 'STIG requires Upper, Lower, Number, and Special complexity rules.',
-        },
+      expect(errorsOf(formOf(stigSpectator).password_complexity_ruleset)).toEqual({
+        stigPasswordComplexity: 'STIG requires Upper, Lower, Number, and Special complexity rules.',
       });
     });
 
@@ -583,44 +579,20 @@ describe('SystemSecurityFormComponent', () => {
       await setStigToggle(true);
 
       // Test min_password_age validation
-      stigSpectator.component.form.controls.min_password_age.setValue(0);
-      stigSpectator.component.form.controls.min_password_age.updateValueAndValidity();
-      expect(stigSpectator.component.form.controls.min_password_age.errors).toMatchObject({
-        stigMinPasswordAge: {
-          required: stigPasswordRequirements.minPasswordAge,
-          actual: 0,
-        },
-      });
+      formOf(stigSpectator).min_password_age().value.set(0);
+      expect(errorsOf(formOf(stigSpectator).min_password_age)).toHaveProperty('stigMinPasswordAge');
 
       // Test max_password_age validation
-      stigSpectator.component.form.controls.max_password_age.setValue(90);
-      stigSpectator.component.form.controls.max_password_age.updateValueAndValidity();
-      expect(stigSpectator.component.form.controls.max_password_age.errors).toMatchObject({
-        stigMaxPasswordAge: {
-          required: stigPasswordRequirements.maxPasswordAge,
-          actual: 90,
-        },
-      });
+      formOf(stigSpectator).max_password_age().value.set(90);
+      expect(errorsOf(formOf(stigSpectator).max_password_age)).toHaveProperty('stigMaxPasswordAge');
 
       // Test min_password_length validation
-      stigSpectator.component.form.controls.min_password_length.setValue(10);
-      stigSpectator.component.form.controls.min_password_length.updateValueAndValidity();
-      expect(stigSpectator.component.form.controls.min_password_length.errors).toMatchObject({
-        stigMinPasswordLength: {
-          required: stigPasswordRequirements.minPasswordLength,
-          actual: 10,
-        },
-      });
+      formOf(stigSpectator).min_password_length().value.set(10);
+      expect(errorsOf(formOf(stigSpectator).min_password_length)).toHaveProperty('stigMinPasswordLength');
 
       // Test password_history_length validation
-      stigSpectator.component.form.controls.password_history_length.setValue(3);
-      stigSpectator.component.form.controls.password_history_length.updateValueAndValidity();
-      expect(stigSpectator.component.form.controls.password_history_length.errors).toMatchObject({
-        stigPasswordHistoryLength: {
-          required: stigPasswordRequirements.passwordHistoryLength,
-          actual: 3,
-        },
-      });
+      formOf(stigSpectator).password_history_length().value.set(3);
+      expect(errorsOf(formOf(stigSpectator).password_history_length)).toHaveProperty('stigPasswordHistoryLength');
     });
 
     it('returns null for valid values when STIG is enabled', async () => {
@@ -628,31 +600,24 @@ describe('SystemSecurityFormComponent', () => {
       await setStigToggle(true);
 
       // Set valid values
-      stigSpectator.component.form.controls.min_password_age.setValue(1);
-      stigSpectator.component.form.controls.max_password_age.setValue(60);
-      stigSpectator.component.form.controls.min_password_length.setValue(15);
-      stigSpectator.component.form.controls.password_history_length.setValue(5);
-      stigSpectator.component.form.controls.password_complexity_ruleset.setValue([
+      formOf(stigSpectator).min_password_age().value.set(1);
+      formOf(stigSpectator).max_password_age().value.set(60);
+      formOf(stigSpectator).min_password_length().value.set(15);
+      formOf(stigSpectator).password_history_length().value.set(5);
+      formOf(stigSpectator).password_complexity_ruleset().value.set([
         PasswordComplexityRuleset.Upper,
         PasswordComplexityRuleset.Lower,
         PasswordComplexityRuleset.Number,
         PasswordComplexityRuleset.Special,
       ]);
 
-      // Update validity
-      Object.keys(stigSpectator.component.form.controls).forEach((key) => {
-        const control = stigSpectator.component.form.controls[
-          key as keyof typeof stigSpectator.component.form.controls
-        ];
-        control.updateValueAndValidity();
-      });
 
       // Check that there are no STIG-related errors
-      expect(stigSpectator.component.form.controls.min_password_age.errors).toBeNull();
-      expect(stigSpectator.component.form.controls.max_password_age.errors).toBeNull();
-      expect(stigSpectator.component.form.controls.min_password_length.errors).toBeNull();
-      expect(stigSpectator.component.form.controls.password_history_length.errors).toBeNull();
-      expect(stigSpectator.component.form.controls.password_complexity_ruleset.errors).toBeNull();
+      expect(errorsOf(formOf(stigSpectator).min_password_age)).toBeNull();
+      expect(errorsOf(formOf(stigSpectator).max_password_age)).toBeNull();
+      expect(errorsOf(formOf(stigSpectator).min_password_length)).toBeNull();
+      expect(errorsOf(formOf(stigSpectator).password_history_length)).toBeNull();
+      expect(errorsOf(formOf(stigSpectator).password_complexity_ruleset)).toBeNull();
     });
 
     it('handles null values in STIG validator', async () => {
@@ -660,11 +625,10 @@ describe('SystemSecurityFormComponent', () => {
       await setStigToggle(true);
 
       // Set null values
-      stigSpectator.component.form.controls.min_password_age.setValue(null);
-      stigSpectator.component.form.controls.min_password_age.updateValueAndValidity();
+      formOf(stigSpectator).min_password_age().value.set(null);
 
       // Null values should not cause validation errors (they're handled by required validator)
-      expect(stigSpectator.component.form.controls.min_password_age.errors).toBeNull();
+      expect(errorsOf(formOf(stigSpectator).min_password_age)).toBeNull();
     });
   });
 
@@ -674,16 +638,7 @@ describe('SystemSecurityFormComponent', () => {
     let apiService: ApiService;
     let dialogService: DialogService;
 
-    const setStigToggle = async (checked: boolean): Promise<void> => {
-      const toggle = await warningLoader.getHarness(
-        TnSlideToggleHarness.with({ selector: '[formControlName="enable_gpos_stig"]' }),
-      );
-      if (checked) {
-        await toggle.check();
-      } else {
-        await toggle.uncheck();
-      }
-    };
+    const setStigToggle = (checked: boolean): Promise<void> => setStig(warningLoader, checked);
 
     beforeEach(async () => {
       jest.clearAllMocks();
@@ -843,6 +798,22 @@ describe('SystemSecurityFormComponent', () => {
       expect(apiService.job).not.toHaveBeenCalled();
     });
 
+    it('loads a saved STIG config as it is, without checking requirements or raising the policy', async () => {
+      const savedConfig = {
+        ...fakeSystemSecurityConfig, enable_gpos_stig: true, enable_fips: true, min_password_age: 3,
+      };
+      const apiCallSpy = jest.spyOn(apiService, 'call').mockImplementation((method: string) => {
+        return method === 'system.security.config' ? of(savedConfig) : of(null);
+      });
+
+      warningSpectator.component.ngOnInit();
+      await warningSpectator.fixture.whenStable();
+
+      expect(formOf(warningSpectator).min_password_age().value()).toBe(3);
+      expect(apiCallSpy).not.toHaveBeenCalledWith('auth.twofactor.config');
+      expect(warningSpectator.component.hasUnsavedChanges()).toBe(false);
+    });
+
     it('does not check users when disabling STIG', async () => {
       // The form loads its config from the API, so seed STIG as already enabled there.
       jest.spyOn(apiService, 'call').mockImplementation((method: string) => {
@@ -884,21 +855,11 @@ describe('SystemSecurityFormComponent', () => {
     let validationSpectator: Spectator<SystemSecurityFormComponent>;
     let validationLoader: HarnessLoader;
 
-    const setStigToggle = async (loaderRef: HarnessLoader, checked: boolean): Promise<void> => {
-      const toggle = await loaderRef.getHarness(
-        TnSlideToggleHarness.with({ selector: '[formControlName="enable_gpos_stig"]' }),
-      );
-      if (checked) {
-        await toggle.check();
-      } else {
-        await toggle.uncheck();
-      }
-    };
+    const setStigToggle = setStig;
 
     // Minimal factory without pre-configured API mocks
     const createValidationComponent = createComponentFactory({
       component: SystemSecurityFormComponent,
-      imports: [ReactiveFormsModule],
       providers: [
         ...ixFormTestingProviders(),
         mockProvider(ErrorHandlerService, {
@@ -940,7 +901,7 @@ describe('SystemSecurityFormComponent', () => {
       await validationSpectator.fixture.whenStable();
 
       // First ensure STIG requirements are met
-      validationSpectator.component.form.patchValue({
+      patchForm(validationSpectator, {
         min_password_age: 1,
         max_password_age: 60,
         min_password_length: 15,
@@ -959,8 +920,8 @@ describe('SystemSecurityFormComponent', () => {
       await validationSpectator.fixture.whenStable();
       validationSpectator.detectChanges();
 
-      expect(validationSpectator.component.form.controls.enable_gpos_stig.errors).toEqual({
-        stigRequirementsNotMet: { message: 'STIG mode cannot be enabled until the requirements below are met.' },
+      expect(errorsOf(formOf(validationSpectator).enable_gpos_stig)).toEqual({
+        stigRequirementsNotMet: 'STIG mode cannot be enabled until the requirements below are met.',
       });
 
       // The error message should be displayed in the stig-errors element showing missing requirements
@@ -996,7 +957,7 @@ describe('SystemSecurityFormComponent', () => {
       await validationSpectator.fixture.whenStable();
 
       // Set valid STIG values
-      validationSpectator.component.form.patchValue({
+      patchForm(validationSpectator, {
         min_password_age: 1,
         max_password_age: 60,
         min_password_length: 15,
@@ -1016,7 +977,7 @@ describe('SystemSecurityFormComponent', () => {
       validationSpectator.detectChanges();
 
       // Check that the form control does NOT have any errors
-      expect(validationSpectator.component.form.controls.enable_gpos_stig.errors).toBeNull();
+      expect(errorsOf(formOf(validationSpectator).enable_gpos_stig)).toBeNull();
 
       // Verify no requirement error messages are shown in the DOM
       const errorElements = validationSpectator.queryAll('.stig-errors');
@@ -1060,8 +1021,8 @@ describe('SystemSecurityFormComponent', () => {
       validationSpectator.detectChanges();
 
       // Verify stigRequirementsNotMet error is present
-      expect(validationSpectator.component.form.controls.enable_gpos_stig.errors).toEqual({
-        stigRequirementsNotMet: { message: 'STIG mode cannot be enabled until the requirements below are met.' },
+      expect(errorsOf(formOf(validationSpectator).enable_gpos_stig)).toEqual({
+        stigRequirementsNotMet: 'STIG mode cannot be enabled until the requirements below are met.',
       });
 
       // Now mock all requirements as satisfied by replacing the implementation
@@ -1076,7 +1037,7 @@ describe('SystemSecurityFormComponent', () => {
       validationSpectator.detectChanges();
 
       // Verify stigRequirementsNotMet error is removed
-      expect(validationSpectator.component.form.controls.enable_gpos_stig.errors).toBeNull();
+      expect(errorsOf(formOf(validationSpectator).enable_gpos_stig)).toBeNull();
     });
 
     it('shows error when current user is root', async () => {
@@ -1088,8 +1049,8 @@ describe('SystemSecurityFormComponent', () => {
       const errorElement = rootUserSpectator.query('.stig-errors');
       expect(errorElement).toBeTruthy();
       expect(errorElement?.textContent).toContain('You must log in as a user other than root with admin access');
-      expect(rootUserSpectator.component.form.controls.enable_gpos_stig.errors).toEqual({
-        stigRequirementsNotMet: { message: 'STIG mode cannot be enabled until the requirements below are met.' },
+      expect(errorsOf(formOf(rootUserSpectator).enable_gpos_stig)).toEqual({
+        stigRequirementsNotMet: 'STIG mode cannot be enabled until the requirements below are met.',
       });
     });
 
@@ -1102,8 +1063,8 @@ describe('SystemSecurityFormComponent', () => {
       const errorElement = adminUserSpectator.query('.stig-errors');
       expect(errorElement).toBeTruthy();
       expect(errorElement?.textContent).toContain('You must log in as a user other than root with admin access');
-      expect(adminUserSpectator.component.form.controls.enable_gpos_stig.errors).toEqual({
-        stigRequirementsNotMet: { message: 'STIG mode cannot be enabled until the requirements below are met.' },
+      expect(errorsOf(formOf(adminUserSpectator).enable_gpos_stig)).toEqual({
+        stigRequirementsNotMet: 'STIG mode cannot be enabled until the requirements below are met.',
       });
     });
 
@@ -1116,8 +1077,8 @@ describe('SystemSecurityFormComponent', () => {
       const errorElement = sessionNot2faSpectator.query('.stig-errors');
       expect(errorElement).toBeTruthy();
       expect(errorElement?.textContent).toContain('You must be logged in with 2FA. If you have already configured 2FA');
-      expect(sessionNot2faSpectator.component.form.controls.enable_gpos_stig.errors).toEqual({
-        stigRequirementsNotMet: { message: 'STIG mode cannot be enabled until the requirements below are met.' },
+      expect(errorsOf(formOf(sessionNot2faSpectator).enable_gpos_stig)).toEqual({
+        stigRequirementsNotMet: 'STIG mode cannot be enabled until the requirements below are met.',
       });
     });
 
@@ -1130,8 +1091,8 @@ describe('SystemSecurityFormComponent', () => {
       const errorElement = userNo2faSpectator.query('.stig-errors');
       expect(errorElement).toBeTruthy();
       expect(errorElement?.textContent).toContain('The current user must be logged in with 2FA. After configuring 2FA, you will have to log out and log back in again');
-      expect(userNo2faSpectator.component.form.controls.enable_gpos_stig.errors).toEqual({
-        stigRequirementsNotMet: { message: 'STIG mode cannot be enabled until the requirements below are met.' },
+      expect(errorsOf(formOf(userNo2faSpectator).enable_gpos_stig)).toEqual({
+        stigRequirementsNotMet: 'STIG mode cannot be enabled until the requirements below are met.',
       });
     });
 
@@ -1156,7 +1117,6 @@ describe('SystemSecurityFormComponent', () => {
     // Component factory for testing navigation/action behaviors when STIG requirements are not met
     const createTwoFactorTestComponent = createComponentFactory({
       component: SystemSecurityFormComponent,
-      imports: [ReactiveFormsModule],
       providers: [
         ...ixFormTestingProviders(),
         mockProvider(FormSidePanelService, {
@@ -1193,7 +1153,7 @@ describe('SystemSecurityFormComponent', () => {
       const openSpy = jest.spyOn(formPanel, 'open').mockReturnValue(SlideInResult.empty());
 
       // Trigger setupStigRequirements - should show root/admin password requirement
-      navigationSpectator.component.form.patchValue({ enable_gpos_stig: true });
+      await setStig(TestbedHarnessEnvironment.loader(navigationSpectator.fixture), true);
       navigationSpectator.detectChanges();
       await navigationSpectator.fixture.whenStable();
 
@@ -1219,7 +1179,7 @@ describe('SystemSecurityFormComponent', () => {
       const formPanel = navigationSpectator.inject(FormSidePanelService);
 
       // Trigger setupStigRequirements - should show "Global Two-Factor Authentication" requirement
-      navigationSpectator.component.form.patchValue({ enable_gpos_stig: true });
+      await setStig(TestbedHarnessEnvironment.loader(navigationSpectator.fixture), true);
       navigationSpectator.detectChanges();
       await navigationSpectator.fixture.whenStable();
 
@@ -1253,7 +1213,7 @@ describe('SystemSecurityFormComponent', () => {
       const formPanel = navigationSpectator.inject(FormSidePanelService);
 
       // Trigger setupStigRequirements - should show SSH 2FA requirement
-      navigationSpectator.component.form.patchValue({ enable_gpos_stig: true });
+      await setStig(TestbedHarnessEnvironment.loader(navigationSpectator.fixture), true);
       navigationSpectator.detectChanges();
       await navigationSpectator.fixture.whenStable();
 
@@ -1286,13 +1246,13 @@ describe('SystemSecurityFormComponent', () => {
       jest.spyOn(navigationSpectator.inject(Router), 'navigate').mockResolvedValue(true);
 
       // Trigger setupStigRequirements
-      navigationSpectator.component.form.patchValue({ enable_gpos_stig: true });
+      await setStig(TestbedHarnessEnvironment.loader(navigationSpectator.fixture), true);
       navigationSpectator.detectChanges();
       await navigationSpectator.fixture.whenStable();
 
       // Mark form as dirty
-      navigationSpectator.component.form.markAsDirty();
-      expect(navigationSpectator.component.form.pristine).toBe(false);
+      formOf(navigationSpectator)().markAsDirty();
+      expect(formOf(navigationSpectator)().dirty()).toBe(true);
 
       // Find any Configure button and click it
       const configureButton = navigationSpectator.query('.link-button') as HTMLElement;
@@ -1301,7 +1261,7 @@ describe('SystemSecurityFormComponent', () => {
       configureButton.click();
 
       // Form should be marked as pristine before navigation
-      expect(navigationSpectator.component.form.pristine).toBe(true);
+      expect(formOf(navigationSpectator)().dirty()).toBe(false);
     });
 
     it('re-evaluates STIG requirements after user edit form is closed', async () => {
@@ -1323,15 +1283,15 @@ describe('SystemSecurityFormComponent', () => {
       jest.spyOn(formPanel, 'open').mockReturnValue(SlideInResult.success(true));
 
       // Enable STIG mode to trigger requirement check
-      reevaluationSpectator.component.form.patchValue({ enable_gpos_stig: true });
+      await setStig(TestbedHarnessEnvironment.loader(reevaluationSpectator.fixture), true);
       reevaluationSpectator.detectChanges();
       await reevaluationSpectator.fixture.whenStable();
 
       // Verify the root password error is present
       let errorElement = reevaluationSpectator.query('.stig-errors');
       expect(errorElement?.textContent).toContain('The root user must have their password disabled.');
-      expect(reevaluationSpectator.component.form.controls.enable_gpos_stig.errors).toEqual({
-        stigRequirementsNotMet: { message: 'STIG mode cannot be enabled until the requirements below are met.' },
+      expect(errorsOf(formOf(reevaluationSpectator).enable_gpos_stig)).toEqual({
+        stigRequirementsNotMet: 'STIG mode cannot be enabled until the requirements below are met.',
       });
 
       // Find and click the Configure button for root password
@@ -1382,7 +1342,7 @@ describe('SystemSecurityFormComponent', () => {
       expect(errorText).not.toContain('The root user must have their password disabled.');
 
       // Verify the stigRequirementsNotMet error is cleared
-      expect(reevaluationSpectator.component.form.controls.enable_gpos_stig.errors).toBeNull();
+      expect(errorsOf(formOf(reevaluationSpectator).enable_gpos_stig)).toBeNull();
     });
 
     it('re-evaluates STIG requirements after global 2FA form is closed', async () => {
@@ -1402,15 +1362,15 @@ describe('SystemSecurityFormComponent', () => {
       jest.spyOn(formPanel, 'openForm').mockReturnValue(SlideInResult.success(true));
 
       // Enable STIG mode to trigger requirement check
-      reevaluationSpectator.component.form.patchValue({ enable_gpos_stig: true });
+      await setStig(TestbedHarnessEnvironment.loader(reevaluationSpectator.fixture), true);
       reevaluationSpectator.detectChanges();
       await reevaluationSpectator.fixture.whenStable();
 
       // Verify the 2FA error is present
       let errorElement = reevaluationSpectator.query('.stig-errors');
       expect(errorElement?.textContent).toContain('Global Two-Factor Authentication must be enabled.');
-      expect(reevaluationSpectator.component.form.controls.enable_gpos_stig.errors).toEqual({
-        stigRequirementsNotMet: { message: 'STIG mode cannot be enabled until the requirements below are met.' },
+      expect(errorsOf(formOf(reevaluationSpectator).enable_gpos_stig)).toEqual({
+        stigRequirementsNotMet: 'STIG mode cannot be enabled until the requirements below are met.',
       });
 
       // Find and click the Configure button for 2FA

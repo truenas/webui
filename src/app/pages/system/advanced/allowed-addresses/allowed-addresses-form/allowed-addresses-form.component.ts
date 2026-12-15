@@ -1,8 +1,7 @@
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject, signal,
+  ChangeDetectionStrategy, Component, OnInit, computed, inject, signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import { applyEach, form, required } from '@angular/forms/signals';
 import { Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
@@ -14,12 +13,22 @@ import { Role } from 'app/enums/role.enum';
 import { helptextSystemAdvanced } from 'app/helptext/system/advanced';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { ipv4or6OptionalCidrValidator } from 'app/modules/forms/ix-forms/validators/ip-validation';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { validateIpAddress } from 'app/modules/forms/signal-forms/signal-validators';
 import { WarningComponent } from 'app/modules/warning/warning.component';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { SystemGeneralService } from 'app/services/system-general.service';
 import { AppState } from 'app/store';
 import { generalConfigUpdated } from 'app/store/system-config/system-config.actions';
+
+/**
+ * Addresses are rows of objects, not strings, so a removed row takes its touched state and errors with it
+ * instead of leaving them on the row that moves up.
+ */
+interface AllowedAddressesFormModel {
+  addresses: { address: string }[];
+}
 
 @Component({
   selector: 'ix-allowed-addresses-form',
@@ -28,7 +37,7 @@ import { generalConfigUpdated } from 'app/store/system-config/system-config.acti
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TnTestIdDirective,
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormListComponent,
@@ -38,64 +47,56 @@ import { generalConfigUpdated } from 'app/store/system-config/system-config.acti
     WarningComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class AllowedAddressesFormComponent extends IxFormHostForm implements OnInit {
-  private fb = inject(FormBuilder);
+export class AllowedAddressesFormComponent
+  extends IxFormHostForm<boolean, AllowedAddressesFormModel>
+  implements OnInit {
   private api = inject(ApiService);
   private store$ = inject<Store<AppState>>(Store);
   private translate = inject(TranslateService);
   private systemGeneralService = inject(SystemGeneralService);
-  private destroyRef = inject(DestroyRef);
-  private cdr = inject(ChangeDetectorRef);
+  private serverErrors = inject(SignalFormErrors);
 
   protected readonly requiredRoles = [Role.SystemGeneralWrite];
   protected readonly helptext = helptextSystemAdvanced;
 
-  protected initiallyHadNoAddresses = signal(false);
-  protected isLockoutWarningShown = signal(false);
+  private readonly initiallyHadNoAddresses = signal(false);
 
-  form = this.fb.nonNullable.group({
-    addresses: this.fb.nonNullable.array<string>([]),
+  private readonly model = signal<AllowedAddressesFormModel>({ addresses: [] });
+
+  protected readonly form = form(this.model, (path) => {
+    applyEach(path.addresses, (row) => {
+      required(row.address);
+      validateIpAddress(row.address, { cidr: 'optional' });
+    });
+    this.serverErrors.apply(path);
   });
 
-  constructor() {
-    super();
-    // Wired once here rather than inside `loadFormConfig`'s patch: a retry replays the patch, and
-    // wiring there would register this subscription a second time.
-    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      this.isLockoutWarningShown.set(this.initiallyHadNoAddresses() && Boolean(this.form.value.addresses.length));
-    });
-  }
+  protected readonly isLockoutWarningShown = computed(() => {
+    return this.initiallyHadNoAddresses() && this.model().addresses.length > 0;
+  });
 
   ngOnInit(): void {
     this.loadFormConfig(this.api.call('system.general.config'), (config) => {
       this.initiallyHadNoAddresses.set(config.ui_allowlist.length === 0);
-      // `loadFormConfig` replays this patch on retry, so clear before pushing — otherwise every
-      // address comes back duplicated.
-      this.form.controls.addresses.clear();
-      config.ui_allowlist.forEach(() => this.addAddress());
-      this.form.controls.addresses.patchValue(config.ui_allowlist);
-      // The rows are a plain array the template loops over, and the config answers after the first
-      // render, so nothing else tells this OnPush view to draw them.
-      this.cdr.markForCheck();
+      this.model.set({ addresses: config.ui_allowlist.map((address) => ({ address })) });
     });
   }
 
   protected addAddress(): void {
-    this.form.controls.addresses.push(
-      this.fb.nonNullable.control('', [Validators.required, ipv4or6OptionalCidrValidator()]),
-    );
+    this.model.update((model) => ({ ...model, addresses: [...model.addresses, { address: '' }] }));
   }
 
   protected removeAddress(index: number): void {
-    this.form.controls.addresses.removeAt(index);
+    this.model.update((model) => ({ ...model, addresses: model.addresses.filter((_, i) => i !== index) }));
   }
 
   protected handleSubmit = (): SubmitResult => {
     // Saving an unchanged allowlist would still prompt for a UI service restart, so a pristine
     // form closes as a cancel instead — `false` is what `FormSidePanelService` reads as one.
-    const isDirty = this.form.dirty;
-    const addresses = this.form.getRawValue().addresses;
+    const isDirty = this.form().dirty();
+    const addresses = this.model().addresses.map((row) => row.address);
 
     return {
       request$: isDirty

@@ -1,9 +1,4 @@
 {
-  "src/app/helpers/form-array-snapshot.helper.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/helpers/step-completed-signal.helper.ts": {
     "webui/no-new-reactive-forms": {
       "count": 2
@@ -25,11 +20,6 @@
     }
   },
   "src/app/modules/dialog/components/reboot-required-dialog/reboot-required-dialog.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/modules/feedback/components/file-review/file-review.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }
@@ -489,37 +479,7 @@
       "count": 1
     }
   },
-  "src/app/pages/system/advanced/allowed-addresses/allowed-addresses-form/allowed-addresses-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/system/advanced/cron/cron-form/cron-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/system/advanced/failover/failover-form/failover-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/system/advanced/isolated-gpus/isolated-gpus-form/isolated-gpus-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/system/advanced/manage-configuration-menu/upload-config-dialog/upload-config-dialog.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/system/advanced/storage/storage-settings-form/storage-settings-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/system/advanced/system-security/system-security-form/system-security-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }
