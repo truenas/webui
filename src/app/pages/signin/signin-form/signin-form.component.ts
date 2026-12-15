@@ -1,4 +1,7 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, computed, effect, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit,
+  ViewChild, afterRenderEffect, computed, effect, inject, input, signal,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   Validators, FormsModule, ReactiveFormsModule, NonNullableFormBuilder,
@@ -60,6 +63,14 @@ export class SigninFormComponent implements OnInit {
   protected isLastLoginAttemptFailed = false;
   protected lastLoginError: string;
 
+  private readonly otpInput = signal<IxInputComponent | undefined>(undefined);
+
+  // A decorator query rather than `viewChild()`: ng-mocks on this branch cannot mock a signal query.
+  @ViewChild('otpInput')
+  protected set otpInputRef(otpInput: IxInputComponent | undefined) {
+    this.otpInput.set(otpInput);
+  }
+
   form = this.formBuilder.group({
     username: [''],
     password: [''],
@@ -85,6 +96,16 @@ export class SigninFormComponent implements OnInit {
       } else {
         this.form.enable();
       }
+    });
+
+    // The code is read off another device, so the field has to be ready to type into when the user looks back.
+    afterRenderEffect(() => {
+      const otpInput = this.otpInput()?.inputElementRef().nativeElement;
+      if (!otpInput || this.isFormDisabled() || otpInput.disabled) {
+        return;
+      }
+
+      otpInput.focus();
     });
 
     if (this.window.location.protocol !== 'https:') {
