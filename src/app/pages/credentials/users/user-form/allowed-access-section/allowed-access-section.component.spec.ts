@@ -64,7 +64,7 @@ describe('AllowedAccessSectionComponent', () => {
 
       const hint = testbed.spectator.query('.role-hint');
       expect(hint).toHaveText('Learn about custom roles.');
-      expect(hint.querySelector('a')).toHaveAttribute('href', 'https://www.truenas.com/docs/scale/credentials/adminroles/');
+      expect(hint.querySelector('a')).toHaveAttribute('href', 'https://www.truenas.com/docs/scale/28/credentials/adminroles/');
     });
 
     it('turns Shell Access on and locks it while SSH access is on', async () => {

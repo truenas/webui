@@ -37,6 +37,7 @@ import {
   TransferModeExplanationComponent,
 } from 'app/pages/data-protection/cloudsync/transfer-mode-explanation/transfer-mode-explanation.component';
 import { CloudCredentialService } from 'app/services/cloud-credential.service';
+import { DocsUrlService } from 'app/services/docs-url.service';
 import { FilesystemService } from 'app/services/filesystem.service';
 
 describe('CloudBackupFormComponent', () => {
@@ -115,6 +116,7 @@ describe('CloudBackupFormComponent', () => {
         getBuckets: jest.fn(() => of([{ Name: 'bucket1', Path: 'path_to_bucket1', Enabled: true }])),
       }),
       mockProvider(FilesystemService),
+      mockProvider(DocsUrlService, { versioned: jest.fn((url: string) => url) }),
       mockProvider(TnSpriteLoaderService, {
         ensureSpriteLoaded: jest.fn(() => Promise.resolve(true)),
         getIconUrl: jest.fn(),
