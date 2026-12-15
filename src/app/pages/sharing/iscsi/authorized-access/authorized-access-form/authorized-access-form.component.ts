@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnInit, signal, inject, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Validators, ReactiveFormsModule, NonNullableFormBuilder } from '@angular/forms';
+import {
+  AbstractControl, Validators, ReactiveFormsModule, NonNullableFormBuilder,
+} from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { MatCard, MatCardContent } from '@angular/material/card';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
@@ -101,6 +103,8 @@ export class AuthorizedAccessFormComponent implements OnInit {
   });
 
   protected isLoading = signal(false);
+  protected isPeerUserRequired = signal(false);
+  protected isPeerSecretRequired = signal(false);
   discoveryAuthOptions$: Observable<Option<IscsiAuthMethod>[]> = of([
     {
       label: 'NONE',
@@ -145,43 +149,48 @@ export class AuthorizedAccessFormComponent implements OnInit {
       this.setAccessForEdit(this.editingAccess);
     }
 
-    this.form.controls.discovery_auth.valueChanges.subscribe((newValue) => {
-      // if the user selects `Mutual CHAP`, the form will update to show all the peer controls.
-      // we want to mark them as required internally to the component too.
-      if (newValue === IscsiAuthMethod.ChapMutual) {
-        this.form.controls.peeruser.setValidators([Validators.required]);
-        this.form.controls.peersecret.addValidators([
-          Validators.required,
-          Validators.minLength(12),
-          Validators.maxLength(16),
-        ]);
-        this.form.controls.peersecret_confirm.addValidators([Validators.required]);
-      } else {
-        // first, empty all the fields so the validators will be happy once we set them.
-        this.form.patchValue({
-          peeruser: '',
-          peersecret: '',
-          peersecret_confirm: '',
-        });
-
-        // otherwise, remove the `required` validator and reset all their values so they don't get submitted.
-        // we use `setValidators` here instead of `removeValidators` so the validation re-triggers immediately.
-        this.form.controls.peeruser.setValidators([]);
-        this.form.controls.peersecret.setValidators([
-          Validators.minLength(12),
-          Validators.maxLength(16),
-        ]);
-        this.form.controls.peersecret_confirm.setValidators([]);
-
-        this.form.controls.peeruser.updateValueAndValidity();
-        this.form.controls.peersecret.updateValueAndValidity();
-        this.form.controls.peersecret_confirm.updateValueAndValidity();
-      }
-    });
+    this.updatePeerRequired();
+    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.updatePeerRequired());
   }
 
-  protected isMutualChap(): boolean {
-    return this.form?.controls?.discovery_auth.value === IscsiAuthMethod.ChapMutual;
+  /**
+   * Peer credentials also serve target-level Mutual CHAP, so they are always offered. Discovery Mutual
+   * CHAP needs them, and middleware takes a peer user and peer secret only as a pair.
+   */
+  private updatePeerRequired(): void {
+    const values = this.form.getRawValue();
+    const isMutualChap = values.discovery_auth === IscsiAuthMethod.ChapMutual;
+    const needsPeerUser = isMutualChap || Boolean(values.peersecret);
+    const needsPeerSecret = isMutualChap || Boolean(values.peeruser);
+
+    this.isPeerUserRequired.set(needsPeerUser);
+    this.isPeerSecretRequired.set(needsPeerSecret);
+
+    const changed = [
+      this.applyRequired(this.form.controls.peeruser, needsPeerUser),
+      this.applyRequired(this.form.controls.peersecret, needsPeerSecret),
+      this.applyRequired(this.form.controls.peersecret_confirm, needsPeerSecret),
+    ].some(Boolean);
+
+    if (changed) {
+      // Re-run the group's own validators, which `onlySelf` skipped. Silent, because this runs inside
+      // the group's `valueChanges`, and the `statusChanges` that follows it reads the updated status.
+      this.form.updateValueAndValidity({ emitEvent: false });
+    }
+  }
+
+  /** Adds or removes `Validators.required` on one control and returns whether it changed. */
+  private applyRequired(control: AbstractControl, required: boolean): boolean {
+    if (control.hasValidator(Validators.required) === required) {
+      return false;
+    }
+    if (required) {
+      control.addValidators(Validators.required);
+    } else {
+      control.removeValidators(Validators.required);
+    }
+    control.updateValueAndValidity({ onlySelf: true });
+    return true;
   }
 
   private setAccessForEdit(access: IscsiAuthAccess): void {
