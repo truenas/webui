@@ -218,8 +218,8 @@ describe('AuditListComponent', () => {
       { emptyType: EmptyType.Loading, title: 'Loading...', icon: 'mdi-loading' },
       { emptyType: EmptyType.Errors, title: 'Cannot retrieve response', icon: 'mdi-alert-octagon' },
       { emptyType: EmptyType.NoSearchResults, title: 'No Search Results.', icon: 'mdi-magnify-scan' },
-      { emptyType: EmptyType.FirstUse, title: 'No records have been added yet', icon: 'mdi-format-list-text' },
-      { emptyType: EmptyType.NoPageData, title: 'No records have been added yet', icon: 'mdi-format-list-text' },
+      { emptyType: EmptyType.FirstUse, title: 'No audit entries match', icon: 'mdi-format-list-text' },
+      { emptyType: EmptyType.NoPageData, title: 'No audit entries match', icon: 'mdi-format-list-text' },
     ];
 
     it.each(emptyTypeCases)(
@@ -242,7 +242,7 @@ describe('AuditListComponent', () => {
       expect(tableComponent.loadingMessage()).toBe('Loading...');
     });
 
-    it('falls back to the default empty title and icon when emptyType is null', () => {
+    it('falls back to the audit empty title and default icon when emptyType is null', () => {
       spectator.setInput('dataProvider', {
         ...mockAuditApiDataProvider,
         emptyType$: of(null),
@@ -250,7 +250,7 @@ describe('AuditListComponent', () => {
       spectator.detectChanges();
 
       const tableComponent = spectator.query(TnTableComponent)!;
-      expect(tableComponent.emptyMessage()).toBe('No records have been added yet');
+      expect(tableComponent.emptyMessage()).toBe('No audit entries match');
       expect(tableComponent.emptyIcon()).toBe('mdi-format-list-text');
     });
   });

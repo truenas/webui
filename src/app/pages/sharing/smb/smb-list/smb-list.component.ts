@@ -14,6 +14,7 @@ import {
 import {
   map, of, switchMap, tap,
 } from 'rxjs';
+import { emptyListTitles } from 'app/constants/empty-configs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
@@ -94,6 +95,7 @@ export class SmbListComponent implements OnInit {
   private formPanel = inject(FormSidePanelService);
   private cdr = inject(ChangeDetectorRef);
   protected emptyService = inject(EmptyService);
+  protected readonly emptyTitle = emptyListTitles.smbShares;
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
   private store$ = inject<Store<ServicesState>>(Store);

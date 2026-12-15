@@ -9,6 +9,7 @@ import {
   type TnSortEvent,
 } from '@truenas/ui-components';
 import { map, tap } from 'rxjs';
+import { emptyListTitles } from 'app/constants/empty-configs';
 import { SmbInfoLevel } from 'app/enums/smb-info-level.enum';
 import { SmbSession, toSmbStatus } from 'app/interfaces/smb-status.interface';
 import { EmptyService } from 'app/modules/empty/empty.service';
@@ -46,6 +47,7 @@ export class SmbSessionListComponent implements OnInit {
   private translate = inject(TranslateService);
   private cdr = inject(ChangeDetectorRef);
   protected emptyService = inject(EmptyService);
+  protected readonly emptyTitle = emptyListTitles.smbSessions;
   private destroyRef = inject(DestroyRef);
 
   searchQuery = signal('');

@@ -20,6 +20,7 @@ import {
 import {
   filter, map, switchMap, take,
 } from 'rxjs/operators';
+import { emptyListTitles } from 'app/constants/empty-configs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
@@ -91,6 +92,7 @@ import { waitForPreferences } from 'app/store/preferences/preferences.selectors'
 })
 export class SnapshotListComponent implements OnInit {
   protected emptyService = inject(EmptyService);
+  protected readonly emptyTitle = emptyListTitles.snapshots;
   private actions$ = inject(Actions);
   private dialogService = inject(DialogService);
   private translate = inject(TranslateService);

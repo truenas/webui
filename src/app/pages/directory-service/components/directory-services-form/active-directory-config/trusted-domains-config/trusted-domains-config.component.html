@@ -12,7 +12,7 @@
         [control]="trustedDomainsArray"
         [label]="'Trusted Domains' | translate"
         [addLabel]="'Add' | translate"
-        [emptyMessage]="'No items have been added yet.' | translate"
+        [emptyMessage]="'No items to show' | translate"
         (add)="addTrustedDomain()"
       >
       @for (domain of trustedDomainsArray.controls; track domain; let i = $index) {

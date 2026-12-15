@@ -5,6 +5,7 @@ import {
   TnCellDefDirective, TnTableColumnDirective,
   TnTableComponent, TnTablePagerComponent, TnTestIdDirective, type TnSortEvent,
 } from '@truenas/ui-components';
+import { emptyListTitles } from 'app/constants/empty-configs';
 import { getUserType } from 'app/helpers/user.helper';
 import { User } from 'app/interfaces/user.interface';
 import { EmptyService } from 'app/modules/empty/empty.service';
@@ -37,6 +38,8 @@ export class UserListComponent {
   protected emptyService = inject(EmptyService);
   private translate = inject(TranslateService);
   private searchDirectives = inject(UiSearchDirectivesService);
+
+  protected readonly emptyTitle = emptyListTitles.users;
 
   readonly toggleShowMobileDetails = output<boolean>();
   readonly userSelected = output<User>();

@@ -81,7 +81,7 @@
             [canAdd]="!isAllListControlsDisabled"
             [control]="getFormArray"
             [addLabel]="'Add' | translate"
-            [emptyMessage]="'No items have been added yet.' | translate"
+            [emptyMessage]="'No items to show' | translate"
             (add)="addControl()"
           >
             @for (element of getFormArray.controls; track element; let i = $index) {
