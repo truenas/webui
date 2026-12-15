@@ -6,7 +6,10 @@
   (closed)="closed.emit($event)"
 >
   <tn-form-section [heading]="'ACL Entries' | translate">
-    <p>{{ helptext.shareAclDescription | translate }}</p>
+    <div class="description">
+      <p>{{ helptext.shareAclDescription | translate }}</p>
+      <p>{{ helptext.shareAclEvaluation | translate }}</p>
+    </div>
 
     <tn-form-list
       [control]="form.entries"
