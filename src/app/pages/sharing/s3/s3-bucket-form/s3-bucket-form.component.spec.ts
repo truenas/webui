@@ -6,7 +6,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { Store } from '@ngrx/store';
 import { provideMockStore } from '@ngrx/store/testing';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { mockEntitlements } from 'app/core/testing/utils/mock-entitlements.utils';
@@ -21,6 +21,7 @@ import { S3Bucket, S3RecoverableBucket } from 'app/interfaces/s3.interface';
 import { User } from 'app/interfaces/user.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { IxCheckboxHarness } from 'app/modules/forms/ix-forms/components/ix-checkbox/ix-checkbox.harness';
+import { IxInputHarness } from 'app/modules/forms/ix-forms/components/ix-input/ix-input.harness';
 import { IxListHarness } from 'app/modules/forms/ix-forms/components/ix-list/ix-list.harness';
 import { IxRadioGroupHarness } from 'app/modules/forms/ix-forms/components/ix-radio-group/ix-radio-group.harness';
 import { IxSelectHarness } from 'app/modules/forms/ix-forms/components/ix-select/ix-select.harness';
@@ -348,6 +349,18 @@ describe('S3BucketFormComponent', () => {
       expect(await (await getSaveButton()).isDisabled()).toBe(false);
     });
 
+    it('shows no error on Name before it is touched, and requires it once typed and cleared', async () => {
+      const name = await form.getControl('Name') as IxInputHarness;
+      await form.fillForm({ 'Parent Dataset': 'tank/buckets' });
+      await form.fillForm({ Storage: 'Existing Dataset (Read-only)' });
+      await form.fillForm({ Storage: 'New Dataset' });
+      expect(await name.getErrorText()).toBe('');
+
+      await name.setValue('photos');
+      await name.setValue('');
+      expect(await name.getErrorText()).toBe('Name is required');
+    });
+
     it('rejects the /mnt root as a parent dataset', async () => {
       await form.fillForm({
         Name: 'photos',
@@ -627,6 +640,29 @@ describe('S3BucketFormComponent', () => {
       expect(api.call).toHaveBeenCalledWith('sharing.s3.create', [expect.objectContaining({
         grants: [{ principal_type: S3PrincipalType.Everyone, xid: null, access: S3Access.ReadWrite }],
       })]);
+    });
+  });
+
+  describe('creating a bucket once the datasets arrive after the form is shown', () => {
+    const datasets$ = new Subject<string[]>();
+
+    beforeEach(async () => {
+      spectator = createComponent({ detectChanges: false });
+      api = spectator.inject(ApiService);
+      const answer = jest.mocked(api.call).getMockImplementation()!;
+      jest.mocked(api.call).mockImplementation((method, params) => {
+        return method === 'pool.filesystem_choices' ? datasets$ : answer(method, params);
+      });
+      spectator.detectChanges();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+      form = await loader.getHarness(IxFormHarness);
+    });
+
+    it('shows no error on Name when the datasets arrive', async () => {
+      datasets$.next(['tank', 'tank/buckets']);
+
+      const name = await form.getControl('Name') as IxInputHarness;
+      expect(await name.getErrorText()).toBe('');
     });
   });
 

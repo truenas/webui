@@ -430,13 +430,13 @@ export class S3BucketFormComponent implements OnInit {
   private setupExistingDatasetCheck(): void {
     this.api.call('pool.filesystem_choices').pipe(takeUntilDestroyed(this.destroyRef)).subscribe((datasets) => {
       this.existingDatasets.set(datasets);
-      this.form.controls.name.updateValueAndValidity();
+      this.revalidateName();
       this.scanForDeletedBucketOnClash();
     });
 
     // The check spans two fields, so a parent change has to re-run the name's validators.
     this.form.controls.parent_dataset.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      this.form.controls.name.updateValueAndValidity();
+      this.revalidateName();
     });
 
     merge(
@@ -466,6 +466,18 @@ export class S3BucketFormComponent implements OnInit {
       },
       error: () => this.recoverableDatasets.set(new Set()),
     });
+  }
+
+  /**
+   * Re-runs the name's clash checks after a sibling changed. Skipped while the name is untouched: it is still empty,
+   * so the checks cannot change its validity, and the status event would make `ix-errors` mark it touched and show
+   * "Name is required" before anyone typed.
+   */
+  private revalidateName(): void {
+    const name = this.form.controls.name;
+    if (name.dirty || name.touched) {
+      name.updateValueAndValidity();
+    }
   }
 
   private bucketDatasetOf(nameControl: AbstractControl): string {
@@ -512,7 +524,7 @@ export class S3BucketFormComponent implements OnInit {
           this.permissionsModelBeforeExistingDataset = null;
         }
       }
-      controls.name.updateValueAndValidity();
+      this.revalidateName();
     });
   }
 
