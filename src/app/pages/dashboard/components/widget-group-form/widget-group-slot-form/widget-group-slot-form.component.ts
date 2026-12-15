@@ -24,7 +24,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   FormBuilder, ValidationErrors, Validators, ReactiveFormsModule,
 } from '@angular/forms';
-import { TranslateService, TranslateModule } from '@ngx-translate/core';
+import { TranslateModule } from '@ngx-translate/core';
 import { TnFormFieldComponent, TnFormSectionComponent, TnSelectComponent } from '@truenas/ui-components';
 import {
   Observable, Subscription, combineLatest, map, of, switchMap,
@@ -55,7 +55,6 @@ import { widgetRegistry } from 'app/pages/dashboard/widgets/all-widgets.constant
 export class WidgetGroupSlotFormComponent implements OnInit, AfterViewInit, OnChanges {
   private fb = inject(FormBuilder);
   private cdr = inject(ChangeDetectorRef);
-  private translate = inject(TranslateService);
 
   slotConfig = input.required<WidgetGroupSlot<object>>();
   slot = signal<WidgetGroupSlot<object>>(null);
@@ -77,16 +76,10 @@ export class WidgetGroupSlotFormComponent implements OnInit, AfterViewInit, OnCh
     const layoutSupportedWidgets = this.getLayoutSupportedWidgets();
     const uniqCategories = new Set(layoutSupportedWidgets.map((widget) => widget.category));
 
-    const options = Array.from(uniqCategories).map((category) => {
-      const widgetsCount = this.translate.instant(
-        '({n, plural, =1 {# card} other {# cards}})',
-        { n: layoutSupportedWidgets.filter((widget) => widget.category === category).length },
-      );
-      return {
-        label: `${widgetCategoryLabels.get(category) || category} ${widgetsCount}`,
-        value: category,
-      };
-    });
+    const options = Array.from(uniqCategories).map((category) => ({
+      label: widgetCategoryLabels.get(category) || category,
+      value: category,
+    }));
     return [{ label: widgetCategoryLabels.get(WidgetCategory.Empty), value: WidgetCategory.Empty }, ...options];
   });
 
