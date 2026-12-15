@@ -73,8 +73,7 @@ export interface FormSectionDefinition<T extends object = Record<string, unknown
    * Conditional visibility for the whole fieldset. The section renders only
    * while this predicate returns true for the current form value; while hidden
    * every control it owns is disabled (dropping out of validation and `.value`).
-   * Use for groups of fields gated on one toggle (e.g. peer-auth fields shown
-   * only for Mutual CHAP). Per-field `visibleWhen` still applies within a
+   * Use for groups of fields gated on one toggle. Per-field `visibleWhen` still applies within a
    * visible section.
    */
   visibleWhen?: (value: T) => boolean;
@@ -106,6 +105,12 @@ interface BaseFieldDefinition<T extends object> {
    * further validators (min, max, pattern, custom) via `validators`.
    */
   required?: boolean;
+  /**
+   * Conditional `required`. Adds `Validators.required` (and so the `*`) only
+   * while this predicate returns true for the current form value (re-evaluated
+   * on every value change). Use instead of `required`, not alongside it.
+   */
+  requiredWhen?: (value: T) => boolean;
   /**
    * Control starts disabled: value is shown but not editable, and is excluded
    * from the form's `.value` and from `changedValues`. It is still present in

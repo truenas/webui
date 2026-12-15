@@ -128,7 +128,7 @@ describe('PoolManagerComponent – step changing', () => {
         mockJob('pool.create', { state: JobState.Success }),
       ]),
       mockProvider(PoolWizardNameValidationService, {
-        validatePoolName: () => of(null),
+        checkName: () => of(null),
       }),
       mockAuth(),
     ],

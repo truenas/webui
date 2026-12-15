@@ -103,6 +103,7 @@ describe('NfsCardComponent', () => {
     providers: [
       ...commonProviders,
       mockApi([
+        mockCall('sharing.nfs.path_compatibility_checks', {}),
         mockQuery('pool.query', [{ path: '/mnt/x' }] as WebUiQueryEntity<'pool.query'>[]),
         mockQuery('sharing.nfs.query', nfsShares as unknown as WebUiQueryEntity<'sharing.nfs.query'>[]),
         mockCall('sharing.nfs.delete', null),
@@ -182,7 +183,7 @@ describe('NfsCardComponent', () => {
 
       expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
         'sharing.nfs.update',
-        [10, { enabled: false }],
+        [10, { enabled: false }, { force_path_conflicts: false }],
       );
       expect(spectator.inject(SnackbarService).success).toHaveBeenCalledWith('NFS share «/mnt/x» disabled');
     });
@@ -215,7 +216,10 @@ describe('NfsCardComponent', () => {
       expect(await menu.getItemLabels()).toEqual(['Edit', 'Disable', 'Delete']);
       await menu.clickItem({ label: 'Disable' });
 
-      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('sharing.nfs.update', [10, { enabled: false }]);
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
+        'sharing.nfs.update',
+        [10, { enabled: false }, { force_path_conflicts: false }],
+      );
       expect(spectator.inject(SnackbarService).success).toHaveBeenCalledWith('NFS share «/mnt/x» disabled');
     });
   });
@@ -227,6 +231,7 @@ describe('NfsCardComponent', () => {
       providers: [
         ...commonProviders,
         mockApi([
+          mockCall('sharing.nfs.path_compatibility_checks', {}),
           mockQuery('pool.query', [{ path: '/mnt/x' }] as WebUiQueryEntity<'pool.query'>[]),
           mockQuery('sharing.nfs.query', [{
             ...nfsShares[0],
@@ -257,6 +262,7 @@ describe('NfsCardComponent', () => {
       providers: [
         ...commonProviders,
         mockApi([
+          mockCall('sharing.nfs.path_compatibility_checks', {}),
           mockQuery('pool.query', [{ path: '/mnt/x' }] as WebUiQueryEntity<'pool.query'>[]),
           mockQuery('sharing.nfs.query', [{
             ...nfsShares[0],

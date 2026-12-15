@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="!!existingTask"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
@@ -8,15 +8,14 @@
   <tn-form-section>
     <tn-form-field>
       <tn-checkbox
-        formControlName="enabled"
+        [formField]="form.enabled"
         [label]="'Enabled' | translate"
       ></tn-checkbox>
     </tn-form-field>
 
     <ix-scheduler
-      formControlName="schedule"
+      [formField]="form.schedule"
       [label]="'Schedule' | translate"
-      [required]="true"
     ></ix-scheduler>
 
     <tn-form-field
@@ -25,7 +24,7 @@
       [tooltip]="helptextScrubForm.thresholdTooltip | translate"
     >
       <tn-input
-        formControlName="threshold"
+        [formField]="form.threshold"
         [inputType]="InputType.Number"
       ></tn-input>
     </tn-form-field>

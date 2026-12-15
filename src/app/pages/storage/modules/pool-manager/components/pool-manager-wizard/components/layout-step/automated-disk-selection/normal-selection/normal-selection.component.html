@@ -1,5 +1,5 @@
 <div class="content-container">
-  <div class="automated-disk-selection-container" [formGroup]="form">
+  <div class="automated-disk-selection-container">
     <h3>{{ 'Automated Disk Selection' | translate }}</h3>
     <ix-disk-size-dropdowns
       [type]="type()"
@@ -11,18 +11,18 @@
 
     <tn-form-field [label]="'Width' | translate" [required]="true">
       <tn-select
-        formControlName="width"
+        [formField]="form.width"
         [testId]="['width', type()]"
-        [options]="(widthOptions$ | async) ?? []"
+        [options]="widthOptions()"
       ></tn-select>
     </tn-form-field>
 
     @if (!isNumberOfVdevsLimitedToOne()) {
       <tn-form-field [label]="'Number of VDEVs' | translate" [required]="true">
         <tn-select
-          formControlName="vdevsNumber"
+          [formField]="form.vdevsNumber"
           [testId]="['vdevs-number', type()]"
-          [options]="(numberOptions$ | async) ?? []"
+          [options]="numberOptions()"
         ></tn-select>
       </tn-form-field>
     }

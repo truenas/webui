@@ -7,11 +7,14 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnFormFieldComponent, TnFormSectionComponent, TnInputComponent,
 } from '@truenas/ui-components';
-import { filter, map } from 'rxjs';
+import {
+  filter, map, Observable, switchMap,
+} from 'rxjs';
 import { CodeEditorLanguage } from 'app/enums/code-editor-language.enum';
 import { Role } from 'app/enums/role.enum';
 import { jsonToYaml } from 'app/helpers/json-to-yaml.helper';
 import { App } from 'app/interfaces/app.interface';
+import { Job } from 'app/interfaces/job.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { IxCodeEditorComponent } from 'app/modules/forms/controls/ix-code-editor/ix-code-editor.component';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
@@ -21,6 +24,7 @@ import {
 import { forbiddenAsyncValues } from 'app/modules/forms/ix-forms/validators/forbidden-values-validation/forbidden-values-validation';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ApplicationsService } from 'app/pages/apps/services/applications.service';
+import { PathConflictOptions, PathConflicts, PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 
 // Built here rather than inline in the component, and left with an inferred return type — see
 // the `V` type parameter on IxFormHostForm for why.
@@ -53,6 +57,7 @@ export class CustomAppFormComponent extends IxFormHostForm<boolean, CustomAppFor
   private fb = inject(FormBuilder);
   private translate = inject(TranslateService);
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private dialogService = inject(DialogService);
   private appService = inject(ApplicationsService);
   private router = inject(Router);
@@ -113,28 +118,30 @@ export class CustomAppFormComponent extends IxFormHostForm<boolean, CustomAppFor
    * followed by a navigation to the app — hence `suppressSuccessSnackbar` and a null message.
    */
   protected handleSubmit = ({ allValues }: FormSubmitEvent<CustomAppFormValue>): SubmitResult => {
-    const job$ = this.isNew
-      ? this.api.job(
-          'app.create',
-          [{
-            custom_app: true,
-            app_name: allValues.release_name,
-            custom_compose_config_string: allValues.custom_compose_config_string,
-          }],
-        )
-      : this.api.job('app.update', [
-          allValues.release_name,
-          { custom_compose_config_string: allValues.custom_compose_config_string },
-        ]);
+    const appCreate = {
+      custom_app: true,
+      app_name: allValues.release_name,
+      custom_compose_config_string: allValues.custom_compose_config_string,
+    };
+    const appUpdate = { custom_compose_config_string: allValues.custom_compose_config_string };
+    const check$: Observable<PathConflicts> = this.isNew
+      ? this.api.call('app.path_compatibility_checks', [appCreate])
+      : this.api.call('app.path_compatibility_checks', [appUpdate, allValues.release_name]);
+    const job$ = (options: PathConflictOptions): Observable<Job> => (this.isNew
+      ? this.api.job('app.create', [appCreate, options])
+      : this.api.job('app.update', [allValues.release_name, appUpdate, options]));
 
     return {
-      request$: this.dialogService.jobDialog(job$, {
-        title: this.translate.instant('Custom App'),
-        canMinimize: false,
-        description: this.isNew
-          ? this.translate.instant('Creating custom app')
-          : this.translate.instant('Updating custom app'),
-      }).afterClosed(),
+      // Host paths shared with a share or task are confirmed before the job dialog opens.
+      request$: this.pathConflicts.confirmConflicts(check$).pipe(
+        switchMap((options) => this.dialogService.jobDialog(job$(options), {
+          title: this.translate.instant('Custom App'),
+          canMinimize: false,
+          description: this.isNew
+            ? this.translate.instant('Creating custom app')
+            : this.translate.instant('Updating custom app'),
+        }).afterClosed()),
+      ),
       successMessage: null,
       onSuccess: () => this.navigateToApp(),
     };

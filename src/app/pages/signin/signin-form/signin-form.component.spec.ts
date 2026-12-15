@@ -236,6 +236,23 @@ describe('SigninFormComponent', () => {
       expect(await otpBanner.getText()).toContain('2FA has been configured for this account. Enter the OTP to continue.');
     });
 
+    it('focuses the code field once the code step appears', async () => {
+      jest.spyOn(spectator.inject(AuthService), 'login').mockReturnValue(of({
+        loginResult: LoginResult.NoOtp,
+        loginResponse: {
+          response_type: LoginExResponseType.OtpRequired,
+          username: 'testuser',
+        } as LoginExResponse,
+      }));
+
+      await fillField('username', 'testuser');
+      await fillField('password', 'testpass');
+      await (await loader.getHarness(TnButtonHarness.with({ label: 'Log In' }))).click();
+      await spectator.fixture.whenStable();
+
+      expect(document.activeElement).toBe(spectator.query('input[name="otp"]'));
+    });
+
     describe('after a failed OTP', () => {
       const wrongCodeMessage = 'Incorrect or expired OTP. Enter your password again to get a new code prompt.';
 

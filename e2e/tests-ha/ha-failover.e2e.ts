@@ -59,8 +59,12 @@ test('an admin fails the pair over to controller 2, and HA comes back with contr
 
   // Once controller 1 is back, as the standby, nothing is left in the
   // reasons HA is off — asked of middleware first, for the reason ha-setup
-  // gives — and the topbar says so.
-  await expect.poll(() => withClient(config, readFailover), { timeout: haBackTimeoutMs, intervals: [5_000] }).toEqual({
+  // gives — and the topbar says so. A sign-in that times out while the pair
+  // settles is one more poll, not the end of the wait: `expect.poll` gives up
+  // at the first throw, so the error is returned as a value it keeps polling past.
+  const readFailoverOrError = (): Promise<unknown> => withClient(config, readFailover)
+    .catch((error: unknown) => ({ unreachable: error instanceof Error ? error.message : String(error) }));
+  await expect.poll(readFailoverOrError, { timeout: haBackTimeoutMs, intervals: [5_000] }).toEqual({
     licensed: true, status: 'MASTER', node: 'B', reasons: [],
   });
   await expect(page.locator(haStatusLocators.indicatorEnabled)).toBeVisible();

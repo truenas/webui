@@ -54,6 +54,7 @@ describe('WebShareSharesFormComponent', () => {
       WebShareValidatorService,
       mockAuth(),
       mockApi([
+        mockCall('sharing.webshare.path_compatibility_checks', {}),
         mockQuery('sharing.webshare.query', mockWebShares as WebUiQueryEntity<'sharing.webshare.query'>[]),
         mockCall('sharing.webshare.create', mockWebShares[0] as WebUiQueryEntity<'sharing.webshare.query'>),
         mockCall('sharing.webshare.update', mockWebShares[0] as WebUiQueryEntity<'sharing.webshare.query'>),
@@ -140,7 +141,7 @@ describe('WebShareSharesFormComponent', () => {
         name: 'new_share',
         path: '/mnt/tank/new_share',
         is_home_base: false,
-      }]);
+      }, { force_path_conflicts: false }]);
 
       // The form declares no `closeWith`, so the panel host is handed a plain "saved".
       expect(closed).toHaveBeenCalledWith(true);
@@ -193,7 +194,7 @@ describe('WebShareSharesFormComponent', () => {
         name: 'documents',
         path: '/mnt/tank/docs',
         is_home_base: false,
-      }]);
+      }, { force_path_conflicts: false }]);
     });
 
     it('should allow updating the name when editing', async () => {
@@ -210,7 +211,7 @@ describe('WebShareSharesFormComponent', () => {
         name: 'updated_documents',
         path: '/mnt/tank/docs',
         is_home_base: false,
-      }]);
+      }, { force_path_conflicts: false }]);
     });
 
     it('should disable home share checkbox when another share is already home', async () => {
@@ -276,7 +277,7 @@ describe('WebShareSharesFormComponent', () => {
         name: 'home',
         path: '/mnt/tank/new_home',
         is_home_base: true,
-      }]);
+      }, { force_path_conflicts: false }]);
     });
   });
 

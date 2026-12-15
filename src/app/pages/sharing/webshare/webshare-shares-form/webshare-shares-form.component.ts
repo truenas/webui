@@ -11,7 +11,9 @@ import {
   TnBannerComponent, TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent,
   TnTooltipDirective, TnFilePickerComponent,
 } from '@truenas/ui-components';
-import { Observable, of, skip } from 'rxjs';
+import {
+  Observable, of, skip, switchMap,
+} from 'rxjs';
 import { Role } from 'app/enums/role.enum';
 import { ServiceName } from 'app/enums/service-name.enum';
 import { helptextSharingWebshare } from 'app/helptext/sharing/webshare/webshare';
@@ -28,6 +30,7 @@ import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-err
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebShareValidatorService } from 'app/pages/sharing/webshare/webshare-validator.service';
 import { FilesystemService } from 'app/services/filesystem.service';
+import { PathConflictOptions, PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 import { AppState } from 'app/store';
 import { checkIfServiceIsEnabled } from 'app/store/services/services.actions';
 
@@ -109,6 +112,7 @@ export class WebShareSharesFormComponent extends IxFormHostForm<boolean, WebShar
   });
 
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private dialog = inject(DialogService);
   private validatorService = inject(WebShareValidatorService);
   private translate = inject(TranslateService);
@@ -219,9 +223,12 @@ export class WebShareSharesFormComponent extends IxFormHostForm<boolean, WebShar
       is_home_base: values.is_home_base,
     };
 
-    const request$: Observable<unknown> = this.isNew
-      ? this.api.call('sharing.webshare.create', [payload])
-      : this.api.call('sharing.webshare.update', [this.formData.id, payload]);
+    const saveShare$ = (options: PathConflictOptions): Observable<unknown> => (this.isNew
+      ? this.api.call('sharing.webshare.create', [payload, options])
+      : this.api.call('sharing.webshare.update', [this.formData.id, payload, options]));
+    const request$ = this.pathConflicts.confirmConflicts(
+      this.api.call('sharing.webshare.path_compatibility_checks', [[payload.path]]),
+    ).pipe(switchMap((options) => saveShare$(options)));
 
     return {
       request$,

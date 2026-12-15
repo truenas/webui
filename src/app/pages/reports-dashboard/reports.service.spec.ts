@@ -83,6 +83,17 @@ describe('ReportsService', () => {
     });
   });
 
+  describe('getReportGraphs', () => {
+    it('emits the graphs middleware reported, not an empty list before they load', async () => {
+      const graphs = await firstValueFrom(spectator.service.getReportGraphs());
+
+      expect(graphs).toEqual([
+        { name: ReportingGraphName.Cpu },
+        { name: ReportingGraphName.UpsTemp },
+      ]);
+    });
+  });
+
   describe('getReportTabs', () => {
     it('returns report tabs', () => {
       const tabs = spectator.service.getReportTabs();

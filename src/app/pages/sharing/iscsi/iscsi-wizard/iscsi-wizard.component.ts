@@ -1,10 +1,8 @@
 import {
-  ChangeDetectionStrategy, Component, computed, DestroyRef, OnInit, output, signal, viewChild, inject,
+  ChangeDetectionStrategy, Component, computed, DestroyRef, effect, output, signal, inject, untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  Validators, ReactiveFormsModule, FormBuilder, FormControl, FormGroup,
-} from '@angular/forms';
+import { apply, disabled, form, FormRoot } from '@angular/forms/signals';
 import { Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
@@ -17,7 +15,6 @@ import {
   of,
 } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
-import { patterns } from 'app/constants/name-patterns.constant';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { DatasetType } from 'app/enums/dataset.enum';
 import {
@@ -30,10 +27,10 @@ import {
 import { mntPath } from 'app/enums/mnt-path.enum';
 import { Role } from 'app/enums/role.enum';
 import { ServiceName } from 'app/enums/service-name.enum';
-import { createFormArraySnapshot } from 'app/helpers/form-array-snapshot.helper';
 import {
   Dataset, DatasetCreate, toDataset, toDatasetCreateArgs,
 } from 'app/interfaces/dataset.interface';
+import { FcPortFormValue } from 'app/interfaces/fibre-channel.interface';
 import {
   IscsiExtent,
   IscsiExtentUpdate,
@@ -51,19 +48,28 @@ import {
   toIscsiTarget,
 } from 'app/interfaces/iscsi.interface';
 import { newOption } from 'app/interfaces/option.interface';
-import { forbiddenValues } from 'app/modules/forms/ix-forms/validators/forbidden-values-validation/forbidden-values-validation';
-import { matchOthersFgValidator } from 'app/modules/forms/ix-forms/validators/password-validation/password-validation';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { SidePanelHostCloseable } from 'app/modules/slide-ins/side-panel-form.directive';
 import { ApiService } from 'app/modules/websocket/api.service';
-import { ProtocolOptionsWizardStepComponent } from 'app/pages/sharing/iscsi/iscsi-wizard/steps/protocol-options-wizard-step/protocol-options-wizard-step.component';
-import { TargetWizardStepComponent } from 'app/pages/sharing/iscsi/iscsi-wizard/steps/target-wizard-step/target-wizard-step.component';
+import {
+  fcPortRowValue, newFcPortRow,
+} from 'app/pages/sharing/iscsi/fibre-channel-ports/fc-port-item-controls/fc-port-item-controls.component';
+import {
+  IscsiWizardModel, newIscsiWizardModel,
+} from 'app/pages/sharing/iscsi/iscsi-wizard/iscsi-wizard.model';
+import {
+  ExtentWizardStepComponent, extentStepSchema,
+} from 'app/pages/sharing/iscsi/iscsi-wizard/steps/extent-wizard-step/extent-wizard-step.component';
+import {
+  ProtocolOptionsWizardStepComponent, protocolOptionsStepSchema,
+} from 'app/pages/sharing/iscsi/iscsi-wizard/steps/protocol-options-wizard-step/protocol-options-wizard-step.component';
+import {
+  TargetWizardStepComponent, targetStepSchema,
+} from 'app/pages/sharing/iscsi/iscsi-wizard/steps/target-wizard-step/target-wizard-step.component';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { FibreChannelService } from 'app/services/fibre-channel.service';
-import { IscsiService } from 'app/services/iscsi.service';
 import { checkIfServiceIsEnabled } from 'app/store/services/services.actions';
 import { ServicesState } from 'app/store/services/services.reducer';
-import { ExtentWizardStepComponent } from './steps/extent-wizard-step/extent-wizard-step.component';
 
 @Component({
   selector: 'ix-iscsi-wizard',
@@ -71,7 +77,7 @@ import { ExtentWizardStepComponent } from './steps/extent-wizard-step/extent-wiz
   styleUrls: ['./iscsi-wizard.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    FormRoot,
     TnStepperComponent,
     TnStepComponent,
     TnButtonComponent,
@@ -85,9 +91,7 @@ import { ExtentWizardStepComponent } from './steps/extent-wizard-step/extent-wiz
     TnTestIdDirective,
   ],
 })
-export class IscsiWizardComponent implements OnInit, SidePanelHostCloseable<IscsiTarget> {
-  private fb = inject(FormBuilder);
-  private iscsiService = inject(IscsiService);
+export class IscsiWizardComponent implements SidePanelHostCloseable<IscsiTarget> {
   private fcService = inject(FibreChannelService);
   private api = inject(ApiService);
   private errorHandler = inject(ErrorHandlerService);
@@ -99,13 +103,8 @@ export class IscsiWizardComponent implements OnInit, SidePanelHostCloseable<Iscs
   /** Emitted to the `tn-side-panel` host with the created target on save. */
   readonly closed = output<IscsiTarget>();
 
-  protected readonly targetStep = viewChild.required(TargetWizardStepComponent);
-  protected readonly extentStep = viewChild.required(ExtentWizardStepComponent);
-  protected readonly protocolOptionsStep = viewChild(ProtocolOptionsWizardStepComponent);
-
   protected isLoading = signal<boolean>(false);
   private toStop = signal<boolean>(false);
-  private namesInUse = signal<string[]>([]);
   private fcHosts = signal<{ id: number; alias: string }[]>([]);
   protected availableFcPorts = signal<string[]>([]);
 
@@ -116,51 +115,20 @@ export class IscsiWizardComponent implements OnInit, SidePanelHostCloseable<Iscs
   private createdTarget: IscsiTarget | undefined;
   private createdTargetExtent: IscsiTargetExtent | undefined;
 
-  form = this.fb.group({
-    target: this.fb.group({
-      target: [newOption as typeof newOption | number, [Validators.required]],
-      mode: [IscsiTargetMode.Iscsi],
-    }),
-    extent: this.fb.group({
-      name: ['', [
-        Validators.required,
-        forbiddenValues(this.namesInUse()),
-        Validators.pattern(patterns.targetDeviceName),
-      ]],
-      type: [IscsiExtentType.Disk, [Validators.required]],
-      path: [mntPath, [Validators.required]],
-      filesize: [0, [Validators.required]],
-      disk: new FormControl(null as string | null, [Validators.required]),
-      dataset: ['', [Validators.required]],
-      volsize: new FormControl(null as number | null, [Validators.required]),
-      usefor: [IscsiExtentUsefor.Vmware, [Validators.required]],
-      product_id: [''],
-      ro: [false],
-    }),
-    options: this.fb.group({
-      portal: new FormControl(null as typeof newOption | number | null, [Validators.required]),
-      listen: this.fb.array<string>([]),
-      initiators: [[] as string[]],
-      fcPorts: this.fb.array<FormGroup<{
-        port: FormControl<string | null>;
-        host_id: FormControl<number | null>;
-      }>>([]),
-    }),
-  }, {
-    validators: [
-      matchOthersFgValidator(
-        'portal.secret_confirm',
-        ['portal.secret'],
-        this.translate.instant('Secret Confirm must match Secret'),
-      ),
-    ],
-  });
+  private readonly model = signal<IscsiWizardModel>(newIscsiWizardModel());
 
-  // Reactive snapshot of FC ports form array for use in computed signals
-  protected fcPortsSnapshot = createFormArraySnapshot<{ port: string | null; host_id: number | null }>(
-    this.form.controls.options.controls.fcPorts,
-    this.destroyRef,
-  );
+  /**
+   * One model for the three steps. Each step renders its group and exports the rules for it. Protocol Options
+   * only applies to a new target, so it is disabled, rules and all, while an existing target is picked.
+   */
+  readonly form = form(this.model, (path) => {
+    apply(path.target, targetStepSchema);
+    apply(path.extent, extentStepSchema);
+    disabled(path.options, { when: ({ valueOf }) => valueOf(path.target.target) !== newOption });
+    apply(path.options, (options) => protocolOptionsStepSchema(options, {
+      isIscsiMode: () => this.model().target.mode === IscsiTargetMode.Iscsi,
+    }));
+  });
 
   protected readonly requiredRoles = [
     Role.SharingIscsiTargetWrite,
@@ -168,37 +136,49 @@ export class IscsiWizardComponent implements OnInit, SidePanelHostCloseable<Iscs
     Role.SharingWrite,
   ];
 
-  get isNewZvol(): boolean {
-    return this.form.controls.extent.enabled && this.form.value.extent.disk === newOption;
-  }
+  protected readonly isNewTarget = computed(() => this.model().target.target === newOption);
+  protected readonly isFibreChannelMode = computed(() => this.model().target.mode === IscsiTargetMode.Fc);
+  private readonly isNewZvol = computed(() => !this.form.extent.dataset().disabled());
+  private readonly isNewPortal = computed(() => !this.form.options.listen().disabled());
+  private readonly isNewInitiator = computed(() => !this.form.options.initiators().disabled());
 
-  get isNewPortal(): boolean {
-    return this.form.controls.options.controls.portal.enabled && this.form.value.options.portal === newOption;
-  }
+  /** What each FC row would send, which is what the physical-port checks read. */
+  private readonly fcPortValues = computed<FcPortFormValue[]>(() => this.model().options.fcPorts.map(fcPortRowValue));
 
-  get isNewTarget(): boolean {
-    return this.form.value.target.target === newOption;
-  }
+  /** Two FC rows on the same physical port, as messages. */
+  protected readonly fcPortValidationErrors = computed(() => {
+    const validation = this.fcService.validatePhysicalPortUniqueness(this.fcPortValues(), this.fcHosts());
+    if (validation.valid) {
+      return [];
+    }
+    return validation.duplicates.map((port) => this.translate.instant(
+      'Physical port {port} is used multiple times. Each target port must use a different physical FC port.',
+      { port },
+    ));
+  });
 
-  get isNewInitiator(): boolean {
-    return this.form.controls.options.controls.initiators.enabled;
-  }
+  // Array of used physical ports for each index (excluding that index)
+  protected readonly usedPhysicalPortsByIndex = computed(() => {
+    const ports = this.fcPortValues();
+    const hosts = this.fcHosts();
 
-  get isFibreChannelMode(): boolean {
-    return this.form.value.target.mode === IscsiTargetMode.Fc;
-  }
+    return ports.map((_item, currentIndex) => ports
+      .filter((_port, idx) => idx !== currentIndex)
+      .map((port) => this.fcService.getPhysicalPort(port, hosts))
+      .filter((port): port is string => port !== null));
+  });
 
   get zvolPayload(): DatasetCreate {
-    const value = this.form.value;
+    const extent = this.model().extent;
     return {
-      name: value.extent.dataset.replace(`${mntPath}/`, '') + '/' + value.extent.name,
+      name: extent.dataset.replace(`${mntPath}/`, '') + '/' + extent.name,
       type: DatasetType.Volume,
-      volsize: value.extent.volsize || undefined,
+      volsize: extent.volsize || undefined,
     };
   }
 
   get extentPayload(): IscsiExtentUpdate {
-    const value = this.form.getRawValue().extent;
+    const value = this.model().extent;
     const blocksizeDefault = 512;
     const blocksizeModernos = 4096;
     const extentPayload = {
@@ -208,7 +188,7 @@ export class IscsiWizardComponent implements OnInit, SidePanelHostCloseable<Iscs
       insecure_tpc: true,
       xen: value.usefor === IscsiExtentUsefor.Xen,
       rpm: IscsiExtentRpm.Ssd,
-      product_id: value.product_id === '' ? null : value.product_id,
+      product_id: null,
     } as IscsiExtentUpdate;
 
     if (extentPayload.type === IscsiExtentType.File) {
@@ -230,32 +210,32 @@ export class IscsiWizardComponent implements OnInit, SidePanelHostCloseable<Iscs
   }
 
   get portalPayload(): IscsiPortalUpdate {
-    const value = this.form.value;
+    const { extent, options } = this.model();
     return {
-      comment: value.extent.name,
-      listen: value.options.listen.map((ip) => ({ ip } as IscsiInterface)),
+      comment: extent.name,
+      listen: options.listen.map((row) => ({ ip: row.ip } as IscsiInterface)),
     };
   }
 
   get initiatorPayload(): IscsiInitiatorGroupUpdate {
-    const value = this.form.value;
+    const { extent, options } = this.model();
     return {
-      comment: value.extent.name,
-      ...(value.options.initiators.length ? { initiators: value.options.initiators } : {}),
+      comment: extent.name,
+      ...(options.initiators.length ? { initiators: options.initiators } : {}),
     };
   }
 
   get targetPayload(): IscsiTargetUpdate {
-    const value = this.form.getRawValue();
+    const { extent, target, options } = this.model();
 
     return {
-      name: value.extent.name,
-      mode: value.target.mode,
-      groups: this.isFibreChannelMode
+      name: extent.name,
+      mode: target.mode,
+      groups: this.isFibreChannelMode()
         ? []
         : [{
-            portal: this.isNewPortal ? this.createdPortal.id : value.options.portal,
-            initiator: this.isNewInitiator ? this.createdInitiator.id : null,
+            portal: this.isNewPortal() ? this.createdPortal.id : options.portal,
+            initiator: this.isNewInitiator() ? this.createdInitiator.id : null,
             authmethod: IscsiAuthMethod.None,
             auth: null,
           } as IscsiTargetGroup],
@@ -263,17 +243,15 @@ export class IscsiWizardComponent implements OnInit, SidePanelHostCloseable<Iscs
   }
 
   get targetExtentPayload(): IscsiTargetExtentUpdate {
-    const value = this.form.value;
-
     return {
-      target: this.isNewTarget ? this.createdTarget.id : value.target.target,
+      target: this.isNewTarget() ? this.createdTarget.id : this.model().target.target,
       extent: this.createdExtent.id,
     } as IscsiTargetExtentUpdate;
   }
 
   /** Host hook (tn-side-panel closeGuard) to confirm before discarding unsaved edits. */
   hasUnsavedChanges(): boolean {
-    return this.form.dirty;
+    return this.form().dirty();
   }
 
   /** The footerless `<tn-side-panel>` host shows its progress bar while this is true. */
@@ -282,114 +260,44 @@ export class IscsiWizardComponent implements OnInit, SidePanelHostCloseable<Iscs
   }
 
   constructor() {
-    this.iscsiService.getExtents().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((extents) => {
-      this.namesInUse.set(extents.map((extent) => extent.name));
+    // Picking "Create New" as the target (again) starts it in iSCSI mode.
+    const target = computed(() => this.model().target.target);
+    effect(() => {
+      if (target() === newOption && untracked(() => this.model().target.mode) !== IscsiTargetMode.Iscsi) {
+        untracked(() => this.form.target.mode().value.set(IscsiTargetMode.Iscsi));
+      }
     });
-    this.iscsiService.getTargets().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((targets) => {
-      this.namesInUse.set(targets.map((target) => target.name));
+
+    // Fibre Channel mode has no portal; it loads the FC hosts and ports and starts with one port row.
+    const mode = computed(() => this.model().target.mode);
+    effect(() => {
+      if (mode() !== IscsiTargetMode.Iscsi) {
+        untracked(() => this.switchToFibreChannel());
+      }
     });
   }
 
-  protected addFcPort(): void {
-    this.form.controls.options.controls.fcPorts.push(
-      this.fb.group({
-        port: new FormControl(null as string | null),
-        host_id: new FormControl(null as number | null),
-      }),
-    );
-  }
+  private switchToFibreChannel(): void {
+    this.form.options.portal().value.set(null);
 
-  protected deleteFcPort(index: number): void {
-    this.form.controls.options.controls.fcPorts.removeAt(index);
-  }
+    // Load FC hosts for validation
+    this.api.query('fc.fc_host.query').pipe(
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((hosts) => {
+      this.fcHosts.set(hosts.map((host) => ({ id: host.id, alias: host.alias })));
+    });
 
-  protected validateFcPorts(): string[] {
-    const ports = this.form.controls.options.controls.fcPorts.getRawValue();
-    const validation = this.fcService.validatePhysicalPortUniqueness(ports, this.fcHosts());
+    // Load available FC port choices
+    this.api.call('fcport.port_choices', [false]).pipe(
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((portsData) => {
+      this.availableFcPorts.set(Object.keys(portsData));
+    });
 
-    if (!validation.valid) {
-      return validation.duplicates.map((port) => this.translate.instant(
-        'Physical port {port} is used multiple times. Each target port must use a different physical FC port.',
-        { port },
-      ));
+    // Auto-add first port when switching to FC mode (UX improvement)
+    if (this.model().options.fcPorts.length === 0) {
+      this.form.options.fcPorts().value.set([newFcPortRow()]);
     }
-
-    return [];
-  }
-
-  protected areFcPortsValid(): boolean {
-    return this.form.controls.options.controls.fcPorts.valid && this.validateFcPorts().length === 0;
-  }
-
-  // Array of used physical ports for each index (excluding that index)
-  protected usedPhysicalPortsByIndex = computed(() => {
-    const ports = this.fcPortsSnapshot();
-    const hosts = this.fcHosts();
-
-    return ports.map((_item, currentIndex) => ports
-      .filter((_port, idx) => idx !== currentIndex)
-      .map((portForm) => this.fcService.getPhysicalPort(portForm, hosts))
-      .filter((port): port is string => port !== null));
-  });
-
-  // Function wrapper for child components that expect function interface
-  protected getUsedPhysicalPortsFn = (): ((index: number) => string[]) => {
-    return (index: number) => this.usedPhysicalPortsByIndex()[index] || [];
-  };
-
-  ngOnInit(): void {
-    this.form.controls.extent.controls.path.disable();
-    this.form.controls.extent.controls.filesize.disable();
-    this.form.controls.extent.controls.dataset.disable();
-    this.form.controls.extent.controls.volsize.disable();
-    this.form.controls.options.controls.listen.disable();
-
-    this.form.controls.target.controls.target.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((target) => {
-      if (target === newOption) {
-        this.form.controls.options.enable();
-        this.form.controls.target.controls.mode.setValue(IscsiTargetMode.Iscsi);
-      } else {
-        this.form.controls.options.disable();
-        this.form.controls.options.controls.listen.disable();
-      }
-    });
-
-    this.form.controls.target.controls.mode.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((mode) => {
-      if (mode === IscsiTargetMode.Iscsi) {
-        this.form.controls.options.controls.portal.enable();
-        this.form.controls.options.controls.initiators.enable();
-        this.form.controls.options.controls.fcPorts.disable();
-      } else {
-        // FC or Both mode
-        this.form.controls.options.controls.portal.setValue(null);
-        this.form.controls.options.controls.portal.disable();
-        this.form.controls.options.controls.initiators.disable();
-        this.form.controls.options.controls.fcPorts.enable();
-
-        // Load FC hosts for validation
-        this.api.query('fc.fc_host.query').pipe(
-          takeUntilDestroyed(this.destroyRef),
-        ).subscribe((hosts) => {
-          this.fcHosts.set(hosts.map((host) => ({ id: host.id, alias: host.alias })));
-        });
-
-        // Load available FC port choices
-        this.api.call('fcport.port_choices', [false]).pipe(
-          takeUntilDestroyed(this.destroyRef),
-        ).subscribe((portsData) => {
-          this.availableFcPorts.set(Object.keys(portsData));
-        });
-
-        // Auto-add first port when switching to FC mode (UX improvement)
-        if (this.form.controls.options.controls.fcPorts.length === 0) {
-          this.addFcPort();
-        }
-      }
-    });
   }
 
   private createZvol(payload: DatasetCreate): Promise<Dataset> {
@@ -413,9 +321,8 @@ export class IscsiWizardComponent implements OnInit, SidePanelHostCloseable<Iscs
   }
 
   private createTargetFiberChannel(targetId: number): Promise<unknown> {
-    const fcPortValues = this.form.controls.options.controls.fcPorts.getRawValue();
     return lastValueFrom(
-      this.fcService.linkFiberChannelPortsToTarget(targetId, fcPortValues),
+      this.fcService.linkFiberChannelPortsToTarget(targetId, this.fcPortValues()),
     );
   }
 
@@ -449,7 +356,7 @@ export class IscsiWizardComponent implements OnInit, SidePanelHostCloseable<Iscs
     }
 
     // CRITICAL: Cleanup FC ports if wizard fails after creating them
-    if (this.createdTarget && this.isFibreChannelMode) {
+    if (this.createdTarget && this.isFibreChannelMode()) {
       requests.push(
         this.fcService.loadTargetPorts(this.createdTarget.id).pipe(
           switchMap((ports) => {
@@ -491,7 +398,7 @@ export class IscsiWizardComponent implements OnInit, SidePanelHostCloseable<Iscs
     this.createdTarget = undefined;
     this.createdTargetExtent = undefined;
 
-    if (this.isNewZvol) {
+    if (this.isNewZvol()) {
       await this.createZvol(this.zvolPayload).then(
         (createdZvol) => this.createdZvol = createdZvol,
         (err: unknown) => this.handleError(err),
@@ -513,7 +420,7 @@ export class IscsiWizardComponent implements OnInit, SidePanelHostCloseable<Iscs
       return;
     }
 
-    if (this.isNewPortal) {
+    if (this.isNewPortal()) {
       await this.createPortal(this.portalPayload).then(
         (createdPortal) => this.createdPortal = createdPortal,
         (err: unknown) => this.handleError(err),
@@ -525,7 +432,7 @@ export class IscsiWizardComponent implements OnInit, SidePanelHostCloseable<Iscs
       return;
     }
 
-    if (this.isNewInitiator) {
+    if (this.isNewInitiator()) {
       await this.createInitiator(this.initiatorPayload).then(
         (createdInitiator) => this.createdInitiator = createdInitiator,
         (err: unknown) => this.handleError(err),
@@ -537,7 +444,7 @@ export class IscsiWizardComponent implements OnInit, SidePanelHostCloseable<Iscs
       return;
     }
 
-    if (this.isNewTarget) {
+    if (this.isNewTarget()) {
       await this.createTarget(this.targetPayload).then(
         (createdTarget) => this.createdTarget = createdTarget,
         (err: unknown) => this.handleError(err),
@@ -559,7 +466,7 @@ export class IscsiWizardComponent implements OnInit, SidePanelHostCloseable<Iscs
       return;
     }
 
-    if (this.isNewTarget && this.isFibreChannelMode) {
+    if (this.isNewTarget() && this.isFibreChannelMode()) {
       await this.createTargetFiberChannel(this.createdTarget.id)
         .then(() => {}, (err: unknown) => this.handleError(err));
     }
@@ -572,7 +479,7 @@ export class IscsiWizardComponent implements OnInit, SidePanelHostCloseable<Iscs
     this.store$.dispatch(checkIfServiceIsEnabled({ serviceName: ServiceName.Iscsi }));
 
     this.isLoading.set(false);
-    this.form.markAsPristine();
+    this.form().reset();
     this.closed.emit(this.createdTarget);
   }
 }

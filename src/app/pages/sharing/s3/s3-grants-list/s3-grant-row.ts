@@ -5,10 +5,7 @@ import {
 import { S3Grant, S3GrantEntry } from 'app/interfaces/s3.interface';
 import { requiredList } from 'app/modules/forms/signal-forms/signal-validators';
 
-/**
- * A grant row in a signal form model. The signal forms counterpart of `S3GrantFormGroup`, which the
- * Reactive bucket form keeps until it is migrated.
- */
+/** A grant row in a signal form model. */
 export interface S3GrantRow {
   principal_type: S3PrincipalType;
   /** uid or gid of the principal. Hidden, and so neither validated nor sent, for `EVERYONE`. */

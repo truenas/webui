@@ -109,6 +109,7 @@ describe('NfsFormComponent', () => {
 
   const makeProviders = (nfsConfig: NfsConfig): (Provider | Provider[])[] => [
     mockApi([
+      mockCall('sharing.nfs.path_compatibility_checks', {}),
       mockCall('sharing.nfs.create', null),
       mockCall('sharing.nfs.update', null),
       mockCall('nfs.config', nfsConfig),
@@ -256,7 +257,7 @@ describe('NfsFormComponent', () => {
         networks: ['192.168.1.189/24'],
         hosts: ['truenas.com'],
         expose_snapshots: true,
-      }]);
+      }, { force_path_conflicts: false }]);
       expect(store$.dispatch).toHaveBeenCalledWith(checkIfServiceIsEnabled({ serviceName: ServiceName.Nfs }));
       expect(closed).toHaveBeenCalledWith(true);
     });
@@ -353,6 +354,7 @@ describe('NfsFormComponent', () => {
           ro: false,
           security: [],
         },
+        { force_path_conflicts: false },
       ]);
       expect(store$.dispatch).toHaveBeenCalledWith(checkIfServiceIsEnabled({ serviceName: ServiceName.Nfs }));
       expect(closed).toHaveBeenCalledWith(true);
@@ -419,6 +421,7 @@ describe('NfsFormComponent', () => {
       expect(api.call).toHaveBeenCalledWith('sharing.nfs.update', [
         1,
         expect.objectContaining({ comment: 'Panel edit', path: '/mnt/nfs/ds' }),
+        { force_path_conflicts: false },
       ]);
       expect(closedSpy).toHaveBeenCalledWith(true);
     });

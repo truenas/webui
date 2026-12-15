@@ -72,6 +72,7 @@ describe('RsyncTaskFormComponent', () => {
       }),
       mockAuth(),
       mockApi([
+        mockCall('rsynctask.path_compatibility_checks', {}),
         mockQuery('keychaincredential.query', [
           { id: 1, name: 'ssh01' },
           { id: 2, name: 'ssh02' },
@@ -183,7 +184,7 @@ describe('RsyncTaskFormComponent', () => {
         },
         times: false,
         user: 'steven',
-      }]);
+      }, { force_path_conflicts: false }]);
       expect(closedSpy).toHaveBeenCalledWith(true);
     });
 
@@ -288,6 +289,7 @@ describe('RsyncTaskFormComponent', () => {
           compress: false,
           delayupdates: true,
         },
+        { force_path_conflicts: false },
       ]);
       expect(closedSpy).toHaveBeenCalledWith(true);
     });
@@ -317,6 +319,7 @@ describe('RsyncTaskFormComponent', () => {
           validate_rpath: true,
           ssh_credentials: null,
         },
+        { force_path_conflicts: false },
       ]);
     });
 
@@ -345,6 +348,7 @@ describe('RsyncTaskFormComponent', () => {
           remotepath: '/mnt/path',
           validate_rpath: true,
         },
+        { force_path_conflicts: false },
       ]);
     });
 
@@ -352,7 +356,10 @@ describe('RsyncTaskFormComponent', () => {
       spectator.component.submit();
       await spectator.fixture.whenStable();
 
-      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('rsynctask.update', [1, expect.anything()]);
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
+        'rsynctask.update',
+        [1, expect.anything(), { force_path_conflicts: false }],
+      );
       expect(closedSpy).toHaveBeenCalledWith(true);
     });
   });

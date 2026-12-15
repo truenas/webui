@@ -33,9 +33,8 @@ interface GrantProviders {
 }
 
 /**
- * Signal forms editor for a list of S3 grants: the `[formField]` counterpart of `ix-s3-grants-list`,
- * which the Reactive bucket form keeps. The parent owns the rows and applies `s3GrantRowRules` to them;
- * this component adds and removes rows through the field's value.
+ * Editor for a list of S3 grants, shared by the bucket form and the service config form. The parent owns
+ * the rows and applies `s3GrantRowRules` to them; this component adds and removes rows through the field's value.
  */
 @Component({
   selector: 'ix-s3-grants-field-list',

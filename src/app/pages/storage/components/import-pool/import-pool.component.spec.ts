@@ -1,6 +1,5 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
@@ -70,9 +69,6 @@ describe('ImportPoolComponent', () => {
 
   const createComponent = createComponentFactory({
     component: ImportPoolComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       ...ixFormTestingProviders(),
       mockApi([
@@ -110,7 +106,7 @@ describe('ImportPoolComponent', () => {
   });
 
   function getPoolSelect(): Promise<TnSelectHarness> {
-    return loader.getHarness(TnSelectHarness.with({ selector: '[formControlName="guid"]' }));
+    return loader.getHarness(TnSelectHarness);
   }
 
   it('loads and shows the current list of pools to import when form is opened', async () => {
@@ -164,7 +160,6 @@ describe('ImportPoolComponent', () => {
 
     const createComponentWithOfflinePool = createComponentFactory({
       component: ImportPoolComponent,
-      imports: [ReactiveFormsModule],
       providers: [
         ...ixFormTestingProviders(),
         mockApi([
@@ -195,7 +190,7 @@ describe('ImportPoolComponent', () => {
     });
 
     function getOfflinePoolSelect(): Promise<TnSelectHarness> {
-      return offlineLoader.getHarness(TnSelectHarness.with({ selector: '[formControlName="guid"]' }));
+      return offlineLoader.getHarness(TnSelectHarness);
     }
 
     it('lists the offline configured pool after the pools that can be imported', async () => {
@@ -231,7 +226,6 @@ describe('ImportPoolComponent', () => {
   describe('while the initial lookup is in flight', () => {
     const createLoadingComponent = createComponentFactory({
       component: ImportPoolComponent,
-      imports: [ReactiveFormsModule],
       providers: [
         ...ixFormTestingProviders(),
         mockApi([
@@ -262,7 +256,6 @@ describe('ImportPoolComponent', () => {
   describe('with locked SED disks', () => {
     const createComponentWithLockedDisks = createComponentFactory({
       component: ImportPoolComponent,
-      imports: [ReactiveFormsModule],
       providers: [
         ...ixFormTestingProviders(),
         mockApi([

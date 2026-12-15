@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="!isNew()"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
@@ -9,7 +9,7 @@
     @if (isNew()) {
       <tn-form-field [label]="'Storage' | translate" [tooltip]="helptext.layoutTooltip | translate">
         <tn-radio-group
-          formControlName="layout"
+          [formField]="form.layout"
           [options]="layoutOptions"
           [inline]="true"
         ></tn-radio-group>
@@ -21,7 +21,7 @@
       [tooltip]="helptext.nameTooltip | translate"
       [required]="true"
     >
-      <tn-input formControlName="name"></tn-input>
+      <tn-input [formField]="form.name"></tn-input>
     </tn-form-field>
 
     @if (isNew() && isExistingDataset()) {
@@ -31,7 +31,7 @@
         [required]="true"
       >
         <tn-file-picker
-          formControlName="dataset"
+          [formField]="form.dataset"
           [source]="treeNodeProvider | filePickerSource : rootNodes"
           [openOnClick]="true"
           [allowFreeText]="true"
@@ -44,7 +44,7 @@
         [required]="true"
       >
         <tn-file-picker
-          formControlName="parent_dataset"
+          [formField]="form.parent_dataset"
           [source]="treeNodeProvider | filePickerSource : rootNodes"
           [openOnClick]="true"
           [allowFreeText]="true"
@@ -75,7 +75,7 @@
         [label]="'Dataset' | translate"
         [hint]="isExistingDataset() ? (helptext.existingDatasetHint | translate) : ''"
       >
-        <tn-input testId="dataset" name="dataset" [formControl]="datasetControl"></tn-input>
+        <tn-input [formField]="form.dataset"></tn-input>
       </tn-form-field>
     }
 
@@ -85,7 +85,7 @@
       [required]="true"
     >
       <ix-user-combobox
-        formControlName="owner"
+        [formField]="form.owner"
         [directoryOptions]="ownerDirectoryOptions"
         [createPreset]="userFormPreset"
         [requireSelection]="true"
@@ -96,7 +96,7 @@
     </tn-form-field>
 
     <tn-form-field [tooltip]="helptext.enabledTooltip | translate">
-      <tn-checkbox formControlName="enabled" [label]="'Enabled' | translate"></tn-checkbox>
+      <tn-checkbox [formField]="form.enabled" [label]="'Enabled' | translate"></tn-checkbox>
     </tn-form-field>
   </tn-form-section>
 
@@ -106,30 +106,30 @@
       [heading]="'Object Lock' | translate"
     >
       <tn-form-field [tooltip]="helptext.objectLockTooltip | translate" [hint]="objectLockHint()">
-        <tn-checkbox formControlName="object_lock" [label]="'Enable Object Lock' | translate"></tn-checkbox>
+        <tn-checkbox [formField]="form.object_lock" [label]="'Enable Object Lock' | translate"></tn-checkbox>
       </tn-form-field>
 
-      @if (form.controls.object_lock.value) {
+      @if (form.object_lock().value()) {
         <tn-form-field
           [label]="'Default Retention Mode' | translate"
           [tooltip]="helptext.objectLockDefaultModeTooltip | translate"
         >
           <!-- tn-select shows its placeholder for a null value, even with a null option, so the placeholder names it. -->
           <tn-select
-            formControlName="object_lock_default_mode"
+            [formField]="form.object_lock_default_mode"
             [options]="objectLockModeOptions"
             [placeholder]="'No default rule' | translate"
           ></tn-select>
         </tn-form-field>
 
-        @if (form.controls.object_lock_default_mode.value) {
+        @if (form.object_lock_default_mode().value()) {
           <tn-form-field
             [label]="'Default Retention Days' | translate"
             [tooltip]="helptext.objectLockDefaultDaysTooltip | translate"
             [required]="true"
           >
             <tn-input
-              formControlName="object_lock_default_days"
+              [formField]="form.object_lock_default_days"
               [inputType]="InputType.Number"
               [allowDecimals]="false"
             ></tn-input>
@@ -152,7 +152,7 @@
           [hint]="versioningHint()"
           [required]="true"
         >
-          <tn-select formControlName="versioning" [options]="versioningOptions()"></tn-select>
+          <tn-select [formField]="form.versioning" [options]="versioningOptions()"></tn-select>
         </tn-form-field>
 
         @if (canForceDisableVersioning()) {
@@ -188,7 +188,7 @@
           [tooltip]="helptext.snapshotVersionsTooltip | translate"
         >
           <tn-chip-input
-            formControlName="snapshot_versions"
+            [formField]="form.snapshot_versions"
             [allowCustomValue]="true"
             [addOnBlur]="true"
           ></tn-chip-input>
@@ -201,7 +201,7 @@
             [required]="true"
           >
             <tn-input
-              formControlName="snapshot_versions_max"
+              [formField]="form.snapshot_versions_max"
               [inputType]="InputType.Number"
               [allowDecimals]="false"
             ></tn-input>
@@ -216,7 +216,7 @@
         [tooltip]="helptext.permissionsModelTooltip | translate"
         [required]="true"
       >
-        <tn-select formControlName="permissions_model" [options]="permissionsModelOptions()"></tn-select>
+        <tn-select [formField]="form.permissions_model" [options]="permissionsModelOptions()"></tn-select>
       </tn-form-field>
 
       <tn-form-field
@@ -225,14 +225,14 @@
         [hint]="objectOwnershipHint()"
         [required]="true"
       >
-        <tn-select formControlName="object_ownership" [options]="objectOwnershipOptions"></tn-select>
+        <tn-select [formField]="form.object_ownership" [options]="objectOwnershipOptions"></tn-select>
       </tn-form-field>
 
-      <ix-s3-grants-list
-        [formArray]="form.controls.grants"
+      <ix-s3-grants-field-list
+        [grants]="form.grants"
         [label]="'Grants' | translate"
         [tooltip]="helptext.grantsTooltip | translate"
-      ></ix-s3-grants-list>
+      ></ix-s3-grants-field-list>
     </tn-form-section>
 
     <tn-form-section [heading]="'Other Options' | translate">
@@ -241,7 +241,7 @@
         [tooltip]="helptext.multipartEtagTooltip | translate"
         [required]="true"
       >
-        <tn-select formControlName="multipart_etag" [options]="multipartEtagOptions"></tn-select>
+        <tn-select [formField]="form.multipart_etag" [options]="multipartEtagOptions"></tn-select>
       </tn-form-field>
     </tn-form-section>
 
@@ -254,13 +254,13 @@
         [tooltip]="helptext.auditTooltip | translate"
         [required]="true"
       >
-        <tn-select formControlName="audit_mode" [options]="auditModeOptions"></tn-select>
+        <tn-select [formField]="form.audit_mode" [options]="auditModeOptions"></tn-select>
       </tn-form-field>
 
-      @if (form.controls.audit_mode.value === S3AuditMode.Selected) {
+      @if (form.audit_mode().value() === S3AuditMode.Selected) {
         <tn-form-field [label]="'Audited Actions' | translate">
           <tn-select
-            formControlName="audit_actions"
+            [formField]="form.audit_actions"
             [options]="auditActionOptions()"
             [multiple]="true"
           ></tn-select>
@@ -271,7 +271,7 @@
         [label]="'Audit Overflow' | translate"
         [tooltip]="helptext.auditOverflowTooltip | translate"
       >
-        <tn-select formControlName="audit_overflow" [options]="auditOverflowOptions"></tn-select>
+        <tn-select [formField]="form.audit_overflow" [options]="auditOverflowOptions"></tn-select>
       </tn-form-field>
     </tn-form-section>
   }

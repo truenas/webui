@@ -1,7 +1,6 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal, WritableSignal } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
 import { Spectator } from '@ngneat/spectator';
 import { mockProvider, createComponentFactory } from '@ngneat/spectator/jest';
 import { TnCheckboxHarness, TnFormFieldHarness, TnRadioHarness } from '@truenas/ui-components';
@@ -38,9 +37,6 @@ describe('PoolWarningsComponent', () => {
 
   const createComponent = createComponentFactory({
     component: PoolWarningsComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockProvider(PoolManagerStore, {
         setDiskWarningOptions: jest.fn(),
@@ -120,7 +116,6 @@ describe('PoolWarningsComponent', () => {
     let encryptionType: WritableSignal<EncryptionType>;
     const createSedComponent = createComponentFactory({
       component: PoolWarningsComponent,
-      imports: [ReactiveFormsModule],
       providers: [
         mockProvider(PoolManagerStore, {
           setDiskWarningOptions: jest.fn(),
@@ -192,7 +187,6 @@ describe('PoolWarningsComponent', () => {
     let encryptionType: WritableSignal<EncryptionType>;
     const createSedComponent = createComponentFactory({
       component: PoolWarningsComponent,
-      imports: [ReactiveFormsModule],
       providers: [
         mockProvider(PoolManagerStore, {
           setDiskWarningOptions: jest.fn(),

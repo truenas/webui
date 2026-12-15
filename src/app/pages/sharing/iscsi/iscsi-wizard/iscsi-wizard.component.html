@@ -1,20 +1,20 @@
-<form [formGroup]="form" (keydown.enter)="$event.preventDefault()" (submit)="onSubmit()">
+<form [formRoot]="form" (keydown.enter)="$event.preventDefault()" (submit)="onSubmit()">
   <tn-stepper #stepper orientation="vertical">
-    <tn-step [label]="'Target' | translate" [completed]="targetStep().completed()">
-      <ix-target-wizard-step [form]="form.controls.target"></ix-target-wizard-step>
+    <tn-step [label]="'Target' | translate" [completed]="form.target().valid()">
+      <ix-target-wizard-step [form]="form.target"></ix-target-wizard-step>
       <div class="step-buttons">
         <tn-button
           tnStepperNext
           color="primary"
           [testId]="['target', 'next']"
           [label]="'Next' | translate"
-          [disabled]="form.controls.target.invalid"
+          [disabled]="form.target().invalid()"
         ></tn-button>
       </div>
     </tn-step>
 
-    <tn-step [label]="'Extent' | translate" [completed]="extentStep().completed()">
-      <ix-extent-wizard-step [form]="form.controls.extent"></ix-extent-wizard-step>
+    <tn-step [label]="'Extent' | translate" [completed]="form.extent().valid()">
+      <ix-extent-wizard-step [form]="form.extent"></ix-extent-wizard-step>
       <div class="step-buttons">
         <tn-button
           tnStepperPrevious
@@ -22,13 +22,13 @@
           [testId]="['extent', 'back']"
           [label]="'Back' | translate"
         ></tn-button>
-        @if (isNewTarget) {
+        @if (isNewTarget()) {
           <tn-button
             tnStepperNext
             color="primary"
             [testId]="['extent', 'next']"
             [label]="'Next' | translate"
-            [disabled]="form.controls.extent.invalid"
+            [disabled]="form.extent().invalid()"
           ></tn-button>
         } @else {
           <tn-button
@@ -36,26 +36,24 @@
             type="submit"
             [testId]="'save'"
             [label]="'Save' | translate"
-            [disabled]="form.invalid || isLoading()"
+            [disabled]="form().invalid() || isLoading()"
           ></tn-button>
         }
       </div>
     </tn-step>
 
-    @if (isNewTarget) {
-      <tn-step [label]="'Protocol Options' | translate" [completed]="protocolOptionsStep()?.completed()">
+    @if (isNewTarget()) {
+      <tn-step [label]="'Protocol Options' | translate" [completed]="form.options().valid()">
         <ix-protocol-options-wizard-step
-          [form]="form.controls.options"
-          [isFibreChannelMode]="isFibreChannelMode"
-          [addFcPort]="addFcPort.bind(this)"
-          [deleteFcPort]="deleteFcPort.bind(this)"
-          [getUsedPhysicalPorts]="getUsedPhysicalPortsFn()"
+          [form]="form.options"
+          [isFibreChannelMode]="isFibreChannelMode()"
+          [usedPhysicalPortsByIndex]="usedPhysicalPortsByIndex()"
           [availablePorts]="availableFcPorts()"
         ></ix-protocol-options-wizard-step>
 
-        @if (isFibreChannelMode && validateFcPorts().length > 0) {
+        @if (isFibreChannelMode() && fcPortValidationErrors().length > 0) {
           <div class="fc-port-error" role="alert" tnTestId="fc-port-error" tnTestIdType="text">
-            {{ validateFcPorts().join(', ') }}
+            {{ fcPortValidationErrors().join(', ') }}
           </div>
         }
 
@@ -72,7 +70,7 @@
             type="submit"
             [testId]="'save'"
             [label]="'Save' | translate"
-            [disabled]="form.invalid || (isFibreChannelMode && !areFcPortsValid()) || isLoading()"
+            [disabled]="form().invalid() || (isFibreChannelMode() && fcPortValidationErrors().length > 0) || isLoading()"
           ></tn-button>
         </div>
       </tn-step>

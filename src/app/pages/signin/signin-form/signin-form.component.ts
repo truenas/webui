@@ -1,4 +1,7 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, DestroyRef, OnInit,
+  afterRenderEffect, computed, effect, inject, input, signal, viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   Validators, FormsModule, ReactiveFormsModule, NonNullableFormBuilder,
@@ -58,6 +61,8 @@ export class SigninFormComponent implements OnInit {
   protected readonly tnIconMarker = tnIconMarker;
   protected readonly InputType = InputType;
 
+  private readonly otpInput = viewChild<TnInputComponent>('otpInput');
+
   form = this.formBuilder.group({
     username: [''],
     password: [''],
@@ -94,6 +99,16 @@ export class SigninFormComponent implements OnInit {
     if (this.window.location.protocol !== 'https:') {
       this.showSecurityWarning.set(true);
     }
+
+    // The code is read off another device, so the field has to be ready to type into when the user looks back.
+    afterRenderEffect(() => {
+      const otpInput = this.otpInput();
+      if (!otpInput || otpInput.isDisabled()) {
+        return;
+      }
+
+      otpInput.inputEl().nativeElement.focus();
+    });
 
     const pageReadyRef = effect(() => {
       if (this.isLoading()) {

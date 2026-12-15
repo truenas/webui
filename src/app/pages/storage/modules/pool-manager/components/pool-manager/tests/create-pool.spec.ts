@@ -146,7 +146,7 @@ describe('PoolManagerComponent – create pool', () => {
         mockJob('pool.create', { state: JobState.Success }),
       ]),
       mockProvider(PoolWizardNameValidationService, {
-        validatePoolName: () => of(null),
+        checkName: () => of(null),
       }),
       mockAuth(),
     ],
@@ -332,7 +332,7 @@ describe('PoolManagerComponent – create pool with SED encryption', () => {
           mockJob('pool.create', { state: JobState.Success }),
         ]),
         mockProvider(PoolWizardNameValidationService, {
-          validatePoolName: () => of(null),
+          checkName: () => of(null),
         }),
         provideMockStore({
           selectors: [
@@ -388,7 +388,7 @@ describe('PoolManagerComponent – create pool with SED encryption', () => {
           mockJob('pool.create', { state: JobState.Success }),
         ]),
         mockProvider(PoolWizardNameValidationService, {
-          validatePoolName: () => of(null),
+          checkName: () => of(null),
         }),
         provideMockStore({
           selectors: [
@@ -431,7 +431,7 @@ describe('PoolManagerComponent – create pool with SED encryption', () => {
           mockJob('pool.create', { state: JobState.Success }),
         ]),
         mockProvider(PoolWizardNameValidationService, {
-          validatePoolName: () => of(null),
+          checkName: () => of(null),
         }),
         provideMockStore({
           selectors: [
@@ -493,7 +493,7 @@ describe('PoolManagerComponent – create pool with SED encryption', () => {
           mockJob('pool.create', { state: JobState.Success }),
         ]),
         mockProvider(PoolWizardNameValidationService, {
-          validatePoolName: () => of(null),
+          checkName: () => of(null),
         }),
         provideMockStore({
           selectors: [
