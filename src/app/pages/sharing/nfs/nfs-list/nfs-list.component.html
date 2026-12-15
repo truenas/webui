@@ -53,7 +53,7 @@
       [displayedColumns]="displayedColumns()"
       [trackBy]="trackByNfsId"
       [loading]="isLoading()"
-      [emptyMessage]="emptyService.titleForType(emptyType())"
+      [emptyMessage]="emptyService.titleForType(emptyType(), emptyTitle)"
       [emptyDescription]="emptyService.descriptionForType(emptyType())"
       [emptyIcon]="emptyService.iconForType(emptyType())"
       [(sortColumn)]="sortColumn"

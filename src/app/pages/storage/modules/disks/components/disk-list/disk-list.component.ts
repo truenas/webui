@@ -22,6 +22,7 @@ import {
   defer, EMPTY, filter, forkJoin, map, Observable, of, Subject,
 } from 'rxjs';
 import { catchError, switchMap, take } from 'rxjs/operators';
+import { emptyListTitles } from 'app/constants/empty-configs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { DiskPowerLevel } from 'app/enums/disk-power-level.enum';
@@ -212,7 +213,10 @@ export class DiskListComponent {
   protected readonly currentPageCount = toSignal(this.dataProvider.currentPageCount$, { initialValue: 0 });
   protected readonly emptyType = toSignal(this.dataProvider.emptyType$, { initialValue: EmptyType.Loading });
 
-  protected readonly emptyMessage = computed(() => this.emptyService.titleForType(this.emptyType()));
+  protected readonly emptyMessage = computed(
+    () => this.emptyService.titleForType(this.emptyType(), emptyListTitles.disks),
+  );
+
   protected readonly emptyDescription = computed(() => this.emptyService.descriptionForType(this.emptyType()));
   protected readonly emptyIcon = computed(() => this.emptyService.iconForType(this.emptyType()));
 

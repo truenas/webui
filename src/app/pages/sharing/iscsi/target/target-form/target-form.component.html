@@ -12,7 +12,7 @@
       [label]="'Fibre Channel Ports' | translate"
       [control]="form.fcPorts"
       [addLabel]="'Add' | translate"
-      [emptyMessage]="'No items have been added yet.' | translate"
+      [emptyMessage]="'No items to show' | translate"
       (add)="addFcPort()"
     >
       @if (form.fcPorts().value().length >= 2) {
@@ -80,7 +80,7 @@
           [label]="helptext.authNetwork.label | translate"
           [control]="form.auth_networks"
           [addLabel]="'Add' | translate"
-          [emptyMessage]="'No items have been added yet.' | translate"
+          [emptyMessage]="'No items to show' | translate"
           (add)="addNetwork()"
         >
           @for (row of form.auth_networks; track row; let i = $index) {
@@ -125,7 +125,7 @@
             [empty]="form.groups().value().length === 0"
             [label]="'Add groups' | translate"
             [addLabel]="'Add' | translate"
-            [emptyMessage]="'No items have been added yet.' | translate"
+            [emptyMessage]="'No items to show' | translate"
             (add)="addGroup()"
           >
             @for (group of form.groups; track group; let i = $index) {

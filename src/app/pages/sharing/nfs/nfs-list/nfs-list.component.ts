@@ -11,6 +11,7 @@ import {
   type TnSortEvent,
 } from '@truenas/ui-components';
 import { map, switchMap, tap } from 'rxjs';
+import { emptyListTitles } from 'app/constants/empty-configs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
@@ -81,6 +82,7 @@ export class NfsListComponent implements OnInit {
   private errorHandler = inject(ErrorHandlerService);
   private formPanel = inject(FormSidePanelService);
   protected emptyService = inject(EmptyService);
+  protected readonly emptyTitle = emptyListTitles.nfsShares;
   private destroyRef = inject(DestroyRef);
   private poolStoreService = inject(poolStore);
   private tierService = inject(SharingTierService);

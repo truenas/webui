@@ -15,6 +15,7 @@ import {
   type TnSortEvent,
 } from '@truenas/ui-components';
 import { map, startWith, switchMap } from 'rxjs';
+import { emptyListTitles } from 'app/constants/empty-configs';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
 import { AuditEntry } from 'app/interfaces/audit/audit.interface';
@@ -33,8 +34,8 @@ import { UserAvatarPipe } from 'app/pages/audit/utils/user-avatar.pipe';
  * The only page-specific half of an empty state: its icon. Audit's glyphs deliberately differ from
  * {@link EmptyService.iconForType} — a spinner while loading, the list icon rather than a rocket
  * for a first use no one can act on (audit records are written by the system, not added by a user).
- * Both the title and the body copy come from {@link EmptyService}, which owns the one place each
- * state's copy is written.
+ * The title and body copy come from {@link EmptyService}, which owns the one place each state's copy
+ * is written; the no-data title is audit's own, from {@link emptyListTitles}.
  */
 const emptyTypeIcons = new Map<EmptyType, string>([
   [EmptyType.Loading, 'mdi-loading'],
@@ -71,6 +72,7 @@ const defaultEmptyIcon = 'mdi-format-list-text';
 })
 export class AuditListComponent {
   protected readonly emptyService = inject(EmptyService);
+  protected readonly emptyTitle = emptyListTitles.audit;
 
   readonly dataProvider = input.required<AuditApiDataProvider>();
 

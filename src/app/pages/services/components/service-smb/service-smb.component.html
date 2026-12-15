@@ -140,7 +140,7 @@
         [label]="'Bind IP Addresses' | translate"
         [tooltip]="tooltips.bindip | translate"
         [addLabel]="'Add' | translate"
-        [emptyMessage]="'No items have been added yet.' | translate"
+        [emptyMessage]="'No items to show' | translate"
         (add)="addBindIp()"
       >
         @for (address of form.bindip; track address; let i = $index) {

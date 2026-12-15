@@ -13,7 +13,7 @@
       [label]="'Allowed IP Addresses' | translate"
       [tooltip]="helptext.allowedIpAddresses.tooltip | translate"
       [addLabel]="'Add' | translate"
-      [emptyMessage]="'No items have been added yet.' | translate"
+      [emptyMessage]="'No items to show' | translate"
       (add)="addAddress()"
     >
       @for (row of form.addresses; track row; let i = $index) {

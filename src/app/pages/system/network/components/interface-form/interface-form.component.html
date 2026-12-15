@@ -59,7 +59,7 @@
         [empty]="form.aliases().value().length === 0"
         [label]="'Static IP Addresses' | translate"
         [addLabel]="'Add' | translate"
-        [emptyMessage]="'No items have been added yet.' | translate"
+        [emptyMessage]="'No items to show' | translate"
         (add)="addStaticIpAddress()"
       >
         @for (alias of form.aliases; track alias; let i = $index) {
