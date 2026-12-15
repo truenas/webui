@@ -11,6 +11,7 @@ interface Model {
   tag: number | null;
   ip: string;
   cidr: string;
+  optionalCidr: string;
   v4: string;
   v6: string;
   v4cidr: string;
@@ -35,6 +36,7 @@ describe('signal validators', () => {
       tag: null,
       ip: '',
       cidr: '',
+      optionalCidr: '',
       v4: '',
       v6: '',
       v4cidr: '',
@@ -50,6 +52,7 @@ describe('signal validators', () => {
       validateRange(path.tag, 1, 4094);
       validateIpAddress(path.ip);
       validateIpAddress(path.cidr, { cidr: true });
+      validateIpAddress(path.optionalCidr, { cidr: 'optional' });
       validateIpAddress(path.v4, { version: 4 });
       validateIpAddress(path.v6, { version: 6 });
       validateIpAddress(path.v4cidr, { version: 4, cidr: true });
@@ -101,6 +104,20 @@ describe('signal validators', () => {
     tree.cidr().value.set('fe80::1/64');
     expect(kinds(tree.ip)).toEqual([]);
     expect(kinds(tree.cidr)).toEqual([]);
+  });
+
+  it('takes an IP address with or without a netmask when the netmask is optional', () => {
+    const tree = createForm({ optionalCidr: '192.0.2.300' });
+    expect(kinds(tree.optionalCidr)).toEqual(['ip2']);
+
+    tree.optionalCidr().value.set('10.0.0.1');
+    expect(kinds(tree.optionalCidr)).toEqual([]);
+
+    tree.optionalCidr().value.set('10.0.0.0/24');
+    expect(kinds(tree.optionalCidr)).toEqual([]);
+
+    tree.optionalCidr().value.set('fe80::/64');
+    expect(kinds(tree.optionalCidr)).toEqual([]);
   });
 
   it('checks one IP family when a version is given', () => {

@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [title]="'Allowed IP Addresses' | translate"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
@@ -8,16 +8,15 @@
   <tn-form-section>
     <tn-form-list
       class="addresses"
-      formArrayName="addresses"
-      [control]="form.controls.addresses"
-      [empty]="form.controls.addresses.controls.length === 0"
+      [control]="form.addresses"
+      [empty]="form.addresses().value().length === 0"
       [label]="'Allowed IP Addresses' | translate"
       [tooltip]="helptext.allowedIpAddresses.tooltip | translate"
       [addLabel]="'Add' | translate"
       [emptyMessage]="'No items have been added yet.' | translate"
       (add)="addAddress()"
     >
-      @for (network of form.controls.addresses.controls; track network; let i = $index) {
+      @for (row of form.addresses; track row; let i = $index) {
         <tn-form-list-item
           testId="remove-from-list"
           [label]="'Allowed IP Addresses' | translate"
@@ -30,7 +29,8 @@
             [label]="'IP Address/Subnet' | translate"
             [required]="true"
           >
-            <tn-input [formControlName]="i"></tn-input>
+            <!-- Rows used to be named by index, which is what their `input-0`, `input-1` ids came from. -->
+            <tn-input [formField]="row.address" [testId]="[i]"></tn-input>
           </tn-form-field>
         </tn-form-list-item>
       }

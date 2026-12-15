@@ -12,7 +12,8 @@ import {
 } from 'app/modules/forms/ix-forms/validators/naming-schema-validation/naming-schema-validation';
 
 interface IpAddressOptions {
-  cidr?: boolean;
+  /** `true` requires a netmask, `'optional'` takes an address with or without one (`ipv4or6OptionalCidrValidator`). */
+  cidr?: boolean | 'optional';
   version?: 4 | 6;
 }
 
@@ -59,9 +60,13 @@ export function isIpAddress(value: string, options: IpAddressOptions = {}): bool
   if (options.version === 6) {
     return options.cidr ? isCidr.v6(value) : ipRegex.v6({ exact: true }).test(value);
   }
+  const isAddress = ipRegex({ exact: true, includeBoundaries: true }).test(value);
+  if (options.cidr === 'optional') {
+    return isAddress || Boolean(isCidr.v4(value)) || Boolean(isCidr.v6(value));
+  }
   return options.cidr
     ? isCidr.v4(value) || isCidr.v6(value)
-    : ipRegex({ exact: true, includeBoundaries: true }).test(value);
+    : isAddress;
 }
 
 /**

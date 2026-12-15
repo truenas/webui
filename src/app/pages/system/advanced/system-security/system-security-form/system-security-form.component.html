@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="true"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
@@ -10,7 +10,7 @@
       [tooltip]="'Enforce the use of FIPS 140-3 certified algorithms' | translate"
     >
       <tn-slide-toggle
-        formControlName="enable_fips"
+        [formField]="form.enable_fips"
         [label]="'Enable FIPS' | translate"
       ></tn-slide-toggle>
     </tn-form-field>
@@ -19,8 +19,9 @@
       [tooltip]="'Enable this mode to enhance system security to meet US federal government security requirements. Note that enabling STIG mode will restrict some functionality.' | translate"
     >
       <tn-slide-toggle
-        formControlName="enable_gpos_stig"
+        [formField]="form.enable_gpos_stig"
         [label]="'Enable TrueNAS STIG compatibility mode' | translate"
+        (toggleChange)="onStigToggled($event)"
       ></tn-slide-toggle>
     </tn-form-field>
 
@@ -91,9 +92,9 @@
       [tooltip]="'Minimum number of days a password must be used before it can be changed.' | translate"
     >
       <tn-input
-        formControlName="min_password_age"
+        [formField]="form.min_password_age"
         [inputType]="InputType.Number"
-        [attr.aria-describedby]="isStigEnabled() && form.controls.min_password_age.hasError('stigMinPasswordAge') ? 'min-password-age-error' : null"
+        [attr.aria-describedby]="isStigEnabled() && hasError(form.min_password_age, 'stigMinPasswordAge') ? 'min-password-age-error' : null"
       ></tn-input>
     </tn-form-field>
 
@@ -103,9 +104,9 @@
       [tooltip]="'Maximum number of days a password can be used before it must be changed.' | translate"
     >
       <tn-input
-        formControlName="max_password_age"
+        [formField]="form.max_password_age"
         [inputType]="InputType.Number"
-        [attr.aria-describedby]="isStigEnabled() && form.controls.max_password_age.hasError('stigMaxPasswordAge') ? 'max-password-age-error' : null"
+        [attr.aria-describedby]="isStigEnabled() && hasError(form.max_password_age, 'stigMaxPasswordAge') ? 'max-password-age-error' : null"
       ></tn-input>
     </tn-form-field>
 
@@ -114,10 +115,10 @@
       [tooltip]="'Password complexity ruleset. Choose between Upper, Lower, Number and Special complexity levels.' | translate"
     >
       <tn-select
-        formControlName="password_complexity_ruleset"
+        [formField]="form.password_complexity_ruleset"
         [multiple]="true"
         [options]="(complexityRulesetLabels$ | async) ?? []"
-        [attr.aria-describedby]="isStigEnabled() && form.controls.password_complexity_ruleset.hasError('stigPasswordComplexity') ? 'password-complexity-error' : null"
+        [attr.aria-describedby]="isStigEnabled() && hasError(form.password_complexity_ruleset, 'stigPasswordComplexity') ? 'password-complexity-error' : null"
       ></tn-select>
     </tn-form-field>
 
@@ -127,9 +128,9 @@
       [tooltip]="'Minimum number of characters in a password. Must be at least 8 characters.' | translate"
     >
       <tn-input
-        formControlName="min_password_length"
+        [formField]="form.min_password_length"
         [inputType]="InputType.Number"
-        [attr.aria-describedby]="isStigEnabled() && form.controls.min_password_length.hasError('stigMinPasswordLength') ? 'min-password-length-error' : null"
+        [attr.aria-describedby]="isStigEnabled() && hasError(form.min_password_length, 'stigMinPasswordLength') ? 'min-password-length-error' : null"
       ></tn-input>
     </tn-form-field>
 
@@ -139,9 +140,9 @@
       [tooltip]="'Number of previous passwords to remember. Must be between 1 and 10.' | translate"
     >
       <tn-input
-        formControlName="password_history_length"
+        [formField]="form.password_history_length"
         [inputType]="InputType.Number"
-        [attr.aria-describedby]="isStigEnabled() && form.controls.password_history_length.hasError('stigPasswordHistoryLength') ? 'password-history-error' : null"
+        [attr.aria-describedby]="isStigEnabled() && hasError(form.password_history_length, 'stigPasswordHistoryLength') ? 'password-history-error' : null"
       ></tn-input>
     </tn-form-field>
 
@@ -149,7 +150,7 @@
       [tooltip]="'Use only NTP servers with Network Time Security (NTS) to adjust the system clock. Servers without NTS, including servers from DHCP, are ignored, and the clock is not adjusted when no NTS server is reachable. Requires at least one NTP server with NTS enabled.' | translate"
     >
       <tn-slide-toggle
-        formControlName="require_nts"
+        [formField]="form.require_nts"
         [label]="'Require NTS' | translate"
       ></tn-slide-toggle>
     </tn-form-field>
