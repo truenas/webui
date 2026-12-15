@@ -211,6 +211,12 @@ describe('SmbAclComponent', () => {
     });
   });
 
+  it('explains that Denied entries take precedence over Allowed ones', () => {
+    expect(spectator.query('mat-card')).toHaveText(
+      'Denied entries take precedence over Allowed entries, wherever they are in the list',
+    );
+  });
+
   it('loads and shows current acl for a share', async () => {
     const listValues = await entriesList.getFormValues();
 
