@@ -48,6 +48,7 @@ import { defaultLanguage } from 'app/constants/languages.constant';
 import { provideTnAutocompleteLabels } from 'app/core/providers/tn-autocomplete-labels.provider';
 import { provideTnCalendarIntl } from 'app/core/providers/tn-calendar-intl.provider';
 import { provideTnChipInputLabels } from 'app/core/providers/tn-chip-input-labels.provider';
+import { provideTnChipInputSeparatorKeys } from 'app/core/providers/tn-chip-input-separator-keys.provider';
 import { provideTnDialogLabels } from 'app/core/providers/tn-dialog-labels.provider';
 import { provideTnFallbackLabels } from 'app/core/providers/tn-fallback-labels.provider';
 import { provideTnFilePickerLabels } from 'app/core/providers/tn-file-picker-labels.provider';
@@ -161,6 +162,7 @@ bootstrapApplication(AppComponent, {
     provideTnSelectLabels(),
     provideTnAutocompleteLabels(),
     provideTnChipInputLabels(),
+    provideTnChipInputSeparatorKeys(),
     provideTnDialogLabels(),
     provideTnTableLabels(),
     provideTnFilePickerLabels(),
