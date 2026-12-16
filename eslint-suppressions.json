@@ -484,11 +484,6 @@
       "count": 1
     }
   },
-  "src/app/pages/system/alert-config-form/alert-config-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
-    }
-  },
   "src/app/pages/system/alert-service/alert-service/alert-service.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
@@ -574,29 +569,9 @@
       "count": 1
     }
   },
-  "src/app/pages/system/general-settings/gui/gui-form/gui-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/system/general-settings/support/license/license.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/system/general-settings/support/proactive/proactive.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/system/network/components/default-gateway-dialog/default-gateway-dialog.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
-    }
-  },
-  "src/app/pages/system/update/components/manual-update-form/manual-update-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
     }
   },
   "src/app/pages/two-factor-auth/two-factor.component.ts": {
