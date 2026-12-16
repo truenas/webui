@@ -1,6 +1,10 @@
 .row-with-action {
   align-items: center;
   display: flex;
+  // On a phone the production toggle doesn't fit beside the model name; it moves to its own line
+  // instead of squeezing the model value to nothing.
+  flex-wrap: wrap;
+  row-gap: 4px;
   width: 100%;
 }
 
