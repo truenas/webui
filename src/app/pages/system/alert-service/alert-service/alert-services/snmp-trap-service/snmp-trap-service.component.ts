@@ -1,7 +1,8 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, inject, signal,
+} from '@angular/core';
+import { form, required } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   InputType, TnCheckboxComponent, TnFormFieldComponent, TnInputComponent, TnSelectComponent,
@@ -9,10 +10,22 @@ import {
 import { of } from 'rxjs';
 import { AlertServiceEdit } from 'app/interfaces/alert-service.interface';
 import { Option } from 'app/interfaces/option.interface';
-import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { BaseAlertServiceForm } from 'app/pages/system/alert-service/alert-service/alert-services/base-alert-service-form';
 
 const disabledValue = 'disabled';
+
+interface SnmpTrapServiceModel {
+  host: string;
+  port: number | null;
+  v3: boolean;
+  v3_username: string;
+  v3_authkey: string;
+  v3_privkey: string;
+  v3_authprotocol: string;
+  v3_privprotocol: string;
+  community: string;
+}
 
 @Component({
   selector: 'ix-snmp-trap-service',
@@ -21,7 +34,7 @@ const disabledValue = 'disabled';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormFieldComponent,
     TnInputComponent,
     TnCheckboxComponent,
@@ -29,37 +42,28 @@ const disabledValue = 'disabled';
     TranslateModule,
   ],
 })
-export class SnmpTrapServiceComponent extends BaseAlertServiceForm {
-  private formBuilder = inject(FormBuilder);
+export class SnmpTrapServiceComponent extends BaseAlertServiceForm<SnmpTrapServiceModel> {
   private translate = inject(TranslateService);
-  private validators = inject(IxValidatorsService);
 
   protected readonly InputType = InputType;
 
-  form = this.formBuilder.nonNullable.group({
-    host: ['', Validators.required],
-    port: [162],
-    v3: [false],
-    v3_username: ['', this.validators.validateOnCondition((control) => Boolean(control.parent) && this.isV3, Validators.required)],
-    v3_authkey: [''],
-    v3_privkey: [''],
-    v3_authprotocol: [''],
-    v3_privprotocol: [''],
-    community: ['public'],
+  protected readonly model = signal<SnmpTrapServiceModel>({
+    host: '',
+    port: 162,
+    v3: false,
+    v3_username: '',
+    v3_authkey: '',
+    v3_privkey: '',
+    v3_authprotocol: '',
+    v3_privprotocol: '',
+    community: 'public',
   });
 
-  constructor() {
-    super();
-
-    // `v3_username` is only required while the SNMPv3 fields are on screen, but its conditional
-    // validator doesn't re-run on its own when the checkbox flips — Angular revalidates a control
-    // when its own value changes, or when the `@if` registers it with the template. Checking the
-    // box therefore left a `required` error on an empty username that unchecking never cleared,
-    // and the form stayed invalid with nothing visible to fix. Revalidate on every flip.
-    this.form.controls.v3.valueChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => this.form.controls.v3_username.updateValueAndValidity());
-  }
+  protected readonly form = form(this.model, (path) => {
+    required(path.host);
+    // The SNMPv3 fields are only on screen, and only sent, while the security model is on.
+    required(path.v3_username, { when: ({ valueOf }) => valueOf(path.v3) });
+  });
 
   readonly authProtocols$ = of([
     {
@@ -127,10 +131,6 @@ export class SnmpTrapServiceComponent extends BaseAlertServiceForm {
     },
   ] as Option[]);
 
-  get isV3(): boolean {
-    return this.form.controls.v3.value;
-  }
-
   override setValues(values: AlertServiceEdit['attributes']): void {
     super.setValues({
       ...values,
@@ -140,7 +140,7 @@ export class SnmpTrapServiceComponent extends BaseAlertServiceForm {
   }
 
   override getSubmitAttributes(): AlertServiceEdit['attributes'] {
-    const values = this.form.getRawValue();
+    const values = this.model();
     let attributes: AlertServiceEdit['attributes'] = {
       host: values.host,
       port: values.port,

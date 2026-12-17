@@ -1,20 +1,16 @@
 import { AsyncPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy, Component, DestroyRef, OnInit, Type, ViewContainerRef,
-  viewChild, inject, input, output, signal,
+  computed, viewChild, inject, input, signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  Validators, ReactiveFormsModule, FormsModule, NonNullableFormBuilder,
-} from '@angular/forms';
+import { form, required } from '@angular/forms/signals';
 import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnSelectComponent,
 } from '@truenas/ui-components';
-import {
-  finalize, of, startWith, Subscription,
-} from 'rxjs';
+import { finalize, of } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { AlertLevel, alertLevelLabels } from 'app/enums/alert-level.enum';
 import { alertServiceNames, AlertServiceType } from 'app/enums/alert-service-type.enum';
@@ -23,10 +19,10 @@ import { mapToOptions } from 'app/helpers/options.helper';
 import { helptextAlertService } from 'app/helptext/system/alert-service';
 import { AlertService, AlertServiceEdit, toAlertServiceCreateArgs } from 'app/interfaces/alert-service.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
-import {
-  FormSubmitEvent, IxFormComponent, SubmitResult,
-} from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
+import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
+import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import {
   SidePanelFooterAction,
 } from 'app/modules/slide-ins/form-side-panel/side-panel-footer-actions';
@@ -35,7 +31,9 @@ import { ApiService } from 'app/modules/websocket/api.service';
 import {
   AwsSnsServiceComponent,
 } from 'app/pages/system/alert-service/alert-service/alert-services/aws-sns-service/aws-sns-service.component';
-import { BaseAlertServiceForm } from 'app/pages/system/alert-service/alert-service/alert-services/base-alert-service-form';
+import {
+  AlertServiceSettingsForm,
+} from 'app/pages/system/alert-service/alert-service/alert-services/base-alert-service-form';
 import {
   EmailServiceComponent,
 } from 'app/pages/system/alert-service/alert-service/alert-services/email-service/email-service.component';
@@ -64,13 +62,32 @@ import {
   TelegramServiceComponent,
 } from 'app/pages/system/alert-service/alert-service/alert-services/telegram-service/telegram-service.component';
 
+interface AlertServiceFormModel {
+  name: string;
+  enabled: boolean;
+  type: AlertServiceType;
+  level: AlertLevel;
+}
+
+const alertServiceForms = new Map<AlertServiceType, Type<AlertServiceSettingsForm>>([
+  [AlertServiceType.AwsSns, AwsSnsServiceComponent],
+  [AlertServiceType.Mail, EmailServiceComponent],
+  [AlertServiceType.InfluxDb, InfluxDbServiceComponent],
+  [AlertServiceType.Mattermost, MattermostServiceComponent],
+  [AlertServiceType.OpsGenie, OpsGenieServiceComponent],
+  [AlertServiceType.PagerDuty, PagerDutyServiceComponent],
+  [AlertServiceType.Slack, SlackServiceComponent],
+  [AlertServiceType.SnmpTrap, SnmpTrapServiceComponent],
+  [AlertServiceType.Telegram, TelegramServiceComponent],
+  [AlertServiceType.SplunkOnCall, SplunkOnCallServiceComponent],
+]);
+
 @Component({
   selector: 'ix-alert-service',
   templateUrl: './alert-service.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
-    FormsModule,
+    signalFormImports,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnInputComponent,
@@ -80,12 +97,12 @@ import {
     TranslateModule,
     AsyncPipe,
   ],
+  providers: [SignalFormErrors],
 })
-export class AlertServiceComponent implements OnInit {
-  private formBuilder = inject(NonNullableFormBuilder);
+export class AlertServiceComponent extends IxFormHostForm<boolean, AlertServiceFormModel> implements OnInit {
   private api = inject(ApiService);
   private translate = inject(TranslateService);
-  private errorHandler = inject(FormErrorHandlerService);
+  private serverErrors = inject(SignalFormErrors);
   private snackbar = inject(SnackbarService);
   private dialogService = inject(DialogService);
   private destroyRef = inject(DestroyRef);
@@ -93,19 +110,21 @@ export class AlertServiceComponent implements OnInit {
   /** The record being edited, supplied by the `<tn-side-panel>` host (null = create). */
   readonly alertServiceToEdit = input<AlertService | undefined>(undefined);
 
-  /** Fired on a successful submit when hosted in a `<tn-side-panel>` (forwarded from `<ix-form>`). */
-  readonly closed = output<boolean>();
-
-  /** The inner `<ix-form>`, used to expose the host-facing dual-host surface. */
-  private readonly ixForm = viewChild(IxFormComponent);
-
   readonly requiredRoles = [Role.AlertWrite];
 
-  commonForm = this.formBuilder.group({
-    name: ['', Validators.required],
-    enabled: [true],
-    type: [AlertServiceType.AwsSns],
-    level: [AlertLevel.Warning],
+  protected readonly model = signal<AlertServiceFormModel>({
+    name: '',
+    enabled: true,
+    type: AlertServiceType.AwsSns,
+    level: AlertLevel.Warning,
+  });
+
+  // The form the inner `<ix-form>` owns. The type's settings form is rendered dynamically alongside
+  // it and is not part of it, so its validity reaches `<ix-form>` as `extraDisabled` and its dirty
+  // state is folded into `hasUnsavedChanges` below.
+  protected readonly form = form(this.model, (path) => {
+    required(path.name);
+    this.serverErrors.apply(path);
   });
 
   services$ = of(alertServiceNames);
@@ -123,48 +142,28 @@ export class AlertServiceComponent implements OnInit {
   // construction.
   private existingAlertService: AlertService | undefined;
 
-  // The child form lives in a ViewContainerRef, so its status changes never reach this host's
-  // change detection. Mirroring them into a signal keeps `[extraDisabled]` and the Send Test
-  // Alert button from getting stuck after a programmatic validator or value change.
-  protected readonly childFormInvalid = signal(true);
-  private childFormStatusSub?: Subscription;
+  /** The settings form rendered for the selected type, kept as a signal so its validity is tracked. */
+  private readonly alertServiceFormRef = signal<AlertServiceSettingsForm | null>(null);
+  protected readonly childFormInvalid = computed(() => !(this.alertServiceFormRef()?.isValid() ?? false));
+
+  /** The type the settings form was last rendered for, so only a real change re-renders it. */
+  private renderedType: AlertServiceType | null = null;
 
   private readonly alertServiceContainer = viewChild.required('alertServiceContainer', { read: ViewContainerRef });
 
   readonly helptext = helptextAlertService;
-
-  protected alertServiceForm: BaseAlertServiceForm;
-
-  constructor() {
-    this.setFormEvents();
-  }
 
   get isNew(): boolean {
     return !this.existingAlertService;
   }
 
   /**
-   * Whether the form may be submitted right now. Delegates to the inner `<ix-form>`, which already
-   * folds in `commonForm` validity, the child form's invalid state (via `extraDisabled`) and the
-   * loading state. The `<tn-side-panel>` host reads this to enable/disable its footer Save and the
-   * Send Test Alert action. False until the view (and thus the child) initializes.
+   * Host hook (`<tn-side-panel>` closeGuard). The settings form's dirty state is invisible to
+   * `<ix-form>`, so both are checked, plus `hadTypeChange`: re-rendering the settings form on a
+   * `type` change resets its dirty flag even though the user's edit stands.
    */
-  canSubmit(): boolean {
-    return this.ixForm()?.canSubmit() ?? false;
-  }
-
-  /** Host entry point (`<tn-side-panel>` footer Save) to trigger submission. */
-  submit(): void {
-    this.ixForm()?.submit();
-  }
-
-  /**
-   * Host hook (`<tn-side-panel>` closeGuard). The child form's dirty state is invisible to
-   * `commonForm`, so both are checked, plus `hadTypeChange`: re-rendering the child on a `type`
-   * change resets its dirty flag even though the user's edit stands.
-   */
-  hasUnsavedChanges(): boolean {
-    return Boolean(this.commonForm.dirty || this.alertServiceForm?.form.dirty || this.hadTypeChange);
+  override hasUnsavedChanges(): boolean {
+    return super.hasUnsavedChanges() || Boolean(this.alertServiceFormRef()?.isDirty()) || this.hadTypeChange;
   }
 
   /** Secondary footer action rendered by the `<tn-side-panel>` host beside Save. */
@@ -176,7 +175,7 @@ export class AlertServiceComponent implements OnInit {
     onClick: () => this.onSendTestAlert(),
   }];
 
-  // Sticky: changing `type` replaces the child form with a pristine one, so the form counts as
+  // Sticky: changing `type` replaces the settings form with a pristine one, so the form counts as
   // dirty from then on, even if the user switches back. A needless confirm beats lost edits.
   private hadTypeChange = false;
 
@@ -190,22 +189,18 @@ export class AlertServiceComponent implements OnInit {
   }
 
   private setAlertServiceForEdit(alertService: AlertService): void {
-    // Patch silently: the `type.valueChanges` subscription (wired in the
-    // constructor) sets the sticky `hadTypeChange` dirty flag and re-renders the
-    // child form. Letting this edit-open patch fire it would mark the form dirty
-    // before the user touched anything, prompting a bogus unsaved-changes
-    // confirmation on close. Suppress the event and re-render the child here.
-    this.commonForm.patchValue({
-      ...alertService,
+    // Set programmatically, so not a type change: only the user's pick sets `hadTypeChange`.
+    this.model.set({
+      name: alertService.name,
+      enabled: alertService.enabled,
       type: alertService.attributes.type,
-    }, { emitEvent: false });
+      level: alertService.level,
+    });
     this.renderAlertServiceForm();
 
-    // Patch straight away: every child builds its FormGroup (and wires its valueChanges) in
-    // field initializers / the constructor, so it is ready as soon as `createComponent` returns,
-    // and its controls pick the values up when they bind on the first change detection. A
-    // deferred patch would land outside change detection, which zoneless does not re-run for.
-    this.alertServiceForm.setValues(alertService.attributes);
+    // Every settings form builds its model and field tree in field initializers, so it is ready as
+    // soon as `createComponent` returns and its controls pick the values up on first render.
+    this.alertServiceFormRef().setValues(alertService.attributes);
   }
 
   protected onSendTestAlert(): void {
@@ -229,12 +224,12 @@ export class AlertServiceComponent implements OnInit {
           }
         },
         error: (error: unknown) => {
-          this.errorHandler.handleValidationErrors(error, this.commonForm);
+          this.serverErrors.handleValidationErrors(error);
         },
       });
   }
 
-  protected handleSubmit = (_: FormSubmitEvent): SubmitResult => {
+  protected handleSubmit = (): SubmitResult => {
     const payload = this.generatePayload();
 
     const request$ = this.existingAlertService
@@ -247,64 +242,38 @@ export class AlertServiceComponent implements OnInit {
     };
   };
 
+  /** Bound to the Type select's `selectionChange`, so it runs for the user's pick only. */
+  protected onTypeSelected(): void {
+    if (this.model().type === this.renderedType) {
+      return;
+    }
+
+    this.hadTypeChange = true;
+    this.renderAlertServiceForm();
+  }
+
   private generatePayload(): AlertServiceEdit {
-    const { type, ...rest } = this.commonForm.value;
+    const { type, ...rest } = this.model();
 
     return {
       ...rest,
       attributes: {
         type,
-        ...this.alertServiceForm.getSubmitAttributes(),
+        ...this.alertServiceFormRef().getSubmitAttributes(),
       },
     };
   }
 
-  private setFormEvents(): void {
-    this.commonForm.controls.type.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.hadTypeChange = true;
-        this.renderAlertServiceForm();
-      });
-  }
-
   private renderAlertServiceForm(): void {
-    this.alertServiceContainer()?.clear();
-
-    const formClass = this.getAlertServiceClass();
-    const formRef = this.alertServiceContainer().createComponent(formClass);
-    this.alertServiceForm = formRef.instance;
-
-    // Re-subscribe each render: the previous child's statusChanges belongs
-    // to a destroyed FormGroup and would never emit again, but the explicit
-    // unsubscribe keeps the subscription list bounded if `type` is flipped
-    // many times in one session.
-    this.childFormStatusSub?.unsubscribe();
-    this.childFormStatusSub = this.alertServiceForm.form.statusChanges.pipe(
-      startWith(this.alertServiceForm.form.status),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe(() => this.childFormInvalid.set(this.alertServiceForm.form.invalid));
-  }
-
-  private getAlertServiceClass(): Type<BaseAlertServiceForm> {
-    const formMapping = new Map<AlertServiceType, Type<BaseAlertServiceForm>>([
-      [AlertServiceType.AwsSns, AwsSnsServiceComponent],
-      [AlertServiceType.Mail, EmailServiceComponent],
-      [AlertServiceType.InfluxDb, InfluxDbServiceComponent],
-      [AlertServiceType.Mattermost, MattermostServiceComponent],
-      [AlertServiceType.OpsGenie, OpsGenieServiceComponent],
-      [AlertServiceType.PagerDuty, PagerDutyServiceComponent],
-      [AlertServiceType.Slack, SlackServiceComponent],
-      [AlertServiceType.SnmpTrap, SnmpTrapServiceComponent],
-      [AlertServiceType.Telegram, TelegramServiceComponent],
-      [AlertServiceType.SplunkOnCall, SplunkOnCallServiceComponent],
-    ]);
-
-    const serviceClass = formMapping.get(this.commonForm.controls.type.value);
-    if (!serviceClass) {
-      throw new Error(`Invalid alert service type: ${this.commonForm.controls.type.value}`);
+    const type = this.model().type;
+    const formClass = alertServiceForms.get(type);
+    if (!formClass) {
+      throw new Error(`Invalid alert service type: ${type}`);
     }
 
-    return serviceClass;
+    this.renderedType = type;
+    this.alertServiceContainer().clear();
+    const formRef = this.alertServiceContainer().createComponent(formClass);
+    this.alertServiceFormRef.set(formRef.instance);
   }
 }

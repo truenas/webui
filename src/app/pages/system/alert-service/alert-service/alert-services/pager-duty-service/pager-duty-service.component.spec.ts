@@ -1,8 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
-import { TnInputHarness } from '@truenas/ui-components';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
   PagerDutyServiceComponent,
 } from 'app/pages/system/alert-service/alert-service/alert-services/pager-duty-service/pager-duty-service.component';
@@ -12,13 +11,14 @@ describe('PagerDutyServiceComponent', () => {
   let loader: HarnessLoader;
   const createComponent = createComponentFactory({
     component: PagerDutyServiceComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    service_key: 'Service Key',
+    client_name: 'Client Name',
+  };
+  const getInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
 
   beforeEach(() => {
@@ -27,7 +27,7 @@ describe('PagerDutyServiceComponent', () => {
   });
 
   it('renders a form with alert service values', async () => {
-    spectator.component.form.patchValue({
+    spectator.component.setValues({
       client_name: 'ixsystems',
       service_key: 'KEY123',
     });

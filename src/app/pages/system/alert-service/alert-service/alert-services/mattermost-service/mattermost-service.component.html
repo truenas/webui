@@ -1,30 +1,28 @@
-<ng-container [formGroup]="form">
-  <tn-form-field
-    [label]="'Webhook URL' | translate"
-    [tooltip]="helptext.mattermost.urlTooltip | translate"
-    [required]="true"
-  >
-    <tn-input formControlName="url"></tn-input>
-  </tn-form-field>
+<tn-form-field
+  [label]="'Webhook URL' | translate"
+  [tooltip]="helptext.mattermost.urlTooltip | translate"
+  [required]="true"
+>
+  <tn-input [formField]="form.url"></tn-input>
+</tn-form-field>
 
-  <tn-form-field
-    [label]="'Username' | translate"
-    [required]="true"
-  >
-    <tn-input formControlName="username"></tn-input>
-  </tn-form-field>
+<tn-form-field
+  [label]="'Username' | translate"
+  [required]="true"
+>
+  <tn-input [formField]="form.username"></tn-input>
+</tn-form-field>
 
-  <tn-form-field
-    [label]="'Channel' | translate"
-    [tooltip]="helptext.mattermost.channelTooltip | translate"
-  >
-    <tn-input formControlName="channel"></tn-input>
-  </tn-form-field>
+<tn-form-field
+  [label]="'Channel' | translate"
+  [tooltip]="helptext.mattermost.channelTooltip | translate"
+>
+  <tn-input [formField]="form.channel"></tn-input>
+</tn-form-field>
 
-  <tn-form-field
-    [label]="'Icon URL' | translate"
-    [tooltip]="helptext.mattermost.iconUrlTooltip | translate"
-  >
-    <tn-input formControlName="icon_url"></tn-input>
-  </tn-form-field>
-</ng-container>
+<tn-form-field
+  [label]="'Icon URL' | translate"
+  [tooltip]="helptext.mattermost.iconUrlTooltip | translate"
+>
+  <tn-input [formField]="form.icon_url"></tn-input>
+</tn-form-field>

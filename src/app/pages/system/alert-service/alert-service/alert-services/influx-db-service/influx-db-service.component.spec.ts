@@ -1,8 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
-import { TnInputHarness } from '@truenas/ui-components';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
   InfluxDbServiceComponent,
 } from 'app/pages/system/alert-service/alert-service/alert-services/influx-db-service/influx-db-service.component';
@@ -12,13 +11,17 @@ describe('InfluxDbServiceComponent', () => {
   let loader: HarnessLoader;
   const createComponent = createComponentFactory({
     component: InfluxDbServiceComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    host: 'Host',
+    username: 'Username',
+    password: 'Password',
+    database: 'Database',
+    series_name: 'Series',
+  };
+  const getInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
 
   beforeEach(() => {
@@ -27,7 +30,7 @@ describe('InfluxDbServiceComponent', () => {
   });
 
   it('renders a form with alert service values', async () => {
-    spectator.component.form.patchValue({
+    spectator.component.setValues({
       database: 'my-db',
       host: 'truenas.com',
       password: '12345678',

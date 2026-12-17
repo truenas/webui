@@ -1,11 +1,19 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import {
-  AbstractControl, Validators, ReactiveFormsModule, NonNullableFormBuilder,
-} from '@angular/forms';
+  ChangeDetectionStrategy, Component, inject, signal,
+} from '@angular/core';
+import { form, required, validate } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { TnChipInputComponent, TnFormFieldComponent, TnInputComponent } from '@truenas/ui-components';
-import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
+import { AlertServiceEdit } from 'app/interfaces/alert-service.interface';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { requiredList } from 'app/modules/forms/signal-forms/signal-validators';
 import { BaseAlertServiceForm } from 'app/pages/system/alert-service/alert-service/alert-services/base-alert-service-form';
+
+interface TelegramServiceModel {
+  bot_token: string;
+  /** Numbers as loaded, strings as typed into the chip input. */
+  chat_ids: (number | string)[];
+}
 
 @Component({
   selector: 'ix-telegram-service',
@@ -13,38 +21,37 @@ import { BaseAlertServiceForm } from 'app/pages/system/alert-service/alert-servi
   styleUrls: ['../alert-service-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormFieldComponent,
     TnInputComponent,
     TnChipInputComponent,
     TranslateModule,
   ],
 })
-export class TelegramServiceComponent extends BaseAlertServiceForm {
-  private formBuilder = inject(NonNullableFormBuilder);
-  private validatorsService = inject(IxValidatorsService);
+export class TelegramServiceComponent extends BaseAlertServiceForm<TelegramServiceModel> {
   private translate = inject(TranslateService);
 
-  form = this.formBuilder.group({
-    bot_token: ['', Validators.required],
-    chat_ids: [[] as number[], [
-      Validators.required,
-      this.validatorsService.customValidator(
-        (control) => this.validateTelegramChatIds(control),
-        this.translate.instant('Only numeric ids are allowed.'),
-      ),
-    ]],
+  protected readonly model = signal<TelegramServiceModel>({
+    bot_token: '',
+    chat_ids: [],
   });
 
-  override getSubmitAttributes(): TelegramServiceComponent['form']['value'] {
-    return {
-      ...this.form.getRawValue(),
-      chat_ids: this.form.getRawValue().chat_ids.map((chatId) => Number(chatId)),
-    };
-  }
+  protected readonly form = form(this.model, (path) => {
+    required(path.bot_token);
+    requiredList(path.chat_ids);
+    validate(path.chat_ids, ({ value }) => {
+      const allNumeric = value().every((chatId) => /^-?\d*$/.test(String(chatId)));
+      return allNumeric
+        ? null
+        : { kind: 'numericChatIds', message: this.translate.instant('Only numeric ids are allowed.') };
+    });
+  });
 
-  private validateTelegramChatIds(control: AbstractControl): boolean {
-    const chatIds = control.value as string[];
-    return chatIds.every((chatId) => /^-?\d*$/.exec(String(chatId)));
+  override getSubmitAttributes(): AlertServiceEdit['attributes'] {
+    const values = this.model();
+    return {
+      ...values,
+      chat_ids: values.chat_ids.map((chatId) => Number(chatId)),
+    };
   }
 }
