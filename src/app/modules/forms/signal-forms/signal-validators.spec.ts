@@ -3,8 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { FieldTree, form } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
-  requiredList, validateBwlimit, validateEmail, validateIpAddress, validateNamingSchema, validateNotIn, validateRange,
-  validateRegex,
+  requiredList, validateBwlimit, validateEmail, validateFutureDate, validateIpAddress, validateNamingSchema,
+  validateNotIn, validateRange, validateRegex,
 } from 'app/modules/forms/signal-forms/signal-validators';
 
 interface Model {
@@ -21,6 +21,7 @@ interface Model {
   schema: string;
   regex: string;
   limits: string[];
+  expiresAt: Date | null;
 }
 
 describe('signal validators', () => {
@@ -46,6 +47,7 @@ describe('signal validators', () => {
       schema: '',
       regex: '',
       limits: [],
+      expiresAt: null,
       ...value,
     });
     return form(model, (path) => {
@@ -62,6 +64,7 @@ describe('signal validators', () => {
       validateNamingSchema(path.schema);
       validateRegex(path.regex);
       validateBwlimit(path.limits);
+      validateFutureDate(path.expiresAt);
     });
   }
 
@@ -224,5 +227,28 @@ describe('signal validators', () => {
 
     tree.limits().value.set(['12:00, 1o0']);
     expect(kinds(tree.limits)).toEqual(['invalidRcloneBandwidthLimit']);
+  });
+
+  describe('validateFutureDate', () => {
+    beforeEach(() => jest.useFakeTimers({ now: new Date(2026, 11, 15, 14, 30) }));
+    afterEach(() => jest.useRealTimers());
+
+    it('passes an empty date and a date later than now', () => {
+      const tree = createForm();
+      expect(kinds(tree.expiresAt)).toEqual([]);
+
+      tree.expiresAt().value.set(new Date(2026, 11, 16));
+      expect(kinds(tree.expiresAt)).toEqual([]);
+    });
+
+    it('refuses a past date, and today, which a picked day makes midnight', () => {
+      const tree = createForm({ expiresAt: new Date(2026, 11, 10) });
+      expect(tree.expiresAt().errors()).toEqual([
+        expect.objectContaining({ kind: 'futureDate', message: 'Pick a date after today.' }),
+      ]);
+
+      tree.expiresAt().value.set(new Date(2026, 11, 15));
+      expect(kinds(tree.expiresAt)).toEqual(['futureDate']);
+    });
   });
 });

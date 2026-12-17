@@ -81,6 +81,22 @@ export function validateEmail(path: SchemaPath<string>): void {
 }
 
 /**
+ * The date must be later than now, checked on every validation, so a form left open past the moment still catches
+ * it. For an expiry that middleware refuses once it is in the past: a day picked in a date input is local midnight,
+ * so today counts as past too. Pair it with a calendar `[min]` of tomorrow (`startOfTomorrow()`).
+ */
+export function validateFutureDate(path: SchemaPath<Date | null>): void {
+  const translate = inject(TranslateService);
+  validate(path, ({ value }) => {
+    const date = value();
+    if (!date || date.getTime() > Date.now()) {
+      return null;
+    }
+    return { kind: 'futureDate', message: translate.instant('Pick a date after today.') };
+  });
+}
+
+/**
  * `required()` for a list field (a multi-select, an ordered listbox). Angular's `required()` counts `''`, `false`
  * and `null` as empty but not `[]`, so on its own it marks the field required and never fails. This keeps the
  * asterisk and adds the missing check, with the same `required` error.
