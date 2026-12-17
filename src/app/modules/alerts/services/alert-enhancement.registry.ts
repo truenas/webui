@@ -27,6 +27,10 @@ import { bootListElements } from 'app/pages/system/bootenv/bootenv-list/bootenv-
  * - Contextual help text
  * - Related menu paths for navigation badges
  * - Category grouping for better organization
+ *
+ * Docs links are written unversioned (`truenas.com/docs/scale/<page>/`). `SmartAlertService` moves them
+ * into the running release's tree (`docs/scale/27/<page>/` on 27), so each page linked here must exist in
+ * that tree. A link that names a version is used as written.
  */
 export const smartAlertRegistry: SmartAlertConfig = {
   bySource: {
@@ -343,7 +347,7 @@ export const smartAlertRegistry: SmartAlertConfig = {
       category: SmartAlertCategory.System,
       relatedMenuPath: ['system', 'update'],
       contextualHelp: T('System updates include security patches, bug fixes, and new features. Review release notes before updating.'),
-      documentationUrl: 'https://www.truenas.com/docs/scale/gettingstarted/upgrades/',
+      documentationUrl: 'https://www.truenas.com/docs/scale/systemsettings/update/updatingtruenas/',
       actions: [
         {
           label: T('Check for Updates'),
@@ -1580,7 +1584,8 @@ export const smartAlertRegistry: SmartAlertConfig = {
       ],
     },
 
-    // KMIP
+    // KMIP. Pinned to the 27 docs: later docs trees have no KMIP pages, so these links are
+    // left out of the per-version rewrite that SmartAlertService applies to every other docs link.
     [AlertClassName.KmipConnectionFailed]: {
       category: SmartAlertCategory.Security,
       relatedMenuPath: ['credentials', 'kmip'],

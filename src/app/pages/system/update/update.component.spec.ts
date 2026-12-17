@@ -367,7 +367,7 @@ describe('UpdateComponent', () => {
       expect(paragraph?.textContent).toContain('See the manual image installation guide');
 
       const link = spectator.query('.manual-update a');
-      expect(link.getAttribute('href')).toBe('https://www.truenas.com/docs/scale/22/systemsettings/update/update/#manually-updating');
+      expect(link.getAttribute('href')).toBe('https://www.truenas.com/docs/scale/systemsettings/update/updatingtruenas/#installing-a-manual-update-file');
     });
 
     it('offers to save configuration and redirects user when Install manual update is pressed', async () => {
@@ -449,15 +449,15 @@ describe('UpdateComponent', () => {
       const pending = createComponent();
 
       expect(pending.query('.manual-update a').getAttribute('href'))
-        .toBe('https://www.truenas.com/docs/scale/systemsettings/update/update/#manually-updating');
+        .toBe('https://www.truenas.com/docs/scale/systemsettings/update/updatingtruenas/#installing-a-manual-update-file');
       expect(consoleError).not.toHaveBeenCalled();
       expect(handleError).not.toHaveBeenCalled();
 
-      sysInfo$.next({ version: '22.12.3' } as SystemInfo);
+      sysInfo$.next({ version: '27.1.0' } as SystemInfo);
       pending.detectChanges();
 
       expect(pending.query('.manual-update a').getAttribute('href'))
-        .toBe('https://www.truenas.com/docs/scale/22/systemsettings/update/update/#manually-updating');
+        .toBe('https://www.truenas.com/docs/scale/27/systemsettings/update/updatingtruenas/#installing-a-manual-update-file');
       consoleError.mockRestore();
     });
   });

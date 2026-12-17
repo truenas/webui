@@ -3,11 +3,14 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatCheckboxHarness } from '@angular/material/checkbox/testing';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
+import { provideMockStore } from '@ngrx/store/testing';
 import { Role } from 'app/enums/role.enum';
+import { SystemInfo } from 'app/interfaces/system-info.interface';
 import { User } from 'app/interfaces/user.interface';
 import { IxSelectHarness } from 'app/modules/forms/ix-forms/components/ix-select/ix-select.harness';
 import { AllowedAccessSectionComponent } from 'app/pages/credentials/users/user-form/allowed-access-section/allowed-access-section.component';
 import { UserFormStore } from 'app/pages/credentials/users/user-form/user.store';
+import { selectSystemInfo } from 'app/store/system-info/system-info.selectors';
 
 describe('AllowedAccessSectionComponent', () => {
   let spectator: Spectator<AllowedAccessSectionComponent>;
@@ -24,6 +27,9 @@ describe('AllowedAccessSectionComponent', () => {
         updateSetupDetails: jest.fn(),
         role: jest.fn(),
         updateUserConfig: jest.fn(),
+      }),
+      provideMockStore({
+        selectors: [{ selector: selectSystemInfo, value: { version: '27.1.0' } as SystemInfo }],
       }),
     ],
   });
@@ -241,6 +247,15 @@ describe('AllowedAccessSectionComponent', () => {
       'Sharing Admin',
       'Readonly Admin',
     ]);
+  });
+
+  it('links the custom roles docs for the running release', async () => {
+    const truenasCheckbox = await loader.getHarness(MatCheckboxHarness.with({ label: 'TrueNAS Access' }));
+    await truenasCheckbox.check();
+
+    const link = spectator.query('.role-hint a');
+    expect(link).toHaveText('custom roles.');
+    expect(link).toHaveAttribute('href', 'https://www.truenas.com/docs/scale/27/credentials/adminroles/');
   });
 
   it('updates store when role is changed', async () => {
