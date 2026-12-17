@@ -29,13 +29,13 @@
             @let target = getUpdateTarget(bulkItem.value.item);
             <span class="update-target" tnTestIdType="text" [tnTestId]="['update-target', bulkItem.key]">
               @switch (target.type) {
-                @case ('appVersion') {
+                @case (UpdateTargetType.AppVersion) {
                   → {{ target.appVersion }}
                 }
-                @case ('revision') {
+                @case (UpdateTargetType.Revision) {
                   {{ 'Revision' | translate }}: {{ target.from }} → {{ target.to }}
                 }
-                @case ('images') {
+                @case (UpdateTargetType.Images) {
                   {{ 'Newer images available' | translate }}
                 }
               }

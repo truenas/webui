@@ -41,11 +41,17 @@ import { analyzeVersionChange } from 'app/pages/apps/utils/version-comparison.ut
 import { extractAppVersion, formatVersionWithRevision, resolveAppVersion } from 'app/pages/apps/utils/version-formatting.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 
+enum UpdateTargetType {
+  AppVersion = 'appVersion',
+  Revision = 'revision',
+  Images = 'images',
+}
+
 /** What an app's update installs, as its row's header says it. */
-export type UpdateTarget
-  = | { type: 'appVersion'; appVersion: string }
-    | { type: 'revision'; from: string; to: string }
-    | { type: 'images' };
+type UpdateTarget
+  = | { type: UpdateTargetType.AppVersion; appVersion: string }
+    | { type: UpdateTargetType.Revision; from: string; to: string }
+    | { type: UpdateTargetType.Images };
 
 @Component({
   selector: 'ix-app-bulk-update',
@@ -97,6 +103,7 @@ export class AppBulkUpdateComponent {
 
   readonly trackByKey: TrackByFunction<KeyValue<string, BulkListItem<App>>> = (_, entry) => entry.key;
   readonly imagePlaceholder = appImagePlaceholder;
+  protected readonly UpdateTargetType = UpdateTargetType;
   protected readonly requiredRoles = [Role.AppsWrite];
 
   constructor() {
@@ -178,7 +185,7 @@ export class AppBulkUpdateComponent {
   protected getUpdateTarget(app: App): UpdateTarget {
     const targetVersion = this.form.value[app.name] || app.latest_version;
     if (!targetVersion) {
-      return { type: 'images' };
+      return { type: UpdateTargetType.Images };
     }
 
     const targetAppVersion = this.getTargetAppVersion(app, targetVersion);
@@ -188,12 +195,12 @@ export class AppBulkUpdateComponent {
       latest_app_version: targetAppVersion,
     });
     if (change.hasAppVersionChange && targetAppVersion) {
-      return { type: 'appVersion', appVersion: targetAppVersion };
+      return { type: UpdateTargetType.AppVersion, appVersion: targetAppVersion };
     }
     if (change.hasRevisionChange) {
-      return { type: 'revision', from: app.version, to: targetVersion };
+      return { type: UpdateTargetType.Revision, from: app.version, to: targetVersion };
     }
-    return { type: 'images' };
+    return { type: UpdateTargetType.Images };
   }
 
   private getTargetAppVersion(app: App, version: string): string | undefined {
