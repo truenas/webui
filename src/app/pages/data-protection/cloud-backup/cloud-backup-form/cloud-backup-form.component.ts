@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, signal, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, signal, inject,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Validators, ReactiveFormsModule } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
@@ -42,6 +44,7 @@ import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service'
 import { TestDirective } from 'app/modules/test-id/test.directive';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { CloudCredentialService } from 'app/services/cloud-credential.service';
+import { DocsUrlService } from 'app/services/docs-url.service';
 import { FilesystemService } from 'app/services/filesystem.service';
 
 type FormValue = CloudBackupFormComponent['form']['value'];
@@ -84,6 +87,7 @@ export class CloudBackupFormComponent implements OnInit {
   private cloudCredentialService = inject(CloudCredentialService);
   slideInRef = inject<SlideInRef<CloudBackup | undefined, CloudBackup | false>>(SlideInRef);
   private destroyRef = inject(DestroyRef);
+  private docsUrl = inject(DocsUrlService);
 
   get isNew(): boolean {
     return !this.editingTask;
@@ -151,7 +155,9 @@ export class CloudBackupFormComponent implements OnInit {
 
   readonly helptext = helptextCloudBackup;
   readonly storjAccountUrl = 'https://www.storj.io/get-started';
-  readonly documentationUrl = 'https://www.truenas.com/docs/scale/dataprotection/truecloud/truecloudtasks/';
+  protected readonly documentationUrl = computed(() => {
+    return this.docsUrl.versioned('https://www.truenas.com/docs/scale/dataprotection/truecloud/truecloudtasks/');
+  });
 
   constructor() {
     const slideInRef = this.slideInRef;

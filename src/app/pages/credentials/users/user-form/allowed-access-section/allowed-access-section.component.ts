@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, untracked,
+  ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
@@ -15,6 +15,7 @@ import { IxFieldsetComponent } from 'app/modules/forms/ix-forms/components/ix-fi
 import { IxSelectComponent } from 'app/modules/forms/ix-forms/components/ix-select/ix-select.component';
 import { TestDirective } from 'app/modules/test-id/test.directive';
 import { defaultRole, UserFormStore } from 'app/pages/credentials/users/user-form/user.store';
+import { DocsUrlService } from 'app/services/docs-url.service';
 
 @Component({
   selector: 'ix-allowed-access-section',
@@ -37,6 +38,7 @@ export class AllowedAccessSectionComponent {
   private userFormStore = inject(UserFormStore);
   private translate = inject(TranslateService);
   private destroyRef = inject(DestroyRef);
+  private docsUrl = inject(DocsUrlService);
 
   editingUser = input<User>();
   password = input<string>();
@@ -45,6 +47,10 @@ export class AllowedAccessSectionComponent {
   preset = input<UserFormPreset | undefined>(undefined);
 
   protected sshAccess = this.userFormStore.sshAccess;
+
+  protected readonly customRolesUrl = computed(() => {
+    return this.docsUrl.versioned('https://www.truenas.com/docs/scale/credentials/adminroles/');
+  });
 
   protected readonly roles$ = of([
     { label: roleNames.get(Role.FullAdmin), value: Role.FullAdmin },

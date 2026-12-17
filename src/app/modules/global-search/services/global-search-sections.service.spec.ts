@@ -67,15 +67,32 @@ describe('GlobalSearchSectionsProvider', () => {
     });
   });
 
-  it('should generate help section results based on search term and app version', () => {
-    const searchTerm = 'feature';
-    const appVersion = '27';
-
-    const results = spectator.service.getHelpSectionResults(searchTerm, appVersion);
+  it('searches the 27 docs on a 27 release', () => {
+    const results = spectator.service.getHelpSectionResults('feature', '27.1.0');
 
     expect(results).toEqual([{
       hierarchy: ['Search Documentation for «{value}»'],
       targetHref: 'https://www.truenas.com/docs/scale/27/search/?query=feature',
+      section: GlobalSearchSection.Help,
+    }]);
+  });
+
+  it('should generate help section results based on search term and system version', () => {
+    const results = spectator.service.getHelpSectionResults('feature', '28.0.0-BETA.1');
+
+    expect(results).toEqual([{
+      hierarchy: ['Search Documentation for «{value}»'],
+      targetHref: 'https://www.truenas.com/docs/28/search/?query=feature',
+      section: GlobalSearchSection.Help,
+    }]);
+  });
+
+  it('searches the nightly docs on a MASTER build', () => {
+    const results = spectator.service.getHelpSectionResults('feature', '28.0.0-MASTER+20261215-045533');
+
+    expect(results).toEqual([{
+      hierarchy: ['Search Documentation for «{value}»'],
+      targetHref: 'https://www.truenas.com/docs/nightly/search/?query=feature',
       section: GlobalSearchSection.Help,
     }]);
   });

@@ -18,6 +18,7 @@ import { searchDelayConst } from 'app/modules/global-search/constants/delay.cons
 import { UiSearchDirectivesService } from 'app/modules/global-search/services/ui-search-directives.service';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
+import { DocsUrlService } from 'app/services/docs-url.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { getAlertEnhancement } from './alert-enhancement.registry';
 
@@ -44,6 +45,7 @@ export class SmartAlertService {
   private snackbar = inject(SnackbarService);
   private translate = inject(TranslateService);
   private errorHandler = inject(ErrorHandlerService);
+  private docsUrl = inject(DocsUrlService);
 
   /**
    * Enhances a basic alert with smart actions, contextual help, and metadata
@@ -130,6 +132,10 @@ export class SmartAlertService {
         }
       }
 
+      if (action.type === SmartAlertActionType.ExternalLink && action.externalUrl) {
+        enhancedAction = { ...enhancedAction, externalUrl: this.docsUrl.versioned(action.externalUrl) };
+      }
+
       // Inject extracted API params for run task actions
       if (action.type === SmartAlertActionType.RunTask && extractedApiParams !== undefined && !action.apiParams) {
         enhancedAction = { ...enhancedAction, apiParams: extractedApiParams };
@@ -147,7 +153,9 @@ export class SmartAlertService {
       actions: boundActions,
       contextualHelp: enhancement.contextualHelp,
       detailedHelp: enhancement.detailedHelp,
-      documentationUrl: enhancement.documentationUrl,
+      documentationUrl: enhancement.documentationUrl
+        ? this.docsUrl.versioned(enhancement.documentationUrl)
+        : undefined,
       relatedMenuPath: enhancement.relatedMenuPath,
       bannerMenuPath: enhancement.bannerMenuPath,
       extraMenuPaths: enhancement.extraMenuPaths,
