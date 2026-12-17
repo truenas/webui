@@ -1,5 +1,8 @@
 {
   "0": "0",
+  "{from} to {to}": "",
+  "Newer images available": "",
+  "updates to version {version}": "",
   "{type} «{name}»": "{type} «{name}»",
   "Container «{name}» was created and is stopped. Start it now?": "コンテナ «{name}» は作成済みで、停止しています。今すぐ起動しますか？",
   "Continue Anyway": "このまま続行",

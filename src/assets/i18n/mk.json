@@ -1,5 +1,6 @@
 {
   "0": "",
+  "{from} to {to}": "",
   "...": "",
   "({n, plural, =1 {# card} other {# cards}})": "",
   "(24 Hours)": "",
@@ -3757,6 +3758,7 @@
   "New ZFS": "",
   "New Zvol": "",
   "Newer Clone": "",
+  "Newer images available": "",
   "Newer Intermediate, Child, and Clone": "",
   "Newsletter": "",
   "Next": "",
@@ -6353,6 +6355,7 @@
   "Updates": "",
   "Updates available": "",
   "Updates Available": "",
+  "updates to version {version}": "",
   "Updating": "",
   "Updating ACL": "",
   "Updating Apps. Please check on the progress in Task Manager.": "",

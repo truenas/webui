@@ -1,5 +1,6 @@
 {
   "0": "0",
+  "{from} to {to}": "",
   "{name} submenu": "",
   "{type} «{name}»": "",
   "{used_pct} ({used} of {total})": "",
@@ -14,6 +15,7 @@
   "Link State": "",
   "Minimum value is {min}": "",
   "Name of the new cloned boot environment. Alphanumeric characters, dashes (-), underscores (_), periods (.) and colons (:) are allowed.": "",
+  "Newer images available": "",
   "Not Now": "",
   "Path Used Elsewhere": "",
   "Restart {app}": "",
@@ -25,6 +27,7 @@
   "Stop {app}": "",
   "The name \"{value}\" is already in use.": "",
   "The selected path is also used by:": "",
+  "updates to version {version}": "",
   "Use only letters (a–z, A–Z), digits, and _ . - The name cannot start with -.": "",
   "Use only letters (a–z, A–Z), digits, and _ . - The name must start with a letter or _.": "",
   "Use only letters (a–z, A–Z), digits, and _ . : - The name cannot be . or ..": "",

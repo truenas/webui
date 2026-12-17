@@ -298,6 +298,24 @@ describe('AppBulkUpdateComponent row headers', () => {
     ]);
   });
 
+  it('announces each update target in words rather than as an arrow', async () => {
+    expect(await dialog.getUpdateTargetSpokenTexts()).toEqual([
+      'updates to version 1.6.4',
+      'Revision: 1.3.26 to 1.3.27',
+      'Newer images available',
+    ]);
+  });
+
+  it('announces the version changes in an expanded row in words', async () => {
+    const panels = await loader.getAllHarnesses(TnExpansionPanelHarness);
+    await panels[0].expand();
+
+    expect(await dialog.getVersionRowSpokenTexts()).toEqual([
+      'Version: 1.6.2 to 1.6.4',
+      'Revision: 1.0.10 to 1.0.12',
+    ]);
+  });
+
   it('loads the upgrade summary only for a row that is expanded', async () => {
     const api = spectator.inject(ApiService);
     expect(api.call).not.toHaveBeenCalledWith('app.upgrade_summary', expect.anything());

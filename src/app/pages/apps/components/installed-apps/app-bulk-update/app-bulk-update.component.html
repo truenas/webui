@@ -30,10 +30,21 @@
             <span class="update-target" tnTestIdType="text" [tnTestId]="['update-target', bulkItem.key]">
               @switch (target.type) {
                 @case (UpdateTargetType.AppVersion) {
-                  → {{ target.appVersion }}
+                  <span
+                    aria-hidden="true"
+                    tnTestIdType="text"
+                    [tnTestId]="['update-target-app-version', bulkItem.key]"
+                  >→ {{ target.appVersion }}</span>
+                  <span class="sr-only">{{ 'updates to version {version}' | translate: { version: target.appVersion } }}</span>
                 }
                 @case (UpdateTargetType.Revision) {
-                  {{ 'Revision' | translate }}: {{ target.from }} → {{ target.to }}
+                  {{ 'Revision' | translate }}:
+                  <span
+                    aria-hidden="true"
+                    tnTestIdType="text"
+                    [tnTestId]="['update-target-revision', bulkItem.key]"
+                  >{{ target.from }} → {{ target.to }}</span>
+                  <span class="sr-only">{{ '{from} to {to}' | translate: { from: target.from, to: target.to } }}</span>
                 }
                 @case (UpdateTargetType.Images) {
                   {{ 'Newer images available' | translate }}
@@ -64,18 +75,28 @@
                   <div class="version-row">
                     <span class="version-label">{{ 'Version' | translate }}:</span>
                     <span class="version-value">
-                      {{ versionInfo.currentAppVersion }}
-                      <tn-icon name="arrow-right" library="mdi"></tn-icon>
-                      {{ versionInfo.latestAppVersion }}
+                      <span aria-hidden="true">
+                        {{ versionInfo.currentAppVersion }}
+                        <tn-icon name="arrow-right" library="mdi"></tn-icon>
+                        {{ versionInfo.latestAppVersion }}
+                      </span>
+                      <span class="sr-only">
+                        {{ '{from} to {to}' | translate: { from: versionInfo.currentAppVersion, to: versionInfo.latestAppVersion } }}
+                      </span>
                     </span>
                   </div>
                 }
                 <div class="version-row">
                   <span class="version-label">{{ 'Revision' | translate }}:</span>
                   <span class="version-value">
-                    {{ versionInfo.currentCatalogVersion }}
-                    <tn-icon name="arrow-right" library="mdi"></tn-icon>
-                    {{ versionInfo.latestCatalogVersion }}
+                    <span aria-hidden="true">
+                      {{ versionInfo.currentCatalogVersion }}
+                      <tn-icon name="arrow-right" library="mdi"></tn-icon>
+                      {{ versionInfo.latestCatalogVersion }}
+                    </span>
+                    <span class="sr-only">
+                      {{ '{from} to {to}' | translate: { from: versionInfo.currentCatalogVersion, to: versionInfo.latestCatalogVersion } }}
+                    </span>
                   </span>
                 </div>
               </div>
