@@ -23,7 +23,6 @@ describe('FailoverCardComponent', () => {
   let formPanel: FormSidePanelService;
   const fakeConfig = {
     disabled: false,
-    master: true,
     timeout: 5,
   } as FailoverConfig;
 
@@ -64,14 +63,14 @@ describe('FailoverCardComponent', () => {
     return spectator.queryAll('.details-item').map((item) => item.textContent.replace(/\s+/g, ' ').trim());
   }
 
-  it('displays the failover timeout but not the default controller when failover is enabled', () => {
+  it('displays the failover timeout when failover is enabled', () => {
     expect(getItemTexts()).toEqual([
       'Enabled: Yes',
       'Network Timeout Before Initiating Failover: 5s',
     ]);
   });
 
-  it('displays the default controller but not the timeout when failover is disabled', async () => {
+  it('does not display the failover timeout when failover is disabled', async () => {
     spectator.inject(MockApiService).mockCall('failover.config', { ...fakeConfig, disabled: true });
     spectator = createComponent();
     await spectator.fixture.whenStable();
@@ -79,7 +78,6 @@ describe('FailoverCardComponent', () => {
 
     expect(getItemTexts()).toEqual([
       'Enabled: No',
-      'Default Controller: Yes',
     ]);
   });
 
