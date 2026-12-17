@@ -3,7 +3,7 @@ import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnButtonHarness, TnExpansionPanelHarness } from '@truenas/ui-components';
+import { TnButtonHarness, TnExpansionPanelHarness, TnSelectHarness } from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
 import { ImgFallbackModule } from 'ngx-img-fallback';
 import {
@@ -26,6 +26,7 @@ import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service'
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { AppBulkUpdateComponent } from 'app/pages/apps/components/installed-apps/app-bulk-update/app-bulk-update.component';
+import { AppBulkUpdateHarness } from 'app/pages/apps/components/installed-apps/app-bulk-update/app-bulk-update.harness';
 
 const fakeAppOne = {
   name: 'test-app-one',
@@ -92,7 +93,10 @@ const fakeUpgradeSummary: AppUpgradeSummary = {
   upgrade_human_version: '24.0.6_15.3.36',
 };
 
-function createFactory(apps: App[]): () => Spectator<AppBulkUpdateComponent> {
+function createFactory(
+  apps: App[],
+  upgradeSummary = fakeUpgradeSummary,
+): () => Spectator<AppBulkUpdateComponent> {
   return createComponentFactory({
     component: AppBulkUpdateComponent,
     imports: [
@@ -116,7 +120,7 @@ function createFactory(apps: App[]): () => Spectator<AppBulkUpdateComponent> {
       mockProvider(SnackbarService),
       mockApi([
         mockJob('core.bulk', { state: JobState.Success }),
-        mockCall('app.upgrade_summary', fakeUpgradeSummary),
+        mockCall('app.upgrade_summary', upgradeSummary),
         mockJob('app.upgrade', {
           state: JobState.Success,
           result: fakeAppOne as unknown as WebUiQueryEntity<'app.query'>,
@@ -174,7 +178,6 @@ describe('AppBulkUpdateComponent', () => {
 
     expect(nativeElement).toHaveText('test-app-three');
     expect(nativeElement).toHaveText('1.2.9');
-    // Note: latest_version (1.2.10) is no longer shown in the header, only in expanded view
   });
 
   describe('getVersionInfo', () => {
@@ -228,6 +231,96 @@ describe('AppBulkUpdateComponent', () => {
         hasAppVersionChange: true,
       });
     });
+  });
+});
+
+describe('AppBulkUpdateComponent row headers', () => {
+  let spectator: Spectator<AppBulkUpdateComponent>;
+  let loader: HarnessLoader;
+  let dialog: AppBulkUpdateHarness;
+
+  const appVersionUpdate = {
+    name: 'bazarr',
+    state: AppState.Running,
+    upgrade_available: true,
+    version: '1.0.10',
+    human_version: '1.6.2_1.0.10',
+    latest_version: '1.0.12',
+    latest_app_version: '1.6.4',
+    metadata: { icon: 'path-to-icon' },
+  } as App;
+
+  const revisionUpdate = {
+    name: 'jellyfin',
+    state: AppState.Running,
+    upgrade_available: true,
+    version: '1.3.26',
+    human_version: '12.4_1.3.26',
+    latest_version: '1.3.27',
+    latest_app_version: '12.4',
+    metadata: { icon: 'path-to-icon' },
+  } as App;
+
+  const imageUpdate = {
+    name: 'my-custom-app',
+    state: AppState.Running,
+    upgrade_available: true,
+    custom_app: true,
+    version: '1.0.0',
+    human_version: '1.0.0',
+    latest_version: null,
+    metadata: { icon: 'path-to-icon' },
+  } as App;
+
+  const bazarrSummary = {
+    available_versions_for_upgrade: [
+      { version: '1.0.12', human_version: '1.6.4_1.0.12', app_version: '1.6.4' },
+      { version: '1.0.11', human_version: '1.6.3_1.0.11', app_version: '1.6.3' },
+    ],
+    latest_version: '1.0.12',
+    latest_human_version: '1.6.4_1.0.12',
+    latest_app_version: '1.6.4',
+  } as AppUpgradeSummary;
+
+  const createComponent = createFactory([appVersionUpdate, revisionUpdate, imageUpdate], bazarrSummary);
+
+  beforeEach(async () => {
+    spectator = createComponent();
+    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    dialog = await TestbedHarnessEnvironment.harnessForFixture(spectator.fixture, AppBulkUpdateHarness);
+  });
+
+  it('says what each update installs without expanding any row', async () => {
+    expect(await dialog.getUpdateTargetTexts()).toEqual([
+      '→ 1.6.4',
+      'Revision: 1.3.26 → 1.3.27',
+      'Newer images available',
+    ]);
+  });
+
+  it('loads the upgrade summary only for a row that is expanded', async () => {
+    const api = spectator.inject(ApiService);
+    expect(api.call).not.toHaveBeenCalledWith('app.upgrade_summary', expect.anything());
+
+    const panels = await loader.getAllHarnesses(TnExpansionPanelHarness);
+    await panels[0].expand();
+
+    expect(api.call).toHaveBeenCalledTimes(1);
+    expect(api.call).toHaveBeenCalledWith('app.upgrade_summary', ['bazarr']);
+  });
+
+  it('follows the version picked in an expanded row', async () => {
+    const panels = await loader.getAllHarnesses(TnExpansionPanelHarness);
+    await panels[0].expand();
+
+    const versionSelect = await loader.getHarness(TnSelectHarness);
+    await versionSelect.selectOption('Version: 1.6.3 / Revision: 1.0.11');
+
+    expect(await dialog.getUpdateTargetTexts()).toEqual([
+      '→ 1.6.3',
+      'Revision: 1.3.26 → 1.3.27',
+      'Newer images available',
+    ]);
   });
 });
 

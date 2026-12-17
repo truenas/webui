@@ -37,8 +37,15 @@ import { FakeProgressBarComponent } from 'app/modules/loader/components/fake-pro
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ApplicationsService } from 'app/pages/apps/services/applications.service';
+import { analyzeVersionChange } from 'app/pages/apps/utils/version-comparison.utils';
 import { extractAppVersion, formatVersionWithRevision, resolveAppVersion } from 'app/pages/apps/utils/version-formatting.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+
+/** What an app's update installs, as its row's header says it. */
+export type UpdateTarget
+  = | { type: 'appVersion'; appVersion: string }
+    | { type: 'revision'; from: string; to: string }
+    | { type: 'images' };
 
 @Component({
   selector: 'ix-app-bulk-update',
@@ -161,6 +168,50 @@ export class AppBulkUpdateComponent {
       latestCatalogVersion,
       hasAppVersionChange: currentAppVersion !== latestAppVersion,
     };
+  }
+
+  /**
+   * What the update installs, without loading the upgrade summary: the app version when it changes,
+   * otherwise the revision. A custom app updated only for newer images has no version to move to.
+   * Follows the version picked in an expanded row, whose summary has loaded by then.
+   */
+  protected getUpdateTarget(app: App): UpdateTarget {
+    const targetVersion = this.form.value[app.name] || app.latest_version;
+    if (!targetVersion) {
+      return { type: 'images' };
+    }
+
+    const targetAppVersion = this.getTargetAppVersion(app, targetVersion);
+    const change = analyzeVersionChange({
+      ...app,
+      latest_version: targetVersion,
+      latest_app_version: targetAppVersion,
+    });
+    if (change.hasAppVersionChange && targetAppVersion) {
+      return { type: 'appVersion', appVersion: targetAppVersion };
+    }
+    if (change.hasRevisionChange) {
+      return { type: 'revision', from: app.version, to: targetVersion };
+    }
+    return { type: 'images' };
+  }
+
+  private getTargetAppVersion(app: App, version: string): string | undefined {
+    if (version === app.latest_version && app.latest_app_version) {
+      return app.latest_app_version;
+    }
+
+    const picked = this.upgradeSummaryMap.get(app.name)?.available_versions_for_upgrade?.find(
+      (option) => option.version === version,
+    );
+    if (!picked) {
+      return undefined;
+    }
+    return resolveAppVersion({
+      appVersion: picked.app_version,
+      humanVersion: picked.human_version,
+      libraryVersion: picked.version,
+    });
   }
 
   private getUpgradeSummary(app: App, version?: string): void {

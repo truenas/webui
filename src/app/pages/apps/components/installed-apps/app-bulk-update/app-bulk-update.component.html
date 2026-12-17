@@ -26,6 +26,20 @@
           <ix-bulk-list-item [item]="bulkItem.value">
             <span class="app-name-text" tnTestIdType="text" [tnTestId]="['app-name', bulkItem.key]">{{ bulkItem.key }}</span>
             <span class="app-version" tnTestIdType="text" [tnTestId]="['installed-version', bulkItem.key]">{{ extractAppVersion(bulkItem.value.item.human_version, bulkItem.value.item.version) }}</span>
+            @let target = getUpdateTarget(bulkItem.value.item);
+            <span class="update-target" tnTestIdType="text" [tnTestId]="['update-target', bulkItem.key]">
+              @switch (target.type) {
+                @case ('appVersion') {
+                  → {{ target.appVersion }}
+                }
+                @case ('revision') {
+                  {{ 'Revision' | translate }}: {{ target.from }} → {{ target.to }}
+                }
+                @case ('images') {
+                  {{ 'Newer images available' | translate }}
+                }
+              }
+            </span>
 
             <div class="logo">
               <img
