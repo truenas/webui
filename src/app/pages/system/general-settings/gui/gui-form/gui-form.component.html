@@ -1,6 +1,5 @@
 <ix-form
-  [formGroup]="formGroup"
-  [externalLoading]="isFormLoading()"
+  [fieldTree]="form"
   [submitHandler]="handleSubmit"
   (closed)="closed.emit($event)"
 >
@@ -12,7 +11,7 @@
         [required]="true"
       >
         <tn-select
-          formControlName="ui_certificate"
+          [formField]="form.ui_certificate"
           [options]="(options.ui_certificate | async) ?? []"
         ></tn-select>
       </tn-form-field>
@@ -24,7 +23,7 @@
       [required]="true"
     >
       <tn-select
-        formControlName="ui_address"
+        [formField]="form.ui_address"
         [options]="(options.ui_address | async) ?? []"
         [multiple]="true"
       ></tn-select>
@@ -36,7 +35,7 @@
       [required]="true"
     >
       <tn-select
-        formControlName="ui_v6address"
+        [formField]="form.ui_v6address"
         [options]="(options.ui_v6address | async) ?? []"
         [multiple]="true"
       ></tn-select>
@@ -48,7 +47,7 @@
       [tooltip]="helptext.uiPort.tooltip | translate"
     >
       <tn-input
-        formControlName="ui_port"
+        [formField]="form.ui_port"
         [inputType]="InputType.Number"
       ></tn-input>
     </tn-form-field>
@@ -58,7 +57,7 @@
       [tooltip]="helptext.uiHttpsPort.tooltip | translate"
     >
       <tn-input
-        formControlName="ui_httpsport"
+        [formField]="form.ui_httpsport"
         [inputType]="InputType.Number"
       ></tn-input>
     </tn-form-field>
@@ -69,7 +68,7 @@
       [required]="true"
     >
       <tn-select
-        formControlName="ui_httpsprotocols"
+        [formField]="form.ui_httpsprotocols"
         [options]="(options.ui_httpsprotocols | async) ?? []"
         [multiple]="true"
       ></tn-select>
@@ -77,7 +76,7 @@
 
     <tn-form-field [tooltip]="helptext.uiHttpsRedirect.tooltip | translate">
       <tn-checkbox
-        formControlName="ui_httpsredirect"
+        [formField]="form.ui_httpsredirect"
         [label]="helptext.uiHttpsRedirect.label | translate"
       ></tn-checkbox>
     </tn-form-field>
@@ -86,14 +85,14 @@
   <tn-form-section [heading]="helptext.otherTitle | translate">
     <tn-form-field [tooltip]="usageCollectionTooltip()">
       <tn-checkbox
-        formControlName="usage_collection"
+        [formField]="form.usage_collection"
         [label]="helptext.usageCollection.label | translate"
       ></tn-checkbox>
     </tn-form-field>
 
     <tn-form-field [tooltip]="helptext.uiConsoleMessage.tooltip | translate">
       <tn-checkbox
-        formControlName="ui_consolemsg"
+        [formField]="form.ui_consolemsg"
         [label]="helptext.uiConsoleMessage.label | translate"
       ></tn-checkbox>
     </tn-form-field>

@@ -1,11 +1,10 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import {
-  TnCheckboxHarness, TnDialog, TnFileInputHarness, TnSelectHarness,
+  TnButtonHarness, TnCheckboxHarness, TnDialog, TnFileInputHarness, TnSelectHarness,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
@@ -18,6 +17,7 @@ import { DialogService } from 'app/modules/dialog/dialog.service';
 import { WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { ManualUpdateFormComponent } from 'app/pages/system/update/components/manual-update-form/manual-update-form.component';
 import { SystemGeneralService } from 'app/services/system-general.service';
+import { UploadService } from 'app/services/upload.service';
 import { selectIsHaLicensed } from 'app/store/ha-info/ha-info.selectors';
 import { selectPreferences } from 'app/store/preferences/preferences.selectors';
 import { selectSystemInfo } from 'app/store/system-info/system-info.selectors';
@@ -28,9 +28,6 @@ describe('ManualUpdateFormComponent', () => {
 
   const createComponent = createComponentFactory({
     component: ManualUpdateFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockApi([
         mockQuery('pool.query', [
@@ -44,9 +41,15 @@ describe('ManualUpdateFormComponent', () => {
       ]),
       mockProvider(DialogService, {
         confirm: jest.fn(() => of(true)),
+        jobDialog: jest.fn(() => ({ afterClosed: () => of(null) })),
+      }),
+      mockProvider(UploadService, {
+        uploadAsJob: jest.fn(() => of(null)),
       }),
       mockProvider(Router),
-      mockProvider(SystemGeneralService),
+      mockProvider(SystemGeneralService, {
+        updateRunningNoticeSent: { emit: jest.fn() },
+      }),
       mockProvider(TnDialog, {
         open: jest.fn(() => ({
           closed: of(true),
@@ -99,7 +102,7 @@ describe('ManualUpdateFormComponent', () => {
   it('loads all pool location options if is not HA system', async () => {
     const locationSelect = await loader.getHarness(TnSelectHarness);
     const optionLabels = await locationSelect.getOptions();
-    expect(spectator.component.isHaLicensed).toBe(false);
+    expect(spectator.component.isHaLicensed()).toBe(false);
     expect(optionLabels).toEqual([
       'Memory device',
       '/mnt/pool2',
@@ -118,7 +121,7 @@ describe('ManualUpdateFormComponent', () => {
     const select = await loader.getHarnessOrNull(TnSelectHarness);
     const rebootCheckbox = await loader.getHarnessOrNull(TnCheckboxHarness.with({ label: 'Restart After Update' }));
 
-    expect(spectator.component.isHaLicensed).toBe(true);
+    expect(spectator.component.isHaLicensed()).toBe(true);
     expect(select).toBeNull();
     expect(rebootCheckbox).toBeNull();
   });
@@ -134,6 +137,60 @@ describe('ManualUpdateFormComponent', () => {
     const fileInput = await loader.getHarness(TnFileInputHarness);
     expect(await fileInput.getTestId()).toBe('file-input-update-file');
     expect(await fileInput.hasFile()).toBe(false);
-    expect(spectator.component.form.controls.updateFile.value).toBeNull();
+    expect(spectator.component.form.updateFile().value()).toBeNull();
+  });
+
+  describe('Apply Update', () => {
+    const file = new File(['update'], 'TrueNAS.update');
+    const getApplyButton = (): Promise<TnButtonHarness> => loader.getHarness(
+      TnButtonHarness.with({ label: 'Apply Update' }),
+    );
+
+    it('stays disabled until a file and a location are chosen, then uploads to that location', async () => {
+      expect(await (await getApplyButton()).isDisabled()).toBe(true);
+
+      spectator.component.form.updateFile().value.set(file);
+      expect(await (await getApplyButton()).isDisabled()).toBe(true);
+
+      await (await loader.getHarness(TnSelectHarness)).selectOption('/mnt/pool2');
+      expect(await (await getApplyButton()).isDisabled()).toBe(false);
+
+      await (await getApplyButton()).click();
+
+      expect(spectator.inject(UploadService).uploadAsJob).toHaveBeenCalledWith({
+        method: 'update.file',
+        params: [{ destination: '/mnt/pool2' }],
+        file,
+      });
+    });
+
+    it('sends no destination for the memory device', async () => {
+      spectator.component.form.updateFile().value.set(file);
+      await (await loader.getHarness(TnSelectHarness)).selectOption('Memory device');
+
+      await (await getApplyButton()).click();
+
+      expect(spectator.inject(UploadService).uploadAsJob).toHaveBeenCalledWith({
+        method: 'update.file',
+        params: [{ destination: null }],
+        file,
+      });
+    });
+
+    it('needs only the file on HA and uploads it to failover.upgrade', async () => {
+      const store$ = spectator.inject(MockStore);
+      store$.overrideSelector(selectIsHaLicensed, true);
+      store$.refreshState();
+      spectator = createComponent();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+
+      spectator.component.form.updateFile().value.set(file);
+      await (await getApplyButton()).click();
+
+      expect(spectator.inject(UploadService).uploadAsJob).toHaveBeenCalledWith({
+        method: 'failover.upgrade',
+        file,
+      });
+    });
   });
 });

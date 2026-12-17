@@ -1,8 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
-import { TnInputHarness } from '@truenas/ui-components';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { SplunkOnCallServiceComponent } from 'app/pages/system/alert-service/alert-service/alert-services/splunk-on-call-service/splunk-on-call-service.component';
 
 describe('SplunkOnCallServiceComponent', () => {
@@ -10,13 +9,14 @@ describe('SplunkOnCallServiceComponent', () => {
   let loader: HarnessLoader;
   const createComponent = createComponentFactory({
     component: SplunkOnCallServiceComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    api_key: 'API Key',
+    routing_key: 'Routing Key',
+  };
+  const getInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
 
   beforeEach(() => {
@@ -25,7 +25,7 @@ describe('SplunkOnCallServiceComponent', () => {
   });
 
   it('renders a form with alert service values', async () => {
-    spectator.component.form.patchValue({
+    spectator.component.setValues({
       api_key: 'KEY12345',
       routing_key: 'ROUTING_KEY1',
     });

@@ -38,14 +38,19 @@ const unmatchedTerm = 'xqzvjkw';
 const searchDocumentationFor = (term: string): string[] => [`Search Documentation for «${term}»`];
 
 /**
- * The documentation search a Help result opens, as `getHelpSectionResults`
- * builds it: keyed on the appliance's major version, which `extractVersion`
- * reads as the first run of digits in `system.info`'s version string. A copy of
- * both on purpose — the URL has no other source to read it from.
+ * The documentation search a Help result opens, as `getVersionedDocsRoot` builds it: `docs/nightly/`
+ * on a MASTER build, `docs/<major>/` on a release from 28 on (major = the first run of digits in
+ * `system.info`'s version string), otherwise the unversioned `docs/search`. A copy on purpose:
+ * the URL has no other source to read it from.
  */
 function documentationSearchUrl(version: string, term: string): string {
   const major = /(\d+)(?:\.\d+)*/.exec(version)?.[1];
-  const base = major ? `https://www.truenas.com/docs/scale/${major}/search` : 'https://www.truenas.com/docs/search';
+  let base = 'https://www.truenas.com/docs/search';
+  if (version.includes('MASTER')) {
+    base = 'https://www.truenas.com/docs/nightly/search';
+  } else if (major && Number(major) >= 28) {
+    base = `https://www.truenas.com/docs/${major}/search`;
+  }
   return `${base}/?query=${term}`;
 }
 

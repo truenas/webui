@@ -89,8 +89,26 @@ export const errorsConfig = {
   title: T('Cannot retrieve response'),
 } as EmptyConfig;
 
+/**
+ * Lists' own titles for their no-data states, passed to `EmptyService.titleForType` (or as
+ * `tnTableListHost`'s `emptyTitle`) in place of the generic one from {@link noItemsConfig}.
+ */
+export const emptyListTitles = {
+  virtualMachines: T('No virtual machines yet'),
+  users: T('No users to show'),
+  groups: T('No groups to show'),
+  disks: T('No disks to show'),
+  snapshots: T('No snapshots yet'),
+  smbShares: T('No SMB shares yet'),
+  nfsShares: T('No NFS shares yet'),
+  smbSessions: T('No active SMB sessions'),
+  openFiles: T('No open files'),
+  jobs: T('No jobs'),
+  audit: T('No audit entries match'),
+};
+
 export const noItemsConfig = {
-  title: T('No records have been added yet'),
+  title: T('No items to show'),
   type: EmptyType.NoPageData,
   large: true,
 } as EmptyConfig;

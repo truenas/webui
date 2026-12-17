@@ -1,6 +1,5 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
 import { TnButtonHarness, TnMenuHarness, TnSelectHarness } from '@truenas/ui-components';
@@ -23,9 +22,6 @@ describe('AlertConfigFormComponent', () => {
   let api: ApiService;
   const createComponent = createComponentFactory({
     component: AlertConfigFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockApi([
         mockCall('alert.list_categories', [

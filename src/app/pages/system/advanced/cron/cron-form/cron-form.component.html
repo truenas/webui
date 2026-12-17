@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [editData]="editCronjob()"
   [transformEditData]="transformEditCronjob"
   [addTitle]="'Add Cron Job' | translate"
@@ -10,7 +10,7 @@
 >
   <tn-form-section>
     <tn-form-field [label]="'Description' | translate">
-      <tn-input formControlName="description"></tn-input>
+      <tn-input [formField]="form.description"></tn-input>
     </tn-form-field>
 
     <tn-form-field
@@ -18,7 +18,7 @@
       [tooltip]="tooltips.command | translate"
       [required]="true"
     >
-      <tn-input formControlName="command"></tn-input>
+      <tn-input [formField]="form.command"></tn-input>
     </tn-form-field>
 
     <tn-form-field
@@ -27,12 +27,12 @@
       [tooltip]="tooltips.user | translate"
     >
       <ix-user-combobox
-        formControlName="user"
+        [formField]="form.user"
       ></ix-user-combobox>
     </tn-form-field>
 
     <ix-scheduler
-      formControlName="schedule"
+      [formField]="form.schedule"
       [label]="'Schedule' | translate"
       [required]="true"
       [tooltip]="tooltips.schedule | translate"
@@ -40,21 +40,21 @@
 
     <tn-form-field [tooltip]="tooltips.stdout | translate">
       <tn-checkbox
-        formControlName="stdout"
+        [formField]="form.stdout"
         [label]="'Hide Standard Output' | translate"
       ></tn-checkbox>
     </tn-form-field>
 
     <tn-form-field [tooltip]="tooltips.stderr | translate">
       <tn-checkbox
-        formControlName="stderr"
+        [formField]="form.stderr"
         [label]="'Hide Standard Error' | translate"
       ></tn-checkbox>
     </tn-form-field>
 
     <tn-form-field>
       <tn-checkbox
-        formControlName="enabled"
+        [formField]="form.enabled"
         [label]="'Enabled' | translate"
       ></tn-checkbox>
     </tn-form-field>

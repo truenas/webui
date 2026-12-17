@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="true"
   [submitHandler]="handleSubmit"
   (closed)="closed.emit($event)"
@@ -7,7 +7,7 @@
   <tn-form-section>
     <tn-form-field [label]="'System Dataset Pool' | translate" [required]="true">
       <tn-select
-        formControlName="systemDatasetPool"
+        [formField]="form.systemDatasetPool"
         [options]="(poolOptions$ | async) ?? []"
       ></tn-select>
     </tn-form-field>
@@ -21,24 +21,21 @@
     }
   </tn-form-section>
 
-  <tn-form-section
-    [heading]="'Priority Resilvering' | translate"
-    [formGroup]="form.controls.priorityResilver"
-  >
+  <tn-form-section [heading]="'Priority Resilvering' | translate">
     <tn-form-field
       subscriptSizing="dynamic"
       [tooltip]="helptext.priorityResilverEnabled | translate"
     >
       <tn-checkbox
-        formControlName="enabled"
+        [formField]="form.priorityResilver.enabled"
         [label]="'Run Resilvering At Higher Priority At Certain Times' | translate"
       ></tn-checkbox>
     </tn-form-field>
 
-    @if (this.form.value.priorityResilver.enabled) {
+    @if (isPriorityResilverEnabled()) {
       <tn-form-field testId="weekday" [label]="'Days of the Week' | translate" [required]="true">
         <tn-select
-          formControlName="weekday"
+          [formField]="form.priorityResilver.weekday"
           [multiple]="true"
           [options]="(daysOfWeek$ | async) ?? []"
         ></tn-select>
@@ -47,14 +44,14 @@
       <div class="priority-times">
         <tn-form-field [label]="'From' | translate">
           <tn-select
-            formControlName="begin"
+            [formField]="form.priorityResilver.begin"
             [options]="(timeOptions$ | async) ?? []"
           ></tn-select>
         </tn-form-field>
 
         <tn-form-field [label]="'To' | translate">
           <tn-select
-            formControlName="end"
+            [formField]="form.priorityResilver.end"
             [options]="(timeOptions$ | async) ?? []"
           ></tn-select>
         </tn-form-field>

@@ -1,18 +1,17 @@
 import {
-  ChangeDetectionStrategy, Component, inject, output, viewChild,
+  ChangeDetectionStrategy, Component, inject, signal,
 } from '@angular/core';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import { form, required } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TnFormFieldComponent, TnFormSectionComponent, TnInputComponent } from '@truenas/ui-components';
 import { Role } from 'app/enums/role.enum';
 import { WINDOW } from 'app/helpers/window.helper';
 import { helptextSystemSupport as helptext } from 'app/helptext/system/support';
 import { DialogService } from 'app/modules/dialog/dialog.service';
-import {
-  FormSubmitEvent,
-  IxFormComponent,
-  SubmitResult,
-} from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
+import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 
 @Component({
@@ -21,49 +20,34 @@ import { ApiService } from 'app/modules/websocket/api.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     IxFormComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnInputComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class LicenseComponent {
-  private fb = inject(FormBuilder);
+export class LicenseComponent extends IxFormHostForm<boolean, { license: string }> {
   private dialogService = inject(DialogService);
   private api = inject(ApiService);
   private translate = inject(TranslateService);
   private window = inject<Window>(WINDOW);
-
-  readonly closed = output<boolean>();
-
-  private readonly ixForm = viewChild(IxFormComponent);
+  private serverErrors = inject(SignalFormErrors);
 
   readonly requiredRoles = [Role.FullAdmin];
 
-  protected form = this.fb.nonNullable.group({
-    license: ['', Validators.required],
+  private readonly model = signal({ license: '' });
+
+  protected readonly form = form(this.model, (path) => {
+    required(path.license);
+    this.serverErrors.apply(path);
   });
 
-  protected readonly license = {
-    fcName: 'license',
-    label: helptext.updateLicense.licensePlaceholder,
-  };
+  protected readonly licenseLabel = helptext.updateLicense.licensePlaceholder;
 
-  canSubmit(): boolean {
-    return this.ixForm()?.canSubmit() ?? false;
-  }
-
-  submit(): void {
-    this.ixForm()?.submit();
-  }
-
-  hasUnsavedChanges(): boolean {
-    return this.ixForm()?.hasUnsavedChanges() ?? false;
-  }
-
-  protected handleSubmit = (event: FormSubmitEvent<{ license: string }>): SubmitResult => ({
-    request$: this.api.call('truenas.license.upload', [event.allValues.license]),
+  protected handleSubmit = (): SubmitResult => ({
+    request$: this.api.call('truenas.license.upload', [this.model().license]),
     successMessage: this.translate.instant('License uploaded.'),
     onSuccess: () => {
       this.dialogService.confirm({

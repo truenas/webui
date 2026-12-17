@@ -1,9 +1,7 @@
 import { AsyncPipe } from '@angular/common';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, signal, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  Validators, ReactiveFormsModule, NonNullableFormBuilder, FormControl, FormGroup,
-} from '@angular/forms';
+import { form, FormRoot, required } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { select, Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
@@ -18,12 +16,8 @@ import {
   TnProgressBarComponent,
   TnSelectComponent,
 } from '@truenas/ui-components';
-import {
-  finalize, noop, Observable, of,
-} from 'rxjs';
-import {
-  filter, tap,
-} from 'rxjs/operators';
+import { finalize, Observable, of } from 'rxjs';
+import { filter } from 'rxjs/operators';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { JobState } from 'app/enums/job-state.enum';
@@ -35,6 +29,7 @@ import { helptextSystemUpdate as helptext } from 'app/helptext/system/update';
 import { Job } from 'app/interfaces/job.interface';
 import { Option } from 'app/interfaces/option.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { selectJob } from 'app/modules/jobs/store/job.selectors';
 import { ignoreTranslation } from 'app/modules/translate/translate.helper';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -49,6 +44,13 @@ import { updateRebootAfterManualUpdate } from 'app/store/preferences/preferences
 import { waitForPreferences } from 'app/store/preferences/preferences.selectors';
 import { waitForSystemInfo } from 'app/store/system-info/system-info.selectors';
 
+interface ManualUpdateFormModel {
+  /** A pool's `/mnt` path, or `:temp:` for the memory device. Not shown, nor required, on HA. */
+  filelocation: string;
+  updateFile: File | null;
+  rebootAfterManualUpdate: boolean;
+}
+
 @Component({
   selector: 'ix-manual-update-form',
   templateUrl: './manual-update-form.component.html',
@@ -60,7 +62,8 @@ import { waitForSystemInfo } from 'app/store/system-info/system-info.selectors';
     TnCardFooterActionsDirective,
     UiSearchDirective,
     TnProgressBarComponent,
-    ReactiveFormsModule,
+    signalFormImports,
+    FormRoot,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnFileInputComponent,
@@ -75,7 +78,6 @@ export class ManualUpdateFormComponent implements OnInit {
   private dialogService = inject(DialogService);
   protected router = inject(Router);
   private systemService = inject(SystemGeneralService);
-  private formBuilder = inject(NonNullableFormBuilder);
   private api = inject(ApiService);
   private errorHandler = inject(ErrorHandlerService);
   private translate = inject(TranslateService);
@@ -90,21 +92,22 @@ export class ManualUpdateFormComponent implements OnInit {
 
   protected isFormLoading = signal(false);
 
-  form = this.formBuilder.group({
-    filelocation: ['', Validators.required],
-    updateFile: [null as File | null, Validators.required],
-    rebootAfterManualUpdate: [false],
-  }) as FormGroup<{
-    filelocation?: FormControl<string | null>;
-    updateFile: FormControl<File | null>;
-    rebootAfterManualUpdate: FormControl<boolean>;
-  }>;
+  readonly isHaLicensed = signal(false);
+
+  private readonly model = signal<ManualUpdateFormModel>({
+    filelocation: '',
+    updateFile: null,
+    rebootAfterManualUpdate: false,
+  });
+
+  readonly form = form(this.model, (path) => {
+    required(path.filelocation, { when: () => !this.isHaLicensed() });
+    required(path.updateFile);
+  });
 
   readonly helptext = helptext;
   currentVersion = '';
   fileLocationOptions$: Observable<Option[]>;
-
-  isHaLicensed = false;
 
   ngOnInit(): void {
     this.checkHaLicenseAndUpdateStatus();
@@ -114,15 +117,12 @@ export class ManualUpdateFormComponent implements OnInit {
   }
 
   private getUserPrefs(): void {
-    this.store$.pipe(waitForPreferences).pipe(
-      tap((userPrefs) => {
-        if (userPrefs.rebootAfterManualUpdate === undefined) {
-          userPrefs.rebootAfterManualUpdate = false;
-        }
-        this.form.controls.rebootAfterManualUpdate.setValue(userPrefs.rebootAfterManualUpdate);
-      }),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe(noop);
+    this.store$.pipe(waitForPreferences, takeUntilDestroyed(this.destroyRef)).subscribe((userPrefs) => {
+      this.model.update((model) => ({
+        ...model,
+        rebootAfterManualUpdate: userPrefs.rebootAfterManualUpdate ?? false,
+      }));
+    });
   }
 
   private getVersionNoFromSysInfo(): void {
@@ -152,13 +152,8 @@ export class ManualUpdateFormComponent implements OnInit {
   private checkHaLicenseAndUpdateStatus(): void {
     // The `HA` entitlement alone decides HA; product type must not pre-gate it.
     this.store$.select(selectIsHaLicensed).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((isHaLicensed) => {
-      this.isHaLicensed = isHaLicensed;
+      this.isHaLicensed.set(isHaLicensed);
       this.checkForUpdateRunning();
-
-      if (this.isHaLicensed) {
-        this.form.removeControl('filelocation');
-      }
-      this.cdr.markForCheck();
     });
   }
 
@@ -202,21 +197,21 @@ export class ManualUpdateFormComponent implements OnInit {
 
   onSubmit(): void {
     this.isFormLoading.set(true);
-    const value = this.form.getRawValue();
-    value.filelocation = value.filelocation === ':temp:' ? null : value.filelocation;
+    const value = this.model();
+    const fileLocation = value.filelocation === ':temp:' ? null : value.filelocation;
     this.store$.dispatch(updateRebootAfterManualUpdate({
       rebootAfterManualUpdate: value.rebootAfterManualUpdate,
     }));
     this.systemService.updateRunningNoticeSent.emit();
-    this.setupAndOpenUpdateJobDialog(value.updateFile, value.filelocation);
+    this.setupAndOpenUpdateJobDialog(value.updateFile, fileLocation);
   }
 
-  private setupAndOpenUpdateJobDialog(file: File | null, fileLocation: string): void {
+  private setupAndOpenUpdateJobDialog(file: File | null, fileLocation: string | null): void {
     if (!file) {
       return;
     }
 
-    const params: UploadOptions = this.isHaLicensed
+    const params: UploadOptions = this.isHaLicensed()
       ? {
           method: 'failover.upgrade',
           file,
@@ -245,7 +240,7 @@ export class ManualUpdateFormComponent implements OnInit {
 
   finishNonHaUpdate(): void {
     // Mark that update completed successfully - reload page after restart to get latest UI
-    if (this.form.value.rebootAfterManualUpdate) {
+    if (this.model().rebootAfterManualUpdate) {
       this.window.sessionStorage.setItem('updateCompleted', 'true');
       this.router.navigate(['/system-tasks/restart'], { skipLocationChange: true });
     } else {
@@ -276,7 +271,7 @@ export class ManualUpdateFormComponent implements OnInit {
   }
 
   private handleUpdateSuccess(): void {
-    if (this.isHaLicensed) {
+    if (this.isHaLicensed()) {
       this.finishHaUpdate();
     } else {
       this.finishNonHaUpdate();
@@ -303,7 +298,7 @@ export class ManualUpdateFormComponent implements OnInit {
   };
 
   private resumeUpdateAfterFailure(): void {
-    const job$: Observable<Job> = this.isHaLicensed
+    const job$: Observable<Job> = this.isHaLicensed()
       ? this.api.job('failover.upgrade', [{ resume: true, resume_manual: true }])
       : this.api.job('update.file', [{ resume: true }]);
 

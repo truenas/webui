@@ -18,7 +18,7 @@
       [label]="'Add listen' | translate"
       [required]="true"
       [addLabel]="'Add' | translate"
-      [emptyMessage]="'No items have been added yet.' | translate"
+      [emptyMessage]="'No items to show' | translate"
       (add)="onAdd()"
     >
       @for (row of form.ip; track row; let i = $index) {

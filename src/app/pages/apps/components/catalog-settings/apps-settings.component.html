@@ -23,7 +23,7 @@
       [empty]="form.address_pools().value().length === 0"
       [label]="'Address Pools' | translate"
       [addLabel]="'Add' | translate"
-      [emptyMessage]="'No items have been added yet.' | translate"
+      [emptyMessage]="'No items to show' | translate"
       (add)="addAddressPool()"
     >
       @for (pool of form.address_pools; track pool; let i = $index) {
@@ -61,7 +61,7 @@
       [label]="'Registry Mirrors' | translate"
       [tooltip]="tooltips.registry_mirrors | translate"
       [addLabel]="'Add' | translate"
-      [emptyMessage]="'No items have been added yet.' | translate"
+      [emptyMessage]="'No items to show' | translate"
       (add)="addRegistryMirror()"
     >
       @for (mirror of form.registry_mirrors; track mirror; let i = $index) {

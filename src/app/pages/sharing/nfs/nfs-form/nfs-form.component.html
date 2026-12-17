@@ -111,7 +111,7 @@
       [control]="form.networks"
       [tooltip]="helptext.addNetworkTooltip | translate"
       [addLabel]="'Add' | translate"
-      [emptyMessage]="'No items have been added yet.' | translate"
+      [emptyMessage]="'No items to show' | translate"
       (add)="addNetworkControl()"
     >
       @for (row of form.networks; track row; let i = $index) {
@@ -141,7 +141,7 @@
       [control]="form.hosts"
       [tooltip]="helptext.addHostsTooltip | translate"
       [addLabel]="'Add' | translate"
-      [emptyMessage]="'No items have been added yet.' | translate"
+      [emptyMessage]="'No items to show' | translate"
       (add)="addHostControl()"
     >
       @for (row of form.hosts; track row; let i = $index) {

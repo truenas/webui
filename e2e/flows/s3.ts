@@ -70,11 +70,7 @@ export async function createS3Bucket(
 
   const form = s3BucketLocators.form;
   await page.locator(form.name).fill(bucket.name);
-
-  // The picker commits typed text on `change`, which fires on blur — so blur
-  // explicitly rather than relying on the next fill to steal focus.
-  await page.locator(form.parentDataset).fill(bucket.parentDataset);
-  await page.locator(form.parentDataset).blur();
+  await typeBucketParentDataset(page, bucket.parentDataset);
 
   await pickUser(page, form.owner, form.ownerOption(bucket.owner), bucket.owner);
 
@@ -114,10 +110,42 @@ export async function createS3Bucket(
  * Opens the bucket creator from the Shares dashboard card. The Name input
  * appearing is the signal the side panel has rendered the form.
  */
-async function openBucketCreator(page: Page): Promise<void> {
+export async function openBucketCreator(page: Page): Promise<void> {
   await goToShares(page);
   await page.locator(s3BucketLocators.addFromDashboard).click();
   await expect(page.locator(s3BucketLocators.form.name)).toBeVisible();
+}
+
+/**
+ * Types into the open creator's Parent Dataset. The picker commits typed text on `change`, which fires on blur —
+ * so blur explicitly rather than relying on the next fill to steal focus.
+ */
+export async function typeBucketParentDataset(page: Page, value: string): Promise<void> {
+  const { form } = s3BucketLocators;
+  await page.locator(form.parentDataset).fill(value);
+  await page.locator(form.parentDataset).blur();
+}
+
+/**
+ * Creates a bucket with only the basic fields filled, declining the "Start S3 Service" prompt as
+ * {@link saveExistingDatasetBucket} does: what the bucket was saved as is the journey here.
+ */
+export async function createPlainS3Bucket(page: Page, bucket: Omit<NewS3Bucket, 'retentionDays'>): Promise<void> {
+  const { form } = s3BucketLocators;
+  await openBucketCreator(page);
+  await page.locator(form.name).fill(bucket.name);
+  await typeBucketParentDataset(page, bucket.parentDataset);
+  await pickUser(page, form.owner, form.ownerOption(bucket.owner), bucket.owner);
+
+  await page.locator(form.save).click();
+  const doNotStart = page.locator(s3BucketLocators.doNotStartService);
+  await expect(doNotStart).toBeVisible({ timeout: saveTimeoutMs });
+  await doNotStart.click();
+  await expect(page.locator(form.save)).toBeHidden({ timeout: saveTimeoutMs });
+
+  await expect(page.locator(s3BucketLocators.dashboardRowName(bucket.name))).toBeVisible({
+    timeout: saveTimeoutMs,
+  });
 }
 
 /** The Type radios' labels, as `s3BucketLayoutLabels` in `app/enums/s3.enum.ts` shows them. */

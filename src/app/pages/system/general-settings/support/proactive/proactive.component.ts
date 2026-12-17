@@ -2,9 +2,7 @@ import {
   ChangeDetectionStrategy, Component, DestroyRef, OnInit, signal, inject, output, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  FormBuilder, FormControl, Validators, ReactiveFormsModule,
-} from '@angular/forms';
+import { disabled, form, required } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { TnCheckboxComponent, TnFormSectionComponent, TnFormFieldComponent, TnInputComponent, TnTestIdDirective } from '@truenas/ui-components';
 import { forkJoin } from 'rxjs';
@@ -16,7 +14,9 @@ import {
   IxFormComponent,
   SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { emailValidator } from 'app/modules/forms/ix-forms/validators/email-validation/email-validation';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { validateEmail } from 'app/modules/forms/signal-forms/signal-validators';
 import { WarningComponent } from 'app/modules/warning/warning.component';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
@@ -29,7 +29,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
   imports: [
     TnTestIdDirective,
     IxFormComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormFieldComponent,
     TnInputComponent,
     TnCheckboxComponent,
@@ -37,13 +37,14 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TranslateModule,
     TnFormSectionComponent,
   ],
+  providers: [SignalFormErrors],
 })
 export class ProactiveComponent implements OnInit {
-  private formBuilder = inject(FormBuilder);
   private errorHandler = inject(ErrorHandlerService);
   private api = inject(ApiService);
   private translate = inject(TranslateService);
   private destroyRef = inject(DestroyRef);
+  private serverErrors = inject(SignalFormErrors);
 
   readonly closed = output<boolean>();
 
@@ -54,16 +55,31 @@ export class ProactiveComponent implements OnInit {
   protected isSupportUnavailable = signal(false);
   protected readonly initialFormSnapshot = signal<Partial<SupportConfigUpdate> | null>(null);
 
-  form = this.formBuilder.group({
-    name: ['', [Validators.required]],
-    title: ['', [Validators.required]],
-    email: ['', [Validators.required, emailValidator()]],
-    phone: ['', [Validators.required]],
-    enabled: [false],
-    secondary_name: ['', [Validators.required]],
-    secondary_title: ['', [Validators.required]],
-    secondary_email: ['', [Validators.required, emailValidator()]],
-    secondary_phone: ['', [Validators.required]],
+  private readonly model = signal<SupportConfigUpdate>({
+    name: '',
+    title: '',
+    email: '',
+    phone: '',
+    enabled: false,
+    secondary_name: '',
+    secondary_title: '',
+    secondary_email: '',
+    secondary_phone: '',
+  });
+
+  protected readonly form = form(this.model, (path) => {
+    required(path.name);
+    required(path.title);
+    required(path.email);
+    validateEmail(path.email);
+    required(path.phone);
+    required(path.secondary_name);
+    required(path.secondary_title);
+    required(path.secondary_email);
+    validateEmail(path.secondary_email);
+    required(path.secondary_phone);
+    disabled(path, { when: () => this.isSupportUnavailable() });
+    this.serverErrors.apply(path);
   });
 
   readonly helptext = helptext;
@@ -120,22 +136,22 @@ export class ProactiveComponent implements OnInit {
 
   private supportUnavailable(): void {
     this.isSupportUnavailable.set(true);
-    this.form.disable();
   }
 
+  /** Takes the contact fields the config has (an unset one stays empty) and the enabled state from its own call. */
   private patchFormValues(config: Partial<SupportConfig>, isEnabled: boolean): void {
-    const updateValues: Partial<SupportConfig> = {};
-
-    Object.keys(config).forEach((key: keyof SupportConfig) => {
-      const control = (this.form.controls[key as never] || {}) as FormControl;
-      if (config[key] !== control.value) {
-        updateValues[key] = config[key] as never;
-      }
+    const current = this.model();
+    this.model.set({
+      name: config.name ?? current.name,
+      title: config.title ?? current.title,
+      email: config.email ?? current.email,
+      phone: config.phone ?? current.phone,
+      enabled: isEnabled,
+      secondary_name: config.secondary_name ?? current.secondary_name,
+      secondary_title: config.secondary_title ?? current.secondary_title,
+      secondary_email: config.secondary_email ?? current.secondary_email,
+      secondary_phone: config.secondary_phone ?? current.secondary_phone,
     });
-
-    updateValues.enabled = isEnabled;
-
-    this.form.patchValue(updateValues);
-    this.initialFormSnapshot.set(this.form.getRawValue() as Partial<SupportConfigUpdate>);
+    this.initialFormSnapshot.set({ ...this.model() });
   }
 }

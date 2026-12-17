@@ -39,6 +39,7 @@
       </tn-form-field>
     } @else if (isNew()) {
       <tn-form-field
+        testId="parent-dataset"
         [label]="'Parent Dataset' | translate"
         [tooltip]="helptext.parentDatasetTooltip | translate"
         [required]="true"

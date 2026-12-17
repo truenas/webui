@@ -4,6 +4,7 @@ import {
   mockProvider,
   SpectatorService,
 } from '@ngneat/spectator/jest';
+import { provideMockStore } from '@ngrx/store/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { Subject, of, tap } from 'rxjs';
 import { mockApi, mockJob } from 'app/core/testing/utils/mock-api.utils';
@@ -16,12 +17,14 @@ import {
   SmartAlertActionType,
   SmartAlertCategory,
 } from 'app/interfaces/smart-alert.interface';
+import { SystemInfo } from 'app/interfaces/system-info.interface';
 import { SmartAlertService } from 'app/modules/alerts/services/smart-alert.service';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { UiSearchDirectivesService } from 'app/modules/global-search/services/ui-search-directives.service';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+import { selectSystemInfo } from 'app/store/system-info/system-info.selectors';
 
 describe('SmartAlertService', () => {
   let spectator: SpectatorService<SmartAlertService>;
@@ -99,6 +102,9 @@ describe('SmartAlertService', () => {
       mockProvider(ErrorHandlerService, {
         withErrorHandler: jest.fn(() => tap(() => {})),
       }),
+      provideMockStore({
+        selectors: [{ selector: selectSystemInfo, value: { version: '28.0.0-BETA.1' } as SystemInfo }],
+      }),
       mockProvider(TranslateService, {
         instant: jest.fn((key: string, params?: Record<string, unknown>) => {
           if (params) {
@@ -131,6 +137,30 @@ describe('SmartAlertService', () => {
   }
 
   describe('enhanceAlert', () => {
+    it('points docs links at the docs for the running version', () => {
+      const enhanced = spectator.service.enhanceAlert({
+        ...snapshotAlert,
+        source: 'LicenseStatus',
+        klass: '' as AlertClassName,
+      });
+
+      const docsUrl = 'https://www.truenas.com/docs/28/systemsettings/general/addlicenseproactivesupport/';
+      expect(enhanced.documentationUrl).toBe(docsUrl);
+      expect(enhanced.actions?.map((action) => action.externalUrl).filter(Boolean)).toEqual([
+        'https://support.ixsystems.com',
+        docsUrl,
+      ]);
+    });
+
+    it('keeps a docs link that is pinned to a version', () => {
+      const enhanced = spectator.service.enhanceAlert({
+        ...snapshotAlert,
+        klass: AlertClassName.KmipConnectionFailed,
+      });
+
+      expect(enhanced.documentationUrl).toBe('https://www.truenas.com/docs/scale/27/credentials/kmip/configuringkmip/');
+    });
+
     it('returns enhancement with correct route for SnapshotFailed', () => {
       const enhanced = spectator.service.enhanceAlert(snapshotAlert);
 
