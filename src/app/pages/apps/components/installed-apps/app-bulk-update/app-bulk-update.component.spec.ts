@@ -10,6 +10,7 @@ import {
   NEVER, of, Subject, throwError,
 } from 'rxjs';
 import { FakeFormatDateTimePipe } from 'app/core/testing/classes/fake-format-datetime.pipe';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { fakeSuccessfulJob } from 'app/core/testing/utils/fake-job.utils';
 import { mockApi, mockCall, mockJob } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -338,6 +339,27 @@ describe('AppBulkUpdateComponent row headers', () => {
       '→ 1.6.3',
       'Revision: 1.3.26 → 1.3.27',
       'Newer images available',
+    ]);
+  });
+
+  it('shows the same picked app version in the header and the expanded row when only a human version is given', async () => {
+    spectator.inject(MockApiService).mockCall('app.upgrade_summary', {
+      ...bazarrSummary,
+      available_versions_for_upgrade: [
+        { version: '1.0.12', human_version: '1.6.4_1.0.12' },
+        { version: '1.0.11', human_version: '1.6.3_1.0.11' },
+      ],
+    } as AppUpgradeSummary);
+    const panels = await loader.getAllHarnesses(TnExpansionPanelHarness);
+    await panels[0].expand();
+
+    const versionSelect = await loader.getHarness(TnSelectHarness);
+    await versionSelect.selectOption('Version: 1.6.3 / Revision: 1.0.11');
+
+    expect((await dialog.getUpdateTargetTexts())[0]).toBe('→ 1.6.3');
+    expect(await dialog.getVersionRowSpokenTexts()).toEqual([
+      'Version: 1.6.2 to 1.6.3',
+      'Revision: 1.0.10 to 1.0.11',
     ]);
   });
 });

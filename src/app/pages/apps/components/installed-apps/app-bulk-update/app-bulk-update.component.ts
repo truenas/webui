@@ -150,23 +150,8 @@ export class AppBulkUpdateComponent {
   } {
     const currentAppVersion = extractAppVersion(app.human_version, app.version);
     const currentCatalogVersion = app.version;
-
-    const summary = this.upgradeSummaryMap.get(appName);
-    const selectedVersion = this.form.value[appName];
-
-    // Find the selected version's app_version from available_versions_for_upgrade
-    const selectedAvailableVersion = summary?.available_versions_for_upgrade?.find(
-      (vrs) => vrs.version === selectedVersion,
-    );
-    const directAppVersion = selectedAvailableVersion?.app_version
-      ?? (selectedVersion === summary?.latest_version ? summary?.latest_app_version : undefined);
-    const selectedHumanVersion = selectedAvailableVersion?.human_version ?? summary?.latest_human_version;
-    const latestAppVersion = resolveAppVersion({
-      appVersion: directAppVersion,
-      humanVersion: selectedHumanVersion,
-      libraryVersion: summary?.latest_version || app.latest_version,
-    });
-    const latestCatalogVersion = selectedVersion || app.latest_version;
+    const latestCatalogVersion = this.form.value[appName] || app.latest_version;
+    const latestAppVersion = this.getTargetAppVersion(app, latestCatalogVersion) ?? latestCatalogVersion;
 
     return {
       currentAppVersion,
@@ -203,22 +188,32 @@ export class AppBulkUpdateComponent {
     return { type: UpdateTargetType.Images };
   }
 
+  /**
+   * The app version that installing `version` brings, for both the row's header and its expanded view:
+   * from the loaded upgrade summary when it lists `version`, otherwise from the `App` record or the
+   * summary's latest. Undefined when neither knows `version`.
+   */
   private getTargetAppVersion(app: App, version: string): string | undefined {
+    const summary = this.upgradeSummaryMap.get(app.name);
+    const picked = summary?.available_versions_for_upgrade?.find((option) => option.version === version);
+    if (picked) {
+      return resolveAppVersion({
+        appVersion: picked.app_version,
+        humanVersion: picked.human_version,
+        libraryVersion: picked.version,
+      });
+    }
     if (version === app.latest_version && app.latest_app_version) {
       return app.latest_app_version;
     }
-
-    const picked = this.upgradeSummaryMap.get(app.name)?.available_versions_for_upgrade?.find(
-      (option) => option.version === version,
-    );
-    if (!picked) {
-      return undefined;
+    if (summary?.latest_version && version === summary.latest_version) {
+      return resolveAppVersion({
+        appVersion: summary.latest_app_version,
+        humanVersion: summary.latest_human_version,
+        libraryVersion: summary.latest_version,
+      });
     }
-    return resolveAppVersion({
-      appVersion: picked.app_version,
-      humanVersion: picked.human_version,
-      libraryVersion: picked.version,
-    });
+    return undefined;
   }
 
   private getUpgradeSummary(app: App, version?: string): void {
