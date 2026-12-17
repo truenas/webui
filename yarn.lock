@@ -4629,9 +4629,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@truenas/ui-components@npm:~0.10.11":
-  version: 0.10.11
-  resolution: "@truenas/ui-components@npm:0.10.11"
+"@truenas/ui-components@npm:~0.10.12":
+  version: 0.10.12
+  resolution: "@truenas/ui-components@npm:0.10.12"
   dependencies:
     "@material-design-icons/svg": "npm:~0.14.13"
     "@mdi/svg": "npm:~7.4.47"
@@ -4656,7 +4656,7 @@ __metadata:
     rxjs: ^7.5.0
   bin:
     truenas-icons: scripts/icon-sprite/cli.cjs
-  checksum: 10/bc6927e0940a009d178950b7c299a7babe53d57764cfac5b57a2cc15bee5995b75f3bdbddce8e1e1a54c77c31f5d60e742d83015bf62e783dad9f3c114d74aa6
+  checksum: 10/73173089b03482c839e17ab05755fdbd48b846abdee1d5d2f2f4c42a6ee165fd68dce1b87b4eb0297702e68d40ec4b03f42617e482cedb0714716f08e321c5ac
   languageName: node
   linkType: hard
 
@@ -15501,7 +15501,7 @@ __metadata:
     "@stylistic/eslint-plugin": "npm:~2.9.0"
     "@truenas/api-client": "npm:~16.0.0"
     "@truenas/common-typescript": "github:truenas/tn-common-typescript#master"
-    "@truenas/ui-components": "npm:~0.10.11"
+    "@truenas/ui-components": "npm:~0.10.12"
     "@types/cheerio": "npm:~0.22.35"
     "@types/d3": "npm:~7.4.3"
     "@types/dygraphs": "npm:^2.1.10"

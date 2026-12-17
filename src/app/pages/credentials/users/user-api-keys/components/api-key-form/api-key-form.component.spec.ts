@@ -7,7 +7,7 @@ import { CallResponse } from '@truenas/api-client';
 import {
   TnAutocompleteHarness, TnCheckboxHarness, TnDateInputHarness, TnDialog, TnFormFieldHarness, TnInputHarness,
 } from '@truenas/ui-components';
-import { parseISO } from 'date-fns';
+import { addDays, parseISO, startOfToday } from 'date-fns';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -160,7 +160,7 @@ describe('ApiKeyFormComponent', () => {
     await nonExpiring.uncheck();
     // `tn-date-input` round-trips through a date-only display, so set/expect the same local-midnight
     // Date (timezone-independent) rather than a fixed UTC instant.
-    const expiresOnDate = new Date(2024, 11, 22);
+    const expiresOnDate = addDays(startOfToday(), 30);
     const expiresOn = await loader.getHarness(TnDateInputHarness);
     await expiresOn.setValue(expiresOnDate);
     const reset = await loader.getHarness(TnCheckboxHarness.with({ label: 'Reset' }));
@@ -180,6 +180,25 @@ describe('ApiKeyFormComponent', () => {
     expect(spectator.inject(TnDialog).open).toHaveBeenCalledWith(KeyCreatedDialog, {
       data: 'generated-key',
     });
+  });
+
+  it('refuses a past expiry date on the field instead of sending it', async () => {
+    await setupTest();
+
+    const nameInput = await loader.getHarness(TnInputHarness.with({ name: 'name' }));
+    await nameInput.setValue('My key');
+    const nonExpiring = await loader.getHarness(TnCheckboxHarness.with({ label: 'Non-expiring' }));
+    await nonExpiring.uncheck();
+    const expiresOn = await loader.getHarness(TnDateInputHarness);
+    await expiresOn.setValue(addDays(startOfToday(), -5));
+
+    const field = await loader.getHarness(TnFormFieldHarness.with({ label: 'Expires On' }));
+    expect(await field.getErrorMessage()).toBe('Pick a date after today.');
+    expect(spectator.component.canSubmit()).toBe(false);
+
+    await expiresOn.setValue(addDays(startOfToday(), 1));
+    expect(await field.getErrorMessage()).toBeNull();
+    expect(spectator.component.canSubmit()).toBe(true);
   });
 
   it('refuses the name of an existing key when adding one', async () => {
