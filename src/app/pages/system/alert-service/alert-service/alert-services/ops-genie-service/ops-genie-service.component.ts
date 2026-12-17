@@ -1,10 +1,16 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { form, required } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   TnFormFieldComponent, TnInputComponent,
 } from '@truenas/ui-components';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { BaseAlertServiceForm } from 'app/pages/system/alert-service/alert-service/alert-services/base-alert-service-form';
+
+interface OpsGenieServiceModel {
+  api_key: string;
+  api_url: string;
+}
 
 @Component({
   selector: 'ix-ops-genie-service',
@@ -12,17 +18,19 @@ import { BaseAlertServiceForm } from 'app/pages/system/alert-service/alert-servi
   styleUrls: ['../alert-service-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormFieldComponent,
     TnInputComponent,
     TranslateModule,
   ],
 })
-export class OpsGenieServiceComponent extends BaseAlertServiceForm {
-  private formBuilder = inject(FormBuilder);
+export class OpsGenieServiceComponent extends BaseAlertServiceForm<OpsGenieServiceModel> {
+  protected readonly model = signal<OpsGenieServiceModel>({
+    api_key: '',
+    api_url: '',
+  });
 
-  form = this.formBuilder.group({
-    api_key: ['', Validators.required],
-    api_url: [''],
+  protected readonly form = form(this.model, (path) => {
+    required(path.api_key);
   });
 }

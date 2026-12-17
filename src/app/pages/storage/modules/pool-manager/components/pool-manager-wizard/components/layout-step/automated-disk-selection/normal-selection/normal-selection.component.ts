@@ -1,24 +1,32 @@
-import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, input, OnChanges, OnInit, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, computed, DestroyRef, input, OnChanges, OnInit, inject, signal, untracked,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Validators, ReactiveFormsModule, NonNullableFormBuilder } from '@angular/forms';
+import { disabled, form, required } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import { TnButtonComponent, TnFormFieldComponent, TnSelectComponent } from '@truenas/ui-components';
-import { merge, of } from 'rxjs';
+import { merge } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { CreateVdevLayout, VDevType } from 'app/enums/v-dev-type.enum';
 import { generateOptionsRange } from 'app/helpers/options.helper';
 import { DetailsDisk } from 'app/interfaces/disk.interface';
 import { Option, SelectOption } from 'app/interfaces/option.interface';
 import { IxSimpleChanges } from 'app/interfaces/simple-changes.interface';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { DiskSizeSelectsComponent } from 'app/pages/storage/modules/pool-manager/components/pool-manager-wizard/components/layout-step/automated-disk-selection/disk-size-selects/disk-size-selects.component';
 import { PoolManagerStore } from 'app/pages/storage/modules/pool-manager/store/pool-manager.store';
 import {
   hasDeepChanges,
-  setValueIfNotSame,
-  unsetControlIfNoMatchingOption,
+  setModelValueIfNotSame,
+  unsetModelValueIfNoMatchingOption,
+  watchModel,
 } from 'app/pages/storage/modules/pool-manager/utils/form.utils';
 import { minDisksPerLayout } from 'app/pages/storage/modules/pool-manager/utils/min-disks-per-layout.constant';
+
+interface NormalSelectionModel {
+  width: number | null;
+  vdevsNumber: number | null;
+}
 
 @Component({
   selector: 'ix-normal-selection',
@@ -26,8 +34,7 @@ import { minDisksPerLayout } from 'app/pages/storage/modules/pool-manager/utils/
   styleUrls: ['./normal-selection.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     DiskSizeSelectsComponent,
     TnFormFieldComponent,
     TnSelectComponent,
@@ -36,7 +43,6 @@ import { minDisksPerLayout } from 'app/pages/storage/modules/pool-manager/utils/
   ],
 })
 export class NormalSelectionComponent implements OnInit, OnChanges {
-  private formBuilder = inject(NonNullableFormBuilder);
   protected store = inject(PoolManagerStore);
   private destroyRef = inject(DestroyRef);
 
@@ -47,15 +53,29 @@ export class NormalSelectionComponent implements OnInit, OnChanges {
   /** Raised by parity-locked steps so special/dedup mirrors can't fall below the data vdev's redundancy. */
   readonly minMirrorWidth = input<number>(2);
 
-  form = this.formBuilder.group({
-    width: [{ value: null as number | null, disabled: true }, Validators.required],
-    vdevsNumber: [{ value: null as number | null, disabled: true }, Validators.required],
+  private readonly model = signal<NormalSelectionModel>({ width: null, vdevsNumber: null });
+
+  /** Both selects stay disabled until the disk size picks some disks. */
+  readonly form = form(this.model, (path) => {
+    disabled(path.width, { when: () => !this.selectedDisks().length });
+    required(path.width);
+    disabled(path.vdevsNumber, { when: () => !this.selectedDisks().length });
+    required(path.vdevsNumber);
   });
 
-  protected widthOptions$ = of<SelectOption[]>([]);
-  protected numberOptions$ = of<SelectOption[]>([]);
+  protected readonly widthOptions = signal<SelectOption[]>([]);
+  protected readonly numberOptions = signal<SelectOption[]>([]);
 
-  private selectedDisks: DetailsDisk[] = [];
+  private readonly selectedDisks = signal<DetailsDisk[]>([]);
+
+  constructor() {
+    watchModel(this.model, (value, previous) => {
+      if (value.width !== previous.width) {
+        this.updateNumberOptions();
+      }
+      this.updateStore();
+    });
+  }
 
   ngOnChanges(changes: IxSimpleChanges<this>): void {
     if (
@@ -68,8 +88,6 @@ export class NormalSelectionComponent implements OnInit, OnChanges {
   }
 
   ngOnInit(): void {
-    this.updateControlOptionsOnChanges();
-    this.updateStoreOnChanges();
     this.listenForResetEvents();
   }
 
@@ -91,9 +109,8 @@ export class NormalSelectionComponent implements OnInit, OnChanges {
   }
 
   protected onDisksSelected(disks: DetailsDisk[]): void {
-    this.selectedDisks = disks;
+    this.selectedDisks.set(disks);
     this.updateWidthOptions();
-    this.updateDisabledStatuses();
   }
 
   private listenForResetEvents(): void {
@@ -103,25 +120,13 @@ export class NormalSelectionComponent implements OnInit, OnChanges {
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-        // `reset`, not `setValue`: the controls are `Validators.required`, so a plain value
-        // change leaves them touched and keeps rendering "Field is required" after the user
-        // asked for the step to be cleared.
-        this.form.reset({
+        // `reset`, not just a new value: the fields are required, so a touched one keeps
+        // rendering "Field is required" after the user asked for the step to be cleared.
+        this.form().reset({
           width: null,
           vdevsNumber: null,
         });
       });
-  }
-
-  private updateDisabledStatuses(): void {
-    const fields = ['width', 'vdevsNumber'] as const;
-    fields.forEach((field) => {
-      if (this.selectedDisks.length) {
-        this.form.controls[field].enable({ emitEvent: false });
-      } else {
-        this.form.controls[field].disable({ emitEvent: false });
-      }
-    });
   }
 
   /**
@@ -138,25 +143,21 @@ export class NormalSelectionComponent implements OnInit, OnChanges {
     return width == null ? null : 1;
   }
 
-  private updateControlOptionsOnChanges(): void {
-    this.form.controls.width.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      this.updateNumberOptions();
-    });
-  }
+  /**
+   * The whole model, as `form.value` was: both selects are disabled together, and a group with every control
+   * disabled reports all of their values.
+   */
+  private updateStore(): void {
+    const values = untracked(this.model);
 
-  private updateStoreOnChanges(): void {
-    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      const values = this.form.value;
-
-      this.store.setAutomaticTopologyCategory(this.type(), {
-        width: values.width,
-        vdevsNumber: this.vdevsNumberFor(values.width, values.vdevsNumber),
-      });
+    this.store.setAutomaticTopologyCategory(this.type(), {
+      width: values.width,
+      vdevsNumber: this.vdevsNumberFor(values.width, values.vdevsNumber),
     });
   }
 
   private updateWidthOptions(): void {
-    const availableDisks = this.selectedDisks.length;
+    const availableDisks = untracked(this.selectedDisks).length;
     if (!availableDisks) {
       return;
     }
@@ -167,24 +168,24 @@ export class NormalSelectionComponent implements OnInit, OnChanges {
       nextOptions = generateOptionsRange(minRequired, availableDisks);
     }
 
-    this.widthOptions$ = of(nextOptions);
+    this.widthOptions.set(nextOptions);
 
-    unsetControlIfNoMatchingOption(this.form.controls.width, nextOptions);
+    unsetModelValueIfNoMatchingOption(this.model, 'width', nextOptions);
 
     if (nextOptions.length === 1 && this.isStepActive()) {
-      setValueIfNotSame(this.form.controls.width, Number(nextOptions[0].value));
+      setModelValueIfNotSame(this.model, 'width', Number(nextOptions[0].value));
     }
 
     this.updateNumberOptions();
   }
 
   private updateNumberOptions(): void {
-    const availableDisks = this.selectedDisks.length;
+    const availableDisks = untracked(this.selectedDisks).length;
     if (!availableDisks) {
       return;
     }
 
-    const width = this.form.controls.width.value;
+    const width = untracked(this.model).width;
     let nextOptions: Option[] = [];
 
     if (width) {
@@ -192,12 +193,12 @@ export class NormalSelectionComponent implements OnInit, OnChanges {
       nextOptions = generateOptionsRange(1, maxNumber);
     }
 
-    this.numberOptions$ = of(nextOptions);
+    this.numberOptions.set(nextOptions);
 
-    unsetControlIfNoMatchingOption(this.form.controls.vdevsNumber, nextOptions);
+    unsetModelValueIfNoMatchingOption(this.model, 'vdevsNumber', nextOptions);
 
     if (nextOptions.length === 1 && this.isStepActive()) {
-      setValueIfNotSame(this.form.controls.vdevsNumber, Number(nextOptions[0].value));
+      setModelValueIfNotSame(this.model, 'vdevsNumber', Number(nextOptions[0].value));
     }
   }
 }

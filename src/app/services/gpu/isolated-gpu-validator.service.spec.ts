@@ -88,4 +88,17 @@ describe('IsolatedGpuValidatorService', () => {
       });
     });
   });
+
+  describe('selectionError', () => {
+    it('answers the message alone, for a signal form rule', async () => {
+      const message = await firstValueFrom(
+        spectator.service.selectionError(['0000:01:00.0', '0000:03:00.0', '0000:02:00.0']),
+      );
+      expect(message).toBe(
+        'At least 1 GPU is required by the host for its functions. Currently isolated GPU(s): Radeon. With your selection, no GPU is available for the host to consume.',
+      );
+
+      expect(await firstValueFrom(spectator.service.selectionError(['0000:01:00.0']))).toBeNull();
+    });
+  });
 });

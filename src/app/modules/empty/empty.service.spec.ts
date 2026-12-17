@@ -17,7 +17,33 @@ describe('EmptyService', () => {
       expect(spectator.service.titleForType(EmptyType.Errors)).toBe('Cannot retrieve response');
       expect(spectator.service.titleForType(EmptyType.NoSearchResults)).toBe('No Search Results.');
       // The default branch too, for a type the enum doesn't cover.
-      expect(spectator.service.titleForType()).toBe('No records have been added yet');
+      expect(spectator.service.titleForType()).toBe('No items to show');
+    });
+
+    it('returns the page title in place of the fallback for the no-data states', () => {
+      expect(spectator.service.titleForType(EmptyType.NoPageData, 'No jobs')).toBe('No jobs');
+      expect(spectator.service.titleForType(EmptyType.FirstUse, 'No jobs')).toBe('No jobs');
+      expect(spectator.service.titleForType(undefined, 'No jobs')).toBe('No jobs');
+    });
+
+    it('keeps the state title for loading, errors and no search results', () => {
+      expect(spectator.service.titleForType(EmptyType.Loading, 'No jobs')).toBe('Loading...');
+      expect(spectator.service.titleForType(EmptyType.Errors, 'No jobs')).toBe('Cannot retrieve response');
+      expect(spectator.service.titleForType(EmptyType.NoSearchResults, 'No jobs')).toBe('No Search Results.');
+    });
+
+    it('translates the page title once, and again after a language change', () => {
+      const translate = spectator.inject(TranslateService);
+      const instant = jest.spyOn(translate, 'instant');
+
+      spectator.service.titleForType(EmptyType.NoPageData, 'No jobs');
+      spectator.service.titleForType(EmptyType.NoPageData, 'No jobs');
+      expect(instant).toHaveBeenCalledTimes(1);
+
+      instant.mockReturnValue('Keine Aufträge');
+      translate.onLangChange.emit({ lang: 'de', translations: {} } as LangChangeEvent);
+
+      expect(spectator.service.titleForType(EmptyType.NoPageData, 'No jobs')).toBe('Keine Aufträge');
     });
   });
 

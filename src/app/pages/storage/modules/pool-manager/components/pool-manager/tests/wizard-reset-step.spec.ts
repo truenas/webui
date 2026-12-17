@@ -130,7 +130,7 @@ describe('PoolManagerComponent – wizard step reset', () => {
         mockCall('system.advanced.sed_global_password_is_set', false),
       ]),
       mockProvider(PoolWizardNameValidationService, {
-        validatePoolName: () => of(null),
+        checkName: () => of(null),
       }),
       mockProvider(DialogService, {
         confirm: jest.fn(() => of(true)),
@@ -220,7 +220,7 @@ describe('PoolManagerComponent – wizard step reset', () => {
     expect(await wizard.getConfigurationPreviewSummary()).toEqual({
       'Name:': 'testpool',
       'Encryption:': 'None',
-      'Total Raw Capacity:': '0 B',
+      'Est. Usable Capacity:': '0 B',
     });
   });
 

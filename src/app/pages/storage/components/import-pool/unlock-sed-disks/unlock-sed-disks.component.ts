@@ -1,10 +1,10 @@
 import {
   ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators,
-} from '@angular/forms';
+  applyEach, form, FormRoot, required,
+} from '@angular/forms/signals';
 import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
@@ -19,8 +19,8 @@ import {
   TnTestIdDirective,
 } from '@truenas/ui-components';
 import { isEqual } from 'lodash-es';
-import { of, startWith } from 'rxjs';
-import { distinctUntilChanged, filter, finalize, map, switchMap } from 'rxjs/operators';
+import { of } from 'rxjs';
+import { filter, finalize, switchMap } from 'rxjs/operators';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { JobState } from 'app/enums/job-state.enum';
 import { Role } from 'app/enums/role.enum';
@@ -31,10 +31,17 @@ import { Option } from 'app/interfaces/option.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { FormActionsComponent } from 'app/modules/forms/ix-forms/components/form-actions/form-actions.component';
 import { optionTestIdByLabel } from 'app/modules/forms/ix-forms/constants/tn-select-option-test-id.constant';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { LockedSedDisk } from 'app/pages/storage/components/import-pool/utils/sed-disk.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+
+interface UnlockSedDisksModel {
+  globalPassword: string;
+  updateGlobalSettings: boolean;
+  exceptions: { diskName: string; password: string }[];
+}
 
 @Component({
   selector: 'ix-unlock-sed-disks',
@@ -43,7 +50,8 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TnTestIdDirective,
-    ReactiveFormsModule,
+    signalFormImports,
+    FormRoot,
     TnFormFieldComponent,
     TnInputComponent,
     TnSelectComponent,
@@ -59,7 +67,6 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 export class UnlockSedDisksComponent {
   protected readonly InputType = InputType;
 
-  private formBuilder = inject(FormBuilder);
   private translate = inject(TranslateService);
   private errorHandler = inject(ErrorHandlerService);
   private dialogService = inject(DialogService);
@@ -76,7 +83,7 @@ export class UnlockSedDisksComponent {
     effect(() => {
       const password = this.globalSedPassword();
       if (password) {
-        this.form.controls.globalPassword.setValue(password);
+        this.model.update((model) => ({ ...model, globalPassword: password }));
       }
     });
   }
@@ -103,29 +110,29 @@ export class UnlockSedDisksComponent {
     },
   ));
 
-  protected form = this.formBuilder.nonNullable.group({
-    globalPassword: ['', Validators.required],
-    updateGlobalSettings: [true],
-    exceptions: this.formBuilder.array<FormGroup<{ diskName: FormControl<string>; password: FormControl<string> }>>([]),
+  private readonly model = signal<UnlockSedDisksModel>({
+    globalPassword: '',
+    updateGlobalSettings: true,
+    exceptions: [],
+  });
+
+  protected readonly form = form(this.model, (path) => {
+    required(path.globalPassword);
+    applyEach(path.exceptions, (row) => {
+      required(row.diskName);
+      required(row.password);
+    });
   });
 
   protected isUnlocking = signal(false);
 
   /**
-   * A `FormArray` isn't signal-based, so mirror its emissions (push/removeAt both emit) into a
-   * signal and derive the option lists from it, rather than from a hand-rolled version counter.
-   *
-   * Only the disk names feed the option lists, so the projection stops there and
-   * `distinctUntilChanged` drops the emissions typing in a password field produces — otherwise
-   * every keystroke would hand each `tn-select` a freshly built options array.
+   * Only the disk names feed the option lists, so typing in a password field must not hand each
+   * `tn-select` a freshly built options array.
    */
-  private readonly exceptionDiskNames = toSignal(
-    this.form.controls.exceptions.valueChanges.pipe(
-      startWith(null),
-      map(() => this.form.controls.exceptions.getRawValue().map((exception) => exception.diskName)),
-      distinctUntilChanged<string[]>(isEqual),
-    ),
-    { initialValue: [] as string[] },
+  private readonly exceptionDiskNames = computed<string[]>(
+    () => this.model().exceptions.map((exception) => exception.diskName),
+    { equal: isEqual },
   );
 
   private readonly diskOptions = computed<Option[]>(() => this.lockedDisks().map((disk) => ({
@@ -170,21 +177,22 @@ export class UnlockSedDisksComponent {
   protected addException(): void {
     if (this.availableDiskCountForException() <= 0) return;
 
-    this.form.controls.exceptions.push(
-      this.formBuilder.group({
-        diskName: ['', Validators.required],
-        password: ['', Validators.required],
-      }),
-    );
+    this.model.update((model) => ({
+      ...model,
+      exceptions: [...model.exceptions, { diskName: '', password: '' }],
+    }));
   }
 
   protected removeException(index: number): void {
-    this.form.controls.exceptions.removeAt(index);
+    this.model.update((model) => ({
+      ...model,
+      exceptions: model.exceptions.filter((_, i) => i !== index),
+    }));
   }
 
   /** Consulted by the hosting {@link ImportPoolComponent}'s unsaved-changes guard. */
   hasUnsavedChanges(): boolean {
-    return this.form.dirty;
+    return this.form().dirty();
   }
 
   protected onSkip(): void {
@@ -192,7 +200,7 @@ export class UnlockSedDisksComponent {
   }
 
   protected onSubmit(): void {
-    const { globalPassword, updateGlobalSettings, exceptions } = this.form.getRawValue();
+    const { globalPassword, updateGlobalSettings, exceptions } = this.model();
 
     const exceptionMap = new Map<string, string>();
     for (const exception of exceptions) {

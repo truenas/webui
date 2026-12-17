@@ -68,6 +68,7 @@
             [uniqueRowTag]="uniqueRowTag(row)"
             [ariaLabel]="ariaLabel(row)"
             [checked]="!!row.enabled"
+            [disabled]="busyRows.isBusy(row.id)"
             [requiredRoles]="requiredRoles"
             (toggled)="onChangeEnabledState(row, enabledToggle)"
           ></ix-table-toggle-cell>

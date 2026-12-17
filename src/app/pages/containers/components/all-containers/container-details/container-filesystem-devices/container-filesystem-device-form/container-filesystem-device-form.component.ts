@@ -8,7 +8,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnFilePickerComponent,
 } from '@truenas/ui-components';
-import { Observable } from 'rxjs';
+import { Observable, switchMap } from 'rxjs';
 import { ContainerDeviceType } from 'app/enums/container.enum';
 import { Role } from 'app/enums/role.enum';
 import {
@@ -29,6 +29,7 @@ import {
   poolPathValidator,
 } from 'app/pages/containers/utils/storage-device-validators';
 import { FilesystemService } from 'app/services/filesystem.service';
+import { PathConflictOptions, PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 
 @Component({
   selector: 'ix-container-filesystem-device-form',
@@ -50,6 +51,7 @@ import { FilesystemService } from 'app/services/filesystem.service';
 export class ContainerFilesystemDeviceFormComponent extends IxFormHostForm implements OnInit {
   private formBuilder = inject(FormBuilder);
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private translate = inject(TranslateService);
   private filesystem = inject(FilesystemService);
 
@@ -96,15 +98,19 @@ export class ContainerFilesystemDeviceFormComponent extends IxFormHostForm imple
     };
 
     const existingDisk = this.disk();
-    return existingDisk
+    const saveDevice$ = (options: PathConflictOptions): Observable<unknown> => (existingDisk
       ? this.api.call('container.device.update', [existingDisk.id, {
           // `container.device.update` types `attributes` as a loose record, which an interface has no
           // index signature to satisfy; the copy is the same object as an anonymous type.
           attributes: { ...payload },
-        }])
+        }, options])
       : this.api.call('container.device.create', [{
           container: this.container().id,
           attributes: payload,
-        }]);
+        }, options]));
+
+    return this.pathConflicts.confirmConflicts(
+      this.api.call('container.device.path_compatibility_checks', [[payload.source]]),
+    ).pipe(switchMap((options) => saveDevice$(options)));
   }
 }

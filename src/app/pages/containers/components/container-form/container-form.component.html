@@ -155,7 +155,7 @@
         [control]="form.controls.environment_variables"
         [label]="'Environment Variables' | translate"
         [addLabel]="'Add' | translate"
-        [emptyMessage]="'No items have been added yet.' | translate"
+        [emptyMessage]="'No items to show' | translate"
         (add)="addEnvironmentVariable()"
       >
         @for (envControl of form.controls.environment_variables.controls; track envControl; let i = $index) {

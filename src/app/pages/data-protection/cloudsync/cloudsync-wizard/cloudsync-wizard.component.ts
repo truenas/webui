@@ -6,15 +6,17 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { TnStepComponent, TnStepperComponent } from '@truenas/ui-components';
 import {
-  BehaviorSubject, Observable, map, merge,
+  BehaviorSubject, Observable, finalize, map, merge, switchMap,
 } from 'rxjs';
 import { cloudSyncProviderNameMap } from 'app/enums/cloudsync-provider.enum';
+import { Direction } from 'app/enums/direction.enum';
 import { CloudSyncTask, CloudSyncTaskUpdate, toCloudSyncTask } from 'app/interfaces/cloud-sync-task.interface';
 import { CloudSyncCredential } from 'app/interfaces/cloudsync-credential.interface';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { CloudSyncWhatAndWhenComponent } from 'app/pages/data-protection/cloudsync/cloudsync-wizard/steps/cloudsync-what-and-when/cloudsync-what-and-when.component';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+import { PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 import { CloudSyncProviderComponent } from './steps/cloudsync-provider/cloudsync-provider.component';
 
 @Component({
@@ -33,6 +35,7 @@ import { CloudSyncProviderComponent } from './steps/cloudsync-provider/cloudsync
 })
 export class CloudSyncWizardComponent {
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private snackbarService = inject(SnackbarService);
   private cdr = inject(ChangeDetectorRef);
   private translate = inject(TranslateService);
@@ -63,8 +66,16 @@ export class CloudSyncWizardComponent {
     return this.isLoading$.value || this.isProviderLoading$.value;
   }
 
+  /** Completes without emitting when the user declines to share the path with its other consumers. */
   private createTask(payload: CloudSyncTaskUpdate): Observable<CloudSyncTask> {
-    return this.api.call('cloudsync.create', [payload]).pipe(map(toCloudSyncTask));
+    // Only an enabled pull writes to its path; a push only reads it.
+    return this.pathConflicts.confirmConflictsWhen(
+      Boolean(payload.enabled && payload.direction === Direction.Pull),
+      () => this.api.call('cloudsync.path_compatibility_checks', [[payload.path]]),
+    ).pipe(
+      switchMap((options) => this.api.call('cloudsync.create', [payload, options])),
+      map(toCloudSyncTask),
+    );
   }
 
   onProviderSaved(credential: CloudSyncCredential): void {
@@ -87,17 +98,16 @@ export class CloudSyncWizardComponent {
     const payload = this.whatAndWhen().getPayload();
 
     this.createTask(payload).pipe(
+      finalize(() => this.isLoading$.next(false)),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {
         this.snackbarService.success(this.translate.instant('Task created'));
-        this.isLoading$.next(false);
         this.closed.emit(true);
 
         this.cdr.markForCheck();
       },
       error: (error: unknown) => {
-        this.isLoading$.next(false);
         this.errorHandler.showErrorModal(error);
       },
     });

@@ -3,6 +3,7 @@ import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Location } from '@angular/common';
 import { signal, WritableSignal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import {
   byRole, createRoutingFactory, mockProvider, Spectator,
@@ -250,6 +251,79 @@ describe('InstalledAppsListComponent', () => {
 
     expect(spectator.component.selectedApp).toEqual(apps[1]);
     expect(locationSpy).not.toHaveBeenCalled();
+  });
+
+  describe('mobile layout', () => {
+    let openDetails: jest.Mock;
+
+    beforeEach(() => {
+      spectator.setInput('isMobileView', true);
+      openDetails = jest.fn();
+      spectator.output('toggleShowMobileDetails').subscribe(openDetails);
+    });
+
+    it('does not open any app\'s details when the list refreshes before the user picks one', () => {
+      installedApps.set(apps.map((app) => ({ ...app })));
+      spectator.detectChanges();
+      installedApps.set(apps.map((app) => ({ ...app, state: AppState.Deploying })));
+      spectator.detectChanges();
+
+      expect(openDetails).not.toHaveBeenCalled();
+    });
+
+    it('keeps the app the user picked without opening its details again when the list refreshes', async () => {
+      const table = await loader.getHarness(TnTableHarness);
+      await table.clickRow(1);
+      expect(openDetails).toHaveBeenCalledTimes(1);
+      expect(openDetails).toHaveBeenCalledWith(true);
+
+      installedApps.set(apps.map((app) => ({ ...app })));
+      spectator.detectChanges();
+      installedApps.set(apps.map((app) => ({ ...app, state: AppState.Stopped })));
+      spectator.detectChanges();
+
+      expect(spectator.component.selectedApp?.id).toBe('ix-test-app-2');
+      expect(openDetails).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('mobile layout, opened at a URL that names an app', () => {
+    // The list in this file was opened at an app that is not installed, so it picked the first
+    // app and wrote its URL. Each test opens the page again at a URL, as a reload or Back would.
+    function openMobileListAt(appId: string): {
+      fixture: ComponentFixture<InstalledAppsListComponent>;
+      openDetails: jest.Mock;
+    } {
+      spectator.setRouteParam('appId', appId);
+      spectator.setRouteParam('train', 'test-catalog-train');
+      const fixture = TestBed.createComponent(InstalledAppsListComponent);
+      fixture.componentRef.setInput('isMobileView', true);
+      const openDetails = jest.fn();
+      fixture.componentInstance.toggleShowMobileDetails.subscribe(openDetails);
+      fixture.detectChanges();
+      return { fixture, openDetails };
+    }
+
+    it('opens the details of the app a link names, once', () => {
+      spectator.inject(Location).replaceState('/apps/installed/test-catalog-train/ix-test-app-2');
+
+      const { fixture, openDetails } = openMobileListAt('ix-test-app-2');
+      installedApps.set(apps.map((app) => ({ ...app, state: AppState.Deploying })));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.selectedApp?.id).toBe('ix-test-app-2');
+      expect(openDetails).toHaveBeenCalledTimes(1);
+      expect(openDetails).toHaveBeenCalledWith(true);
+    });
+
+    it('does not open the details when the page is opened again at the URL it wrote for the first app', () => {
+      expect(spectator.component.selectedApp?.id).toBe('ix-test-app-1');
+
+      const { fixture, openDetails } = openMobileListAt('ix-test-app-1');
+
+      expect(fixture.componentInstance.selectedApp?.id).toBe('ix-test-app-1');
+      expect(openDetails).not.toHaveBeenCalled();
+    });
   });
 
   it('keeps the ticked apps when the list refreshes with new app objects', async () => {

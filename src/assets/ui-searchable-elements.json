@@ -382,9 +382,7 @@
       "Support",
       "File Ticket"
     ],
-    "synonyms": [
-      "Rate this page"
-    ],
+    "synonyms": [],
     "requiredRoles": [],
     "visibleTokens": [],
     "anchorRouterLink": [
@@ -6326,7 +6324,6 @@
       "Feature Request",
       "Suggestion",
       "Improvement",
-      "Review",
       "Report Bug",
       "Jira",
       "Ticket",

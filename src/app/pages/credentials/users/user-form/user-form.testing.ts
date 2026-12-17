@@ -11,6 +11,7 @@ import { provideTnFormFieldErrors } from 'app/core/providers/tn-form-field-error
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { Choices } from 'app/interfaces/choices.interface';
+import { SystemInfo } from 'app/interfaces/system-info.interface';
 import { User, UserFormPreset } from 'app/interfaces/user.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
@@ -22,6 +23,7 @@ import { UserFormModel } from 'app/pages/credentials/users/user-form/user-form.m
 import { UserFormStore } from 'app/pages/credentials/users/user-form/user.store';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { FilesystemService } from 'app/services/filesystem.service';
+import { selectSystemInfo } from 'app/store/system-info/system-info.selectors';
 
 /**
  * The user form's sections render groups of one model the form owns, so their specs mount the whole form:
@@ -92,7 +94,10 @@ export const userFormFactory = createComponentFactory({
     mockProvider(FilesystemService),
     provideTnFormFieldErrors(),
     provideMockStore({
-      selectors: [{ selector: selectUsers, value: [] }],
+      selectors: [
+        { selector: selectUsers, value: [] },
+        { selector: selectSystemInfo, value: { version: '28.0.0-BETA.1' } as SystemInfo },
+      ],
     }),
   ],
 });

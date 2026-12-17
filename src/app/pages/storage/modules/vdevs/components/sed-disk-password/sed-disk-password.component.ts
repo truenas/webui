@@ -1,20 +1,22 @@
 import {
-  ChangeDetectionStrategy, Component, computed, effect, inject, input,
+  ChangeDetectionStrategy, Component, computed, effect, inject, input, signal,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  form, hidden, required, validate,
+} from '@angular/forms/signals';
 import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   InputType, TnBannerComponent, TnFormFieldComponent, TnInputComponent, TnRadioGroupComponent, TnRadioOption,
 } from '@truenas/ui-components';
 import {
-  combineLatest, map, Observable, of, startWith, switchMap,
+  combineLatest, map, Observable, of, switchMap,
 } from 'rxjs';
 import { EntitlementFeature } from 'app/enums/entitlement-feature.enum';
 import { SedStatus } from 'app/enums/sed-status.enum';
 import { helptextVolumeStatus } from 'app/helptext/storage/volumes/volume-status';
-import { matchOthersFgValidator } from 'app/modules/forms/ix-forms/validators/password-validation/password-validation';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { translateOptions } from 'app/modules/translate/translate.helper';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { EntitlementsService } from 'app/services/entitlements.service';
@@ -30,6 +32,12 @@ interface SedDiskState {
   status: SedStatus.Uninitialized | SedStatus.Locked;
 }
 
+interface SedDiskPasswordModel {
+  source: SedPasswordSource;
+  password: string;
+  passwordConfirm: string;
+}
+
 /**
  * Lets the user pick the password a SED disk is set up or unlocked with when `pool.attach` or
  * `pool.replace` adds it. Those jobs only ever use the global SED password, so for an individual one
@@ -42,7 +50,7 @@ interface SedDiskState {
   styleUrls: ['./sed-disk-password.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     TnBannerComponent,
     TnFormFieldComponent,
     TnInputComponent,
@@ -52,7 +60,6 @@ interface SedDiskState {
 })
 export class SedDiskPasswordComponent {
   private api = inject(ApiService);
-  private formBuilder = inject(FormBuilder);
   private translate = inject(TranslateService);
   private entitlements = inject(EntitlementsService);
 
@@ -68,14 +75,29 @@ export class SedDiskPasswordComponent {
   protected readonly SedStatus = SedStatus;
   protected readonly helptext = helptextVolumeStatus.sedDiskPassword;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    source: [SedPasswordSource.Global],
-    password: ['', Validators.required],
-    passwordConfirm: ['', Validators.required],
-  }, {
-    validators: [
-      matchOthersFgValidator('passwordConfirm', ['password'], this.translate.instant(T('Passwords do not match'))),
-    ],
+  private readonly model = signal<SedDiskPasswordModel>({
+    source: SedPasswordSource.Global,
+    password: '',
+    passwordConfirm: '',
+  });
+
+  /**
+   * The password fields only count while they are shown. Confirmation is asked for when a new password
+   * is being written to the disk, not when an existing one unlocks it.
+   */
+  protected readonly form = form(this.model, (path) => {
+    hidden(path.password, { when: () => !this.appliesPassword() });
+    required(path.password);
+
+    hidden(path.passwordConfirm, {
+      when: () => !this.appliesPassword() || this.sedDisk()?.status !== SedStatus.Uninitialized,
+    });
+    required(path.passwordConfirm);
+    validate(path.passwordConfirm, ({ value, valueOf }) => {
+      return !value() || value() === valueOf(path.password)
+        ? null
+        : { kind: 'matchOther', message: this.translate.instant('Passwords do not match') };
+    });
   });
 
   /** `undefined` until middleware answers, so the choice is not made for the user while loading. */
@@ -132,17 +154,7 @@ export class SedDiskPasswordComponent {
     ]);
   });
 
-  private readonly source = toSignal(
-    this.form.controls.source.valueChanges.pipe(startWith(this.form.controls.source.value)),
-    { requireSync: true },
-  );
-
-  protected readonly isIndividual = computed(() => this.source() === SedPasswordSource.Individual);
-
-  private readonly formStatus = toSignal(
-    this.form.statusChanges.pipe(startWith(this.form.status)),
-    { requireSync: true },
-  );
+  protected readonly isIndividual = computed(() => this.model().source === SedPasswordSource.Individual);
 
   /** Whether {@link prepareDisk} will set up or unlock the disk, rather than leave it to the job. */
   readonly appliesPassword = computed(() => {
@@ -150,31 +162,13 @@ export class SedDiskPasswordComponent {
   });
 
   /** Whether the host may submit: nothing is asked of the user, or what is asked is filled in. */
-  readonly isValid = computed(() => !this.sedDisk() || this.passwordApplied() || this.formStatus() !== 'INVALID');
+  readonly isValid = computed(() => !this.sedDisk() || this.passwordApplied() || !this.form().invalid());
 
   constructor() {
     // Without a global password the individual one is the only way the disk can be prepared.
     effect(() => {
       if (this.isGlobalPasswordSet() === false) {
-        this.form.controls.source.setValue(SedPasswordSource.Individual);
-      }
-    });
-
-    // The password fields only count while they are shown. Confirmation is asked for when a new
-    // password is being written to the disk, not when an existing one unlocks it.
-    effect(() => {
-      const disk = this.sedDisk();
-      const { password, passwordConfirm } = this.form.controls;
-      if (disk && this.isIndividual() && !this.passwordApplied()) {
-        password.enable();
-        if (disk.status === SedStatus.Uninitialized) {
-          passwordConfirm.enable();
-        } else {
-          passwordConfirm.disable();
-        }
-      } else {
-        password.disable();
-        passwordConfirm.disable();
+        this.model.update((model) => ({ ...model, source: SedPasswordSource.Individual }));
       }
     });
   }
@@ -189,7 +183,7 @@ export class SedDiskPasswordComponent {
       return of(null);
     }
 
-    const params = { name: disk.name, password: this.form.controls.password.value };
+    const params = { name: disk.name, password: this.model().password };
     return disk.status === SedStatus.Uninitialized
       ? this.api.call('disk.setup_sed', [params])
       : this.api.call('disk.unlock_sed', [params]);

@@ -83,9 +83,11 @@ describe('WidgetGroupSlotComponent', () => {
 
   it('emits updated value when value changed', async () => {
     const [categorySelect] = await loader.getAllHarnesses(TnSelectHarness);
-    await categorySelect.selectOption(`${widgetCategoryLabels.get(WidgetCategory.Cpu)} (8 cards)`);
+    await categorySelect.selectOption(widgetCategoryLabels.get(WidgetCategory.Cpu));
 
     spectator.detectChanges();
+
+    expect(await categorySelect.getDisplayText()).toBe(widgetCategoryLabels.get(WidgetCategory.Cpu));
 
     const [, widgetTypeSelect] = await loader.getAllHarnesses(TnSelectHarness);
     expect(await widgetTypeSelect.getDisplayText()).toBe('CPU Model');

@@ -3,14 +3,15 @@ import { TestBed } from '@angular/core/testing';
 import { FieldTree, form } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
-  requiredList, validateBwlimit, validateEmail, validateIpAddress, validateNamingSchema, validateNotIn, validateRange,
-  validateRegex,
+  requiredList, validateBwlimit, validateEmail, validateFutureDate, validateIpAddress, validateNamingSchema,
+  validateNotIn, validateRange, validateRegex,
 } from 'app/modules/forms/signal-forms/signal-validators';
 
 interface Model {
   tag: number | null;
   ip: string;
   cidr: string;
+  optionalCidr: string;
   v4: string;
   v6: string;
   v4cidr: string;
@@ -20,6 +21,7 @@ interface Model {
   schema: string;
   regex: string;
   limits: string[];
+  expiresAt: Date | null;
 }
 
 describe('signal validators', () => {
@@ -35,6 +37,7 @@ describe('signal validators', () => {
       tag: null,
       ip: '',
       cidr: '',
+      optionalCidr: '',
       v4: '',
       v6: '',
       v4cidr: '',
@@ -44,12 +47,14 @@ describe('signal validators', () => {
       schema: '',
       regex: '',
       limits: [],
+      expiresAt: null,
       ...value,
     });
     return form(model, (path) => {
       validateRange(path.tag, 1, 4094);
       validateIpAddress(path.ip);
       validateIpAddress(path.cidr, { cidr: true });
+      validateIpAddress(path.optionalCidr, { cidr: 'optional' });
       validateIpAddress(path.v4, { version: 4 });
       validateIpAddress(path.v6, { version: 6 });
       validateIpAddress(path.v4cidr, { version: 4, cidr: true });
@@ -59,6 +64,7 @@ describe('signal validators', () => {
       validateNamingSchema(path.schema);
       validateRegex(path.regex);
       validateBwlimit(path.limits);
+      validateFutureDate(path.expiresAt);
     });
   }
 
@@ -101,6 +107,20 @@ describe('signal validators', () => {
     tree.cidr().value.set('fe80::1/64');
     expect(kinds(tree.ip)).toEqual([]);
     expect(kinds(tree.cidr)).toEqual([]);
+  });
+
+  it('takes an IP address with or without a netmask when the netmask is optional', () => {
+    const tree = createForm({ optionalCidr: '192.0.2.300' });
+    expect(kinds(tree.optionalCidr)).toEqual(['ip2']);
+
+    tree.optionalCidr().value.set('10.0.0.1');
+    expect(kinds(tree.optionalCidr)).toEqual([]);
+
+    tree.optionalCidr().value.set('10.0.0.0/24');
+    expect(kinds(tree.optionalCidr)).toEqual([]);
+
+    tree.optionalCidr().value.set('fe80::/64');
+    expect(kinds(tree.optionalCidr)).toEqual([]);
   });
 
   it('checks one IP family when a version is given', () => {
@@ -207,5 +227,28 @@ describe('signal validators', () => {
 
     tree.limits().value.set(['12:00, 1o0']);
     expect(kinds(tree.limits)).toEqual(['invalidRcloneBandwidthLimit']);
+  });
+
+  describe('validateFutureDate', () => {
+    beforeEach(() => jest.useFakeTimers({ now: new Date(2026, 11, 15, 14, 30) }));
+    afterEach(() => jest.useRealTimers());
+
+    it('passes an empty date and a date later than now', () => {
+      const tree = createForm();
+      expect(kinds(tree.expiresAt)).toEqual([]);
+
+      tree.expiresAt().value.set(new Date(2026, 11, 16));
+      expect(kinds(tree.expiresAt)).toEqual([]);
+    });
+
+    it('refuses a past date, and today, which a picked day makes midnight', () => {
+      const tree = createForm({ expiresAt: new Date(2026, 11, 10) });
+      expect(tree.expiresAt().errors()).toEqual([
+        expect.objectContaining({ kind: 'futureDate', message: 'Pick a date after today.' }),
+      ]);
+
+      tree.expiresAt().value.set(new Date(2026, 11, 15));
+      expect(kinds(tree.expiresAt)).toEqual(['futureDate']);
+    });
   });
 });

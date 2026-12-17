@@ -498,6 +498,19 @@ describe('tnTableListHost', () => {
       });
     });
 
+    it('titles the no-data state with the list\'s own emptyTitle, picker lists included', () => {
+      TestBed.runInInjectionContext(() => {
+        const fixed = tnTableListHost<Row>(provider, { displayedColumns: ['name'], emptyTitle: 'No pools yet' });
+        const picker = tnTableListHost<Row>(provider, {
+          columns: () => [{ title: 'Name', propertyName: 'name' }],
+          emptyTitle: 'No pools yet',
+        });
+
+        expect(fixed.empty.message()).toBe('No pools yet');
+        expect(picker.empty.message()).toBe('No pools yet');
+      });
+    });
+
     it('resolves the loading message from the empty-state catalog, not a per-template literal', () => {
       TestBed.runInInjectionContext(() => {
         const list = tnTableListHost<Row>(provider, { displayedColumns: ['name'] });
@@ -850,10 +863,20 @@ describe('dataProviderEmptyState', () => {
       const empty = dataProviderEmptyState(makeProvider(EmptyType.NoPageData, 3));
 
       expect(empty.count()).toBe(3);
-      expect(empty.message()).toBe('No records have been added yet');
+      expect(empty.message()).toBe('No items to show');
       // That config carries no second line, so nothing is rendered under the title.
       expect(empty.description()).toBe('');
       expect(empty.icon()).toBe('mdi-format-list-text');
+    });
+  });
+
+  it('uses the list\'s own title for the no-data state, and the catalog\'s for the others', () => {
+    TestBed.runInInjectionContext(() => {
+      const noData = dataProviderEmptyState(makeProvider(EmptyType.NoPageData, 0), 'No open files');
+      const noResults = dataProviderEmptyState(makeProvider(EmptyType.NoSearchResults, 0), 'No open files');
+
+      expect(noData.message()).toBe('No open files');
+      expect(noResults.message()).toBe('No Search Results.');
     });
   });
 

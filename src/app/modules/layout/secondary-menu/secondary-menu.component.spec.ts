@@ -1,9 +1,10 @@
-import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
+import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { StoreModule } from '@ngrx/store';
 import { of } from 'rxjs';
 import { adapter, alertReducer, alertsInitialState } from 'app/modules/alerts/store/alert.reducer';
 import { alertStateKey } from 'app/modules/alerts/store/alert.selectors';
 import { SecondaryMenuComponent } from 'app/modules/layout/secondary-menu/secondary-menu.component';
+import { DocsUrlService } from 'app/services/docs-url.service';
 
 describe('SecondaryMenuComponent', () => {
   let spectator: Spectator<SecondaryMenuComponent>;
@@ -17,6 +18,9 @@ describe('SecondaryMenuComponent', () => {
           [alertStateKey]: adapter.setAll([], alertsInitialState),
         },
       }),
+    ],
+    providers: [
+      mockProvider(DocsUrlService, { versioned: jest.fn((url: string) => url) }),
     ],
   });
 

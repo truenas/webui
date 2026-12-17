@@ -1,8 +1,8 @@
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, DestroyRef, input, OnChanges, OnInit, inject,
+  ChangeDetectionStrategy, Component, computed, DestroyRef, input, OnChanges, OnInit, inject, signal, untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import { form } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent,
@@ -14,22 +14,30 @@ import {
   TnStepperPreviousDirective,
   TnTestIdDirective,
 } from '@truenas/ui-components';
-import { timer } from 'rxjs';
-import {
-  filter, switchMap, tap,
-} from 'rxjs/operators';
 import { translated } from 'app/helpers/translated.helper';
 import { helptextPoolCreation } from 'app/helptext/storage/volumes/pool-creation/pool-creation';
 import { IxSimpleChanges } from 'app/interfaces/simple-changes.interface';
 import { FormActionsComponent } from 'app/modules/forms/ix-forms/components/form-actions/form-actions.component';
 import { optionTestIdByLabel } from 'app/modules/forms/ix-forms/constants/tn-select-option-test-id.constant';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { PoolManagerStore } from 'app/pages/storage/modules/pool-manager/store/pool-manager.store';
+import { watchModel } from 'app/pages/storage/modules/pool-manager/utils/form.utils';
 
 export enum DispersalStrategy {
   None,
   Maximize,
   LimitToSingle,
 }
+
+interface EnclosureModel {
+  dispersalStrategy: DispersalStrategy;
+  limitToEnclosure: string | null;
+}
+
+const defaultModel: EnclosureModel = {
+  dispersalStrategy: DispersalStrategy.None,
+  limitToEnclosure: null,
+};
 
 @Component({
   selector: 'ix-enclosure-wizard-step',
@@ -38,7 +46,7 @@ export enum DispersalStrategy {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TnTestIdDirective,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormFieldComponent,
     TnRadioComponent,
     TnRadioGroupComponent,
@@ -52,17 +60,18 @@ export enum DispersalStrategy {
 })
 export class EnclosureWizardStepComponent implements OnInit, OnChanges {
   private store = inject(PoolManagerStore);
-  private formBuilder = inject(FormBuilder);
-  private cdr = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
 
   readonly isStepActive = input<boolean>();
   readonly stepWarning = input<string | null>();
 
-  form = this.formBuilder.group({
-    dispersalStrategy: [DispersalStrategy.None],
-    limitToEnclosure: [null as string | null],
-  });
+  private readonly model = signal<EnclosureModel>({ ...defaultModel });
+
+  /**
+   * No rules: an enclosure left unpicked is reported by the store's validation, as the step warning, rather
+   * than by holding Next.
+   */
+  readonly form = form(this.model);
 
   protected enclosureOptions = computed(() => this.store.enclosures().map((enclosure) => ({
     label: enclosure.label || enclosure.name,
@@ -95,47 +104,41 @@ export class EnclosureWizardStepComponent implements OnInit, OnChanges {
 
   protected readonly helptext = helptextPoolCreation;
 
-  get isLimitingToSingle(): boolean {
-    return this.form.value.dispersalStrategy === DispersalStrategy.LimitToSingle;
+  protected readonly isLimitingToSingle = computed(() => {
+    return this.model().dispersalStrategy === DispersalStrategy.LimitToSingle;
+  });
+
+  constructor() {
+    watchModel(this.model, (value, previous) => {
+      // The enclosure only applies while the pool is limited to one, so any other strategy drops it.
+      if (value.dispersalStrategy !== previous.dispersalStrategy && !this.isLimitingToSingle()) {
+        this.model.update((model) => ({ ...model, limitToEnclosure: null }));
+      }
+      this.updateStore();
+    });
   }
 
   ngOnChanges(changes: IxSimpleChanges<this>): void {
-    if (changes.isStepActive.currentValue && !changes.isStepActive.previousValue && !this.form.touched) {
-      this.form.updateValueAndValidity();
+    if (changes.isStepActive.currentValue && !changes.isStepActive.previousValue && !this.form().touched()) {
+      this.updateStore();
     }
   }
 
   ngOnInit(): void {
-    this.connectFormToStore();
-
-    this.form.controls.dispersalStrategy.valueChanges.pipe(
-      filter((value) => value !== DispersalStrategy.LimitToSingle),
-      switchMap(() => timer(0)),
-      tap(() => {
-        this.form.controls.limitToEnclosure.removeValidators(Validators.required);
-        this.form.controls.limitToEnclosure.setValue(null);
-        this.cdr.markForCheck();
-      }),
-    ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
-
     this.store.startOver$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       // `tn-radio-group` owns the checked state of its options, so a plain reset is enough here.
-      this.form.reset({
-        dispersalStrategy: DispersalStrategy.None,
-      });
-      this.cdr.markForCheck();
+      this.form().reset({ ...defaultModel });
     });
   }
 
-  private connectFormToStore(): void {
-    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
-      this.store.setEnclosureOptions({
-        limitToSingleEnclosure: this.isLimitingToSingle
-          ? (value.limitToEnclosure || null)
-          : null,
-        maximizeEnclosureDispersal: value.dispersalStrategy === DispersalStrategy.Maximize,
-        dispersalStrategy: value.dispersalStrategy || DispersalStrategy.None,
-      });
+  private updateStore(): void {
+    const value = untracked(this.model);
+    this.store.setEnclosureOptions({
+      limitToSingleEnclosure: untracked(this.isLimitingToSingle)
+        ? (value.limitToEnclosure || null)
+        : null,
+      maximizeEnclosureDispersal: value.dispersalStrategy === DispersalStrategy.Maximize,
+      dispersalStrategy: value.dispersalStrategy || DispersalStrategy.None,
     });
   }
 }

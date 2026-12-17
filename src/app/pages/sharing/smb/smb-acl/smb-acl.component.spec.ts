@@ -194,6 +194,12 @@ describe('SmbAclComponent', () => {
     });
   });
 
+  it('explains that Denied entries take precedence over Allowed ones', () => {
+    expect(spectator.query('tn-form-section')).toHaveText(
+      'Denied entries take precedence over Allowed entries, wherever they are in the list',
+    );
+  });
+
   it('loads and shows current acl for a share', async () => {
     expect(spectator.inject(ApiService).call)
       .toHaveBeenCalledWith('sharing.smb.getacl', [{ share_name: 'myshare' }]);

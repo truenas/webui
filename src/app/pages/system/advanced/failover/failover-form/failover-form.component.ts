@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, signal, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { form } from '@angular/forms/signals';
 import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
@@ -13,17 +13,24 @@ import { DialogService } from 'app/modules/dialog/dialog.service';
 import { FormActionsComponent } from 'app/modules/forms/ix-forms/components/form-actions/form-actions.component';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { haSettingsUpdated } from 'app/store/ha-info/ha-info.actions';
+
+interface FailoverFormModel {
+  enabled: boolean;
+  timeout: number | null;
+}
 
 @Component({
   selector: 'ix-failover-form',
   templateUrl: './failover-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     TranslateModule,
     IxFormComponent,
     TnFormSectionComponent,
@@ -33,9 +40,9 @@ import { haSettingsUpdated } from 'app/store/ha-info/ha-info.actions';
     FormActionsComponent,
     TnButtonComponent,
   ],
+  providers: [SignalFormErrors],
 })
-export class FailoverFormComponent extends IxFormHostForm implements OnInit {
-  private formBuilder = inject(FormBuilder);
+export class FailoverFormComponent extends IxFormHostForm<boolean, FailoverFormModel> implements OnInit {
   private api = inject(ApiService);
   private dialogService = inject(DialogService);
   private errorHandler = inject(ErrorHandlerService);
@@ -43,10 +50,15 @@ export class FailoverFormComponent extends IxFormHostForm implements OnInit {
   private translate = inject(TranslateService);
   private store$ = inject(Store);
   private destroyRef = inject(DestroyRef);
+  private serverErrors = inject(SignalFormErrors);
 
-  protected form = this.formBuilder.group({
-    enabled: [false],
-    timeout: [null as number | null],
+  private readonly model = signal<FailoverFormModel>({
+    enabled: false,
+    timeout: null,
+  });
+
+  protected readonly form = form(this.model, (path) => {
+    this.serverErrors.apply(path);
   });
 
   /**
@@ -70,15 +82,15 @@ export class FailoverFormComponent extends IxFormHostForm implements OnInit {
 
   ngOnInit(): void {
     this.loadFormConfig(this.api.call('failover.config'), (config) => {
-      this.form.patchValue({
+      this.model.set({
         enabled: !config.disabled,
-        timeout: config.timeout,
+        timeout: config.timeout ?? null,
       });
     });
   }
 
   protected handleSubmit = (): SubmitResult => {
-    const values = this.form.getRawValue();
+    const values = this.model();
 
     return {
       request$: this.api.call('failover.update', [{

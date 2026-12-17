@@ -1,13 +1,15 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import { TnCheckboxHarness, TnSelectHarness } from '@truenas/ui-components';
+import { of } from 'rxjs';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
+import { MockAuthService } from 'app/core/testing/classes/mock-auth.service';
 import { mockApi, mockCall, mockJob } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { JobState } from 'app/enums/job-state.enum';
+import { Role } from 'app/enums/role.enum';
 import { ServiceName } from 'app/enums/service-name.enum';
 import { ServiceStatus } from 'app/enums/service-status.enum';
 import { Weekday } from 'app/enums/weekday.enum';
@@ -29,18 +31,17 @@ describe('StorageSettingsFormComponent', () => {
   let loader: HarnessLoader;
   let api: MockApiService;
 
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+  // In the order the form renders them; the last three only while priority resilvering is on.
+  const selectOrder = ['systemDatasetPool', 'weekday', 'begin', 'end'] as const;
+  const getSelect = async (name: typeof selectOrder[number]): Promise<TnSelectHarness> => {
+    return (await loader.getAllHarnesses(TnSelectHarness))[selectOrder.indexOf(name)];
+  };
+  const getResilverCheckbox = (): Promise<TnCheckboxHarness> => loader.getHarness(
+    TnCheckboxHarness.with({ label: 'Run Resilvering At Higher Priority At Certain Times' }),
   );
 
   const createComponent = createComponentFactory({
     component: StorageSettingsFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       ...ixFormTestingProviders(),
       mockApi([
@@ -82,7 +83,7 @@ describe('StorageSettingsFormComponent', () => {
 
   it('loads and shows current storage settings', async () => {
     expect(await (await getSelect('systemDatasetPool')).getDisplayText()).toBe('current-pool');
-    expect(await (await getCheckbox('enabled')).isChecked()).toBe(false);
+    expect(await (await getResilverCheckbox()).isChecked()).toBe(false);
   });
 
   it('updates system dataset and refreshes settings when system dataset pool is changed', async () => {
@@ -102,7 +103,7 @@ describe('StorageSettingsFormComponent', () => {
   });
 
   it('updates resilver settings when they are changed', async () => {
-    await (await getCheckbox('enabled')).check();
+    await (await getResilverCheckbox()).check();
     // Default selection is all seven days; toggle off everything except Monday and Friday.
     const weekday = await getSelect('weekday');
     await weekday.selectOption('Tuesday');
@@ -131,7 +132,7 @@ describe('StorageSettingsFormComponent', () => {
 
   it('updates both system dataset and resilver config when they are changed together', async () => {
     await (await getSelect('systemDatasetPool')).selectOption('new-pool');
-    await (await getCheckbox('enabled')).check();
+    await (await getResilverCheckbox()).check();
     const weekday = await getSelect('weekday');
     await weekday.selectOption('Tuesday');
     await weekday.selectOption('Wednesday');
@@ -157,6 +158,39 @@ describe('StorageSettingsFormComponent', () => {
       end: '22:00',
       weekday: [Weekday.Monday, Weekday.Friday],
     }]);
+  });
+
+  it('does not let an emptied Days of the Week block Save once priority resilvering is off again', async () => {
+    await (await getResilverCheckbox()).check();
+    const weekday = await getSelect('weekday');
+    for (const day of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']) {
+      await weekday.selectOption(day);
+    }
+    expect(spectator.component.canSubmit()).toBe(false);
+
+    await (await getResilverCheckbox()).uncheck();
+    expect(spectator.component.canSubmit()).toBe(true);
+
+    spectator.component.submit();
+    await spectator.fixture.whenStable();
+
+    // The schedule is sent as it stands, hidden or not, as before.
+    expect(api.call).toHaveBeenCalledWith('pool.resilver.update', [{
+      enabled: false,
+      begin: '',
+      end: '',
+      weekday: [],
+    }]);
+  });
+
+  it('makes a section read-only without the role that saves it', async () => {
+    spectator.inject(MockAuthService).hasRole
+      .mockImplementation((roles: Role[]) => of(!roles.includes(Role.PoolWrite)));
+    spectator = createComponent();
+    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+
+    expect(await (await getSelect('systemDatasetPool')).isDisabled()).toBe(false);
+    expect(await (await getResilverCheckbox()).isDisabled()).toBe(true);
   });
 
   it('should warns user about restarting an SMB service when it is running', async () => {

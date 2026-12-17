@@ -1,9 +1,8 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
-import { TnInputHarness } from '@truenas/ui-components';
 import { mockWindow } from 'app/core/testing/utils/mock-window.utils';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
   MattermostServiceComponent,
 } from 'app/pages/system/alert-service/alert-service/alert-services/mattermost-service/mattermost-service.component';
@@ -13,9 +12,6 @@ describe('MattermostServiceComponent', () => {
   let loader: HarnessLoader;
   const createComponent = createComponentFactory({
     component: MattermostServiceComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockWindow({
         location: {
@@ -25,8 +21,14 @@ describe('MattermostServiceComponent', () => {
     ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    url: 'Webhook URL',
+    username: 'Username',
+    channel: 'Channel',
+    icon_url: 'Icon URL',
+  };
+  const getInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
 
   beforeEach(() => {
@@ -35,7 +37,7 @@ describe('MattermostServiceComponent', () => {
   });
 
   it('renders a form with alert service values', async () => {
-    spectator.component.form.patchValue({
+    spectator.component.setValues({
       channel: 'general',
       icon_url: 'http://mattermost.com/icon.png',
       url: 'http://mattermost.com/webhook',

@@ -120,7 +120,7 @@
       color="primary"
       [testId]="'next'"
       [label]="'Next' | translate"
-      [disabled]="form.invalid"
+      [disabled]="!completed()"
     ></tn-button>
   </ix-form-actions>
 </form>

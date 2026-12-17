@@ -60,4 +60,8 @@ module.exports = {
     ]
   ],
   clearMocks: true,
+  // A worker keeps what each spec file leaks (TestBed, coverage counters) until it exits, and on CI one
+  // ran out of heap mid-suite ("Jest worker ran out of memory and crashed"). Past this size it is
+  // restarted between files instead.
+  workerIdleMemoryLimit: '2GB',
 };

@@ -11,7 +11,7 @@
       [label]="'Listen Addresses' | translate"
       [tooltip]="helptext.listenersTooltip | translate"
       [addLabel]="'Add' | translate"
-      [emptyMessage]="'No items have been added yet.' | translate"
+      [emptyMessage]="'No items to show' | translate"
       (add)="addListener()"
     >
       @for (listener of form.listeners; track listener; let i = $index) {

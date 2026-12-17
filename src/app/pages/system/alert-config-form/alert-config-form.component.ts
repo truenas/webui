@@ -1,9 +1,7 @@
 import { AsyncPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, signal, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  ReactiveFormsModule, FormsModule, FormBuilder, FormControl, FormGroup,
-} from '@angular/forms';
+import { form, FormRoot } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent,
@@ -26,14 +24,22 @@ import { AlertPolicy } from 'app/enums/alert-policy.enum';
 import { Role } from 'app/enums/role.enum';
 import { helptextAlertSettings } from 'app/helptext/system/alert-settings';
 import {
-  AlertCategory, AlertClassesUpdate, AlertClassSettings, toAlertCategories,
+  AlertCategory, AlertClassesUpdate, toAlertCategories,
 } from 'app/interfaces/alert.interface';
-import { ControlsOf } from 'app/interfaces/controls-of.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ignoreTranslation } from 'app/modules/translate/translate.helper';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+
+interface AlertClassModel {
+  level: AlertLevel;
+  policy: AlertPolicy;
+}
+
+/** One row per alert class, keyed by the class id. */
+type AlertClassesModel = Record<string, AlertClassModel>;
 
 @Component({
   selector: 'ix-alert-config-form',
@@ -52,8 +58,8 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnMenuTriggerDirective,
     TnMenuComponent,
     TnMenuItemComponent,
-    ReactiveFormsModule,
-    FormsModule,
+    signalFormImports,
+    FormRoot,
     TnFormFieldComponent,
     TnSelectComponent,
     RequiresRolesDirective,
@@ -66,14 +72,20 @@ export class AlertConfigFormComponent implements OnInit {
   private errorHandler = inject(ErrorHandlerService);
   protected translate = inject(TranslateService);
   private snackbarService = inject(SnackbarService);
-  private formBuilder = inject(FormBuilder);
   private destroyRef = inject(DestroyRef);
 
   protected readonly requiredRoles = [Role.AlertWrite];
 
   protected categories: AlertCategory[] = [];
   protected selectedCategory: AlertCategory | undefined = undefined;
-  protected form = this.formBuilder.group<Record<string, FormGroup<ControlsOf<AlertClassSettings>>>>({});
+  private readonly model = signal<AlertClassesModel>({});
+  protected readonly form = form(this.model);
+
+  /**
+   * What each class is set to when middleware has no override for it: the class's own level, sent immediately.
+   * Save sends only what differs from these, so setting a class back to its default drops its override.
+   */
+  private defaults: AlertClassesModel = {};
   protected isFormLoading = signal(false);
   protected readonly helptext = helptextAlertSettings;
 
@@ -109,18 +121,25 @@ export class AlertConfigFormComponent implements OnInit {
             this.selectedCategory = categories[0];
           }
 
+          const defaults: AlertClassesModel = {};
+          const model: AlertClassesModel = {};
           categories.forEach((category) => {
             category.classes.forEach((cls) => {
-              // nonNullable makes each control's `defaultValue` its initial value; onSubmit diffs against it.
-              this.form.addControl(cls.id, this.formBuilder.group({
-                level: new FormControl(cls.level, { nonNullable: true }),
-                policy: new FormControl(AlertPolicy.Immediately, { nonNullable: true }),
-              }));
+              if (defaults[cls.id]) {
+                return;
+              }
+              // The API types `level`/`policy` with its own enums, which carry the same values as ours.
+              const saved = alertConfig.classes[cls.id] as Partial<AlertClassModel> | undefined;
+              defaults[cls.id] = { level: cls.level, policy: AlertPolicy.Immediately };
+              model[cls.id] = {
+                level: saved?.level ?? cls.level,
+                policy: saved?.policy ?? AlertPolicy.Immediately,
+              };
             });
           });
 
-          // The API types `level`/`policy` with its own enums, which carry the same values as ours.
-          this.form.patchValue(alertConfig.classes as Record<string, AlertClassSettings>);
+          this.defaults = defaults;
+          this.model.set(model);
           this.isFormLoading.set(false);
         },
         error: (error: unknown) => {
@@ -137,24 +156,15 @@ export class AlertConfigFormComponent implements OnInit {
   protected onSubmit(): void {
     this.isFormLoading.set(true);
     const payload: AlertClassesUpdate = { classes: {} };
-    Object.entries(this.form.controls)
-      .forEach(([className, classControl]: [string, FormGroup<ControlsOf<AlertClassSettings>>]) => {
-        const levelControl = classControl.controls.level;
-        const policyControl = classControl.controls.policy;
-        if (!levelControl || !policyControl) {
-          return;
-        }
-
-        if (levelControl.value !== levelControl.defaultValue || policyControl.value !== policyControl.defaultValue) {
-          payload.classes[className] = {};
-          if (levelControl.value !== levelControl.defaultValue) {
-            payload.classes[className].level = levelControl.value;
-          }
-          if (policyControl.value !== policyControl.defaultValue) {
-            payload.classes[className].policy = policyControl.value;
-          }
-        }
-      });
+    Object.entries(this.model()).forEach(([className, { level, policy }]) => {
+      const defaults = this.defaults[className];
+      if (level !== defaults.level) {
+        payload.classes[className] = { ...payload.classes[className], level };
+      }
+      if (policy !== defaults.policy) {
+        payload.classes[className] = { ...payload.classes[className], policy };
+      }
+    });
 
     this.api.call('alertclasses.update', [payload]).pipe(
       this.errorHandler.withErrorHandler(),

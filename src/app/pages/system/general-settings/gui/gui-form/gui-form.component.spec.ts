@@ -1,10 +1,9 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import { CallResponse } from '@truenas/api-client';
-import { TnCheckboxHarness, TnInputHarness, TnSelectHarness } from '@truenas/ui-components';
+import { TnCheckboxHarness, TnSelectHarness } from '@truenas/ui-components';
 import { BehaviorSubject, of } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -16,6 +15,7 @@ import {
   WithManageCertificatesLinkComponent,
 } from 'app/modules/forms/controls/with-manage-certificates-link/with-manage-certificates-link.component';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ConnectionService } from 'app/modules/websocket/connection.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
@@ -29,14 +29,11 @@ describe('GuiFormComponent', () => {
   let loader: HarnessLoader;
   let api: ApiService;
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getField = (label: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
   );
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getCheckbox = (label: string): Promise<TnCheckboxHarness> => loader.getHarness(
+    TnCheckboxHarness.with({ label }),
   );
 
   const mockSystemGeneralConfig = {
@@ -55,7 +52,6 @@ describe('GuiFormComponent', () => {
   const createComponent = createComponentFactory({
     component: GuiFormComponent,
     imports: [
-      ReactiveFormsModule,
       WithManageCertificatesLinkComponent,
     ],
     providers: [
@@ -119,20 +115,20 @@ describe('GuiFormComponent', () => {
     });
 
     it('shows current values when form is being edited', async () => {
-      expect(await (await getSelect('ui_certificate')).getDisplayText()).toBe('freenas_default');
-      expect(await (await getInput('ui_port')).getValue()).toBe('80');
-      expect(await (await getInput('ui_httpsport')).getValue()).toBe('443');
-      expect(await (await getCheckbox('ui_httpsredirect')).isChecked()).toBe(false);
-      expect(await (await getCheckbox('usage_collection')).isChecked()).toBe(false);
-      expect(await (await getCheckbox('ui_consolemsg')).isChecked()).toBe(false);
-      expect(spectator.component.formGroup.value.ui_httpsprotocols).toEqual(['TLSv1.2', 'TLSv1.3']);
-      expect(spectator.component.formGroup.value.ui_address).toEqual(['0.0.0.0']);
-      expect(spectator.component.formGroup.value.ui_v6address).toEqual(['::']);
+      expect(await (await getField('GUI SSL Certificate')).getValue()).toBe('freenas_default');
+      expect(await (await getField('Web Interface HTTP Port')).getValue()).toBe('80');
+      expect(await (await getField('Web Interface HTTPS Port')).getValue()).toBe('443');
+      expect(await (await getCheckbox('Web Interface HTTP -> HTTPS Redirect')).isChecked()).toBe(false);
+      expect(await (await getCheckbox('Usage collection & UI error reporting')).isChecked()).toBe(false);
+      expect(await (await getCheckbox('Show Console Messages')).isChecked()).toBe(false);
+      expect(await (await getField('HTTPS Protocols')).getValue()).toBe('TLSv1.2, TLSv1.3');
+      expect(await (await getField('Web Interface IPv4 Address')).getValue()).toBe('0.0.0.0');
+      expect(await (await getField('Web Interface IPv6 Address')).getValue()).toBe('::');
     });
 
     it('sends an update payload to websocket and closes modal when save is pressed', async () => {
-      await (await getCheckbox('ui_consolemsg')).check();
-      await (await getCheckbox('usage_collection')).check();
+      await (await getCheckbox('Show Console Messages')).check();
+      await (await getCheckbox('Usage collection & UI error reporting')).check();
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -147,13 +143,30 @@ describe('GuiFormComponent', () => {
       ]);
     });
 
+    it('blocks Save on a port out of range or no HTTPS protocol', async () => {
+      expect(spectator.component.canSubmit()).toBe(true);
+
+      await (await getField('Web Interface HTTP Port')).setValue('65536');
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      await (await getField('Web Interface HTTP Port')).setValue('8080');
+      expect(spectator.component.canSubmit()).toBe(true);
+
+      // Certificate, IPv4, IPv6, then HTTPS Protocols.
+      const protocolsSelect = (await loader.getAllHarnesses(TnSelectHarness))[3];
+      // Picking a selected option of a multiple select unpicks it.
+      await protocolsSelect.selectOption('TLSv1.2');
+      await protocolsSelect.selectOption('TLSv1.3');
+      expect(spectator.component.canSubmit()).toBe(false);
+    });
+
     it('shows confirm dialog if HTTPS redirect is enabled', async () => {
       const wsStatus = spectator.inject(WebSocketStatusService);
       Object.defineProperty(wsStatus, 'isConnected$', {
         get: jest.fn(() => new BehaviorSubject(true)),
       });
 
-      await (await getCheckbox('ui_httpsredirect')).check();
+      await (await getCheckbox('Web Interface HTTP -> HTTPS Redirect')).check();
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -170,7 +183,7 @@ describe('GuiFormComponent', () => {
         get: jest.fn(() => new BehaviorSubject(true)),
       });
 
-      await (await getCheckbox('ui_httpsredirect')).check();
+      await (await getCheckbox('Web Interface HTTP -> HTTPS Redirect')).check();
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -192,12 +205,14 @@ describe('GuiFormComponent', () => {
       generalConfig = mockSystemGeneralConfig;
     });
 
-    it('loads with the certificate empty and usage collection off', () => {
+    it('loads with the certificate empty and usage collection off', async () => {
       spectator = createComponent();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
 
-      expect(spectator.component.formGroup.value.ui_certificate).toBe('');
-      expect(spectator.component.formGroup.value.usage_collection).toBe(false);
-      expect(spectator.component.formGroup.value.ui_port).toBe(80);
+      expect(await (await getField('GUI SSL Certificate')).getValue()).toBe('');
+      expect(await (await getCheckbox('Usage collection & UI error reporting')).isChecked()).toBe(false);
+      expect(await (await getField('Web Interface HTTP Port')).getValue()).toBe('80');
+      expect(spectator.component.canSubmit()).toBe(false);
     });
   });
 
@@ -219,21 +234,19 @@ describe('GuiFormComponent', () => {
       api = spectator.inject(ApiService);
     });
 
-    it('disables usage_collection control when GPOS STIG is enabled', () => {
-      const control = spectator.component.formGroup.controls.usage_collection;
-      expect(control.disabled).toBe(true);
+    it('disables usage_collection control when GPOS STIG is enabled', async () => {
+      expect(await (await getCheckbox('Usage collection & UI error reporting')).isDisabled()).toBe(true);
     });
 
     it('does not include usage_collection in update payload', async () => {
-      await (await getCheckbox('ui_httpsredirect')).check();
+      await (await getCheckbox('Web Interface HTTP -> HTTPS Redirect')).check();
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
 
-      const dialog = spectator.inject(DialogService);
-      expect(dialog.confirm).toHaveBeenCalledWith(expect.not.objectContaining({
-        title: 'Usage collection & UI error reporting',
-      }));
+      expect(api.call).toHaveBeenCalledWith('system.general.update', [
+        expect.not.objectContaining({ usage_collection: expect.anything() }),
+      ]);
     });
   });
 });

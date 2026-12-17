@@ -1,16 +1,14 @@
-<ng-container [formGroup]="form">
-  <tn-form-field
-    [label]="'API Key' | translate"
-    [tooltip]="helptext.opsGenie.apiKeyTooltip | translate"
-    [required]="true"
-  >
-    <tn-input formControlName="api_key"></tn-input>
-  </tn-form-field>
+<tn-form-field
+  [label]="'API Key' | translate"
+  [tooltip]="helptext.opsGenie.apiKeyTooltip | translate"
+  [required]="true"
+>
+  <tn-input [formField]="form.api_key"></tn-input>
+</tn-form-field>
 
-  <tn-form-field
-    [label]="'API URL' | translate"
-    [tooltip]="helptext.opsGenie.apiUrlTooltip | translate"
-  >
-    <tn-input formControlName="api_url"></tn-input>
-  </tn-form-field>
-</ng-container>
+<tn-form-field
+  [label]="'API URL' | translate"
+  [tooltip]="helptext.opsGenie.apiUrlTooltip | translate"
+>
+  <tn-input [formField]="form.api_url"></tn-input>
+</tn-form-field>

@@ -6,15 +6,31 @@
   position: relative;
 }
 
+// The badge lines up with the wrapped section's heading, wherever that heading sits: pinned to the
+// wrapper's top edge it floated above any heading with spacing over it. The badge is absolute (it
+// has to sit outside the inert region, see the component), so it is anchored to the heading rather
+// than laid out beside it, and centred on it by taking its height. With no heading to anchor to,
+// `anchor()` and `anchor-size()` fall back to `auto`, which leaves the badge at the top as before.
 .premium-feature__badge {
+  align-items: center;
+  height: anchor-size(height);
   position: absolute;
+  position-anchor: --premium-feature-heading;
   right: 0;
-  top: 0;
+  top: anchor(top);
   z-index: 1;
 }
 
 .premium-feature__content {
   cursor: not-allowed;
+
+  // The outer section's own heading only: a heading nested further down would also match a
+  // descendant selector, and the last element carrying an anchor name is the one used. The second
+  // form covers a heading wrapped one level down, as in a title row with a tooltip beside it.
+  ::ng-deep > * > fieldset > legend,
+  ::ng-deep > * > fieldset > * > legend {
+    anchor-name: --premium-feature-heading;
+  }
 
   // The content is inert, not merely dim: `disableFocusableElements` takes the
   // keyboard out, and this takes the pointer out. The controls rather than

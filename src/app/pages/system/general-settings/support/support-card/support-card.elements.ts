@@ -18,7 +18,6 @@ export const supportCardElements = {
     },
     fileTicket: {
       hierarchy: [T('File Ticket')],
-      synonyms: [T('Rate this page')],
     },
   },
 } satisfies UiSearchableElement;

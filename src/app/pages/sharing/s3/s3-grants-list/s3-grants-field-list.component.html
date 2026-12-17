@@ -4,7 +4,7 @@
   [label]="label()"
   [tooltip]="tooltip()"
   [addLabel]="'Add' | translate"
-  [emptyMessage]="'No items have been added yet.' | translate"
+  [emptyMessage]="'No items to show' | translate"
   (add)="addGrant()"
 >
   @for (row of grants(); track row; let i = $index) {
