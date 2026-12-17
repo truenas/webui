@@ -77,7 +77,7 @@ describe('ManualSelectionVdevComponent', () => {
     setup({ vdev: vdev([disk('sda', GiB), disk('sdb', GiB)]) });
 
     expect(spectator.query('h3')).toHaveText('MIRROR');
-    expect(spectator.query('.type-container p')).toHaveText('1 GiB Est. Usable Raw Capacity');
+    expect(spectator.query('.type-container p')).toHaveText('1 GiB Est. Usable Capacity');
     expect(spectator.query('.error')).not.toExist();
   });
 
@@ -136,7 +136,7 @@ describe('ManualSelectionVdevComponent', () => {
     spectator.setInput('vdev', vdev([disk('sda', GiB), disk('sdb', GiB), disk('sdc', GiB)]));
 
     expect(spectator.query('.error')).not.toExist();
-    expect(spectator.query('.type-container p')).toHaveText('2 GiB Est. Usable Raw Capacity');
+    expect(spectator.query('.type-container p')).toHaveText('2 GiB Est. Usable Capacity');
   });
 
   it('lets the user delete an editable vdev', async () => {

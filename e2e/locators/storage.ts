@@ -227,7 +227,7 @@ export const manualDiskSelectionLocators = {
   vdevMixedSizes: (layout: string, position: number) => (
     `[data-test="text-vdev-mixed-sizes-${kebabTestSegment(layout)}-${position}"]`
   ),
-  /** "<size> Est. Usable Raw Capacity". Rendered only once the vdev has enough disks. */
+  /** "<size> Est. Usable Capacity". Rendered only once the vdev has enough disks. */
   vdevCapacityEstimate: (layout: string, position: number) => (
     `[data-test="text-vdev-capacity-estimate-${kebabTestSegment(layout)}-${position}"]`
   ),

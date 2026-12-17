@@ -308,7 +308,7 @@ describe('PoolManagerComponent – start over functionality', () => {
     expect(await wizard.getConfigurationPreviewSummary()).toEqual({
       'Name:': 'newpool',
       'Encryption:': 'None',
-      'Total Raw Capacity:': '0 B',
+      'Est. Usable Capacity:': '0 B',
     });
   });
 });
