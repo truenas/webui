@@ -220,7 +220,7 @@ describe('PoolManagerComponent – wizard step reset', () => {
     expect(await wizard.getConfigurationPreviewSummary()).toEqual({
       'Name:': 'testpool',
       'Encryption:': 'None',
-      'Total Raw Capacity:': '0 B',
+      'Est. Usable Capacity:': '0 B',
     });
   });
 
