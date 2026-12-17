@@ -350,7 +350,8 @@ export class SmbListComponent implements OnInit {
     this.columns.set([...columns]);
   }
 
-  protected onChangeEnabledState(row: SmbShare, toggle: TableToggleCellComponent): void {
+  /** `toggle` is the table's switch, put back if the change fails; a card's menu has none. */
+  protected onChangeEnabledState(row: SmbShare, toggle?: TableToggleCellComponent): void {
     const enabled = !row.enabled;
     let isSaved = false;
     // Only an enabled share on a local path is a consumer of that path.
@@ -370,13 +371,13 @@ export class SmbListComponent implements OnInit {
       },
       error: (error: unknown) => {
         // A reload re-emits the unchanged row, so the optimistic flip has to be undone on the cell itself.
-        toggle.revert();
+        toggle?.revert();
         this.errorHandler.showErrorModal(error);
       },
       complete: () => {
         // Declined to share the path with its other consumers.
         if (!isSaved) {
-          toggle.revert();
+          toggle?.revert();
         }
       },
     });

@@ -256,7 +256,10 @@ describe('SmbListComponent', () => {
     expect(await menu.getItemLabels()).toContain('Disable');
     await menu.clickItem({ label: 'Disable' });
 
-    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('sharing.smb.update', [1, { enabled: false }]);
+    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
+      'sharing.smb.update',
+      [1, { enabled: false }, { force_path_conflicts: false }],
+    );
   });
 
   it('moves the SMB Sessions link from the card header to the sort bar in a narrow container', () => {

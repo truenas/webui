@@ -371,7 +371,7 @@ export class SmbCardComponent implements OnInit {
       complete: () => {
         // Declined to share the path with its other consumers.
         if (!isSaved) {
-          toggle.revert();
+          toggle?.revert();
         }
       },
     });
