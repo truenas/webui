@@ -1,16 +1,15 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [submitHandler]="handleSubmit"
   (closed)="closed.emit($event)"
 >
   <tn-form-section>
     <tn-form-field
-      [label]="license.label | translate"
+      [label]="licenseLabel | translate"
       [required]="true"
     >
       <tn-input
-        [testId]="license.fcName"
-        [formControlName]="license.fcName"
+        [formField]="form.license"
         [multiline]="true"
       ></tn-input>
     </tn-form-field>

@@ -20,13 +20,10 @@ const labelKeys: Record<keyof TnTableLabels, string> = {
 };
 
 /**
- * Translates the chrome `tn-table` renders in card mode — the sort control and its direction
- * toggle, the "unsorted" option, the more-fields toggle and the visually-hidden expand/actions
- * names and the spoken name of an empty card field — and, in both layouts, the selection checkboxes' names.
- *
- * Like `provideTnDialogLabels`, these had no input to bind: they were literals in the library
- * template, so every table announced them in English. Distinct from `[emptyMessage]` /
- * `[loadingMessage]`, which are real inputs and stay bound per table.
+ * Translates the chrome `tn-table` renders in card mode — the sort control, the "unsorted" option,
+ * the more-fields toggle, the hidden expand/actions names and an empty field's spoken name — and,
+ * in both layouts, the selection checkboxes' names. These were library literals with no input;
+ * `[emptyMessage]` / `[loadingMessage]` are real inputs and stay bound per table.
  */
 export function provideTnTableLabels(): Provider {
   return {

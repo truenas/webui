@@ -1,9 +1,8 @@
 import { KeyValuePipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, effect, OnInit, inject, untracked,
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, effect, inject, signal, untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { form } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnCheckboxComponent, TnCheckboxLabelDirective, TnFormFieldComponent, TnRadioComponent,
@@ -11,11 +10,11 @@ import {
   TnTestIdDirective,
 } from '@truenas/ui-components';
 import { uniq } from 'lodash-es';
-import { combineLatest, startWith } from 'rxjs';
 import { translated } from 'app/helpers/translated.helper';
 import { helptextPoolCreation } from 'app/helptext/storage/volumes/pool-creation/pool-creation';
 import { DetailsDisk } from 'app/interfaces/disk.interface';
 import { Option } from 'app/interfaces/option.interface';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { WarningComponent } from 'app/modules/warning/warning.component';
 import { getNonUniqueSerialDisksWarning } from 'app/pages/storage/modules/pool-manager/components/pool-manager-wizard/components/pool-warnings/get-non-unique-serial-disks';
 import { EncryptionType } from 'app/pages/storage/modules/pool-manager/enums/encryption-type.enum';
@@ -25,6 +24,11 @@ import {
   hasActiveSedSecurity, hasExportedPool, hasNonUniqueSerial, suitsEncryptionType,
 } from 'app/pages/storage/modules/pool-manager/utils/disk.utils';
 
+interface PoolWarningsModel {
+  allowNonUniqueSerialDisks: boolean;
+  allowExportedPools: string[];
+}
+
 @Component({
   selector: 'ix-pool-warnings',
   templateUrl: './pool-warnings.component.html',
@@ -32,7 +36,7 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TnTestIdDirective,
-    ReactiveFormsModule,
+    signalFormImports,
     WarningComponent,
     TnFormFieldComponent,
     TnRadioComponent,
@@ -43,18 +47,18 @@ import {
     KeyValuePipe,
   ],
 })
-export class PoolWarningsComponent implements OnInit {
-  private formBuilder = inject(FormBuilder);
+export class PoolWarningsComponent {
   private translate = inject(TranslateService);
   private cdr = inject(ChangeDetectorRef);
   private store = inject(PoolManagerStore);
   private diskStore = inject(DiskStore);
-  private destroyRef = inject(DestroyRef);
 
-  protected form = this.formBuilder.nonNullable.group({
-    allowNonUniqueSerialDisks: [false],
-    allowExportedPools: [[] as string[]],
+  private readonly model = signal<PoolWarningsModel>({
+    allowNonUniqueSerialDisks: false,
+    allowExportedPools: [],
   });
+
+  protected readonly form = form(this.model);
 
   // The key, not the resolved string — the template pipes it, so it re-translates on a language
   // switch instead of freezing at construction time.
@@ -82,9 +86,6 @@ export class PoolWarningsComponent implements OnInit {
 
   constructor() {
     this.initUnsafeDisksWarnings();
-  }
-
-  ngOnInit(): void {
     this.connectWarningsToStore();
   }
 
@@ -92,14 +93,14 @@ export class PoolWarningsComponent implements OnInit {
   protected readonly exportedPoolsLabelId = 'exported-pools-group-label';
 
   protected checkboxChanged(pool: string, checked: boolean): void {
-    let allowExportedPools = [...this.form.controls.allowExportedPools.value];
+    let allowExportedPools = [...this.model().allowExportedPools];
 
     if (checked) {
       allowExportedPools = [...allowExportedPools, pool];
     } else {
       allowExportedPools = allowExportedPools.filter((item) => item !== pool);
     }
-    this.form.patchValue({ allowExportedPools });
+    this.model.update((model) => ({ ...model, allowExportedPools }));
   }
 
   private initUnsafeDisksWarnings(): void {
@@ -149,12 +150,12 @@ export class PoolWarningsComponent implements OnInit {
    * allow a pool the user can neither see nor uncheck.
    */
   private pruneAllowedExportedPools(): void {
-    const allowedPools = this.form.controls.allowExportedPools.value;
+    const allowedPools = this.model().allowExportedPools;
     const survivingPools = allowedPools.filter((pool) => this.poolAndDisks.has(pool));
 
     // Guarded so an unchanged list doesn't push a redundant update to the store.
     if (survivingPools.length !== allowedPools.length) {
-      this.form.controls.allowExportedPools.setValue(survivingPools);
+      this.model.update((model) => ({ ...model, allowExportedPools: survivingPools }));
     }
   }
 
@@ -163,13 +164,13 @@ export class PoolWarningsComponent implements OnInit {
   }
 
   private connectWarningsToStore(): void {
-    combineLatest([
-      this.form.controls.allowExportedPools.valueChanges.pipe(startWith([])),
-      this.form.controls.allowNonUniqueSerialDisks.valueChanges.pipe(startWith(false)),
-    ]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(([allowExportedPools, allowNonUniqueSerialDisks]) => {
-      this.store.setDiskWarningOptions({
-        allowExportedPools,
-        allowNonUniqueSerialDisks,
+    effect(() => {
+      const { allowExportedPools, allowNonUniqueSerialDisks } = this.model();
+      untracked(() => {
+        this.store.setDiskWarningOptions({
+          allowExportedPools,
+          allowNonUniqueSerialDisks,
+        });
       });
     });
   }

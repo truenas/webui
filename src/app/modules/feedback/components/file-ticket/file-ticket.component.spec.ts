@@ -12,11 +12,11 @@ import { MockComponent } from 'ng-mocks';
 import { of, Subject } from 'rxjs';
 import { fakeFile } from 'app/core/testing/utils/fake-file.uitls';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
+import { TicketType } from 'app/enums/file-ticket.enum';
 import { OauthButtonType } from 'app/modules/buttons/oauth-button/interfaces/oauth-button.interface';
 import { OauthButtonComponent } from 'app/modules/buttons/oauth-button/oauth-button.component';
 import { FileTicketComponent } from 'app/modules/feedback/components/file-ticket/file-ticket.component';
 import { SimilarIssuesComponent } from 'app/modules/feedback/components/similar-issues/similar-issues.component';
-import { FeedbackType } from 'app/modules/feedback/interfaces/feedback.interface';
 import { FeedbackService } from 'app/modules/feedback/services/feedback.service';
 import { fillControlValues, indexFormControls } from 'app/modules/forms/ix-forms/testing/control-harnesses.helpers';
 import { TnFileInputTestHarness } from 'app/modules/forms/ix-forms/testing/tn-file-input.harness';
@@ -59,13 +59,12 @@ describe('FileTicketComponent', () => {
   beforeEach(() => {
     // The dialog projects the form's actions into the shell footer; render that template here.
     spectator = createHost(
-      `<ix-file-ticket #ticket [type]="type" [dialogRef]="dialogRef" [isLoading]="isLoading"></ix-file-ticket>
+      `<ix-file-ticket #ticket [dialogRef]="dialogRef" [isLoading]="isLoading"></ix-file-ticket>
        <ng-container [ngTemplateOutlet]="ticket.dialogActions() ?? null"></ng-container>`,
       {
         hostProps: {
           dialogRef,
           isLoading: false,
-          type: FeedbackType.Bug,
         },
       },
     );
@@ -103,7 +102,7 @@ describe('FileTicketComponent', () => {
     expect(similarIssues.query).toBe('Cannot shutdown');
   });
 
-  it('submits a ticket using form values and type input once user fill form and logs in to Jira', async () => {
+  it('submits a bug ticket using form values once user fill form and logs in to Jira', async () => {
     const fakeAttachments = [fakeFile('attachment1.png'), fakeFile('attachment2.png')];
 
     await (await loader.getHarness(TnCheckboxHarness.with({ label: 'Attach debug' }))).check();
@@ -120,7 +119,7 @@ describe('FileTicketComponent', () => {
 
     loginToJiraButton.loggedIn.emit('jira-token');
 
-    expect(feedbackService.createTicket).toHaveBeenCalledWith('jira-token', FeedbackType.Bug, {
+    expect(feedbackService.createTicket).toHaveBeenCalledWith('jira-token', TicketType.Bug, {
       attach_debug: true,
       attach_images: true,
       images: fakeAttachments,

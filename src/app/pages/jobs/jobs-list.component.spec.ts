@@ -169,7 +169,7 @@ describe('JobsListComponent', () => {
 
     spectator.detectChanges();
     const empty = await loader.getHarness(TnEmptyHarness);
-    expect(await empty.getTitle()).toBe('No records have been added yet');
+    expect(await empty.getTitle()).toBe('No jobs');
   });
 
   it('should expand only one row on click', async () => {

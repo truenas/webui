@@ -157,6 +157,7 @@ describe('CloudSyncFormComponent', () => {
         confirm: jest.fn(() => of(true)),
       }),
       mockApi([
+        mockCall('cloudsync.path_compatibility_checks', {}),
         mockQuery('cloudsync.credentials.query', [
           {
             id: 1,
@@ -285,7 +286,7 @@ describe('CloudSyncFormComponent', () => {
         snapshot: false,
         transfer_mode: TransferMode.Copy,
         transfers: 4,
-      }]);
+      }, { force_path_conflicts: false }]);
       expect(closedSpy).toHaveBeenCalledWith(true);
     });
 
@@ -306,6 +307,7 @@ describe('CloudSyncFormComponent', () => {
           direction: Direction.Push,
           attributes: { folder: '/' },
         }),
+        { force_path_conflicts: false },
       ]);
     });
 
@@ -341,6 +343,7 @@ describe('CloudSyncFormComponent', () => {
           direction: Direction.Pull,
           attributes: { folder: '/' },
         }),
+        { force_path_conflicts: false },
       ]);
     });
 
@@ -441,7 +444,7 @@ describe('CloudSyncFormComponent', () => {
         snapshot: false,
         transfer_mode: TransferMode.Copy,
         transfers: 10,
-      }]);
+      }, { force_path_conflicts: false }]);
       expect(closedSpy).toHaveBeenCalledWith(true);
     });
 
@@ -510,7 +513,10 @@ describe('CloudSyncFormComponent', () => {
       spectator.component.submit();
       await spectator.fixture.whenStable();
 
-      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('cloudsync.update', [1, expect.anything()]);
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
+        'cloudsync.update',
+        [1, expect.anything(), { force_path_conflicts: false }],
+      );
       expect(closedSpy).toHaveBeenCalledWith(true);
     });
   });

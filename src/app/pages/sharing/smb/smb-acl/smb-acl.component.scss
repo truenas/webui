@@ -7,6 +7,15 @@
   }
 }
 
+// The section spaces its children apart, so the paragraphs keep only the gap between them.
+.description p {
+  margin: 0;
+
+  + p {
+    margin-top: 8px;
+  }
+}
+
 // Lays the fields of one entry out side by side. The vertical rhythm between rows,
 // and the padding inside the entry card, are the tn-form-list-item's.
 .entry-row {

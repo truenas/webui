@@ -3,7 +3,7 @@
     <tn-progress-bar mode="indeterminate"></tn-progress-bar>
   }
 
-  <form class="ix-form-container" [formGroup]="form" (submit)="onSubmit()">
+  <form class="ix-form-container" [formRoot]="form" (submit)="onSubmit()">
     <tn-form-section>
       <p>
         <b>{{ 'Current Version' | translate }}</b>: {{ currentVersion }}
@@ -15,31 +15,31 @@
         [required]="true"
       >
         <tn-file-input
-          formControlName="updateFile"
           accept=".tar,.update"
+          [formField]="form.updateFile"
           [showFileName]="true"
           [ariaLabel]="helptext.filename.label | translate"
           [testId]="'update-file'"
         ></tn-file-input>
       </tn-form-field>
 
-      @if (!isHaLicensed) {
+      @if (!isHaLicensed()) {
         <tn-form-field
           [label]="helptext.filelocation.label | translate"
           [tooltip]="helptext.filelocation.tooltip | translate"
           [required]="true"
         >
           <tn-select
-            formControlName="filelocation"
+            [formField]="form.filelocation"
             [options]="(fileLocationOptions$ | async) ?? []"
           ></tn-select>
         </tn-form-field>
       }
 
-      @if (!isHaLicensed) {
+      @if (!isHaLicensed()) {
         <tn-form-field [tooltip]="helptext.rebootAfterManualUpdate.tooltip | translate">
           <tn-checkbox
-            formControlName="rebootAfterManualUpdate"
+            [formField]="form.rebootAfterManualUpdate"
             [label]="helptext.rebootAfterManualUpdate.label | translate"
           ></tn-checkbox>
         </tn-form-field>
@@ -54,7 +54,7 @@
       variant="filled"
       [testId]="'apply-update'"
       [label]="'Apply Update' | translate"
-      [disabled]="form.invalid || isFormLoading()"
+      [disabled]="form().invalid() || isFormLoading()"
       (onClick)="onSubmit()"
     ></tn-button>
   </ng-template>

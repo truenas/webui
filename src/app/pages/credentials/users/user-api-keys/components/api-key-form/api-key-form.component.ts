@@ -10,6 +10,7 @@ import {
   TnCheckboxComponent, TnDateInputComponent, TnDialog, TnFormFieldComponent, TnFormSectionComponent,
   TnInputComponent,
 } from '@truenas/ui-components';
+import { startOfTomorrow } from 'date-fns';
 import { filter, map } from 'rxjs';
 import { Role } from 'app/enums/role.enum';
 import { helptextApiKeys } from 'app/helptext/api-keys';
@@ -23,7 +24,7 @@ import { IxUserComboboxComponent } from 'app/modules/forms/ix-forms/components/u
 import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { activeValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
-import { validateNotIn } from 'app/modules/forms/signal-forms/signal-validators';
+import { validateFutureDate, validateNotIn } from 'app/modules/forms/signal-forms/signal-validators';
 import { ApiService } from 'app/modules/websocket/api.service';
 import {
   KeyCreatedDialog,
@@ -69,7 +70,8 @@ export class ApiKeyFormComponent extends IxFormHostForm<boolean, ApiKeyFormModel
   /** Pre-selected username (e.g. opened from a user's access card). */
   readonly presetUsername = input<string | undefined>(undefined);
 
-  protected readonly minDateToday = new Date();
+  /** A picked day is midnight, which middleware already counts as past when it is today. */
+  protected readonly minExpiryDate = startOfTomorrow();
   protected readonly editingRow = signal<ApiKey | undefined>(undefined);
   protected readonly isNew = computed(() => !this.editingRow());
   protected readonly requiredRoles = [Role.ApiKeyWrite, Role.SharingAdmin, Role.ReadonlyAdmin];
@@ -111,6 +113,7 @@ export class ApiKeyFormComponent extends IxFormHostForm<boolean, ApiKeyFormModel
     required(path.username);
     disabled(path.username, { when: () => !this.isNew() });
     hidden(path.expires_at, { when: ({ valueOf }) => valueOf(path.nonExpiring) });
+    validateFutureDate(path.expires_at);
     this.serverErrors.apply(path);
   });
 

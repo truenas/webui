@@ -18,27 +18,30 @@ export class IsolatedGpuValidatorService {
 
 
   validateGpu = (control: AbstractControl): Observable<ValidationErrors | null> => {
+    return this.selectionError((control.value || []) as string[]).pipe(
+      map((message) => (message ? this.validatorsService.makeErrorMessage('gpus', message) : null)),
+    );
+  };
+
+  /**
+   * Why `selectedGpus` cannot all be isolated, or `null` when they can: the host must keep at least one GPU.
+   * The message is plain text, as tn-form-field renders it (not HTML).
+   */
+  selectionError(selectedGpus: string[]): Observable<string | null> {
     return this.gpuService.getAllGpus().pipe(
       switchMap((allGpus) => {
-        const selectedGpus = (control.value || []) as string[];
-
-        if (!selectedGpus.length) {
-          return of(null);
-        }
-
-        if (selectedGpus.length < allGpus.length) {
+        if (!selectedGpus.length || selectedGpus.length < allGpus.length) {
           return of(null);
         }
 
         return this.makeErrorMessage();
       }),
     );
-  };
+  }
 
-  private makeErrorMessage(): Observable<ValidationErrors> {
+  private makeErrorMessage(): Observable<string> {
     return this.gpuService.getIsolatedGpus().pipe(
       map((isolatedGpus) => {
-        // Plain text only — the message is rendered as text (tn-form-field subscript), not HTML.
         const messageParts = [
           this.translate.instant('At least 1 GPU is required by the host for its functions.'),
         ];
@@ -51,7 +54,7 @@ export class IsolatedGpuValidatorService {
         }
 
         messageParts.push(this.translate.instant('With your selection, no GPU is available for the host to consume.'));
-        return this.validatorsService.makeErrorMessage('gpus', messageParts.join(' '));
+        return messageParts.join(' ');
       }),
     );
   }

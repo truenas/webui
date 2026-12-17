@@ -81,6 +81,7 @@ import { validateSameParent } from 'app/pages/data-protection/cloudsync/utils/va
 import { CloudCredentialService } from 'app/services/cloud-credential.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { FilesystemService } from 'app/services/filesystem.service';
+import { PathConflictOptions, PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 
 const customOptionValue = -1;
 
@@ -198,6 +199,7 @@ type TaskSchemaOption = 'task_encryption' | 'fast_list' | 'chunk_size' | 'storag
 export class CloudSyncFormComponent implements OnInit {
   private translate = inject(TranslateService);
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   protected router = inject(Router);
   private serverErrors = inject(SignalFormErrors);
   private errorHandler = inject(ErrorHandlerService);
@@ -829,10 +831,16 @@ export class CloudSyncFormComponent implements OnInit {
     // line up with the API shape. Send the full transformed payload instead.
     const payload = this.getPayload();
     const task = this.taskToEdit();
+    const saveTask$ = (options: PathConflictOptions): Observable<unknown> => (task
+      ? this.api.call('cloudsync.update', [task.id, payload, options])
+      : this.api.call('cloudsync.create', [payload, options]));
+    // Only an enabled pull writes to its path; a push only reads it.
+    const options$ = this.pathConflicts.confirmConflictsWhen(
+      Boolean(payload.enabled && payload.direction === Direction.Pull),
+      () => this.api.call('cloudsync.path_compatibility_checks', [[payload.path]]),
+    );
     return {
-      request$: task
-        ? this.api.call('cloudsync.update', [task.id, payload])
-        : this.api.call('cloudsync.create', [payload]),
+      request$: options$.pipe(switchMap((options) => saveTask$(options))),
       successMessage: this.isNew
         ? this.translate.instant('Task created')
         : this.translate.instant('Task updated'),

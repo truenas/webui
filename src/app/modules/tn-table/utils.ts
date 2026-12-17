@@ -349,9 +349,11 @@ export interface TableEmptyState {
  * A tn-table's empty-state bindings from its data provider: `title` to `[emptyMessage]`, `message` to
  * `[emptyDescription]`. Page lists get these as {@link tnTableListHost}'s `list.empty`; this is for a
  * card or dialog that doesn't adopt the host. Call from an injection context.
+ * @param emptyTitle the list's own no-data title; see `EmptyService.titleForType`.
  */
 export function dataProviderEmptyState<T>(
   provider: BaseDataProvider<T> | Signal<BaseDataProvider<T>>,
+  emptyTitle?: string,
 ): TableEmptyState {
   const emptyService = inject(EmptyService);
 
@@ -362,7 +364,7 @@ export function dataProviderEmptyState<T>(
   return {
     type,
     // Both resolve their own language dependency, so no `langChangeSignal()` here.
-    message: computed(() => emptyService.titleForType(type())),
+    message: computed(() => emptyService.titleForType(type(), emptyTitle)),
     description: computed(() => emptyService.descriptionForType(type())),
     icon: computed(() => emptyService.iconForType(type())),
     count: toSignal(fromProvider(provider, (instance) => instance.currentPageCount$), { initialValue: 0 }),
@@ -427,13 +429,19 @@ export interface FixedColumn<T> {
   sortBy: RowSortValue<T>;
 }
 
+/** What {@link tnTableListHost} takes besides its columns. */
+export interface ListHostOptions {
+  /** The list's own title for its no-data states, marked with `T()`; see `EmptyService.titleForType`. */
+  emptyTitle?: string;
+}
+
 /** Columns of a table whose column set is fixed. */
-export interface FixedColumnsConfig<T> {
+export interface FixedColumnsConfig<T> extends ListHostOptions {
   displayedColumns: (string | FixedColumn<T>)[];
 }
 
 /** Columns of a table whose column set is driven by `<ix-table-column-picker>`. */
-export interface PickerColumnsConfig<T> {
+export interface PickerColumnsConfig<T> extends ListHostOptions {
   /**
    * Accepts a factory so the model can be rebuilt when the language changes: column titles are
    * resolved eagerly (`translate.instant`), so a model built once freezes the picker's and detail
@@ -469,7 +477,7 @@ export function tnTableListHost<T extends object>(
 ): TnTableListHost<T> | TnTableListPickerHost<T> {
   const rows = dataProviderRows(provider);
   const isLoading = dataProviderLoading(provider);
-  const empty = dataProviderEmptyState(provider);
+  const empty = dataProviderEmptyState(provider, config.emptyTitle);
   const lang = langChangeSignal();
   const emptyService = inject(EmptyService);
 

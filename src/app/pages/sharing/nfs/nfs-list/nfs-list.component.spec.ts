@@ -23,6 +23,7 @@ import { WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-clie
 import { mockSharingTierService } from 'app/pages/sharing/components/testing/mock-sharing-tier.utils';
 import { NfsFormComponent } from 'app/pages/sharing/nfs/nfs-form/nfs-form.component';
 import { NfsListComponent } from 'app/pages/sharing/nfs/nfs-list/nfs-list.component';
+import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { selectPreferences } from 'app/store/preferences/preferences.selectors';
 
 const shares: Partial<NfsShare>[] = [
@@ -77,6 +78,7 @@ describe('NfsListComponent', () => {
     providers: [
       ...commonProviders,
       mockApi([
+        mockCall('sharing.nfs.path_compatibility_checks', {}),
         mockQuery('pool.query', [{ path: '/mnt/pool' }] as WebUiQueryEntity<'pool.query'>[]),
         mockQuery('sharing.nfs.query', shares as unknown as WebUiQueryEntity<'sharing.nfs.query'>[]),
         mockCall('sharing.nfs.delete', null),
@@ -142,6 +144,34 @@ describe('NfsListComponent', () => {
     expect(loadSpy).toHaveBeenCalled();
   });
 
+  it('updates NFS Enabled status once the toggle is updated', async () => {
+    const toggle = await loader.getHarness(TnSlideToggleHarness.with({ ancestor: 'tn-table' }));
+
+    await toggle.uncheck();
+
+    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
+      'sharing.nfs.update',
+      [1, { enabled: false }, { force_path_conflicts: false }],
+    );
+  });
+
+  it('keeps the toggle disabled while saving and reverts it when the update fails', async () => {
+    const toggle = await loader.getHarness(TnSlideToggleHarness.with({ ancestor: 'tn-table' }));
+    expect(await toggle.isChecked()).toBe(true);
+    // The failure arrives after the flip has been applied, as a real API error would.
+    const update$ = new Subject<NfsShare>();
+    jest.spyOn(spectator.inject(ApiService), 'call').mockReturnValue(update$ as never);
+
+    await toggle.uncheck();
+    expect(await toggle.isChecked()).toBe(false);
+    expect(await toggle.isDisabled()).toBe(true);
+    update$.error(new Error('nope'));
+
+    expect(spectator.inject(ErrorHandlerService).showErrorModal).toHaveBeenCalled();
+    expect(await toggle.isChecked()).toBe(true);
+    expect(await toggle.isDisabled()).toBe(false);
+  });
+
   it('opens delete dialog when "Delete" is pressed', async () => {
     const menu = await openRowMenu();
     await menu.clickItem({ label: 'Delete' });
@@ -198,12 +228,18 @@ describe('NfsListComponent', () => {
     const enabledShareMenu = await openRowMenu(0);
     expect(await enabledShareMenu.getItemLabels()).toEqual(['Edit', 'Disable', 'Delete']);
     await enabledShareMenu.clickItem({ label: 'Disable' });
-    expect(api.call).toHaveBeenCalledWith('sharing.nfs.update', [1, { enabled: false }]);
+    expect(api.call).toHaveBeenCalledWith(
+      'sharing.nfs.update',
+      [1, { enabled: false }, { force_path_conflicts: false }],
+    );
 
     const disabledShareMenu = await openRowMenu(1);
     expect(await disabledShareMenu.getItemLabels()).toEqual(['Edit', 'Enable', 'Delete']);
     await disabledShareMenu.clickItem({ label: 'Enable' });
-    expect(api.call).toHaveBeenCalledWith('sharing.nfs.update', [2, { enabled: true }]);
+    expect(api.call).toHaveBeenCalledWith(
+      'sharing.nfs.update',
+      [2, { enabled: true }, { force_path_conflicts: false }],
+    );
   });
 
   it('moves the NFS Sessions link from the card header to the sort bar in a narrow container', () => {
@@ -222,6 +258,7 @@ describe('NfsListComponent', () => {
       providers: [
         ...commonProviders,
         mockApi([
+          mockCall('sharing.nfs.path_compatibility_checks', {}),
           mockQuery('pool.query', [{ path: '/mnt/pool' }] as WebUiQueryEntity<'pool.query'>[]),
           mockQuery('sharing.nfs.query', [{
             ...shares[0],
@@ -251,6 +288,7 @@ describe('NfsListComponent', () => {
       providers: [
         ...commonProviders,
         mockApi([
+          mockCall('sharing.nfs.path_compatibility_checks', {}),
           mockQuery('pool.query', [{ path: '/mnt/pool' }] as WebUiQueryEntity<'pool.query'>[]),
           mockQuery('sharing.nfs.query', [{
             ...shares[0],
@@ -283,6 +321,7 @@ describe('NfsListComponent', () => {
       providers: [
         ...commonProviders,
         mockApi([
+          mockCall('sharing.nfs.path_compatibility_checks', {}),
           mockQuery('pool.query', [{ path: '/mnt/pool' }] as WebUiQueryEntity<'pool.query'>[]),
           mockQuery('sharing.nfs.query', shares as unknown as WebUiQueryEntity<'sharing.nfs.query'>[]),
           mockCall('sharing.nfs.delete', null),
@@ -310,6 +349,7 @@ describe('NfsListComponent', () => {
       providers: [
         ...commonProviders,
         mockApi([
+          mockCall('sharing.nfs.path_compatibility_checks', {}),
           mockQuery('pool.query', [{ path: '/mnt/pool' }] as WebUiQueryEntity<'pool.query'>[]),
           mockQuery('sharing.nfs.query', [{
             ...shares[0],
@@ -342,6 +382,7 @@ describe('NfsListComponent', () => {
       providers: [
         ...commonProviders,
         mockApi([
+          mockCall('sharing.nfs.path_compatibility_checks', {}),
           mockQuery('pool.query', [{ path: '/mnt/pool' }] as WebUiQueryEntity<'pool.query'>[]),
           mockQuery('sharing.nfs.query', [{
             ...shares[0],
@@ -376,6 +417,7 @@ describe('NfsListComponent', () => {
         ...commonProviders,
         mockEntitlements([EntitlementFeature.NfsSnapshot]),
         mockApi([
+          mockCall('sharing.nfs.path_compatibility_checks', {}),
           mockQuery('pool.query', [{ path: '/mnt/pool' }] as WebUiQueryEntity<'pool.query'>[]),
           mockQuery('sharing.nfs.query', shares as unknown as WebUiQueryEntity<'sharing.nfs.query'>[]),
         ]),

@@ -1,6 +1,11 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, OnInit, computed, inject, signal,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import {
+  disabled, form, hidden, required,
+} from '@angular/forms/signals';
 import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent, TnSelectComponent, TnTestIdDirective } from '@truenas/ui-components';
@@ -18,12 +23,26 @@ import { helptextSystemAdvanced } from 'app/helptext/system/advanced';
 import { AuthService } from 'app/modules/auth/auth.service';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { patchModelValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
+import { requiredList } from 'app/modules/forms/signal-forms/signal-validators';
 import { WarningComponent } from 'app/modules/warning/warning.component';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { TaskService } from 'app/services/task.service';
 import { AppState } from 'app/store';
 import { selectService } from 'app/store/services/services.selectors';
 import { advancedConfigUpdated } from 'app/store/system-config/system-config.actions';
+
+interface StorageSettingsFormModel {
+  systemDatasetPool: string;
+  priorityResilver: {
+    enabled: boolean;
+    begin: string;
+    end: string;
+    weekday: Weekday[];
+  };
+}
 
 @Component({
   selector: 'ix-storage-settings-form',
@@ -32,7 +51,7 @@ import { advancedConfigUpdated } from 'app/store/system-config/system-config.act
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TnTestIdDirective,
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -42,27 +61,35 @@ import { advancedConfigUpdated } from 'app/store/system-config/system-config.act
     AsyncPipe,
     WarningComponent,
   ],
+  providers: [SignalFormErrors],
 })
-export class StorageSettingsFormComponent extends IxFormHostForm implements OnInit {
+export class StorageSettingsFormComponent extends IxFormHostForm<boolean, StorageSettingsFormModel> implements OnInit {
   private api = inject(ApiService);
-  private formBuilder = inject(FormBuilder);
   private translate = inject(TranslateService);
   private store$ = inject<Store<AppState>>(Store);
   private taskService = inject(TaskService);
   private auth = inject(AuthService);
+  private serverErrors = inject(SignalFormErrors);
 
   protected readonly rolesToEditPool = [Role.DatasetWrite];
   protected readonly rolesToEditPriorityResilver = [Role.PoolWrite];
 
   protected readonly helptext = helptextSystemAdvanced.storageSettings;
 
-  protected form = this.formBuilder.group({
-    systemDatasetPool: ['', Validators.required],
-    priorityResilver: this.formBuilder.group({
-      enabled: [true],
-      begin: [''],
-      end: [''],
-      weekday: [[
+  /** Each section is saved through its own endpoint, behind its own role; without the role it is read-only. */
+  private readonly canEditPool = toSignal(this.auth.hasRole(this.rolesToEditPool), { initialValue: false });
+  private readonly canEditPriorityResilver = toSignal(
+    this.auth.hasRole(this.rolesToEditPriorityResilver),
+    { initialValue: false },
+  );
+
+  private readonly model = signal<StorageSettingsFormModel>({
+    systemDatasetPool: '',
+    priorityResilver: {
+      enabled: true,
+      begin: '',
+      end: '',
+      weekday: [
         Weekday.Monday,
         Weekday.Tuesday,
         Weekday.Wednesday,
@@ -70,8 +97,27 @@ export class StorageSettingsFormComponent extends IxFormHostForm implements OnIn
         Weekday.Friday,
         Weekday.Saturday,
         Weekday.Sunday,
-      ], Validators.required],
-    }),
+      ],
+    },
+  });
+
+  protected readonly isPriorityResilverEnabled = computed(() => this.model().priorityResilver.enabled);
+
+  /**
+   * The schedule is hidden while priority resilvering is off, so an emptied Days of the Week no longer blocks
+   * Save. It is still sent as the model holds it, as the Reactive form did.
+   */
+  protected readonly form = form(this.model, (path) => {
+    required(path.systemDatasetPool);
+    disabled(path.systemDatasetPool, { when: () => !this.canEditPool() });
+    disabled(path.priorityResilver, { when: () => !this.canEditPriorityResilver() });
+
+    const resilver = path.priorityResilver;
+    hidden(resilver.weekday, { when: () => !this.isPriorityResilverEnabled() });
+    hidden(resilver.begin, { when: () => !this.isPriorityResilverEnabled() });
+    hidden(resilver.end, { when: () => !this.isPriorityResilverEnabled() });
+    requiredList(resilver.weekday);
+    this.serverErrors.apply(path);
   });
 
   protected poolOptions$ = this.api.call('systemdataset.pool_choices').pipe(choicesToOptions());
@@ -83,8 +129,6 @@ export class StorageSettingsFormComponent extends IxFormHostForm implements OnIn
   );
 
   ngOnInit(): void {
-    // Applied before the load, so a replayed patch never runs against a differently-enabled group.
-    this.disableControlsBasedOnRoles();
     this.setFormData();
   }
 
@@ -95,22 +139,13 @@ export class StorageSettingsFormComponent extends IxFormHostForm implements OnIn
         this.api.call('pool.resilver.config'),
       ]),
       ([systemDatasetConfig, resilverConfig]) => {
-        this.form.patchValue({
-          systemDatasetPool: systemDatasetConfig.pool,
+        // Laid over the defaults as `patchValue` did: the resilver config's `id` is not a field.
+        this.model.update((model) => patchModelValue(model, {
+          systemDatasetPool: systemDatasetConfig.pool ?? '',
           priorityResilver: resilverConfig,
-        });
+        }));
       },
     );
-  }
-
-  private disableControlsBasedOnRoles(): void {
-    if (!this.auth.hasRole(this.rolesToEditPool)) {
-      this.form.controls.systemDatasetPool.disable();
-    }
-
-    if (!this.auth.hasRole(this.rolesToEditPriorityResilver)) {
-      this.form.controls.priorityResilver.disable();
-    }
   }
 
   // Sends only the sections the user actually touched — the two settings live behind separate
@@ -118,13 +153,13 @@ export class StorageSettingsFormComponent extends IxFormHostForm implements OnIn
   protected handleSubmit = (): SubmitResult => {
     const requests: Observable<unknown>[] = [];
 
-    if (this.form.controls.priorityResilver.dirty) {
-      const updateResilver$ = this.api.call('pool.resilver.update', [this.form.controls.priorityResilver.getRawValue()]);
+    if (this.form.priorityResilver().dirty()) {
+      const updateResilver$ = this.api.call('pool.resilver.update', [this.model().priorityResilver]);
       requests.push(updateResilver$);
     }
 
-    if (this.form.controls.systemDatasetPool.dirty) {
-      const updatePool$ = this.api.job('systemdataset.update', [{ pool: this.form.controls.systemDatasetPool.value }]).pipe(
+    if (this.form.systemDatasetPool().dirty()) {
+      const updatePool$ = this.api.job('systemdataset.update', [{ pool: this.model().systemDatasetPool }]).pipe(
         tap(() => this.store$.dispatch(advancedConfigUpdated())),
       );
       requests.push(updatePool$);

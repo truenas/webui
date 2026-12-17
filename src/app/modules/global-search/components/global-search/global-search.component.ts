@@ -11,7 +11,6 @@ import {
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { GlobalSearchResultsComponent } from 'app/modules/global-search/components/global-search-results/global-search-results.component';
 import { searchDelayConst } from 'app/modules/global-search/constants/delay.const';
-import { extractVersion } from 'app/modules/global-search/helpers/extract-version';
 import {
   getFocusableSearchBoxElements, moveToNextFocusableElement, moveToPreviousFocusableElement,
 } from 'app/modules/global-search/helpers/focus-helper';
@@ -170,7 +169,7 @@ export class GlobalSearchComponent implements OnInit, AfterViewInit, OnDestroy {
         ...searchResults,
         ...this.globalSearchSectionsProvider.getHelpSectionResults(
           this.searchControl.value,
-          extractVersion(this.systemVersion),
+          this.systemVersion,
         ),
       ];
       this.isLoading = false;

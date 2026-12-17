@@ -11,7 +11,7 @@
     [displayedColumns]="displayedColumns()"
     [trackBy]="trackByOpenFile"
     [loading]="isLoading()"
-    [emptyMessage]="emptyService.titleForType(emptyType())"
+    [emptyMessage]="emptyService.titleForType(emptyType(), emptyTitle)"
     [emptyDescription]="emptyService.descriptionForType(emptyType())"
     [emptyIcon]="emptyService.iconForType(emptyType())"
   >

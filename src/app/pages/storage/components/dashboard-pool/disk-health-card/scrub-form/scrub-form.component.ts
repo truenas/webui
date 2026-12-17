@@ -1,7 +1,7 @@
 import {
-  ChangeDetectionStrategy, Component, OnInit, input, inject,
+  ChangeDetectionStrategy, Component, OnInit, input, inject, signal,
 } from '@angular/core';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import { form, min, required } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   InputType,
@@ -14,6 +14,8 @@ import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix
 import {
   FormSubmitEvent, IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { SchedulerComponent } from 'app/modules/scheduler/components/scheduler/scheduler.component';
 import {
   crontabToSchedule,
@@ -26,12 +28,19 @@ export interface ScrubFormParams {
   existingScrubTask: ScrubTask | null;
 }
 
+interface ScrubFormModel {
+  threshold: number | null;
+  /** Crontab, as `ix-scheduler` reads and writes it. */
+  schedule: string;
+  enabled: boolean;
+}
+
 @Component({
   selector: 'ix-scrub-form',
   templateUrl: './scrub-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -40,11 +49,12 @@ export interface ScrubFormParams {
     TnCheckboxComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class ScrubFormComponent extends IxFormHostForm implements OnInit {
+export class ScrubFormComponent extends IxFormHostForm<boolean, ScrubFormModel> implements OnInit {
   private translate = inject(TranslateService);
-  private fb = inject(FormBuilder);
   private api = inject(ApiService);
+  private serverErrors = inject(SignalFormErrors);
 
   /** Read by the hosting `FormSidePanelContainerComponent` to gate its Save action. */
   readonly requiredRoles = [Role.PoolScrubWrite];
@@ -56,10 +66,13 @@ export class ScrubFormComponent extends IxFormHostForm implements OnInit {
   /** Params supplied by the `<tn-side-panel>` host. */
   readonly scrubParams = input.required<ScrubFormParams>();
 
-  protected readonly form = this.fb.nonNullable.group({
-    threshold: [35, [Validators.min(0), Validators.required]],
-    schedule: ['', Validators.required],
-    enabled: [true],
+  private readonly model = signal<ScrubFormModel>({ threshold: 35, schedule: '', enabled: true });
+
+  protected readonly form = form(this.model, (path) => {
+    min(path.threshold, 0);
+    required(path.threshold);
+    required(path.schedule);
+    this.serverErrors.apply(path);
   });
 
   protected readonly helptextScrubForm = helptextScrubForm;
@@ -74,18 +87,18 @@ export class ScrubFormComponent extends IxFormHostForm implements OnInit {
   }
 
   private setTaskForEdit(editingTask: ScrubTask): void {
-    this.form.patchValue({
+    this.model.set({
       threshold: editingTask.threshold,
       enabled: editingTask.enabled,
       schedule: scheduleToCrontab(editingTask.schedule),
     });
   }
 
-  protected handleSubmit = (event: FormSubmitEvent): SubmitResult => {
+  protected handleSubmit = (event: FormSubmitEvent<ScrubFormModel>): SubmitResult => {
     const values = {
-      ...this.form.value,
+      ...event.allValues,
       pool: this.poolId,
-      schedule: crontabToSchedule(this.form.getRawValue().schedule),
+      schedule: crontabToSchedule(event.allValues.schedule),
     } as CreateScrubTask;
     const existingTask = this.existingTask;
 

@@ -29,9 +29,10 @@
   }
 
   @if (categories.length && selectedCategory) {
-    <form (submit)="onSubmit()">
+    <form [formRoot]="form" (submit)="onSubmit()">
       @for (cls of selectedCategory.classes; track cls.id) {
-        <div class="class-row" [formGroup]="form.controls[cls.id]">
+        @let classForm = form[cls.id];
+        <div class="class-row">
           <span class="class-label" tnTestIdType="text" [tnTestId]="[cls.title, 'title']">{{ cls.title | translate }}</span>
           <tn-form-field
             [label]="'Set Warning Level' | translate"
@@ -39,7 +40,7 @@
             [required]="true"
           >
             <tn-select
-              formControlName="level"
+              [formField]="classForm.level"
               [testId]="[cls.title, 'level']"
               [options]="(levelOptions$ | async) ?? []"
             ></tn-select>
@@ -50,7 +51,7 @@
             [required]="true"
           >
             <tn-select
-              formControlName="policy"
+              [formField]="classForm.policy"
               [testId]="[cls.title, 'policy']"
               [options]="(policyOptions$ | async) ?? []"
             ></tn-select>
@@ -67,7 +68,7 @@
         color="primary"
         [testId]="'save-alert-config'"
         [label]="'Save' | translate"
-        [disabled]="form.invalid || isFormLoading() || !selectedCategory"
+        [disabled]="form().invalid() || isFormLoading() || !selectedCategory"
         (onClick)="onSubmit()"
       ></tn-button>
     }

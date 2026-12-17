@@ -1,11 +1,11 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnRadioHarness, TnSelectHarness, TnStepperComponent } from '@truenas/ui-components';
+import { TnRadioHarness, TnStepperComponent } from '@truenas/ui-components';
 import { Subject } from 'rxjs';
 import { Enclosure } from 'app/interfaces/enclosure.interface';
+import { getSelectByLabel } from 'app/pages/storage/modules/pool-manager/components/pool-manager/tests/select-field.harness';
 import { DispersalStrategy, EnclosureWizardStepComponent } from 'app/pages/storage/modules/pool-manager/components/pool-manager-wizard/steps/2-enclosure-wizard-step/enclosure-wizard-step.component';
 import { PoolManagerStore } from 'app/pages/storage/modules/pool-manager/store/pool-manager.store';
 
@@ -17,9 +17,6 @@ describe('EnclosureWizardStepComponent', () => {
 
   const createComponent = createComponentFactory({
     component: EnclosureWizardStepComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockProvider(TnStepperComponent),
       mockProvider(PoolManagerStore, {
@@ -42,11 +39,9 @@ describe('EnclosureWizardStepComponent', () => {
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
   });
 
-  it('updates store once Maximize group option is selected', () => {
-    spectator.component.form.patchValue({
-      dispersalStrategy: DispersalStrategy.Maximize,
-      limitToEnclosure: null,
-    });
+  it('updates store once Maximize group option is selected', async () => {
+    spectator.component.form.dispersalStrategy().value.set(DispersalStrategy.Maximize);
+    await spectator.fixture.whenStable();
 
     expect(spectator.inject(PoolManagerStore).setEnclosureOptions).toHaveBeenCalledWith({
       limitToSingleEnclosure: null,
@@ -55,11 +50,11 @@ describe('EnclosureWizardStepComponent', () => {
     });
   });
 
-  it('updates store once None group option is selected', () => {
-    spectator.component.form.patchValue({
-      dispersalStrategy: DispersalStrategy.None,
-      limitToEnclosure: null,
-    });
+  it('updates store once None group option is selected', async () => {
+    spectator.component.form.dispersalStrategy().value.set(DispersalStrategy.LimitToSingle);
+    await spectator.fixture.whenStable();
+    spectator.component.form.dispersalStrategy().value.set(DispersalStrategy.None);
+    await spectator.fixture.whenStable();
 
     expect(spectator.inject(PoolManagerStore).setEnclosureOptions).toHaveBeenCalledWith({
       limitToSingleEnclosure: null,
@@ -74,9 +69,7 @@ describe('EnclosureWizardStepComponent', () => {
     );
     await limitRadio.check();
 
-    const enclosureInput = await loader.getHarness(
-      TnSelectHarness.with({ selector: '[formControlName="limitToEnclosure"]' }),
-    );
+    const enclosureInput = await getSelectByLabel(loader, 'Enclosure');
 
     expect(await enclosureInput.getOptions()).toEqual(['Fake enclosure']);
     await enclosureInput.selectOption('Fake enclosure');
@@ -85,6 +78,23 @@ describe('EnclosureWizardStepComponent', () => {
       limitToSingleEnclosure: 'id55',
       maximizeEnclosureDispersal: false,
       dispersalStrategy: DispersalStrategy.LimitToSingle,
+    });
+  });
+
+  it('drops the picked enclosure when another dispersal strategy is chosen', async () => {
+    await (await loader.getHarness(TnRadioHarness.with({ label: 'Limit Pool To A Single Enclosure' }))).check();
+    await (await getSelectByLabel(loader, 'Enclosure')).selectOption('Fake enclosure');
+
+    await (await loader.getHarness(TnRadioHarness.with({ label: 'Maximize Enclosure Dispersal' }))).check();
+
+    expect(spectator.component.form().value()).toStrictEqual({
+      dispersalStrategy: DispersalStrategy.Maximize,
+      limitToEnclosure: null,
+    });
+    expect(spectator.inject(PoolManagerStore).setEnclosureOptions).toHaveBeenLastCalledWith({
+      limitToSingleEnclosure: null,
+      maximizeEnclosureDispersal: true,
+      dispersalStrategy: DispersalStrategy.Maximize,
     });
   });
 
@@ -98,13 +108,13 @@ describe('EnclosureWizardStepComponent', () => {
     );
     await maximizeRadio.check();
 
-    expect(form.value).toStrictEqual({ dispersalStrategy: DispersalStrategy.Maximize, limitToEnclosure: null });
+    expect(form().value()).toStrictEqual({ dispersalStrategy: DispersalStrategy.Maximize, limitToEnclosure: null });
 
     const store = spectator.inject(PoolManagerStore);
     store.startOver$.next();
-    spectator.detectChanges();
+    await spectator.fixture.whenStable();
 
-    expect(form.value).toStrictEqual({ dispersalStrategy: DispersalStrategy.None, limitToEnclosure: null });
+    expect(form().value()).toStrictEqual({ dispersalStrategy: DispersalStrategy.None, limitToEnclosure: null });
 
     const noneRadio = await loader.getHarness(
       TnRadioHarness.with({ label: 'No Enclosure Dispersal Strategy' }),

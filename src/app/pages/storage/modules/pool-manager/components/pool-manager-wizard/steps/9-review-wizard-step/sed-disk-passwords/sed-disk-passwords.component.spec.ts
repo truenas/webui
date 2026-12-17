@@ -2,12 +2,13 @@ import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnInputHarness, TnSelectHarness } from '@truenas/ui-components';
+import { TnSelectHarness } from '@truenas/ui-components';
 import { Observable } from 'rxjs';
 import { mockApi, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { SedStatus } from 'app/enums/sed-status.enum';
 import { VDevType } from 'app/enums/v-dev-type.enum';
 import { DetailsDisk } from 'app/interfaces/disk.interface';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import {
@@ -18,6 +19,9 @@ import {
   PoolManagerStore, PoolManagerTopology, SedDiskPasswords,
 } from 'app/pages/storage/modules/pool-manager/store/pool-manager.store';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+
+const passwordQuery = TnFormControlHarness.with({ label: 'Individual Password' });
+const confirmQuery = TnFormControlHarness.with({ label: 'Confirm Password' });
 
 describe('SedDiskPasswordsComponent', () => {
   let spectator: Spectator<SedDiskPasswordsComponent>;
@@ -91,7 +95,7 @@ describe('SedDiskPasswordsComponent', () => {
     expect(await selects[0].getDisplayText()).toBe('Individual password');
     expect(await selects[1].getDisplayText()).toBe('Global SED password');
 
-    const password = await loader.getHarness(TnInputHarness.with({ selector: '[formControlName="password"]' }));
+    const password = await loader.getHarness(passwordQuery);
     expect(await password.getValue()).toBe('own-password');
 
     expect(lastReported()).toEqual({ changes: [], isValid: true });
@@ -101,10 +105,8 @@ describe('SedDiskPasswordsComponent', () => {
     await selectSource(1, 'Individual password');
     expect(lastReported().isValid).toBe(false);
 
-    const passwords = await loader.getAllHarnesses(TnInputHarness.with({ selector: '[formControlName="password"]' }));
-    const confirms = await loader.getAllHarnesses(
-      TnInputHarness.with({ selector: '[formControlName="passwordConfirm"]' }),
-    );
+    const passwords = await loader.getAllHarnesses(passwordQuery);
+    const confirms = await loader.getAllHarnesses(confirmQuery);
     await passwords[1].setValue('new-password');
     await confirms[1].setValue('different');
     await spectator.fixture.whenStable();
@@ -129,8 +131,8 @@ describe('SedDiskPasswordsComponent', () => {
   });
 
   it('reports an edited individual password', async () => {
-    const password = await loader.getHarness(TnInputHarness.with({ selector: '[formControlName="password"]' }));
-    const confirm = await loader.getHarness(TnInputHarness.with({ selector: '[formControlName="passwordConfirm"]' }));
+    const password = await loader.getHarness(passwordQuery);
+    const confirm = await loader.getHarness(confirmQuery);
     await password.setValue('changed');
     await confirm.setValue('changed');
     await spectator.fixture.whenStable();

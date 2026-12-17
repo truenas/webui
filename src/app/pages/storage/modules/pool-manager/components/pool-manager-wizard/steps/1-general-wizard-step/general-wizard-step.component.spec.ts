@@ -1,19 +1,20 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import {
-  TnFormFieldHarness, TnInputHarness, TnRadioHarness, TnStepperComponent,
+  TnFormFieldHarness, TnRadioHarness, TnStepperComponent,
 } from '@truenas/ui-components';
 import { of, Subject } from 'rxjs';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { EntitlementFeature } from 'app/enums/entitlement-feature.enum';
 import { EntitlementReason } from 'app/enums/entitlement-reason.enum';
 import { helptextPoolCreation } from 'app/helptext/storage/volumes/pool-creation/pool-creation';
 import { Pool } from 'app/interfaces/pool.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { PoolWarningsComponent } from 'app/pages/storage/modules/pool-manager/components/pool-manager-wizard/components/pool-warnings/pool-warnings.component';
 import {
   GeneralWizardStepComponent,
@@ -33,7 +34,6 @@ describe('GeneralWizardStepComponent', () => {
   const createComponent = createComponentFactory({
     component: GeneralWizardStepComponent,
     imports: [
-      ReactiveFormsModule,
       PoolWarningsComponent,
     ],
     providers: [
@@ -44,7 +44,7 @@ describe('GeneralWizardStepComponent', () => {
         mockCall('system.advanced.sed_global_password_is_set', false),
       ]),
       mockProvider(PoolWizardNameValidationService, {
-        validatePoolName: () => of(null),
+        checkName: () => of(null),
       }),
       mockProvider(DialogService, {
         confirm: jest.fn(() => of(true)),
@@ -75,8 +75,23 @@ describe('GeneralWizardStepComponent', () => {
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
   });
 
-  function getNameInput(): Promise<TnInputHarness> {
-    return loader.getHarness(TnInputHarness.with({ selector: '[formControlName="name"]' }));
+  function getNameInput(): Promise<TnFormControlHarness> {
+    return loader.getHarness(TnFormControlHarness.with({ label: 'Name' }));
+  }
+
+  function errorKinds(field: () => { errors: () => { kind: string }[] }): string[] {
+    return field().errors().map((error) => error.kind);
+  }
+
+  /** The encryption type first: changing it clears the password fields, as picking it in the UI does. */
+  async function fillSed(passwords: { sedPassword: string; sedPasswordConfirm: string }): Promise<void> {
+    const form = spectator.component.form;
+    form.name().value.set('testpool');
+    form.encryptionType().value.set(EncryptionType.Sed);
+    await spectator.fixture.whenStable();
+    form.sedPassword().value.set(passwords.sedPassword);
+    form.sedPasswordConfirm().value.set(passwords.sedPasswordConfirm);
+    await spectator.fixture.whenStable();
   }
 
   function selectEncryptionType(label: string): Promise<void> {
@@ -130,43 +145,27 @@ describe('GeneralWizardStepComponent', () => {
   });
 
   it('requires SED password when SED encryption type is selected', async () => {
-    spectator.component.form.patchValue({ encryptionType: EncryptionType.Sed });
+    spectator.component.form.encryptionType().value.set(EncryptionType.Sed);
     // Whether a global password is set is answered on a microtask.
     await spectator.fixture.whenStable();
-    spectator.detectChanges();
 
-    expect(spectator.component.form.controls.sedPassword.hasError('required')).toBe(true);
-    expect(spectator.component.form.controls.sedPasswordConfirm.hasError('required')).toBe(true);
+    expect(errorKinds(spectator.component.form.sedPassword)).toContain('required');
+    expect(errorKinds(spectator.component.form.sedPasswordConfirm)).toContain('required');
   });
 
-  it('validates that SED passwords match', () => {
-    spectator.component.form.patchValue({
-      name: 'testpool',
-      encryptionType: EncryptionType.Sed,
-      sedPassword: 'password123',
-      sedPasswordConfirm: 'password456',
-    });
-    spectator.detectChanges();
+  it('validates that SED passwords match', async () => {
+    await fillSed({ sedPassword: 'password123', sedPasswordConfirm: 'password456' });
 
-    expect(spectator.component.form.controls.sedPasswordConfirm.errors).toBeTruthy();
+    expect(errorKinds(spectator.component.form.sedPasswordConfirm)).toEqual(['matchOther']);
 
-    spectator.component.form.patchValue({
-      sedPasswordConfirm: 'password123',
-    });
-    spectator.detectChanges();
+    spectator.component.form.sedPasswordConfirm().value.set('password123');
 
-    expect(spectator.component.form.controls.sedPasswordConfirm.errors).toBeFalsy();
-    expect(spectator.component.form.valid).toBe(true);
+    expect(spectator.component.form.sedPasswordConfirm().errors()).toEqual([]);
+    expect(spectator.component.form().invalid()).toBe(false);
   });
 
-  it('updates store with SED password when SED is selected', () => {
-    spectator.component.form.patchValue({
-      name: 'testpool',
-      encryptionType: EncryptionType.Sed,
-      sedPassword: 'password123',
-      sedPasswordConfirm: 'password123',
-    });
-    spectator.detectChanges();
+  it('updates store with SED password when SED is selected', async () => {
+    await fillSed({ sedPassword: 'password123', sedPasswordConfirm: 'password123' });
 
     expect(spectator.inject(PoolManagerStore).setEncryptionOptions).toHaveBeenCalledWith({
       encryptionType: EncryptionType.Sed,
@@ -174,46 +173,90 @@ describe('GeneralWizardStepComponent', () => {
     });
   });
 
-  it('does not require SED password when encryption type is None', () => {
-    spectator.component.form.patchValue({ encryptionType: EncryptionType.None });
-    spectator.detectChanges();
+  it('clears the SED passwords when the encryption type changes', async () => {
+    await fillSed({ sedPassword: 'password123', sedPasswordConfirm: 'password123' });
 
-    expect(spectator.component.form.controls.sedPassword.hasError('required')).toBe(false);
-    expect(spectator.component.form.controls.sedPasswordConfirm.hasError('required')).toBe(false);
+    spectator.component.form.encryptionType().value.set(EncryptionType.None);
+    await spectator.fixture.whenStable();
+
+    expect(spectator.component.form.sedPassword().value()).toBe('');
+    expect(spectator.component.form.sedPasswordConfirm().value()).toBe('');
+    expect(spectator.inject(PoolManagerStore).setEncryptionOptions).toHaveBeenLastCalledWith({
+      encryptionType: EncryptionType.None,
+      sedPassword: null,
+    });
+  });
+
+  it('does not require SED password when encryption type is None', async () => {
+    await spectator.fixture.whenStable();
+
+    expect(errorKinds(spectator.component.form.sedPassword)).not.toContain('required');
+    expect(errorKinds(spectator.component.form.sedPasswordConfirm)).not.toContain('required');
+  });
+
+  it('flags a name already used by another pool', async () => {
+    spectator.inject(MockApiService).mockQuery('pool.query', [{ name: 'tank' }] as Pool[]);
+    spectator = createComponent();
+    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+
+    await (await getNameInput()).setValue('tank');
+
+    expect(errorKinds(spectator.component.form.name)).toEqual(['forbidden']);
+    expect(spectator.inject(PoolManagerStore).setGeneralOptions).toHaveBeenLastCalledWith({
+      name: 'tank',
+      nameErrors: { forbidden: true },
+    });
+  });
+
+  it('flags a name middleware rejects', async () => {
+    const nameValidation = spectator.inject(PoolWizardNameValidationService);
+    jest.spyOn(nameValidation, 'checkName').mockReturnValue(of('Invalid pool name'));
+    jest.useFakeTimers();
+
+    spectator.component.form.name().value.set('bad/name');
+    spectator.detectChanges();
+    for (let i = 0; i < 10 && jest.getTimerCount() > 0; i++) {
+      await jest.advanceTimersByTimeAsync(100);
+    }
+    jest.useRealTimers();
+    await spectator.fixture.whenStable();
+
+    expect(nameValidation.checkName).toHaveBeenCalledWith('bad/name');
+    expect(errorKinds(spectator.component.form.name)).toEqual(['invalidPoolName']);
+    expect(spectator.inject(PoolManagerStore).setGeneralOptions).toHaveBeenLastCalledWith({
+      name: 'bad/name',
+      nameErrors: { invalidPoolName: true },
+    });
   });
 
   it('sets encryption type to SED when adding VDEVs to SED pool', () => {
     const poolWithSed = { all_sed: true, name: 'testpool' } as Pool;
     spectator.setInput('isAddingVdevs', true);
     spectator.setInput('pool', poolWithSed);
-    spectator.component.ngOnChanges();
 
-    expect(spectator.component.form.getRawValue().encryptionType).toBe(EncryptionType.Sed);
+    expect(spectator.component.form.encryptionType().value()).toBe(EncryptionType.Sed);
+    expect(spectator.component.form.name().value()).toBe('testpool');
   });
 
   it('disables encryption fields when adding VDEVs', () => {
     spectator.setInput('isAddingVdevs', true);
-    spectator.component.ngOnChanges();
 
-    expect(spectator.component.form.controls.encryptionType.disabled).toBe(true);
-    expect(spectator.component.form.controls.sedPassword.disabled).toBe(true);
-    expect(spectator.component.form.controls.sedPasswordConfirm.disabled).toBe(true);
+    expect(spectator.component.form.encryptionType().disabled()).toBe(true);
+    expect(spectator.component.form.sedPassword().disabled()).toBe(true);
+    expect(spectator.component.form.sedPasswordConfirm().disabled()).toBe(true);
   });
 
-  it('resets form to default encryption type (None) when Start Over is triggered', () => {
+  it('resets form to default encryption type (None) when Start Over is triggered', async () => {
     const form = spectator.component.form;
+    form.name().value.set('Changed');
+    form.encryptionType().value.set(EncryptionType.Software);
+    await spectator.fixture.whenStable();
 
-    form.patchValue({ name: 'Changed', encryptionType: EncryptionType.Software });
+    spectator.inject(PoolManagerStore).startOver$.next();
+    await spectator.fixture.whenStable();
 
-    const store = spectator.inject(PoolManagerStore);
-    store.startOver$.next();
-    spectator.detectChanges();
-
-    // Wait for async reset
-    setTimeout(() => {
-      expect(form.value.encryptionType).toBe(EncryptionType.None);
-      expect(form.value.name).toBe('');
-    });
+    expect(form.encryptionType().value()).toBe(EncryptionType.None);
+    expect(form.name().value()).toBe('');
   });
 });
 
@@ -227,7 +270,7 @@ describe('GeneralWizardStepComponent with SED disks and no global password', () 
 
   const createComponent = createComponentFactory({
     component: GeneralWizardStepComponent,
-    imports: [ReactiveFormsModule, PoolWarningsComponent],
+    imports: [PoolWarningsComponent],
     providers: [
       mockProvider(TnStepperComponent),
       mockApi([
@@ -236,7 +279,7 @@ describe('GeneralWizardStepComponent with SED disks and no global password', () 
         mockCall('system.advanced.sed_global_password_is_set', false),
       ]),
       mockProvider(PoolWizardNameValidationService, {
-        validatePoolName: () => of(null),
+        checkName: () => of(null),
       }),
       mockProvider(DialogService, {
         confirm: jest.fn(() => of(true)),
@@ -301,12 +344,12 @@ describe('GeneralWizardStepComponent with SED disks and no global password', () 
     isLoading.set(true);
     spectator = createComponent();
 
-    expect(spectator.component.form.value.encryptionType).toBe(EncryptionType.None);
+    expect(spectator.component.form.encryptionType().value()).toBe(EncryptionType.None);
 
     isLoading.set(false);
     spectator.detectChanges();
 
-    expect(spectator.component.form.value.encryptionType).toBe(EncryptionType.Sed);
+    expect(spectator.component.form.encryptionType().value()).toBe(EncryptionType.Sed);
   });
 
   it('keeps an encryption type picked while the disks were loading', async () => {
@@ -318,7 +361,7 @@ describe('GeneralWizardStepComponent with SED disks and no global password', () 
     isLoading.set(false);
     spectator.detectChanges();
 
-    expect(spectator.component.form.value.encryptionType).toBe(EncryptionType.Software);
+    expect(spectator.component.form.encryptionType().value()).toBe(EncryptionType.Software);
   });
 });
 
@@ -330,7 +373,7 @@ describe('GeneralWizardStepComponent with existing SED password', () => {
 
   const createComponent = createComponentFactory({
     component: GeneralWizardStepComponent,
-    imports: [ReactiveFormsModule, PoolWarningsComponent],
+    imports: [PoolWarningsComponent],
     providers: [
       mockProvider(TnStepperComponent),
       mockApi([
@@ -339,7 +382,7 @@ describe('GeneralWizardStepComponent with existing SED password', () => {
         mockCall('system.advanced.sed_global_password_is_set', true),
       ]),
       mockProvider(PoolWizardNameValidationService, {
-        validatePoolName: () => of(null),
+        checkName: () => of(null),
       }),
       mockProvider(DialogService, {
         confirm: jest.fn(() => of(true)),

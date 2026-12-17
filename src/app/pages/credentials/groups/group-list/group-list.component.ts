@@ -12,6 +12,7 @@ import {
   Observable, combineLatest, of,
 } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
+import { emptyListTitles } from 'app/constants/empty-configs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
@@ -138,7 +139,9 @@ export class GroupListComponent implements OnInit {
 
   private readonly emptyType = toSignal(this.emptyType$, { initialValue: EmptyType.Loading });
 
-  protected readonly emptyMessage = computed(() => this.emptyService.titleForType(this.emptyType()));
+  protected readonly emptyMessage = computed(
+    () => this.emptyService.titleForType(this.emptyType(), emptyListTitles.groups),
+  );
 
   protected readonly emptyDescription = computed(() => this.emptyService.descriptionForType(this.emptyType()));
 

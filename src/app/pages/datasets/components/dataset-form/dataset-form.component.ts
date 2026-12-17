@@ -49,6 +49,7 @@ import { DatasetFormService } from 'app/pages/datasets/components/dataset-form/u
 import { getDatasetLabel } from 'app/pages/datasets/utils/dataset.utils';
 import { DatasetApiService } from 'app/services/dataset/dataset-api.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+import { PathConflictOptions, PathConflicts, PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 import { AppState } from 'app/store';
 import { checkIfServiceIsEnabled } from 'app/store/services/services.actions';
 
@@ -74,6 +75,7 @@ type SaveDatasetResult = [Dataset, boolean];
 })
 export class DatasetFormComponent extends IxFormHostForm<Dataset | null, DatasetFormModel> implements OnInit {
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private datasetApi = inject(DatasetApiService);
   private dialog = inject(DialogService);
   private datasetFormService = inject(DatasetFormService);
@@ -258,7 +260,10 @@ export class DatasetFormComponent extends IxFormHostForm<Dataset | null, Dataset
     const existingDataset = this.existingDataset();
 
     let request$: Observable<Dataset>;
+    let shareOptions$: Observable<PathConflictOptions> = of({ force_path_conflicts: false });
     if (this.isNew()) {
+      // Asked before the dataset is created, so declining leaves nothing behind.
+      shareOptions$ = this.confirmSharePathConflicts((payload as DatasetCreate).name);
       request$ = this.datasetApi.createDataset(payload as DatasetCreate);
     } else if (existingDataset) {
       request$ = this.datasetApi.updateDataset(existingDataset.id, payload as DatasetUpdate);
@@ -271,7 +276,7 @@ export class DatasetFormComponent extends IxFormHostForm<Dataset | null, Dataset
     }
 
     return {
-      request$: this.saveDataset(request$),
+      request$: shareOptions$.pipe(switchMap((shareOptions) => this.saveDataset(request$, shareOptions))),
       // Owned by the form, not its openers, so every entry point confirms identically.
       successMessage: ([savedDataset, shouldGoToAclEditor]) => {
         // Accepting the ACL prompt navigates away; a toast about the dataset would land on a page
@@ -296,10 +301,10 @@ export class DatasetFormComponent extends IxFormHostForm<Dataset | null, Dataset
   };
 
   /** Runs the post-save chain: optional SMB/NFS shares, then the parent-ACL prompt. */
-  private saveDataset(request$: Observable<Dataset>): Observable<SaveDatasetResult> {
+  private saveDataset(request$: Observable<Dataset>, shareOptions: PathConflictOptions): Observable<SaveDatasetResult> {
     return request$.pipe(
-      switchMap((dataset) => this.createSmb(dataset)),
-      switchMap((dataset) => this.createNfs(dataset)),
+      switchMap((dataset) => this.createSmb(dataset, shareOptions)),
+      switchMap((dataset) => this.createNfs(dataset, shareOptions)),
       switchMap((dataset) => {
         return this.checkForAclOnParent().pipe(
           switchMap((isAcl): Observable<SaveDatasetResult> => {
@@ -381,7 +386,32 @@ export class DatasetFormComponent extends IxFormHostForm<Dataset | null, Dataset
     });
   }
 
-  private createSmb(dataset: Dataset): Observable<Dataset> {
+  /**
+   * The shares the form creates on a new dataset can land inside a path an app or a container uses, so the user is
+   * warned before anything is created. SMB and NFS shares conflict with the same consumers, so one prompt covers both.
+   */
+  private confirmSharePathConflicts(datasetName: string): Observable<PathConflictOptions> {
+    const { nameAndOptions, preset } = this.model();
+    const path = `${mntPath}/${datasetName}`;
+    const checks: Observable<PathConflicts>[] = [];
+    if (preset.create_smb && canCreateSmb(nameAndOptions.share_type)) {
+      checks.push(this.api.call('sharing.smb.path_compatibility_checks', [[path]]));
+    }
+    if (preset.create_nfs && canCreateNfs(nameAndOptions.share_type)) {
+      checks.push(this.api.call('sharing.nfs.path_compatibility_checks', [[path]]));
+    }
+    if (!checks.length) {
+      return of({ force_path_conflicts: false });
+    }
+
+    return this.pathConflicts.confirmConflicts(forkJoin(checks).pipe(
+      map((results) => ({
+        [path]: results.flatMap((result) => result[path] ?? []),
+      })),
+    ));
+  }
+
+  private createSmb(dataset: Dataset, options: PathConflictOptions): Observable<Dataset> {
     const { nameAndOptions, preset } = this.model();
     if (!this.isNew() || !preset.create_smb || !canCreateSmb(nameAndOptions.share_type)) {
       return of(dataset);
@@ -391,20 +421,20 @@ export class DatasetFormComponent extends IxFormHostForm<Dataset | null, Dataset
       name: preset.smb_name,
       path: `${mntPath}/${dataset.id}`,
       ...(isMultiprotocol ? { purpose: SmbSharePurpose.MultiProtocolShare } : {}),
-    }]).pipe(
+    }, options]).pipe(
       switchMap(() => of(dataset)),
       catchError((error: unknown) => this.rollBack(dataset, error)),
     );
   }
 
-  private createNfs(dataset: Dataset): Observable<Dataset> {
+  private createNfs(dataset: Dataset, options: PathConflictOptions): Observable<Dataset> {
     const { nameAndOptions, preset } = this.model();
     if (!this.isNew() || !preset.create_nfs || !canCreateNfs(nameAndOptions.share_type)) {
       return of(dataset);
     }
     return this.api.call('sharing.nfs.create', [{
       path: `${mntPath}/${dataset.id}`,
-    }]).pipe(
+    }, options]).pipe(
       switchMap(() => of(dataset)),
       catchError((error: unknown) => this.rollBack(dataset, error)),
     );

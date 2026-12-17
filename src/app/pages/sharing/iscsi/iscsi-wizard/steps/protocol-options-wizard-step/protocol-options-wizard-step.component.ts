@@ -1,7 +1,11 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input, OnInit, inject, DestroyRef } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, computed, input, inject, DestroyRef,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Validators, ReactiveFormsModule, FormBuilder } from '@angular/forms';
+import {
+  applyEach, disabled, FieldTree, required, SchemaPathTree,
+} from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnChipInputComponent, TnFormFieldComponent, TnFormListComponent, TnFormListItemComponent, TnSelectComponent,
@@ -10,18 +14,45 @@ import {
   map, of, switchMap,
 } from 'rxjs';
 import { choicesToOptions } from 'app/helpers/operators/options.operators';
-import { stepCompletedSignal } from 'app/helpers/step-completed-signal.helper';
 import { helptextIscsi } from 'app/helptext/sharing';
 import { newOption, Option } from 'app/interfaces/option.interface';
-import { ipValidator } from 'app/modules/forms/ix-forms/validators/ip-validation';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { requiredList } from 'app/modules/forms/signal-forms/signal-validators';
 import {
   FcMpioInfoBannerComponent,
 } from 'app/pages/sharing/iscsi/fibre-channel-ports/fc-mpio-info-banner/fc-mpio-info-banner.component';
-import { IscsiWizardComponent } from 'app/pages/sharing/iscsi/iscsi-wizard/iscsi-wizard.component';
 import {
-  WizardFcPortItemControlsComponent,
-} from 'app/pages/sharing/iscsi/iscsi-wizard/steps/protocol-options-wizard-step/wizard-fc-port-item-controls/wizard-fc-port-item-controls.component';
+  FcPortItemControlsComponent, fcPortRowSchema, newFcPortRow,
+} from 'app/pages/sharing/iscsi/fibre-channel-ports/fc-port-item-controls/fc-port-item-controls.component';
+import { IscsiWizardOptionsModel } from 'app/pages/sharing/iscsi/iscsi-wizard/iscsi-wizard.model';
 import { IscsiService } from 'app/services/iscsi.service';
+
+export interface ProtocolOptionsSchemaContext {
+  /** Whether the new target is in iSCSI mode (a portal and initiators) rather than Fibre Channel (ports). */
+  isIscsiMode: () => boolean;
+}
+
+/**
+ * The rules of the Protocol Options step, applied by the wizard: `apply(path.options, ...)`. Only the fields of
+ * the target's mode are enabled, and the listen addresses only for a new portal, as the Reactive step did.
+ */
+export function protocolOptionsStepSchema(
+  path: SchemaPathTree<IscsiWizardOptionsModel>,
+  context: ProtocolOptionsSchemaContext,
+): void {
+  disabled(path.portal, { when: () => !context.isIscsiMode() });
+  required(path.portal);
+  disabled(path.initiators, { when: () => !context.isIscsiMode() });
+
+  disabled(path.listen, {
+    when: ({ valueOf }) => !context.isIscsiMode() || valueOf(path.portal) !== newOption,
+  });
+  requiredList(path.listen);
+  applyEach(path.listen, (row) => required(row.ip));
+
+  disabled(path.fcPorts, { when: () => context.isIscsiMode() });
+  applyEach(path.fcPorts, fcPortRowSchema);
+}
 
 @Component({
   selector: 'ix-protocol-options-wizard-step',
@@ -31,31 +62,27 @@ import { IscsiService } from 'app/services/iscsi.service';
   imports: [
     TnFormListComponent,
     TnFormListItemComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormFieldComponent,
     TnSelectComponent,
     TnChipInputComponent,
-    WizardFcPortItemControlsComponent,
+    FcPortItemControlsComponent,
     FcMpioInfoBannerComponent,
     TranslateModule,
     AsyncPipe,
   ],
 })
-export class ProtocolOptionsWizardStepComponent implements OnInit {
+export class ProtocolOptionsWizardStepComponent {
   private iscsiService = inject(IscsiService);
-  private fb = inject(FormBuilder);
   private translate = inject(TranslateService);
   private destroyRef = inject(DestroyRef);
 
-  form = input.required<IscsiWizardComponent['form']['controls']['options']>();
-  isFibreChannelMode = input(false);
-  addFcPort = input.required<() => void>();
-  deleteFcPort = input.required<(index: number) => void>();
-  getUsedPhysicalPorts = input.required<(excludeIndex: number) => string[]>();
-  availablePorts = input.required<string[]>();
-
-  // Drives the stepper's "finished step" indicator.
-  readonly completed = stepCompletedSignal(this.form);
+  /** The wizard's `options` group. Its rules are {@link protocolOptionsStepSchema}. */
+  readonly form = input.required<FieldTree<IscsiWizardOptionsModel>>();
+  readonly isFibreChannelMode = input(false);
+  /** For each FC row, the physical ports the other rows already use. */
+  readonly usedPhysicalPortsByIndex = input.required<string[][]>();
+  readonly availablePorts = input.required<string[]>();
 
   readonly helptextSharingIscsi = helptextIscsi;
 
@@ -83,29 +110,21 @@ export class ProtocolOptionsWizardStepComponent implements OnInit {
     takeUntilDestroyed(this.destroyRef),
   );
 
-  get isNewPortal(): boolean {
-    return this.form().controls.listen.enabled && this.form().value.portal === newOption;
+  protected readonly isNewPortal = computed(() => !this.form().listen().disabled());
+
+  protected addAddress(): void {
+    this.form().listen().value.update((rows) => [...rows, { ip: '' }]);
   }
 
-  ngOnInit(): void {
-    this.form().controls.portal.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((portal) => {
-      if (portal === newOption) {
-        this.form().controls.listen.enable();
-        this.form().controls.listen.addValidators(Validators.required);
-      } else {
-        this.form().controls.listen.disable();
-        this.form().controls.listen.removeValidators(Validators.required);
-      }
-    });
+  protected removeAddress(index: number): void {
+    this.form().listen().value.update((rows) => rows.filter((_, i) => i !== index));
   }
 
-  addAddress(): void {
-    this.form().controls.listen.push(
-      this.fb.control('', [Validators.required, ipValidator('all')]),
-    );
+  protected addFcPort(): void {
+    this.form().fcPorts().value.update((rows) => [...rows, newFcPortRow()]);
   }
 
-  removeAddress(index: number): void {
-    this.form().controls.listen.removeAt(index);
+  protected deleteFcPort(index: number): void {
+    this.form().fcPorts().value.update((rows) => rows.filter((_, i) => i !== index));
   }
 }

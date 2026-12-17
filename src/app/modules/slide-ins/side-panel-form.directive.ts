@@ -3,6 +3,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl } from '@angular/forms';
+import { FieldState } from '@angular/forms/signals';
 import { startWith } from 'rxjs';
 
 /**
@@ -33,6 +34,11 @@ export interface SidePanelHostForm<R = boolean> extends SidePanelHostCloseable<R
   submit(): void;
 }
 
+type SidePanelReactiveForm = Pick<AbstractControl, 'dirty' | 'status' | 'statusChanges'>;
+
+/** What {@link SidePanelForm} reads of a signal form's field tree. */
+type SidePanelSignalForm = () => Pick<FieldState<unknown>, 'dirty' | 'invalid'>;
+
 /**
  * Base class for forms hosted in a `<tn-side-panel>`: owns the unsaved-changes confirmation and close
  * plumbing. Subclasses provide {@link form} and {@link onSubmit} and call {@link trackCanSubmit}.
@@ -49,7 +55,7 @@ export abstract class SidePanelForm<R = boolean> implements SidePanelHostForm<R>
   readonly closed = output<R>();
 
   /** The form whose dirty/validity state drives confirmation and submission. */
-  protected abstract readonly form: Pick<AbstractControl, 'dirty' | 'status' | 'statusChanges'>;
+  protected abstract readonly form: SidePanelReactiveForm | SidePanelSignalForm;
 
   /**
    * Whether the form can currently be submitted. Hosts (e.g. `<tn-side-panel>`)
@@ -131,7 +137,8 @@ export abstract class SidePanelForm<R = boolean> implements SidePanelHostForm<R>
 
   /** Host hook (e.g. `<tn-side-panel>` closeGuard) to confirm before discarding unsaved edits. */
   hasUnsavedChanges(): boolean {
-    return this.form.dirty;
+    const form = this.form;
+    return typeof form === 'function' ? form().dirty() : form.dirty;
   }
 
   /**
@@ -163,9 +170,13 @@ export abstract class SidePanelForm<R = boolean> implements SidePanelHostForm<R>
   protected trackCanSubmit(isLoading: Signal<boolean>): Signal<boolean> {
     // Surface the same loading signal as isBusy so the side-panel host can show its loader.
     this.submitLoading = isLoading;
+    const form = this.form;
+    if (typeof form === 'function') {
+      return computed(() => !form().invalid() && !isLoading());
+    }
     const status = toSignal(
-      this.form.statusChanges.pipe(startWith(this.form.status)),
-      { initialValue: this.form.status },
+      form.statusChanges.pipe(startWith(form.status)),
+      { initialValue: form.status },
     );
     return computed(() => status() !== 'INVALID' && !isLoading());
   }

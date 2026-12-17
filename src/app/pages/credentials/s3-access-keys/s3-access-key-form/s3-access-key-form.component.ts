@@ -9,6 +9,7 @@ import {
   TnCheckboxComponent, TnDateInputComponent, TnDialog, TnFormFieldComponent, TnFormSectionComponent,
   TnInputComponent,
 } from '@truenas/ui-components';
+import { startOfTomorrow } from 'date-fns';
 import { map, Observable } from 'rxjs';
 import { Role } from 'app/enums/role.enum';
 import { helptextSharingS3 } from 'app/helptext/sharing';
@@ -20,6 +21,7 @@ import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/compon
 import { IxUserComboboxComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-user-combobox.component';
 import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { validateFutureDate } from 'app/modules/forms/signal-forms/signal-validators';
 import { ApiService } from 'app/modules/websocket/api.service';
 import {
   S3AccessKeyCredentialsDialogComponent,
@@ -63,7 +65,8 @@ export class S3AccessKeyFormComponent extends IxFormHostForm<boolean, S3AccessKe
 
   protected readonly requiredRoles = [Role.SharingS3Write, Role.SharingWrite];
   protected readonly helptext = helptextSharingS3;
-  protected readonly minDateToday = new Date();
+  /** A picked day is midnight, which middleware already counts as past when it is today. */
+  protected readonly minExpiryDate = startOfTomorrow();
   protected readonly userDirectoryOptions = s3UserDirectoryOptions;
   protected readonly userFormPreset = s3UserFormPreset;
 
@@ -88,6 +91,7 @@ export class S3AccessKeyFormComponent extends IxFormHostForm<boolean, S3AccessKe
     disabled(path.username, { when: () => !this.isNew() });
     // Unchecking "Non-expiring" is a request for an expiry, so the date becomes mandatory.
     hidden(path.expires_at, { when: ({ valueOf }) => valueOf(path.nonExpiring) });
+    validateFutureDate(path.expires_at);
     required(path.expires_at);
     this.serverErrors.apply(path);
   });

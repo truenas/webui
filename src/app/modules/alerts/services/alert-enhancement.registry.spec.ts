@@ -401,4 +401,15 @@ describe('alert-enhancement.registry route fixes (NAS-140943)', () => {
       expect(action?.route).toEqual(['/storage']);
     });
   });
+
+  describe('Pool status documentation links', () => {
+    it('points Learn More and the Managing Pools Guide at the current pool docs page', () => {
+      const poolDocsUrl = 'https://www.truenas.com/docs/scale/storage/pools/managepools/';
+      const enhancement = getAlertEnhancement(AlertClassName.VolumeStatus);
+      const guideAction = enhancement?.actions?.find((action) => action.label === 'Managing Pools Guide');
+
+      expect(enhancement?.documentationUrl).toBe(poolDocsUrl);
+      expect(guideAction?.externalUrl).toBe(poolDocsUrl);
+    });
+  });
 });

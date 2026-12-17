@@ -1,29 +1,19 @@
-import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
+import { HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Store, select } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { tnIconMarker } from '@truenas/ui-components';
-import { environment } from 'environments/environment';
 import html2canvas, { Options } from 'html2canvas';
 import {
-  Observable, combineLatest, filter, first, map, of, switchMap, forkJoin, throwError, EMPTY,
+  Observable, filter, map, of, switchMap, forkJoin, throwError,
 } from 'rxjs';
 import { catchError, take } from 'rxjs/operators';
 import { TicketType } from 'app/enums/file-ticket.enum';
-import { HardwareType } from 'app/enums/hardware-type.enum';
 import { JobState } from 'app/enums/job-state.enum';
-import { selectNotNull } from 'app/helpers/operators/select-not-null.helper';
 import { WINDOW } from 'app/helpers/window.helper';
 import { helptextSystemSupport } from 'app/helptext/system/support';
-import { EntitlementFacts } from 'app/interfaces/entitlement.interface';
-import { SystemInfo } from 'app/interfaces/system-info.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
-import { FileReviewComponent } from 'app/modules/feedback/components/file-review/file-review.component';
 import { FileTicketComponent } from 'app/modules/feedback/components/file-ticket/file-ticket.component';
 import { FileTicketLicensedComponent } from 'app/modules/feedback/components/file-ticket-licensed/file-ticket-licensed.component';
-import {
-  AddReview, AttachmentAddedResponse, FeedbackEnvironment, FeedbackProductType, ReviewAddedResponse,
-} from 'app/modules/feedback/interfaces/feedback.interface';
 import {
   CreateNewTicket,
   NewTicketResponse,
@@ -32,68 +22,21 @@ import {
   toNewTicketResponse,
   toSimilarIssues,
 } from 'app/modules/feedback/interfaces/file-ticket.interface';
-import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
-import { SystemGeneralService } from 'app/services/system-general.service';
 import { UploadService } from 'app/services/upload.service';
-import { AppState } from 'app/store';
-import { SystemInfoState } from 'app/store/system-info/system-info.reducer';
-import {
-  selectEntitlementFacts, selectSystemInfoState, waitForSystemInfo,
-} from 'app/store/system-info/system-info.selectors';
 
-type ReviewData = FileReviewComponent['form']['value'];
 type TicketData = FileTicketComponent['form']['value'];
 type TicketLicensedData = ReturnType<FileTicketLicensedComponent['form']['getRawValue']>;
-type LoadedSystemInfoState = SystemInfoState & { systemInfo: SystemInfo; entitlementFacts: EntitlementFacts };
-
-/**
- * The feedback backend still keys on the retired `system.product_type` values. Derive them from
- * hardware, as middleware's usage reporting does, so reviews keep lining up with earlier ones.
- */
-function getLegacyProductType(facts: EntitlementFacts): FeedbackProductType {
-  return facts.hardware_type === HardwareType.Truenas ? 'ENTERPRISE' : 'COMMUNITY_EDITION';
-}
 
 @Injectable({
   providedIn: 'root',
 })
 export class FeedbackService {
-  private httpClient = inject(HttpClient);
   private api = inject(ApiService);
-  private store$ = inject<Store<AppState>>(Store);
-  private systemGeneralService = inject(SystemGeneralService);
   private fileUpload = inject(UploadService);
-  private snackbar = inject(SnackbarService);
   private translate = inject(TranslateService);
   private dialogService = inject(DialogService);
   private window = inject<Window>(WINDOW);
-
-  private readonly hostname = 'https://feedback.ui.truenas.com';
-  private isFeedbackAllowed: boolean | undefined;
-
-  createReview(data: ReviewData): Observable<unknown> {
-    return this.prepareReview(data).pipe(
-      switchMap((review) => this.addReview(review)),
-      switchMap((response) => {
-        if (!response.success) {
-          return throwError(() => new Error(
-            this.translate.instant('An error occurred while sending the review. Please try again later.'),
-          ));
-        }
-
-        return of(response);
-      }),
-      switchMap((reviewAdded) => {
-        return this.addReviewAttachmentsIfNeeded(reviewAdded.review_id, data).pipe(
-          catchError(() => {
-            // Silently fail if attachments were not uploaded.
-            return EMPTY;
-          }),
-        );
-      }),
-    );
-  }
 
   createTicket(token: string, type: TicketType, data: TicketData): Observable<NewTicketResponse> {
     return this.prepareTicket(token, type, data).pipe(
@@ -154,36 +97,6 @@ export class FeedbackService {
     });
   }
 
-  checkIfReviewAllowed(): Observable<boolean> {
-    if (this.isFeedbackAllowed !== undefined) {
-      return of(this.isFeedbackAllowed);
-    }
-    return combineLatest([
-      this.store$.pipe(waitForSystemInfo),
-      this.store$.pipe(selectNotNull(selectEntitlementFacts)),
-    ]).pipe(
-      first(),
-      switchMap(([systemInfo, facts]) => {
-        const params = new HttpParams()
-          .set('version', systemInfo.version)
-          .set('product_type', getLegacyProductType(facts));
-
-        return this.httpClient
-          .get<{ value: boolean }>(`${this.hostname}/api/collect-blacklist/check/`, { params })
-          .pipe(
-            map((response) => {
-              this.isFeedbackAllowed = !response.value;
-              return !response.value;
-            }),
-            catchError(() => {
-              this.isFeedbackAllowed = false;
-              return of(false);
-            }),
-          );
-      }),
-    );
-  }
-
   getSimilarIssues(query: string): Observable<SimilarIssue[]> {
     return this.api.call('support.similar_issues', [query]).pipe(map(toSimilarIssues));
   }
@@ -219,83 +132,6 @@ export class FeedbackService {
           this.window.open(ticketUrl, '_blank');
         }
       });
-  }
-
-  showFeedbackSuccessMessage(): void {
-    this.snackbar.success(
-      this.translate.instant(
-        'Thank you for sharing your feedback with us! Your insights are valuable in helping us improve our product.',
-      ),
-    );
-  }
-
-  private addReview(body: AddReview): Observable<ReviewAddedResponse> {
-    return this.httpClient.post<ReviewAddedResponse>(`${this.hostname}/api/reviews/add/`, body);
-  }
-
-  private prepareReview(data: ReviewData): Observable<AddReview> {
-    return this.getSystemInfo().pipe(
-      switchMap(([{ systemInfo, isIxHardware, entitlementFacts }, systemHostId]) => {
-        return of({
-          host_u_id: systemHostId,
-          rating: Number(data.rating),
-          message: data.message || '',
-          page: this.window.location.pathname,
-          user_agent: this.window.navigator.userAgent,
-          environment: environment.production ? FeedbackEnvironment.Production : FeedbackEnvironment.Development,
-          release: systemInfo.version,
-          product_type: getLegacyProductType(entitlementFacts),
-          product_model: systemInfo.system_product && isIxHardware ? systemInfo.system_product : 'Generic',
-          extra: {},
-        });
-      }),
-    );
-  }
-
-  private addReviewAttachmentsIfNeeded(reviewId: number, data: ReviewData): Observable<unknown> {
-    const operations = [];
-
-    if (data.take_screenshot) {
-      operations.push(
-        this.takeScreenshot().pipe(
-          switchMap((file) => this.addReviewAttachment(reviewId, file)),
-        ),
-      );
-    }
-
-    if (data.attach_images && data.images?.length) {
-      operations.push(
-        ...data.images.map((image) => this.addReviewAttachment(reviewId, image)),
-      );
-    }
-
-    if (!operations.length) {
-      return of(undefined);
-    }
-
-    return forkJoin(operations);
-  }
-
-  private addReviewAttachment(reviewId: number, image: File): Observable<AttachmentAddedResponse> {
-    const formData = new FormData();
-    formData.append('image', image);
-
-    return this.httpClient.post<AttachmentAddedResponse>(
-      `${this.hostname}/api/reviews/${reviewId}/add-attachment/`,
-      formData,
-    );
-  }
-
-  private getSystemInfo(): Observable<[LoadedSystemInfoState, string]> {
-    return forkJoin([
-      this.store$.pipe(
-        select(selectSystemInfoState),
-        filter((systemInfoState) => Boolean(systemInfoState.systemInfo) && Boolean(systemInfoState.entitlementFacts)),
-        map((systemInfoState) => systemInfoState as LoadedSystemInfoState),
-        take(1),
-      ),
-      this.api.call('system.host_id'),
-    ]);
   }
 
   private addTicket(ticket: CreateNewTicket): Observable<NewTicketResponse> {

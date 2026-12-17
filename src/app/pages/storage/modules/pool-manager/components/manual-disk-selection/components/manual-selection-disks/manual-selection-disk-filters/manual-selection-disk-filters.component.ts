@@ -1,8 +1,7 @@
 import {
-  ChangeDetectionStrategy, Component, computed, DestroyRef, OnInit, input, output, inject, OnChanges,
+  ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { disabled, form, FormRoot } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   TnCheckboxComponent, TnFormFieldComponent, TnInputComponent, TnSelectComponent, tnIconMarker,
@@ -10,12 +9,23 @@ import {
 import { uniq } from 'lodash-es';
 import { DiskType } from 'app/enums/disk-type.enum';
 import { buildNormalizedFileSize } from 'app/helpers/file-size.utils';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { activeValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { ignoreTranslation } from 'app/modules/translate/translate.helper';
 import {
   ManualDiskSelectionStore,
 } from 'app/pages/storage/modules/pool-manager/components/manual-disk-selection/store/manual-disk-selection.store';
 
-export type ManualDiskSelectionFilters = ManualSelectionDiskFiltersComponent['filterForm']['value'];
+interface DiskFiltersModel {
+  search: string;
+  /** `''` or `null` (the select's empty option) for any type. */
+  diskType: DiskType | '' | null;
+  diskSize: string | null;
+  sedCapable: boolean;
+}
+
+/** Without `sedCapable` when the pool uses SED, as that filter is then locked. */
+export type ManualDiskSelectionFilters = Partial<DiskFiltersModel>;
 
 @Component({
   selector: 'ix-manual-selection-disk-filters',
@@ -23,7 +33,8 @@ export type ManualDiskSelectionFilters = ManualSelectionDiskFiltersComponent['fi
   styleUrls: ['./manual-selection-disk-filters.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
+    FormRoot,
     TnFormFieldComponent,
     TnInputComponent,
     TnSelectComponent,
@@ -31,19 +42,21 @@ export type ManualDiskSelectionFilters = ManualSelectionDiskFiltersComponent['fi
     TranslateModule,
   ],
 })
-export class ManualSelectionDiskFiltersComponent implements OnInit, OnChanges {
-  private formBuilder = inject(FormBuilder);
+export class ManualSelectionDiskFiltersComponent {
   private store = inject(ManualDiskSelectionStore);
-  private destroyRef = inject(DestroyRef);
 
   readonly isSedEncryption = input<boolean>(false);
   readonly filtersUpdated = output<ManualDiskSelectionFilters>();
 
-  protected filterForm = this.formBuilder.group({
-    search: [''],
-    diskType: ['' as DiskType],
-    diskSize: [''],
-    sedCapable: [false],
+  private readonly model = signal<DiskFiltersModel>({
+    search: '',
+    diskType: '',
+    diskSize: '',
+    sedCapable: false,
+  });
+
+  protected readonly form = form(this.model, (path) => {
+    disabled(path.sedCapable, { when: () => this.isSedEncryption() });
   });
 
   protected readonly typeOptions = computed(() => {
@@ -58,28 +71,14 @@ export class ManualSelectionDiskFiltersComponent implements OnInit, OnChanges {
     return uniqueLabels.map((size: string) => ({ label: size, value: size }));
   });
 
-  ngOnChanges(): void {
-    this.updateSedFilter();
-  }
+  constructor() {
+    effect(() => {
+      if (this.isSedEncryption()) {
+        this.model.update((model) => ({ ...model, sedCapable: true }));
+      }
+    });
 
-  ngOnInit(): void {
-    this.filterForm.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((value) => {
-        this.filtersUpdated.emit(value);
-      });
-
-    // Initialize SED filter based on encryption type
-    this.updateSedFilter();
-  }
-
-  private updateSedFilter(): void {
-    if (this.isSedEncryption()) {
-      this.filterForm.controls.sedCapable.setValue(true);
-      this.filterForm.controls.sedCapable.disable();
-    } else {
-      this.filterForm.controls.sedCapable.enable();
-    }
+    effect(() => this.filtersUpdated.emit(activeValue(this.form)));
   }
 
   protected readonly tnIconMarker = tnIconMarker;

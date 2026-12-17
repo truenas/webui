@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { CallParams } from '@truenas/api-client';
 import {
-  map, Observable, shareReplay, BehaviorSubject, Subject,
+  map, Observable, shareReplay, BehaviorSubject, ReplaySubject, Subject,
 } from 'rxjs';
 import { ReportingGraphName } from 'app/enums/reporting.enum';
 import { Option } from 'app/interfaces/option.interface';
@@ -21,7 +21,11 @@ type GraphIdentifier = CallParams<WebUiApiDirectory, 'reporting.netdata_get_data
 export class ReportsService {
   private api = inject(ApiService);
 
-  private reportingGraphs$ = new BehaviorSubject<ReportingGraph[]>([]);
+  /**
+   * Replays only once `reporting.netdata_graphs` has answered. Emitting an empty list first made the
+   * Category select render its tabs before it knew about UPS, then insert UPS under the user's pointer.
+   */
+  private reportingGraphs$ = new ReplaySubject<ReportingGraph[]>(1);
   private diskMetrics$ = new BehaviorSubject<Option[]>([]);
   private hasUps = false;
   private hasDiskTemperature = false;

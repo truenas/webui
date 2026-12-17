@@ -149,4 +149,37 @@ describe('CriticalGpuPreventionService', () => {
       });
     });
   });
+
+  describe('rejectCriticalGpus', () => {
+    const criticalGpus = new Map([['0000:02:00.0', 'Uses system critical devices']]);
+
+    it('returns the selection without critical GPUs and explains why', () => {
+      jest.spyOn(spectator.inject(TranslateService), 'instant').mockImplementation((key: string) => key as TranslatedString);
+
+      const allowed = spectator.service.rejectCriticalGpus(
+        ['0000:01:00.0', '0000:02:00.0'],
+        criticalGpus,
+        'Cannot Select GPU',
+        'System critical GPUs cannot be used',
+      );
+
+      expect(allowed).toEqual(['0000:01:00.0']);
+      expect(spectator.inject(DialogService).error).toHaveBeenCalledWith({
+        title: 'Cannot Select GPU',
+        message: expect.stringContaining('Uses system critical devices'),
+      });
+    });
+
+    it('returns null and stays quiet when nothing critical is selected', () => {
+      const allowed = spectator.service.rejectCriticalGpus(
+        ['0000:01:00.0'],
+        criticalGpus,
+        'Cannot Select GPU',
+        'System critical GPUs cannot be used',
+      );
+
+      expect(allowed).toBeNull();
+      expect(spectator.inject(DialogService).error).not.toHaveBeenCalled();
+    });
+  });
 });

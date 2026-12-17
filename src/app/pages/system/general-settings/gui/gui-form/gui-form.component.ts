@@ -1,16 +1,18 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, computed, OnInit, signal, inject, output, viewChild,
+  ChangeDetectionStrategy, Component, DestroyRef, computed, OnInit, signal, inject,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import {
+  disabled, form, max, min, required,
+} from '@angular/forms/signals';
 import { Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnSelectComponent, InputType,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
-import { filter, switchMap, take } from 'rxjs/operators';
+import { filter, switchMap } from 'rxjs/operators';
 import { choicesToOptions } from 'app/helpers/operators/options.operators';
 import { WINDOW } from 'app/helpers/window.helper';
 import { helptextSystemGeneral as helptext } from 'app/helptext/system/general';
@@ -19,11 +21,11 @@ import {
 } from 'app/interfaces/system-config.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { WithManageCertificatesLinkComponent } from 'app/modules/forms/controls/with-manage-certificates-link/with-manage-certificates-link.component';
-import {
-  FormSubmitEvent,
-  IxFormComponent,
-  SubmitResult,
-} from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
+import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { requiredList } from 'app/modules/forms/signal-forms/signal-validators';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ConnectionService } from 'app/modules/websocket/connection.service';
@@ -34,6 +36,19 @@ import { AppState } from 'app/store';
 import { generalConfigUpdated } from 'app/store/system-config/system-config.actions';
 import { waitForGeneralConfig } from 'app/store/system-config/system-config.selectors';
 
+interface GuiFormModel {
+  /** A string because the select works with string values; `handleSubmit` parses it back to a number. */
+  ui_certificate: string;
+  ui_address: string[];
+  ui_v6address: string[];
+  ui_port: number | null;
+  ui_httpsport: number | null;
+  ui_httpsprotocols: string[];
+  ui_httpsredirect: boolean;
+  usage_collection: boolean;
+  ui_consolemsg: boolean;
+}
+
 @Component({
   selector: 'ix-gui-form',
   templateUrl: './gui-form.component.html',
@@ -41,7 +56,7 @@ import { waitForGeneralConfig } from 'app/store/system-config/system-config.sele
   imports: [
     AsyncPipe,
     IxFormComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnSelectComponent,
@@ -50,9 +65,9 @@ import { waitForGeneralConfig } from 'app/store/system-config/system-config.sele
     TnCheckboxComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class GuiFormComponent implements OnInit {
-  private fb = inject(FormBuilder);
+export class GuiFormComponent extends IxFormHostForm<boolean, GuiFormModel> implements OnInit {
   private sysGeneralService = inject(SystemGeneralService);
   private api = inject(ApiService);
   private connection = inject(ConnectionService);
@@ -64,28 +79,34 @@ export class GuiFormComponent implements OnInit {
   private store$ = inject<Store<AppState>>(Store);
   private window = inject<Window>(WINDOW);
   private destroyRef = inject(DestroyRef);
-
-  readonly closed = output<boolean>();
-
-  private readonly ixForm = viewChild(IxFormComponent);
+  private serverErrors = inject(SignalFormErrors);
 
   protected InputType = InputType;
 
-  protected isFormLoading = signal(true);
-  configData!: SystemGeneralConfig;
+  private configData!: SystemGeneralConfig;
   protected isStigMode = signal(false);
 
-  formGroup = this.fb.nonNullable.group({
-    // Stored as string because the select works with string values; converted to number on submit via parseInt.
-    ui_certificate: ['', [Validators.required]],
-    ui_address: [[] as string[]],
-    ui_v6address: [[] as string[]],
-    ui_port: [null as number | null, [Validators.min(1), Validators.max(65535)]],
-    ui_httpsport: [null as number | null, [Validators.min(1), Validators.max(65535)]],
-    ui_httpsprotocols: [[] as string[], [Validators.required]],
-    ui_httpsredirect: [false],
-    usage_collection: [false],
-    ui_consolemsg: [false],
+  private readonly model = signal<GuiFormModel>({
+    ui_certificate: '',
+    ui_address: [],
+    ui_v6address: [],
+    ui_port: null,
+    ui_httpsport: null,
+    ui_httpsprotocols: [],
+    ui_httpsredirect: false,
+    usage_collection: false,
+    ui_consolemsg: false,
+  });
+
+  protected readonly form = form(this.model, (path) => {
+    required(path.ui_certificate);
+    min(path.ui_port, 1);
+    max(path.ui_port, 65535);
+    min(path.ui_httpsport, 1);
+    max(path.ui_httpsport, 65535);
+    requiredList(path.ui_httpsprotocols);
+    disabled(path.usage_collection, { when: () => this.isStigMode() });
+    this.serverErrors.apply(path);
   });
 
   options = {
@@ -105,38 +126,17 @@ export class GuiFormComponent implements OnInit {
     return this.translate.instant(helptext.usageCollection.tooltip);
   });
 
-  constructor() {
-    this.loadCurrentValues();
-  }
-
   ngOnInit(): void {
+    this.loadCurrentValues();
     this.api.call('system.security.config').pipe(
       this.errorHandler.withErrorHandler(),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe((config) => {
-      const isStigMode = config.enable_gpos_stig;
-      this.isStigMode.set(isStigMode);
-
-      if (isStigMode) {
-        this.formGroup.controls.usage_collection.disable();
-      }
-    });
+    ).subscribe((config) => this.isStigMode.set(config.enable_gpos_stig));
   }
 
-  canSubmit(): boolean {
-    return this.ixForm()?.canSubmit() ?? false;
-  }
-
-  submit(): void {
-    this.ixForm()?.submit();
-  }
-
-  hasUnsavedChanges(): boolean {
-    return this.ixForm()?.hasUnsavedChanges() ?? false;
-  }
-
-  protected handleSubmit = (event: FormSubmitEvent): SubmitResult => {
-    const values = event.allValues as ReturnType<typeof this.formGroup.getRawValue>;
+  /** Every field is sent, as the Reactive form's `getRawValue()` did; STIG mode drops `usage_collection` below. */
+  protected handleSubmit = (): SubmitResult => {
+    const values = this.model();
     const params: SystemGeneralConfigUpdate = {
       ...values,
       ui_certificate: parseInt(values.ui_certificate),
@@ -250,13 +250,9 @@ export class GuiFormComponent implements OnInit {
   }
 
   private loadCurrentValues(): void {
-    this.store$.pipe(
-      waitForGeneralConfig,
-      take(1),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((config) => {
+    this.loadFormConfig(this.store$.pipe(waitForGeneralConfig), (config) => {
       this.configData = config;
-      this.formGroup.patchValue({
+      this.model.set({
         ui_certificate: config.ui_certificate?.toString() ?? '',
         ui_address: config.ui_address,
         ui_v6address: config.ui_v6address,
@@ -267,7 +263,6 @@ export class GuiFormComponent implements OnInit {
         usage_collection: config.usage_collection ?? false,
         ui_consolemsg: config.ui_consolemsg,
       });
-      this.isFormLoading.set(false);
     });
   }
 }

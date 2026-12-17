@@ -111,7 +111,7 @@ describe('ElementsComponent', () => {
     expect((await table.getAllRowTexts()).map((row) => row[0])).toEqual(['PSU B', 'PSU A']);
   });
 
-  it('shows a no-records empty state when the view has no elements', async () => {
+  it('shows a no-items empty state when the view has no elements', async () => {
     // `ArrayDataProvider.emptyType$` starts as `Loading`, so without an explicit
     // `setEmptyType` the empty table renders "Loading..." forever.
     spectator.setRouteParam('view', 'Cooling');
@@ -119,7 +119,7 @@ describe('ElementsComponent', () => {
 
     const table = await loader.getHarness(TnTableHarness);
     expect(await table.getRowCount()).toBe(0);
-    expect(spectator.query('tn-table')).toHaveText('No records have been added yet');
+    expect(spectator.query('tn-table')).toHaveText('No items to show');
   });
 
   it('renders an error when view from route param is not available for current enclosure', async () => {

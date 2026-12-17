@@ -4,7 +4,7 @@ import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { TnButtonHarness, TnDialog, TnMenuHarness, TnSlideToggleHarness, TnTableHarness } from '@truenas/ui-components';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { fakeDate, restoreDate } from 'app/core/testing/utils/mock-clock.utils';
@@ -114,6 +114,7 @@ describe('RsyncTaskCardComponent', () => {
         ],
       }),
       mockApi([
+        mockCall('rsynctask.path_compatibility_checks', {}),
         mockQuery('rsynctask.query', rsyncTasks as unknown as WebUiQueryEntity<'rsynctask.query'>[]),
         mockCall('rsynctask.delete', null),
         mockCall('rsynctask.update', null),
@@ -251,7 +252,20 @@ describe('RsyncTaskCardComponent', () => {
 
     expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
       'rsynctask.update',
-      [1, { enabled: true }],
+      [1, { enabled: true }, { force_path_conflicts: false }],
     );
+  });
+
+  it('keeps the toggle disabled while saving and reverts it when the save fails', async () => {
+    const toggle = await loader.getHarness(TnSlideToggleHarness.with({ ancestor: 'tn-table' }));
+    const request$ = new Subject<never>();
+    jest.spyOn(spectator.inject(ApiService), 'call').mockReturnValue(request$ as never);
+
+    await toggle.check();
+    expect(await toggle.isDisabled()).toBe(true);
+    request$.error(new Error('nope'));
+
+    expect(await toggle.isChecked()).toBe(false);
+    expect(await toggle.isDisabled()).toBe(false);
   });
 });

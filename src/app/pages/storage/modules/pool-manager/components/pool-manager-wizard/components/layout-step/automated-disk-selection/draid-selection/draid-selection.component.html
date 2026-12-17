@@ -1,4 +1,4 @@
-<div class="content-container" [formGroup]="form">
+<div class="content-container">
   <h3>{{ 'Automated Disk Selection' | translate }}</h3>
   <div class="columns">
     <div class="column">
@@ -12,17 +12,17 @@
 
       <tn-form-field class="select" [label]="'Data Devices' | translate" [required]="true">
         <tn-select
-          formControlName="dataDevicesPerGroup"
+          [formField]="form.dataDevicesPerGroup"
           [testId]="['data-devices-per-group', type()]"
-          [options]="(dataDevicesPerGroupOptions$ | async) ?? []"
+          [options]="dataDevicesPerGroupOptions()"
         ></tn-select>
       </tn-form-field>
 
       <tn-form-field class="select" [label]="'Distributed Hot Spares' | translate" [required]="true">
         <tn-select
-          formControlName="spares"
+          [formField]="form.spares"
           [testId]="['spares', type()]"
-          [options]="(sparesOptions$ | async) ?? []"
+          [options]="sparesOptions()"
         ></tn-select>
       </tn-form-field>
     </div>
@@ -30,9 +30,9 @@
     <div class="column">
       <tn-form-field [label]="'Children' | translate" [required]="true">
         <tn-select
-          formControlName="children"
+          [formField]="form.children"
           [testId]="['children', type()]"
-          [options]="(widthOptions$ | async) ?? []"
+          [options]="widthOptions()"
         ></tn-select>
       </tn-form-field>
 
@@ -42,9 +42,9 @@
 
       <tn-form-field [label]="'Number of VDEVs' | translate" [required]="true">
         <tn-select
-          formControlName="vdevsNumber"
+          [formField]="form.vdevsNumber"
           [testId]="['vdevs-number', type()]"
-          [options]="(vdevsNumberOptions$ | async) ?? []"
+          [options]="vdevsNumberOptions()"
         ></tn-select>
       </tn-form-field>
     </div>

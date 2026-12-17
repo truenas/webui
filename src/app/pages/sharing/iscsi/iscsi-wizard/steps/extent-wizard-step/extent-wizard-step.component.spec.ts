@@ -1,13 +1,18 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { Validators, FormBuilder } from '@angular/forms';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { form } from '@angular/forms/signals';
 import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
-import { TnCheckboxHarness, TnSelectHarness } from '@truenas/ui-components';
+import { TnCheckboxHarness } from '@truenas/ui-components';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
-import { IscsiExtentType, IscsiExtentUsefor } from 'app/enums/iscsi.enum';
 import { Choices } from 'app/interfaces/choices.interface';
-import { ExtentWizardStepComponent } from 'app/pages/sharing/iscsi/iscsi-wizard/steps/extent-wizard-step/extent-wizard-step.component';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
+import { newIscsiWizardModel } from 'app/pages/sharing/iscsi/iscsi-wizard/iscsi-wizard.model';
+import {
+  ExtentWizardStepComponent, extentStepSchema,
+} from 'app/pages/sharing/iscsi/iscsi-wizard/steps/extent-wizard-step/extent-wizard-step.component';
 import { FilesystemService } from 'app/services/filesystem.service';
 
 describe('ExtentWizardStepComponent', () => {
@@ -17,7 +22,6 @@ describe('ExtentWizardStepComponent', () => {
   const createComponent = createComponentFactory({
     component: ExtentWizardStepComponent,
     providers: [
-      FormBuilder,
       mockAuth(),
       mockApi([
         mockCall('iscsi.extent.disk_choices', {
@@ -36,31 +40,19 @@ describe('ExtentWizardStepComponent', () => {
     ],
   });
 
-  const getDiskSelect = (): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: '[formControlName="disk"]' }),
+  const getDiskSelect = (): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: 'Device' }),
   );
-  const getRoCheckbox = (): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: '[formControlName="ro"]' }),
-  );
+  const getRoCheckbox = (): Promise<TnCheckboxHarness> => loader.getHarness(TnCheckboxHarness);
 
   beforeEach(() => {
-    const fb = new FormBuilder();
-    const mockForm = fb.group({
-      name: ['test-extent', [Validators.required]],
-      type: [IscsiExtentType.Disk, [Validators.required]],
-      disk: fb.control<string | null>(null, [Validators.required]),
-      path: ['', [Validators.required]],
-      filesize: [0, [Validators.required]],
-      dataset: ['', [Validators.required]],
-      volsize: fb.control<number | null>(null, [Validators.required]),
-      usefor: [IscsiExtentUsefor.Vmware, [Validators.required]],
-      product_id: [''],
-      ro: [false],
+    const extentForm = TestBed.runInInjectionContext(() => {
+      return form(signal({ ...newIscsiWizardModel().extent, name: 'test-extent' }), extentStepSchema);
     });
 
     spectator = createComponent({
       props: {
-        form: mockForm,
+        form: extentForm,
       },
     });
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
@@ -82,7 +74,7 @@ describe('ExtentWizardStepComponent', () => {
       expect(await roCheckbox.isDisabled()).toBe(false);
 
       // User selects a snapshot
-      await deviceSelect.selectOption('tank/myvol@snapshot1 [ro]');
+      await deviceSelect.setValue('tank/myvol@snapshot1 [ro]');
       spectator.detectChanges();
 
       // Checkbox should now be disabled and checked
@@ -98,7 +90,7 @@ describe('ExtentWizardStepComponent', () => {
       expect(banner).toBeFalsy();
 
       // User selects snapshot
-      await deviceSelect.selectOption('tank/myvol@snapshot1 [ro]');
+      await deviceSelect.setValue('tank/myvol@snapshot1 [ro]');
       spectator.detectChanges();
 
       // Banner should appear
@@ -112,14 +104,14 @@ describe('ExtentWizardStepComponent', () => {
       const deviceSelect = await getDiskSelect();
 
       // Select snapshot first
-      await deviceSelect.selectOption('tank/myvol@snapshot1 [ro]');
+      await deviceSelect.setValue('tank/myvol@snapshot1 [ro]');
       spectator.detectChanges();
 
       let banner = spectator.query('.snapshot-info-box');
       expect(banner).toBeTruthy();
 
       // Switch to regular device
-      await deviceSelect.selectOption('tank/regular-vol (10 GiB)');
+      await deviceSelect.setValue('tank/regular-vol (10 GiB)');
       spectator.detectChanges();
 
       // Banner should disappear
@@ -132,12 +124,12 @@ describe('ExtentWizardStepComponent', () => {
       const roCheckbox = await getRoCheckbox();
 
       // Select snapshot
-      await deviceSelect.selectOption('tank/myvol@snapshot1 [ro]');
+      await deviceSelect.setValue('tank/myvol@snapshot1 [ro]');
       spectator.detectChanges();
       expect(await roCheckbox.isDisabled()).toBe(true);
 
       // Switch to regular device
-      await deviceSelect.selectOption('tank/regular-vol (10 GiB)');
+      await deviceSelect.setValue('tank/regular-vol (10 GiB)');
       spectator.detectChanges();
 
       // Checkbox should be enabled again
@@ -149,7 +141,7 @@ describe('ExtentWizardStepComponent', () => {
       const roCheckbox = await getRoCheckbox();
 
       // Select regular device
-      await deviceSelect.selectOption('tank/regular-vol (10 GiB)');
+      await deviceSelect.setValue('tank/regular-vol (10 GiB)');
       spectator.detectChanges();
 
       // User checks readonly
@@ -165,14 +157,14 @@ describe('ExtentWizardStepComponent', () => {
       const roCheckbox = await getRoCheckbox();
 
       // Select first device and check readonly
-      await deviceSelect.selectOption('tank/regular-vol (10 GiB)');
+      await deviceSelect.setValue('tank/regular-vol (10 GiB)');
       await roCheckbox.check();
       spectator.detectChanges();
 
       expect(await roCheckbox.isChecked()).toBe(true);
 
       // Switch to another regular device
-      await deviceSelect.selectOption('tank/another-vol (20 GiB)');
+      await deviceSelect.setValue('tank/another-vol (20 GiB)');
       spectator.detectChanges();
 
       // Readonly should still be checked (preserved)
@@ -185,14 +177,14 @@ describe('ExtentWizardStepComponent', () => {
       const roCheckbox = await getRoCheckbox();
 
       // Select regular device with readonly unchecked
-      await deviceSelect.selectOption('tank/regular-vol (10 GiB)');
+      await deviceSelect.setValue('tank/regular-vol (10 GiB)');
       await roCheckbox.uncheck();
       spectator.detectChanges();
 
       expect(await roCheckbox.isChecked()).toBe(false);
 
       // Switch to snapshot
-      await deviceSelect.selectOption('tank/myvol@snapshot1 [ro]');
+      await deviceSelect.setValue('tank/myvol@snapshot1 [ro]');
       spectator.detectChanges();
 
       // Should be forced to checked and disabled
@@ -208,7 +200,7 @@ describe('ExtentWizardStepComponent', () => {
       expect(await roCheckbox.isDisabled()).toBe(false);
 
       // User selects "Create New"
-      await deviceSelect.selectOption('Create New');
+      await deviceSelect.setValue('Create New');
       spectator.detectChanges();
 
       // Checkbox should remain enabled (new zvols default to read-write)
@@ -221,14 +213,14 @@ describe('ExtentWizardStepComponent', () => {
       const roCheckbox = await getRoCheckbox();
 
       // User selects first snapshot
-      await deviceSelect.selectOption('tank/myvol@snapshot1 [ro]');
+      await deviceSelect.setValue('tank/myvol@snapshot1 [ro]');
       spectator.detectChanges();
 
       expect(await roCheckbox.isChecked()).toBe(true);
       expect(await roCheckbox.isDisabled()).toBe(true);
 
       // User switches to different snapshot
-      await deviceSelect.selectOption('tank/myvol@snapshot2 [ro]');
+      await deviceSelect.setValue('tank/myvol@snapshot2 [ro]');
       spectator.detectChanges();
 
       // Should remain checked and disabled

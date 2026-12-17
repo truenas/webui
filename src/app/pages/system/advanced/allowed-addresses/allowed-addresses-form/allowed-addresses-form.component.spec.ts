@@ -1,6 +1,5 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import {
   createComponentFactory, mockProvider, Spectator,
 } from '@ngneat/spectator/jest';
@@ -25,9 +24,6 @@ describe('AllowedAddressesComponent', () => {
   let api: ApiService;
   const createComponent = createComponentFactory({
     component: AllowedAddressesFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       ...ixFormTestingProviders(),
       mockApi([
@@ -63,6 +59,37 @@ describe('AllowedAddressesComponent', () => {
 
   it('shows allowed addresses when editing a form', async () => {
     expect(await (await getAddressInput()).getValue()).toBe('1.1.1.1/32');
+  });
+
+  it('keeps the index-based input ids rows had as a form array', () => {
+    expect(spectator.query('tn-input input')).toHaveAttribute('data-test', 'input-0');
+  });
+
+  it('refuses an address that is not an IP address or subnet, and blocks Save on it', async () => {
+    await (await loader.getHarness(TnFormListHarness)).add();
+    const input = await getAddressInput(1);
+    await input.setValue('192.0.2.300');
+    await input.blur();
+    spectator.detectChanges();
+
+    expect(spectator.queryAll('tn-form-field')[1]).toHaveText('Invalid IP address');
+    expect(spectator.component.canSubmit()).toBe(false);
+
+    await input.setValue('fe80::/64');
+    expect(spectator.component.canSubmit()).toBe(true);
+  });
+
+  it('removes a row and sends what is left', async () => {
+    await (await loader.getHarness(TnFormListHarness)).add();
+    await (await getAddressInput(1)).setValue('10.0.0.0/8');
+    await (await (await loader.getHarness(TnFormListHarness)).getItems())[0].remove();
+
+    spectator.component.submit();
+    await spectator.fixture.whenStable();
+
+    expect(api.call).toHaveBeenCalledWith('system.general.update', [
+      { ui_allowlist: ['10.0.0.0/8'] },
+    ]);
   });
 
   it('renders the loaded addresses without a forced component refresh', async () => {
@@ -131,8 +158,6 @@ describe('AllowedAddressesComponent', () => {
       mockedApi.mockCall('system.general.config', {
         ui_allowlist: [],
       } as SystemGeneralConfig);
-      // Re-created rather than re-running ngOnInit on the live component: `loadFormConfig` clears
-      // the address array before re-populating it, so a second load would just empty the list.
       spectator = createComponent();
       loader = TestbedHarnessEnvironment.loader(spectator.fixture);
 

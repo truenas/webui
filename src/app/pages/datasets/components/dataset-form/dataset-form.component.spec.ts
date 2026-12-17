@@ -254,7 +254,7 @@ describe('DatasetFormComponent', () => {
       expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('sharing.smb.create', [{
         name: 'new_smb_name',
         path: '/mnt/parent/dataset',
-      }]);
+      }, { force_path_conflicts: false }]);
       expect(spectator.inject(ApiService).call).not.toHaveBeenCalledWith('sharing.nfs.create', expect.anything());
       expect(spectator.inject(Store).dispatch).toHaveBeenCalledWith(
         checkIfServiceIsEnabled({ serviceName: ServiceName.Cifs }),
@@ -274,10 +274,10 @@ describe('DatasetFormComponent', () => {
         name: 'dataset',
         path: '/mnt/parent/dataset',
         purpose: SmbSharePurpose.MultiProtocolShare,
-      }]);
+      }, { force_path_conflicts: false }]);
       expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('sharing.nfs.create', [{
         path: '/mnt/parent/dataset',
-      }]);
+      }, { force_path_conflicts: false }]);
       expect(spectator.inject(Store).dispatch).toHaveBeenCalledWith(
         checkIfServiceIsEnabled({ serviceName: ServiceName.Cifs }),
       );

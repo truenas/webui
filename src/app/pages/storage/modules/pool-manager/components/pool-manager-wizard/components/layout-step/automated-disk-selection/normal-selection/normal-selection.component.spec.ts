@@ -1,7 +1,6 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { TnButtonHarness, TnSelectHarness } from '@truenas/ui-components';
 import { Subject } from 'rxjs';
@@ -9,6 +8,7 @@ import { TiB } from 'app/constants/bytes.constant';
 import { DiskType } from 'app/enums/disk-type.enum';
 import { CreateVdevLayout, VDevType } from 'app/enums/v-dev-type.enum';
 import { DetailsDisk } from 'app/interfaces/disk.interface';
+import { getSelectByLabel } from 'app/pages/storage/modules/pool-manager/components/pool-manager/tests/select-field.harness';
 import {
   DiskSizeSelectsComponent,
 } from 'app/pages/storage/modules/pool-manager/components/pool-manager-wizard/components/layout-step/automated-disk-selection/disk-size-selects/disk-size-selects.component';
@@ -84,7 +84,6 @@ describe('NormalSelectionComponent', () => {
   const createComponent = createComponentFactory({
     component: NormalSelectionComponent,
     imports: [
-      ReactiveFormsModule,
       DiskSizeSelectsComponent,
     ],
     providers: [
@@ -108,9 +107,9 @@ describe('NormalSelectionComponent', () => {
     });
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
 
-    widthSelect = await loader.getHarness(TnSelectHarness.with({ selector: '[formControlName="width"]' }));
-    vdevsSelect = await loader.getHarness(TnSelectHarness.with({ selector: '[formControlName="vdevsNumber"]' }));
-    sizeSelect = await loader.getHarness(TnSelectHarness.with({ selector: '[formControlName="sizeAndType"]' }));
+    widthSelect = await getSelectByLabel(loader, 'Width');
+    vdevsSelect = await getSelectByLabel(loader, 'Number of VDEVs');
+    sizeSelect = await getSelectByLabel(loader, 'Disk Size');
   });
 
   it('updates width and vdev options when layout is mirror', async () => {
@@ -265,6 +264,7 @@ describe('NormalSelectionComponent', () => {
     });
 
     resetStep$.next(VDevType.Log);
+    await spectator.fixture.whenStable();
 
     // Not `vdevsNumber: 1` — a count with no width leaves the optional step looking
     // partially configured, which keeps blocking pool creation after the reset.
@@ -272,7 +272,7 @@ describe('NormalSelectionComponent', () => {
       width: null,
       vdevsNumber: null,
     });
-    expect(spectator.component.form.touched).toBe(false);
+    expect(spectator.component.form().touched()).toBe(false);
   });
 
   it('calls store.openManualSelectionDialog when button clicked', async () => {

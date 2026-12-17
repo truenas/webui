@@ -125,7 +125,7 @@ describe('PoolManagerComponent – start over functionality', () => {
         mockQuery('pool.query', []),
       ]),
       mockProvider(PoolWizardNameValidationService, {
-        validatePoolName: () => of(null),
+        checkName: () => of(null),
       }),
       mockProvider(DialogService, {
         confirm: jest.fn(() => of(true)),
@@ -308,7 +308,7 @@ describe('PoolManagerComponent – start over functionality', () => {
     expect(await wizard.getConfigurationPreviewSummary()).toEqual({
       'Name:': 'newpool',
       'Encryption:': 'None',
-      'Total Raw Capacity:': '0 B',
+      'Est. Usable Capacity:': '0 B',
     });
   });
 });

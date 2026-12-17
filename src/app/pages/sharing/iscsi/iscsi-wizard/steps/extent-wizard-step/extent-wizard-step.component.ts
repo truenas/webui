@@ -1,26 +1,61 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, input, OnInit, inject, DestroyRef,
+  ChangeDetectionStrategy, Component, computed, effect, input, inject, untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ReactiveFormsModule } from '@angular/forms';
+import {
+  disabled, FieldTree, pattern, required, SchemaPathTree,
+} from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   InputType, TnCheckboxComponent, TnFormFieldComponent, TnIconComponent, TnInputComponent, TnSelectComponent,
   TnFilePickerComponent,
 } from '@truenas/ui-components';
 import { of, switchMap } from 'rxjs';
+import { patterns } from 'app/constants/name-patterns.constant';
 import { IscsiExtentType, iscsiExtentUseforMap } from 'app/enums/iscsi.enum';
 import { choicesToOptions } from 'app/helpers/operators/options.operators';
 import { mapToOptions } from 'app/helpers/options.helper';
-import { stepCompletedSignal } from 'app/helpers/step-completed-signal.helper';
 import { helptextIscsi } from 'app/helptext/sharing';
 import { newOption } from 'app/interfaces/option.interface';
 import { CreateDatasetActionPipe } from 'app/modules/forms/file-picker/create-dataset-action.pipe';
 import { FilePickerSourcePipe } from 'app/modules/forms/file-picker/file-picker-source.pipe';
-import { IscsiWizardComponent } from 'app/pages/sharing/iscsi/iscsi-wizard/iscsi-wizard.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { IscsiWizardExtentModel, isSnapshotDisk } from 'app/pages/sharing/iscsi/iscsi-wizard/iscsi-wizard.model';
 import { FilesystemService } from 'app/services/filesystem.service';
 import { IscsiService } from 'app/services/iscsi.service';
+
+/**
+ * The rules of the Extent step, applied by the wizard: `apply(path.extent, extentStepSchema)`.
+ * The fields of the other extent type, and the new zvol's fields unless Device is "Create New", are disabled,
+ * as the Reactive step did; the wizard builds its payloads from the model.
+ */
+export function extentStepSchema(path: SchemaPathTree<IscsiWizardExtentModel>): void {
+  required(path.name);
+  pattern(path.name, patterns.targetDeviceName);
+  required(path.type);
+
+  disabled(path.disk, { when: ({ valueOf }) => valueOf(path.type) === IscsiExtentType.File });
+  required(path.disk);
+
+  disabled(path.dataset, {
+    when: ({ valueOf }) => valueOf(path.type) === IscsiExtentType.File || valueOf(path.disk) !== newOption,
+  });
+  required(path.dataset);
+  disabled(path.volsize, {
+    when: ({ valueOf }) => valueOf(path.type) === IscsiExtentType.File || valueOf(path.disk) !== newOption,
+  });
+  required(path.volsize);
+
+  disabled(path.path, { when: ({ valueOf }) => valueOf(path.type) !== IscsiExtentType.File });
+  required(path.path);
+  disabled(path.filesize, { when: ({ valueOf }) => valueOf(path.type) !== IscsiExtentType.File });
+  required(path.filesize);
+
+  required(path.usefor);
+
+  // A snapshot can only be read: the step sets Read Only and this locks it.
+  disabled(path.ro, { when: ({ valueOf }) => isSnapshotDisk(valueOf(path.disk)) });
+}
 
 @Component({
   selector: 'ix-extent-wizard-step',
@@ -31,7 +66,7 @@ import { IscsiService } from 'app/services/iscsi.service';
     TnFilePickerComponent,
     FilePickerSourcePipe,
     CreateDatasetActionPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormFieldComponent,
     TnInputComponent,
     TnSelectComponent,
@@ -41,16 +76,13 @@ import { IscsiService } from 'app/services/iscsi.service';
     AsyncPipe,
   ],
 })
-export class ExtentWizardStepComponent implements OnInit {
+export class ExtentWizardStepComponent {
   private iscsiService = inject(IscsiService);
   private filesystemService = inject(FilesystemService);
   private translate = inject(TranslateService);
-  private destroyRef = inject(DestroyRef);
 
-  readonly form = input.required<IscsiWizardComponent['form']['controls']['extent']>();
-
-  // Drives the stepper's "finished step" indicator.
-  readonly completed = stepCompletedSignal(this.form);
+  /** The wizard's `extent` group. Its rules are {@link extentStepSchema}. */
+  readonly form = input.required<FieldTree<IscsiWizardExtentModel>>();
 
   protected readonly InputType = InputType;
   readonly helptextSharingIscsi = helptextIscsi;
@@ -72,51 +104,21 @@ export class ExtentWizardStepComponent implements OnInit {
       ])),
     );
 
-  get isDevice(): boolean {
-    return this.form().controls.type.value !== IscsiExtentType.File;
-  }
+  protected readonly isDevice = computed(() => this.form().type().value() !== IscsiExtentType.File);
 
-  get isNewZvol(): boolean {
-    return this.form().enabled && this.form().value.disk === newOption;
-  }
+  protected readonly isNewZvol = computed(() => !this.form().dataset().disabled());
 
-  get isSnapshot(): boolean {
-    const diskValue = this.form().value.disk;
-    return this.isDevice && !!diskValue && diskValue !== newOption && diskValue.includes('@');
-  }
+  protected readonly isSnapshot = computed(() => {
+    const disk = this.form().disk().value();
+    return this.isDevice() && disk !== newOption && isSnapshotDisk(disk);
+  });
 
-  ngOnInit(): void {
-    this.form().controls.type.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((type) => {
-      if (type === IscsiExtentType.Disk) {
-        this.form().controls.disk.enable();
-        this.form().controls.path.disable();
-        this.form().controls.filesize.disable();
-      }
-      if (type === IscsiExtentType.File) {
-        this.form().controls.disk.disable();
-        this.form().controls.path.enable();
-        this.form().controls.filesize.enable();
-        this.form().controls.dataset.disable();
-        this.form().controls.volsize.disable();
-      }
-    });
-
-    this.form().controls.disk.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((diskValue) => {
-      // Handle dataset/volsize for "Create New" zvol
-      if (diskValue === newOption) {
-        this.form().controls.dataset.enable();
-        this.form().controls.volsize.enable();
-      } else {
-        this.form().controls.dataset.disable();
-        this.form().controls.volsize.disable();
-      }
-
-      // Handle snapshot selection - auto-set ro=true and disable checkbox
-      if (diskValue?.includes('@')) {
-        this.form().controls.ro.setValue(true);
-        this.form().controls.ro.disable();
-      } else if (diskValue !== newOption) {
-        this.form().controls.ro.enable();
+  constructor() {
+    // Picking a snapshot turns Read Only on. Picking a device again leaves it as it is, only unlocked.
+    const disk = computed(() => this.form().disk().value());
+    effect(() => {
+      if (isSnapshotDisk(disk()) && !untracked(() => this.form().ro().value())) {
+        untracked(() => this.form().ro().value.set(true));
       }
     });
   }

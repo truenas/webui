@@ -71,6 +71,7 @@ describe('S3BucketListComponent', () => {
       selectors: [{ selector: selectPreferences, value: {} }],
     }),
     mockApi([
+      mockCall('sharing.s3.path_compatibility_checks', {}),
       mockCall('sharing.s3.delete', null),
       mockCall('sharing.s3.update', { id: 10 } as WebUiQueryEntity<'sharing.s3.query'>),
       mockQuery('pool.query', [{ path: '/mnt/tank' }] as WebUiQueryEntity<'pool.query'>[]),
@@ -140,7 +141,10 @@ describe('S3BucketListComponent', () => {
     expect(await menu.getItemLabels()).toEqual(['Edit', 'Disable', 'Edit Filesystem ACL', 'Delete']);
     await menu.clickItem({ label: 'Disable' });
 
-    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('sharing.s3.update', [1, { enabled: false }]);
+    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
+      'sharing.s3.update',
+      [1, { enabled: false }, { force_path_conflicts: false }],
+    );
   });
 
   it('opens the recover panel when Recover is pressed and reloads however it is closed', async () => {
@@ -202,7 +206,7 @@ describe('S3BucketListComponent', () => {
     });
   });
 
-  it('reverts the toggle when the update fails', async () => {
+  it('keeps the toggle disabled while saving and reverts it when the update fails', async () => {
     const toggle = await loader.getHarness(TnSlideToggleHarness.with({ ancestor: 'tn-table' }));
     expect(await toggle.isChecked()).toBe(true);
     // The failure arrives after the flip has been applied, as a real API error would.
@@ -211,10 +215,12 @@ describe('S3BucketListComponent', () => {
 
     await toggle.uncheck();
     expect(await toggle.isChecked()).toBe(false);
+    expect(await toggle.isDisabled()).toBe(true);
     update$.error(new Error('nope'));
 
     expect(spectator.inject(ErrorHandlerService).showErrorModal).toHaveBeenCalled();
     expect(await toggle.isChecked()).toBe(true);
+    expect(await toggle.isDisabled()).toBe(false);
   });
 
   it('does not offer Change Storage Tier when tiering is disabled', async () => {

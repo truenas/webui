@@ -12,7 +12,8 @@ import {
 } from 'app/modules/forms/ix-forms/validators/naming-schema-validation/naming-schema-validation';
 
 interface IpAddressOptions {
-  cidr?: boolean;
+  /** `true` requires a netmask, `'optional'` takes an address with or without one (`ipv4or6OptionalCidrValidator`). */
+  cidr?: boolean | 'optional';
   version?: 4 | 6;
 }
 
@@ -59,9 +60,13 @@ export function isIpAddress(value: string, options: IpAddressOptions = {}): bool
   if (options.version === 6) {
     return options.cidr ? isCidr.v6(value) : ipRegex.v6({ exact: true }).test(value);
   }
+  const isAddress = ipRegex({ exact: true, includeBoundaries: true }).test(value);
+  if (options.cidr === 'optional') {
+    return isAddress || Boolean(isCidr.v4(value)) || Boolean(isCidr.v6(value));
+  }
   return options.cidr
     ? isCidr.v4(value) || isCidr.v6(value)
-    : ipRegex({ exact: true, includeBoundaries: true }).test(value);
+    : isAddress;
 }
 
 /**
@@ -72,6 +77,22 @@ export function validateEmail(path: SchemaPath<string>): void {
   validate(path, ({ value }) => {
     const address = value();
     return !address || isEmailAddress(address) ? null : { kind: 'email' };
+  });
+}
+
+/**
+ * The date must be later than now, checked on every validation, so a form left open past the moment still catches
+ * it. For an expiry that middleware refuses once it is in the past: a day picked in a date input is local midnight,
+ * so today counts as past too. Pair it with a calendar `[min]` of tomorrow (`startOfTomorrow()`).
+ */
+export function validateFutureDate(path: SchemaPath<Date | null>): void {
+  const translate = inject(TranslateService);
+  validate(path, ({ value }) => {
+    const date = value();
+    if (!date || date.getTime() > Date.now()) {
+      return null;
+    }
+    return { kind: 'futureDate', message: translate.instant('Pick a date after today.') };
   });
 }
 

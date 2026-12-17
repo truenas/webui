@@ -15,6 +15,7 @@ import { ApiErrorName } from 'app/enums/api.enum';
 import { EntitlementFeature } from 'app/enums/entitlement-feature.enum';
 import { Role } from 'app/enums/role.enum';
 import { UpdateCode } from 'app/enums/system-update.enum';
+import { versionDocsUrl } from 'app/helpers/docs-url.helper';
 import { WINDOW } from 'app/helpers/window.helper';
 import { helptextSystemUpdate as helptext } from 'app/helptext/system/update';
 import { Job } from 'app/interfaces/job.interface';
@@ -22,7 +23,6 @@ import {
   toUpdateStatus, UpdateConfig, UpdateProfileChoices, UpdateStatus,
 } from 'app/interfaces/system-update.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
-import { extractVersion } from 'app/modules/global-search/helpers/extract-version';
 import { selectUpdateJobs } from 'app/modules/jobs/store/job.selectors';
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -81,14 +81,10 @@ export class UpdateComponent implements OnInit {
   protected readonly requiredRoles = [Role.SystemUpdateWrite];
   protected readonly manualUpdateUrl = computed(() => {
     // Rendered before `webui.main.dashboard.sys_info` answers, so the version may not be known yet.
-    const sysver = this.systemVersion() ?? '';
-    const version = extractVersion(sysver);
-
-    if (sysver.includes('MASTER') || !version) {
-      return 'https://www.truenas.com/docs/scale/systemsettings/update/update/#manually-updating';
-    }
-
-    return `https://www.truenas.com/docs/scale/${version}/systemsettings/update/update/#manually-updating`;
+    return versionDocsUrl(
+      'https://www.truenas.com/docs/scale/systemsettings/update/updatingtruenas/#installing-a-manual-update-file',
+      this.systemVersion(),
+    );
   });
 
   protected readonly isHaLicensed = toSignal(this.store$.select(selectIsHaLicensed));
