@@ -1,9 +1,7 @@
-<ng-container [formGroup]="form">
-  <tn-form-field
-    [label]="'Webhook URL' | translate"
-    [tooltip]="helptext.slack.urlTooltip | translate"
-    [required]="true"
-  >
-    <tn-input formControlName="url"></tn-input>
-  </tn-form-field>
-</ng-container>
+<tn-form-field
+  [label]="'Webhook URL' | translate"
+  [tooltip]="helptext.slack.urlTooltip | translate"
+  [required]="true"
+>
+  <tn-input [formField]="form.url"></tn-input>
+</tn-form-field>

@@ -1,8 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
-import { TnInputHarness } from '@truenas/ui-components';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
   EmailServiceComponent,
 } from 'app/pages/system/alert-service/alert-service/alert-services/email-service/email-service.component';
@@ -12,13 +11,13 @@ describe('EmailServiceComponent', () => {
   let loader: HarnessLoader;
   const createComponent = createComponentFactory({
     component: EmailServiceComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    email: 'Override Admin Email',
+  };
+  const getInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
 
   beforeEach(() => {
@@ -27,7 +26,7 @@ describe('EmailServiceComponent', () => {
   });
 
   it('renders a form with alert service values', async () => {
-    spectator.component.form.patchValue({
+    spectator.component.setValues({
       email: 'me@truenas.com',
     });
 

@@ -484,66 +484,6 @@
       "count": 1
     }
   },
-  "src/app/pages/system/alert-service/alert-service/alert-service.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/system/alert-service/alert-service/alert-services/aws-sns-service/aws-sns-service.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/system/alert-service/alert-service/alert-services/base-alert-service-form.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/system/alert-service/alert-service/alert-services/email-service/email-service.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/system/alert-service/alert-service/alert-services/influx-db-service/influx-db-service.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/system/alert-service/alert-service/alert-services/mattermost-service/mattermost-service.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/system/alert-service/alert-service/alert-services/ops-genie-service/ops-genie-service.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/system/alert-service/alert-service/alert-services/pager-duty-service/pager-duty-service.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/system/alert-service/alert-service/alert-services/slack-service/slack-service.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/system/alert-service/alert-service/alert-services/snmp-trap-service/snmp-trap-service.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/system/alert-service/alert-service/alert-services/splunk-on-call-service/splunk-on-call-service.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/system/alert-service/alert-service/alert-services/telegram-service/telegram-service.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/system/bootenv/boot-pool-attach/boot-pool-attach-dialog.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1

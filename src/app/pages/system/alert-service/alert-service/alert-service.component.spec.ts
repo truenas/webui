@@ -2,9 +2,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Component } from '@angular/core';
-import { FormGroup } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnCheckboxHarness, TnInputHarness, TnSelectHarness } from '@truenas/ui-components';
 import { NEVER, of } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -15,6 +13,7 @@ import { DialogService } from 'app/modules/dialog/dialog.service';
 import {
   ixFormTestingProviders,
 } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { AlertServiceComponent } from 'app/pages/system/alert-service/alert-service/alert-service.component';
@@ -22,7 +21,7 @@ import {
   AwsSnsServiceComponent,
 } from 'app/pages/system/alert-service/alert-service/alert-services/aws-sns-service/aws-sns-service.component';
 import {
-  BaseAlertServiceForm,
+  AlertServiceSettingsForm,
 } from 'app/pages/system/alert-service/alert-service/alert-services/base-alert-service-form';
 import {
   OpsGenieServiceComponent,
@@ -34,24 +33,16 @@ jest.mock('./alert-services/aws-sns-service/aws-sns-service.component', () => {
       selector: 'ix-aws-service',
       template: '',
     })(class {
-      setValues = jest.fn() as BaseAlertServiceForm['setValues'];
+      setValues = jest.fn() as AlertServiceSettingsForm['setValues'];
       getSubmitAttributes = jest.fn(() => ({
         region: 'us-east-1',
         topic_arn: 'arn:aws:sns:us-east-1:123456789012:MyTopic',
         aws_access_key_id: 'KEY1',
         aws_secret_access_key: 'SECRET1',
-      })) as BaseAlertServiceForm['getSubmitAttributes'];
+      })) as AlertServiceSettingsForm['getSubmitAttributes'];
 
-      form = {
-        get valid(): boolean {
-          return true;
-        },
-        get invalid(): boolean {
-          return false;
-        },
-        status: 'VALID',
-        statusChanges: NEVER,
-      } as unknown as FormGroup;
+      isValid = (): boolean => true;
+      isDirty = (): boolean => false;
     }),
   };
 });
@@ -62,21 +53,13 @@ jest.mock('./alert-services/ops-genie-service/ops-genie-service.component', () =
       selector: 'ix-ops-genie-service',
       template: '',
     })(class {
-      setValues = jest.fn() as BaseAlertServiceForm['setValues'];
+      setValues = jest.fn() as AlertServiceSettingsForm['setValues'];
       getSubmitAttributes = jest.fn(() => ({
         email: 'me@truenas.com',
-      })) as BaseAlertServiceForm['getSubmitAttributes'];
+      })) as AlertServiceSettingsForm['getSubmitAttributes'];
 
-      form = {
-        get valid(): boolean {
-          return true;
-        },
-        get invalid(): boolean {
-          return false;
-        },
-        status: 'VALID',
-        statusChanges: NEVER,
-      } as unknown as FormGroup;
+      isValid = (): boolean => true;
+      isDirty = (): boolean => false;
     }),
   };
 });
@@ -86,14 +69,8 @@ describe('AlertServiceComponent', () => {
   let closedSpy: jest.SpyInstance;
   let loader: HarnessLoader;
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getControl = (label: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
   );
 
   const existingService = {
@@ -138,17 +115,25 @@ describe('AlertServiceComponent', () => {
     });
 
     it('shows form fields specific to an alert service when Type is changed', async () => {
-      await (await getSelect('type')).selectOption('OpsGenie');
+      await (await getControl('Type')).setValue('OpsGenie');
 
       const opsGenieForm = spectator.query(OpsGenieServiceComponent);
       expect(opsGenieForm).toBeTruthy();
     });
 
+    it('counts a type change as an unsaved change', async () => {
+      expect(spectator.component.hasUnsavedChanges()).toBe(false);
+
+      await (await getControl('Type')).setValue('OpsGenie');
+
+      expect(spectator.component.hasUnsavedChanges()).toBe(true);
+    });
+
     it('creates a new alert service when new form is submitted', async () => {
-      await (await getInput('name')).setValue('My Alert Service');
-      await (await getCheckbox('enabled')).check();
-      await (await getSelect('type')).selectOption('AWS SNS');
-      await (await getSelect('level')).selectOption('Error');
+      await (await getControl('Name')).setValue('My Alert Service');
+      await (await getControl('Enabled')).setValue(true);
+      await (await getControl('Type')).setValue('AWS SNS');
+      await (await getControl('Level')).setValue('Error');
 
       // Panel-hosted form: the `<tn-side-panel>` footer owns Save and calls `submit()`.
 
@@ -185,10 +170,10 @@ describe('AlertServiceComponent', () => {
         return method === 'alertservice.test' ? NEVER : of(undefined);
       });
 
-      await (await getInput('name')).setValue('My Alert Service');
-      await (await getCheckbox('enabled')).check();
-      await (await getSelect('type')).selectOption('AWS SNS');
-      await (await getSelect('level')).selectOption('Error');
+      await (await getControl('Name')).setValue('My Alert Service');
+      await (await getControl('Enabled')).setValue(true);
+      await (await getControl('Type')).setValue('AWS SNS');
+      await (await getControl('Level')).setValue('Error');
 
       // The host-owned Save reads `canSubmit()`.
       expect(spectator.component.canSubmit()).toBe(true);
@@ -202,10 +187,10 @@ describe('AlertServiceComponent', () => {
     });
 
     it('sends a test alert when Send Test Alert is pressed and shows validation result', async () => {
-      await (await getInput('name')).setValue('My Alert Service');
-      await (await getCheckbox('enabled')).check();
-      await (await getSelect('type')).selectOption('AWS SNS');
-      await (await getSelect('level')).selectOption('Error');
+      await (await getControl('Name')).setValue('My Alert Service');
+      await (await getControl('Enabled')).setValue(true);
+      await (await getControl('Type')).setValue('AWS SNS');
+      await (await getControl('Level')).setValue('Error');
 
       // Send Test Alert is now a side-panel footer action (rendered by the host
       // container, not this component), so trigger it via the exposed action.
@@ -240,10 +225,10 @@ describe('AlertServiceComponent', () => {
     });
 
     it('shows values for an existing alert service', async () => {
-      expect(await (await getInput('name')).getValue()).toBe('Existing Service');
-      expect(await (await getCheckbox('enabled')).isChecked()).toBe(true);
-      expect(await (await getSelect('type')).getDisplayText()).toBe('AWS SNS');
-      expect(await (await getSelect('level')).getDisplayText()).toBe('Warning');
+      expect(await (await getControl('Name')).getValue()).toBe('Existing Service');
+      expect(await (await getControl('Enabled')).getValue()).toBe(true);
+      expect(await (await getControl('Type')).getValue()).toBe('AWS SNS');
+      expect(await (await getControl('Level')).getValue()).toBe('Warning');
 
       spectator.detectChanges();
       await spectator.fixture.whenStable();
@@ -253,16 +238,16 @@ describe('AlertServiceComponent', () => {
     });
 
     it('does not request close confirmation right after opening in edit mode', () => {
-      // Edit-open patches `type`, which fires its valueChanges. That subscription
-      // must not flip the sticky dirty flag before the user has touched anything,
-      // or closing a freshly-opened edit prompts a bogus unsaved-changes dialog.
+      // Edit-open sets `type` and renders its settings form. That must not flip the sticky
+      // dirty flag before the user has touched anything, or closing a freshly-opened edit
+      // prompts a bogus unsaved-changes dialog.
       expect(spectator.component.hasUnsavedChanges()).toBe(false);
     });
 
     it('updates an existing alert service when update form is submitted', async () => {
-      await (await getInput('name')).setValue('Updated Service');
-      await (await getCheckbox('enabled')).uncheck();
-      await (await getSelect('type')).selectOption('OpsGenie');
+      await (await getControl('Name')).setValue('Updated Service');
+      await (await getControl('Enabled')).setValue(false);
+      await (await getControl('Type')).setValue('OpsGenie');
 
       // Panel-hosted form: the `<tn-side-panel>` footer owns Save and calls `submit()`.
 

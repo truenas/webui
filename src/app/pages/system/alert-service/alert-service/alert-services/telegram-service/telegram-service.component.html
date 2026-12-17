@@ -1,17 +1,15 @@
-<ng-container [formGroup]="form">
-  <tn-form-field
-    [label]="'Bot API Token' | translate"
-    [tooltip]="helptext.telegram.botTokenTooltip | translate"
-    [required]="true"
-  >
-    <tn-input formControlName="bot_token"></tn-input>
-  </tn-form-field>
+<tn-form-field
+  [label]="'Bot API Token' | translate"
+  [tooltip]="helptext.telegram.botTokenTooltip | translate"
+  [required]="true"
+>
+  <tn-input [formField]="form.bot_token"></tn-input>
+</tn-form-field>
 
-  <tn-form-field
-    [label]="'List of chat IDs' | translate"
-    [tooltip]="helptext.telegram.chatIdsTooltip | translate"
-    [required]="true"
-  >
-    <tn-chip-input formControlName="chat_ids" [allowCustomValue]="true" [addOnBlur]="true"></tn-chip-input>
-  </tn-form-field>
-</ng-container>
+<tn-form-field
+  [label]="'List of chat IDs' | translate"
+  [tooltip]="helptext.telegram.chatIdsTooltip | translate"
+  [required]="true"
+>
+  <tn-chip-input [formField]="form.chat_ids" [allowCustomValue]="true" [addOnBlur]="true"></tn-chip-input>
+</tn-form-field>

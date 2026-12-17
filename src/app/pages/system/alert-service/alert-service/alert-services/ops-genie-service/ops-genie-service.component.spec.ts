@@ -1,8 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
-import { TnInputHarness } from '@truenas/ui-components';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
   OpsGenieServiceComponent,
 } from 'app/pages/system/alert-service/alert-service/alert-services/ops-genie-service/ops-genie-service.component';
@@ -12,13 +11,14 @@ describe('OpsGenieServiceComponent', () => {
   let loader: HarnessLoader;
   const createComponent = createComponentFactory({
     component: OpsGenieServiceComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    api_key: 'API Key',
+    api_url: 'API URL',
+  };
+  const getInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
 
   beforeEach(() => {
@@ -27,7 +27,7 @@ describe('OpsGenieServiceComponent', () => {
   });
 
   it('renders a form with alert service values', async () => {
-    spectator.component.form.patchValue({
+    spectator.component.setValues({
       api_key: '12345',
       api_url: 'https://docs.opsgenie.com/docs/api-overview/v2/alerts',
     });

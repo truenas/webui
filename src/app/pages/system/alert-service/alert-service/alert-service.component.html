@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="commonForm"
+  [fieldTree]="form"
   [isEditMode]="!isNew"
   [addTitle]="'Add Alert Service' | translate"
   [editTitle]="'Edit Alert Service' | translate"
@@ -11,26 +11,27 @@
 >
   <tn-form-section [heading]="'Name and Type' | translate">
     <tn-form-field [label]="'Name' | translate">
-      <tn-input formControlName="name"></tn-input>
+      <tn-input [formField]="form.name"></tn-input>
     </tn-form-field>
 
     <tn-form-field>
       <tn-checkbox
-        formControlName="enabled"
+        [formField]="form.enabled"
         [label]="'Enabled' | translate"
       ></tn-checkbox>
     </tn-form-field>
 
     <tn-form-field [label]="'Type' | translate" [tooltip]="helptext.typeTooltip | translate">
       <tn-select
-        formControlName="type"
+        [formField]="form.type"
         [options]="(services$ | async) ?? []"
+        (selectionChange)="onTypeSelected()"
       ></tn-select>
     </tn-form-field>
 
     <tn-form-field [label]="'Level' | translate" [tooltip]="helptext.levelTooltip | translate">
       <tn-select
-        formControlName="level"
+        [formField]="form.level"
         [options]="(levels$ | async) ?? []"
       ></tn-select>
     </tn-form-field>
