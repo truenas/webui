@@ -51,6 +51,7 @@ import { CronPresetValue } from 'app/modules/scheduler/utils/get-default-crontab
 import { scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { CloudCredentialService } from 'app/services/cloud-credential.service';
+import { DocsUrlService } from 'app/services/docs-url.service';
 import { FilesystemService } from 'app/services/filesystem.service';
 
 interface CloudBackupFormModel {
@@ -133,6 +134,7 @@ export class CloudBackupFormComponent implements OnInit {
   private filesystemService = inject(FilesystemService);
   private cloudCredentialService = inject(CloudCredentialService);
   private destroyRef = inject(DestroyRef);
+  private docsUrl = inject(DocsUrlService);
 
   /** The record being edited, supplied by the `<tn-side-panel>` host (undefined = create). */
   readonly backupToEdit = input<CloudBackup | undefined>(undefined);
@@ -230,7 +232,9 @@ export class CloudBackupFormComponent implements OnInit {
 
   readonly helptext = helptextCloudBackup;
   readonly storjAccountUrl = 'https://www.storj.io/get-started';
-  readonly documentationUrl = 'https://www.truenas.com/docs/scale/dataprotection/truecloud/truecloudtasks/';
+  protected readonly documentationUrl = computed(() => {
+    return this.docsUrl.versioned('https://www.truenas.com/docs/scale/dataprotection/truecloud/truecloudtasks/');
+  });
 
   /** Host entry point (`<tn-side-panel>` footer Save) to trigger submission. */
   submit(): void {

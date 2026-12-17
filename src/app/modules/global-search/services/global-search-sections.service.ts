@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import UiElementsJson from 'app/../assets/ui-searchable-elements.json';
 import { Observable } from 'rxjs';
+import { getVersionedDocsRoot } from 'app/helpers/docs-url.helper';
 import { WINDOW } from 'app/helpers/window.helper';
 import { GlobalSearchSection } from 'app/modules/global-search/enums/global-search-section.enum';
 import { UiSearchableElement } from 'app/modules/global-search/interfaces/ui-searchable-element.interface';
@@ -29,12 +30,13 @@ export class GlobalSearchSectionsProvider {
     return this.searchProvider.search(searchTerm, this.globalSearchMaximumLimit);
   }
 
-  getHelpSectionResults(searchTerm: string, appVersion?: string): UiSearchableElement[] {
+  getHelpSectionResults(searchTerm: string, systemVersion?: string): UiSearchableElement[] {
     const documentationKeywords = new Set(['help', 'documentation', 'docs', 'guide', 'support']);
     const normalizedSearchTerm = searchTerm.toLowerCase();
     const isDocumentationKeyword = documentationKeywords.has(normalizedSearchTerm);
-    const targetHref = appVersion
-      ? `https://www.truenas.com/docs/scale/${appVersion}/search`
+    const versionedDocsRoot = getVersionedDocsRoot(systemVersion);
+    const targetHref = versionedDocsRoot
+      ? `${versionedDocsRoot}search`
       : 'https://www.truenas.com/docs/search';
 
     if (isDocumentationKeyword) {

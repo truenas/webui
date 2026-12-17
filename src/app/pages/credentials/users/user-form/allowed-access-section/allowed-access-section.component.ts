@@ -16,6 +16,7 @@ import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-erro
 import { SplitTagPipe } from 'app/modules/pipes/split-tag/split-tag.pipe';
 import { AllowedAccessModel } from 'app/pages/credentials/users/user-form/user-form.model';
 import { UserFormStore } from 'app/pages/credentials/users/user-form/user.store';
+import { DocsUrlService } from 'app/services/docs-url.service';
 
 /** What the Allow Access rules read from outside the section. */
 export interface AllowedAccessSchemaContext {
@@ -78,6 +79,7 @@ export function allowedAccessSchema(
 })
 export class AllowedAccessSectionComponent {
   private userFormStore = inject(UserFormStore);
+  private docsUrl = inject(DocsUrlService);
 
   /** This section's group of the user form; its rules are {@link allowedAccessSchema}. */
   readonly form = input.required<FieldTree<AllowedAccessModel>>();
@@ -85,6 +87,9 @@ export class AllowedAccessSectionComponent {
 
   // One sentence for translators; `splitTag` renders the <link> part as the docs link.
   protected readonly customRolesHint = T('Learn about <link>custom roles</link>.');
+  protected readonly customRolesUrl = computed(() => {
+    return this.docsUrl.versioned('https://www.truenas.com/docs/scale/credentials/adminroles/');
+  });
 
   protected readonly roles = [
     { label: roleNames.get(Role.FullAdmin), value: Role.FullAdmin },
