@@ -2,7 +2,7 @@ import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { Store } from '@ngrx/store';
-import { provideMockStore } from '@ngrx/store/testing';
+import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import {
   TnButtonHarness,
   TnChipInputHarness,
@@ -14,7 +14,9 @@ import {
 import { BehaviorSubject, of } from 'rxjs';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
+import { DatasetSync } from 'app/enums/dataset.enum';
 import { IscsiExtentType } from 'app/enums/iscsi.enum';
+import { ProductType } from 'app/enums/product-type.enum';
 import { ServiceName } from 'app/enums/service-name.enum';
 import { ServiceStatus } from 'app/enums/service-status.enum';
 import { FibreChannelHost, FibreChannelPortChoices } from 'app/interfaces/fibre-channel.interface';
@@ -36,7 +38,7 @@ import { LicenseService } from 'app/services/license.service';
 import { AppState } from 'app/store';
 import { checkIfServiceIsEnabled } from 'app/store/services/services.actions';
 import { selectServices } from 'app/store/services/services.selectors';
-import { selectSystemInfo } from 'app/store/system-info/system-info.selectors';
+import { selectProductType, selectSystemInfo } from 'app/store/system-info/system-info.selectors';
 
 describe('IscsiWizardComponent', () => {
   let spectator: Spectator<IscsiWizardComponent>;
@@ -109,6 +111,10 @@ describe('IscsiWizardComponent', () => {
             value: {
               version: 'TrueNAS-SCALE-22.12',
             } as SystemInfo,
+          },
+          {
+            selector: selectProductType,
+            value: ProductType.CommunityEdition,
           },
         ],
       }),
@@ -242,6 +248,22 @@ describe('IscsiWizardComponent', () => {
     expect(store$.dispatch).toHaveBeenCalledWith(checkIfServiceIsEnabled({ serviceName: ServiceName.Iscsi }));
 
     expect(createdTarget).toEqual({ id: 15 } as IscsiTarget);
+  });
+
+  it('iSCSI: creates the zvol with Sync set to Always on Enterprise', async () => {
+    const mockStore$ = spectator.inject(MockStore);
+    mockStore$.overrideSelector(selectProductType, ProductType.Enterprise);
+    mockStore$.refreshState();
+
+    await fillIscsiWizard();
+    await submitWizard();
+
+    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('pool.dataset.create', [{
+      name: 'new_pool/test-name',
+      type: 'VOLUME',
+      volsize: 1073741824,
+      sync: DatasetSync.Always,
+    }]);
   });
 
   it('offers iSCSI and Fibre Channel modes on the target step when Fibre Channel is available', async () => {

@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy, Component, DestroyRef, OnInit, output, signal, viewChild, inject,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnStepComponent, TnStepperComponent, TnStepperPreviousDirective,
@@ -13,7 +14,7 @@ import {
 import { catchError, defaultIfEmpty, map } from 'rxjs/operators';
 import { GiB, MiB } from 'app/constants/bytes.constant';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
-import { DatasetType } from 'app/enums/dataset.enum';
+import { DatasetSync, DatasetType } from 'app/enums/dataset.enum';
 import { NewOrExisting } from 'app/enums/new-or-existing.enum';
 import { Role } from 'app/enums/role.enum';
 import { VmDeviceType, VmDisplayType, VmNicType, VmOs } from 'app/enums/vm.enum';
@@ -26,6 +27,7 @@ import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service'
 import { SummaryComponent } from 'app/modules/summary/summary.component';
 import { SummarySection } from 'app/modules/summary/summary.interface';
 import { ApiService } from 'app/modules/websocket/api.service';
+import { getNewZvolSync } from 'app/pages/datasets/utils/new-zvol-sync.utils';
 import { VmGpuService } from 'app/pages/vm/utils/vm-gpu.service';
 import { OsStepComponent } from 'app/pages/vm/vm-wizard/steps/1-os-step/os-step.component';
 import {
@@ -39,9 +41,11 @@ import {
   InstallationMediaStepComponent,
 } from 'app/pages/vm/vm-wizard/steps/5-installation-media-step/installation-media-step.component';
 import { GpuStepComponent } from 'app/pages/vm/vm-wizard/steps/6-gpu-step/gpu-step.component';
+import { DatasetApiService } from 'app/services/dataset/dataset-api.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { ErrorParserService } from 'app/services/errors/error-parser.service';
 import { GpuService } from 'app/services/gpu/gpu.service';
+import { AppState } from 'app/store';
 
 @Component({
   selector: 'ix-vm-wizard',
@@ -75,6 +79,11 @@ export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
   private snackbar = inject(SnackbarService);
   private errorParser = inject(ErrorParserService);
   private destroyRef = inject(DestroyRef);
+  private store$ = inject<Store<AppState>>(Store);
+  private datasetApi = inject(DatasetApiService);
+
+  /** Sync for the zvol the wizard creates; read when the wizard is saved. See `getNewZvolSync`. */
+  private newZvolSync: DatasetSync.Always | null = null;
 
   /**
    * Emitted to the hosting `<tn-side-panel>`. The wizard is opened footerless — its stepper
@@ -164,14 +173,19 @@ export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
     let importedZvolPath: string | null = null;
 
     // Start with image import if needed
-    const startFlow$ = this.diskForm.import_image && this.diskForm.image_source
-      ? this.handleImageImportBeforeVmCreation().pipe(
-          switchMap((zvolPath) => {
-            importedZvolPath = zvolPath;
-            return this.createVm();
-          }),
-        )
-      : this.createVm();
+    const startFlow$ = getNewZvolSync(this.store$).pipe(
+      switchMap((newZvolSync) => {
+        this.newZvolSync = newZvolSync;
+        return this.diskForm.import_image && this.diskForm.image_source
+          ? this.handleImageImportBeforeVmCreation().pipe(
+              switchMap((zvolPath) => {
+                importedZvolPath = zvolPath;
+                return this.createVm();
+              }),
+            )
+          : this.createVm();
+      }),
+    );
 
     startFlow$.pipe(
       switchMap((vm) => this.createDevices(vm, importedZvolPath)),
@@ -315,7 +329,9 @@ export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
           zvol_name: hdd,
           zvol_volsize: this.diskForm.volsize,
         },
-      });
+      }).pipe(
+        switchMap((device) => (device ? this.setNewZvolSync(hdd).pipe(map(() => device)) : of(device))),
+      );
     }
 
     return this.makeDeviceRequest(vm.id, {
@@ -384,6 +400,27 @@ export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
       );
   }
 
+  /**
+   * `vm.device.create` makes the zvol itself and takes no sync, so it is set once the zvol exists.
+   * The VM and its disk stay if this fails; the user is told and can set Sync on the zvol.
+   */
+  private setNewZvolSync(zvolName: string): Observable<unknown> {
+    if (!this.newZvolSync) {
+      return of(null);
+    }
+    return this.datasetApi.updateDataset(zvolName, { sync: this.newZvolSync }).pipe(
+      catchError((error: unknown) => {
+        const parsedErrors = this.errorParser.parseError(error);
+        const firstReport = Array.isArray(parsedErrors) ? parsedErrors[0] : parsedErrors;
+        this.dialogService.error({
+          title: this.translate.instant('Error setting Sync on the disk zvol'),
+          message: firstReport.message,
+        });
+        return of(null);
+      }),
+    );
+  }
+
   private handleImageImportBeforeVmCreation(): Observable<string | null> {
     if (this.diskForm.newOrExisting === NewOrExisting.New) {
       // Create zvol first, then convert image to it
@@ -394,6 +431,7 @@ export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
         name: zvolName,
         type: DatasetType.Volume,
         volsize: this.diskForm.volsize || 10 * GiB,
+        ...(this.newZvolSync ? { sync: this.newZvolSync } : {}),
       }]).pipe(
         switchMap(() => {
           // Now convert the image to the created zvol

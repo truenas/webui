@@ -82,6 +82,14 @@
             ></tn-select>
           </div>
         </ix-editable>
+        @if (syncWarning(); as warning) {
+          <p
+            class="sync-warning"
+            tnTestIdType="text"
+            [class.danger]="warning.isDanger"
+            [tnTestId]="'sync-warning'"
+          >{{ warning.message }}</p>
+        }
       </ix-details-item>
       <ix-details-item
         [label]="helptext.compressionLabel | translate"
