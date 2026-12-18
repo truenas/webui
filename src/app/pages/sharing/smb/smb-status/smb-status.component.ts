@@ -1,10 +1,13 @@
 import {
-  ChangeDetectionStrategy, Component, computed, input, inject,
+  ChangeDetectionStrategy, Component, computed, input, inject, viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { TranslateService } from '@ngx-translate/core';
-import { TnTabComponent, TnTabsComponent, type TabChangeEvent } from '@truenas/ui-components';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import {
+  TnButtonComponent, TnTabComponent, TnTabsComponent, type TabChangeEvent,
+} from '@truenas/ui-components';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
+import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { SmbStatusTab } from 'app/pages/sharing/smb/smb-status/smb-status-tab.enum';
 import { smbStatusElements } from 'app/pages/sharing/smb/smb-status/smb-status.elements';
 import { SmbLockListComponent } from './components/smb-lock-list/smb-lock-list.component';
@@ -24,6 +27,9 @@ function toSmbStatusTab(slug: string): SmbStatusTab {
   styleUrls: ['./smb-status.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    PageHeaderComponent,
+    TnButtonComponent,
+    TranslateModule,
     TnTabsComponent,
     TnTabComponent,
     SmbSessionListComponent,
@@ -40,6 +46,12 @@ export class SmbStatusComponent {
   // The `:activeTab` route param matches any string; an unknown slug falls back to Sessions.
   readonly activeTab = input(SmbStatusTab.Sessions, { transform: toSmbStatusTab });
   protected readonly SmbStatusTab = SmbStatusTab;
+
+  // One tab's list is mounted at a time, so at most one of these is set.
+  private readonly sessionList = viewChild(SmbSessionListComponent);
+  private readonly lockList = viewChild(SmbLockListComponent);
+  private readonly shareList = viewChild(SmbShareListComponent);
+  private readonly notificationList = viewChild(SmbNotificationListComponent);
 
   protected readonly navLinks = [{
     label: this.translate.instant('Sessions'),
@@ -75,6 +87,10 @@ export class SmbStatusComponent {
     if (link) {
       this.router.navigate([link.path]);
     }
+  }
+
+  protected refresh(): void {
+    (this.sessionList() ?? this.lockList() ?? this.shareList() ?? this.notificationList())?.loadData();
   }
 
   protected readonly searchableElements = smbStatusElements;

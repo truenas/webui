@@ -1,0 +1,70 @@
+// How a tn-table's cards look on a tn-card: rows divided by a rule instead of boxed, fields stacked
+// with the label over the value, and the sort bar left-aligned above a divider. $pad is the card's
+// side padding, so the rows line up with its title. This styles tn-table's card markup from outside:
+// recheck it on every @truenas/ui-components bump.
+@import 'mixins/a11y';
+
+$card-row-pad-y: 14px;
+
+@mixin tn-table-card-rows($pad: 24px) {
+  :host ::ng-deep tn-table.tn-table--cards {
+    .tn-table__cards-toolbar {
+      border-bottom: 1px solid var(--tn-lines);
+      justify-content: flex-start;
+      padding: 8px $pad 12px;
+    }
+
+    .tn-table__cards-sort {
+      margin-left: 0;
+      min-width: 0;
+    }
+
+    .tn-table__cards {
+      gap: 0;
+    }
+
+    .tn-table__cards > .tn-table__card {
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      padding: $card-row-pad-y $pad;
+
+      &:not(.tn-table__card--active) {
+        background-color: transparent;
+      }
+
+      + .tn-table__card {
+        border-top: 1px solid var(--tn-lines);
+      }
+    }
+
+    .tn-table__card-field {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 0;
+      padding: 6px 0;
+    }
+
+    .tn-table__card-field-label {
+      font-size: 12px;
+      line-height: 1.3;
+    }
+
+    .tn-table__card-field-value {
+      font-size: 14px;
+      text-align: left;
+    }
+
+    // A path title (see path-title.utils.ts): the parent folder small above the last segment.
+    .tn-table__card-title .path-parent {
+      color: var(--tn-fg2);
+      display: block;
+      font-size: 12px;
+      font-weight: 400;
+    }
+
+    .tn-table__card-title .path-name {
+      display: block;
+    }
+  }
+}
