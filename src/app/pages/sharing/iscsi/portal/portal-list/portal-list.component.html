@@ -1,6 +1,5 @@
 <tn-card
   [padContent]="false"
-  [title]="'Portals' | translate"
   [ixUiSearch]="searchableElements.elements.list"
 >
   <ng-template tnCardHeaderActions>
@@ -26,6 +25,8 @@
 
   <tn-table
     class="table"
+    mobileLayout="cards"
+    [cardEmptyPlaceholder]="true"
     [testId]="'table-table'"
     [rowTestId]="uniqueRowTag"
     [dataSource]="rows()"
@@ -55,13 +56,19 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'comment'" [label]="'Description' | translate" [sortable]="true">
+    <!-- A card is titled by its description; a group without one is named by its ID there instead. -->
+    <ng-container
+      [tnColumnDef]="'comment'"
+      [label]="'Description' | translate"
+      [sortable]="true"
+      [cardTitle]="true"
+    >
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
           [tnTestId]="['Description', uniqueRowTag(row), 'row-text']"
           [tnTooltip]="row.comment || ''"
-        >{{ row.comment }}</span>
+        >{{ row.comment || (isCardMode() ? ('Group {id}' | translate: { id: row.id }) : '') }}</span>
       </ng-template>
     </ng-container>
 

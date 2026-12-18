@@ -1,6 +1,8 @@
 <tn-dialog-shell testId="dialog" [title]="'Ports' | translate">
   <tn-table
     class="table"
+    mobileLayout="cards"
+    [cardEmptyPlaceholder]="true"
     [testId]="'table-table'"
     [rowTestId]="uniqueRowTag"
     [dataSource]="rows()"
@@ -11,7 +13,8 @@
     [emptyDescription]="emptyService.descriptionForType(emptyType())"
     [emptyIcon]="emptyService.iconForType(emptyType())"
   >
-    <ng-container [tnColumnDef]="'addr_trtype'" [label]="'Type' | translate">
+    <!-- A card's title names the type, address and port together, as the subsystem's Ports card does. -->
+    <ng-container [tnColumnDef]="'addr_trtype'" [label]="'Type' | translate" [cardHidden]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -25,11 +28,17 @@
         <span
           tnTestIdType="text"
           [tnTestId]="['Address', uniqueRowTag(row), 'row-text']"
-        >{{ row.addr_traddr }}</span>
+        >
+          @if (isCardMode()) {
+            <ix-port-description [port]="row"></ix-port-description>
+          } @else {
+            {{ row.addr_traddr }}
+          }
+        </span>
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'addr_trsvcid'" [label]="'Port' | translate">
+    <ng-container [tnColumnDef]="'addr_trsvcid'" [label]="'Port' | translate" [cardHidden]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"

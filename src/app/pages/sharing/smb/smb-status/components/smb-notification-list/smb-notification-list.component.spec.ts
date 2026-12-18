@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import { TnButtonHarness, TnTableHarness } from '@truenas/ui-components';
+import { TnTableHarness, TnTableTesting } from '@truenas/ui-components';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { SmbNotificationInfo } from 'app/interfaces/smb-status.interface';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
@@ -46,11 +46,16 @@ describe('SmbNotificationListComponent', () => {
     ],
   });
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
   });
+
+  afterEach(() => restoreResizeObserver());
 
   it('should show table rows', async () => {
     expect(await table.getHeaderTexts()).toEqual(['Path', 'Filter', 'Subdir Filter', 'Creation Time']);
@@ -59,10 +64,18 @@ describe('SmbNotificationListComponent', () => {
     ]);
   });
 
-  it('should call loadData when Refresh button is pressed', async () => {
+  it('shows each notification as a card in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(1);
+    expect(await table.getCardTitle(0)).toBe('/mnt/APPS/turtles');
+    expect(await table.getCardFieldValue(0, 'filter')).toBe('3399');
+  });
+
+  it('reloads its rows when SMB Status asks it to', () => {
     jest.spyOn(spectator.component.dataProvider, 'load');
-    const refreshButton = await loader.getHarness(TnButtonHarness.with({ label: 'Refresh' }));
-    await refreshButton.click();
+    spectator.component.loadData();
     expect(spectator.component.dataProvider.load).toHaveBeenCalled();
   });
 });

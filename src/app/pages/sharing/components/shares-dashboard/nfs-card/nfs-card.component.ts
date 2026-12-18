@@ -1,7 +1,7 @@
 import { AsyncPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy, Component, OnInit, computed,
-  inject, DestroyRef, signal,
+  inject, DestroyRef, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -56,6 +56,8 @@ import {
 import { SharingTierService } from 'app/pages/sharing/components/sharing-tier.service';
 import { TierStatusComponent } from 'app/pages/sharing/components/tier-status/tier-status.component';
 import { NfsFormComponent } from 'app/pages/sharing/nfs/nfs-form/nfs-form.component';
+import { splitPath } from 'app/pages/sharing/utils/path-title.utils';
+import { createShareEnabledActions } from 'app/pages/sharing/utils/share-enabled-actions.utils';
 import { getUnavailableReason, isShareUnavailable } from 'app/pages/sharing/utils/share-exported-pool.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { poolStore } from 'app/services/global-store/stores.constant';
@@ -137,26 +139,45 @@ export class NfsCardComponent implements OnInit {
     requiredRoles: this.requiredRoles,
   });
 
-  protected readonly actions: IconActionConfig<NfsShare>[] = [
-    {
-      iconName: tnIconMarker('pencil', 'mdi'),
-      tooltip: this.translate.instant('Edit'),
-      onClick: (row) => this.openForm(row),
-    },
+  private readonly table = viewChild<TnTableComponent<NfsShare>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  private readonly editAction: IconActionConfig<NfsShare> = {
+    iconName: tnIconMarker('pencil', 'mdi'),
+    tooltip: this.translate.instant('Edit'),
+    onClick: (row) => this.openForm(row),
+  };
+
+  private readonly enabledActions = createShareEnabledActions<NfsShare>({
+    translate: this.translate,
+    requiredRoles: this.requiredRoles,
+    isUnavailable: (row) => this.isToggleDisabled(row),
+    unavailableReason: (row) => this.getEnabledTooltip(row),
+    onToggle: (row) => this.onChangeEnabledState(row),
+  });
+
+  private readonly deleteAction: IconActionConfig<NfsShare> = {
+    iconName: tnIconMarker('delete', 'mdi'),
+    tooltip: this.translate.instant('Delete'),
+    onClick: (row) => this.doDelete(row),
+    requiredRoles: this.requiredRoles,
+  };
+
+  /** A card has no Enabled switch, so it offers Enable or Disable here instead. */
+  protected readonly actions = computed(() => [
+    this.editAction,
+    ...(this.isCardMode() ? this.enabledActions : []),
     this.tierAction,
-    {
-      iconName: tnIconMarker('delete', 'mdi'),
-      tooltip: this.translate.instant('Delete'),
-      onClick: (row) => this.doDelete(row),
-      requiredRoles: this.requiredRoles,
-    },
-  ];
+    this.deleteAction,
+  ]);
 
   /**
    * Column order matches the legacy ix-table columns. The `tier` column is only
    * displayed when tiering is enabled — replacing the old `hidden`/`setColumns`
    * mutation with reactive membership driven by `tierService.tierEnabled()`.
    */
+  protected readonly splitPath = splitPath;
+
   protected readonly displayedColumns = computed<string[]>(() => {
     const columns = ['path', 'comment', 'enabled'];
     if (this.tierService.tierEnabled()) {
@@ -252,7 +273,8 @@ export class NfsCardComponent implements OnInit {
     });
   }
 
-  protected onChangeEnabledState(row: NfsShare, toggle: TableToggleCellComponent): void {
+  /** `toggle` is the table's switch, put back if the change fails; a card's menu has none. */
+  protected onChangeEnabledState(row: NfsShare, toggle?: TableToggleCellComponent): void {
     const enabled = !row.enabled;
 
     let isSaved = false;
@@ -277,13 +299,13 @@ export class NfsCardComponent implements OnInit {
         );
       },
       error: (error: unknown) => {
-        toggle.revert();
+        toggle?.revert();
         this.errorHandler.showErrorModal(error);
       },
       complete: () => {
         // Declined to share the path with its other consumers.
         if (!isSaved) {
-          toggle.revert();
+          toggle?.revert();
         }
       },
     });

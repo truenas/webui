@@ -4,6 +4,7 @@ import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectat
 import { provideMockStore } from '@ngrx/store/testing';
 import {
   TnButtonHarness, TnCardComponent, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnTableHarness,
+  TnTableTesting,
 } from '@truenas/ui-components';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -30,6 +31,12 @@ const portals: IscsiPortal[] = [
     discovery_authmethod: 'NONE',
     discovery_authgroup: 0,
     tag: 1,
+  } as IscsiPortal,
+  {
+    id: 2,
+    listen: [{ ip: '10.20.0.5', port: 3260 }],
+    comment: '',
+    tag: 2,
   } as IscsiPortal,
 ];
 
@@ -71,15 +78,20 @@ describe('PortalListComponent', () => {
     return TnMenuTesting.rootLoader(spectator.fixture).getHarness(TnMenuHarness);
   }
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
   });
 
-  it('shows accurate page title', () => {
+  afterEach(() => restoreResizeObserver());
+
+  it('gives the card no heading of its own, since the active tab names the list', () => {
     // White-box: no TnCardHarness in @truenas/ui-components yet.
-    expect(spectator.query(TnCardComponent)!.title()).toBe('Portals');
+    expect(spectator.query(TnCardComponent)!.title()).toBeFalsy();
   });
 
   it('opens portal form when "Add" button is pressed', async () => {
@@ -120,6 +132,23 @@ describe('PortalListComponent', () => {
     expect(await table.getHeaderTexts()).toEqual(['Portal Group ID', 'Listen', 'Description']);
     expect(await table.getAllRowTexts()).toEqual([
       ['1', '0.0.0.0:3260', 'test-portal'],
+      ['2', '10.20.0.5:3260', ''],
     ]);
+  });
+
+  it('shows each portal as a card in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(2);
+    expect(await table.getCardTitle(0)).toBe('test-portal');
+    expect(await table.getCardFieldValue(0, 'id')).toBe('1');
+    expect(await table.getCardFieldValue(0, 'listen')).toBe('0.0.0.0:3260');
+    // A portal group without a description is named by its ID instead.
+    expect(await table.getCardTitle(1)).toBe('Group 2');
+
+    const menu = await openRowMenu();
+    await menu.clickItem({ label: 'Delete' });
+    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('iscsi.portal.delete', [1]);
   });
 });

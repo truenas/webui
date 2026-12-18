@@ -41,13 +41,15 @@
         @let isDisabled = action.disabled ? (action.disabled(row()) | async) : false;
         @let roles = (action.dynamicRequiredRoles ? (action.dynamicRequiredRoles(row()) | async) : action.requiredRoles) || [];
         @let lock = roles | roleLock | async;
+        <!-- A missing role is the reason given first; otherwise the row's own, as the inline button gives it. -->
+        @let stateTooltip = isDisabled ? getDisabledTooltip(action) : '';
         <tn-menu-item
           [icon]="action.iconName"
           [testId]="menuItemTestId(action)"
           [disabled]="!!isDisabled || (lock?.disabled ?? true)"
           [suffixIcon]="lock?.suffixIcon"
           [suffixIconLibrary]="lock?.suffixIconLibrary"
-          [tooltip]="lock?.tooltip"
+          [tooltip]="lock?.tooltip || stateTooltip || undefined"
           (itemClick)="onActionClick(null, action)"
         >{{ action.dynamicTooltip ? (action.dynamicTooltip(row()) | async) : action.tooltip }}</tn-menu-item>
       }
