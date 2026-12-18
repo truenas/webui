@@ -41,7 +41,9 @@ export class CertificatesStore {
             patchState(this.state, {
               isLoading: false,
               certificates: allCertificates.filter((cert) => cert.certificate !== null),
-              csrs: allCertificates.filter((cert) => cert.CSR !== null),
+              // A certificate issued from a CSR (e.g. via ACME) keeps a copy of that CSR,
+              // but only real CSR entries can be used to create a new certificate.
+              csrs: allCertificates.filter((cert) => cert.cert_type_CSR),
             });
           },
           error: (error: unknown) => {

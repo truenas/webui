@@ -54,14 +54,15 @@ export async function countCertificates(client: E2eApiClient): Promise<number> {
 
 /**
  * How many CSRs the appliance holds, by the rule the Certificates page itself uses
- * to put a row on the CSR card: a `CSR` that is not null.
+ * to put a row on the CSR card: `cert_type_CSR`. A certificate issued from a CSR (ACME)
+ * keeps a copy of that CSR but is not a CSR, so it is not counted.
  */
 export async function countCsrs(client: E2eApiClient): Promise<number> {
   const certificates = await firstValueFrom(
     client.api.query('certificate.query', []).pipe(timeout(readTimeoutMs)),
   );
 
-  return certificates.filter((certificate) => certificate.CSR !== null).length;
+  return certificates.filter((certificate) => certificate.cert_type_CSR).length;
 }
 
 /** Removes the certificate or CSR with this name, if there is one. */
