@@ -33,7 +33,12 @@
           {{ category[0] | mapValue: vdevTypeLabels | translate }}
         </div>
         <div class="value">
-          {{ category[1] | ixTopologyCategoryDescription: !isLimitedToOneLayout(category[0]) : category[0] === vDevType.Spare }}
+          <div>
+            {{ category[1] | ixTopologyCategoryDescription: !isLimitedToOneLayout(category[0]) }}
+          </div>
+          @for (disks of manualVdevDisks.get(category[0]); track $index) {
+            <div class="vdev-disks">{{ disks }}</div>
+          }
         </div>
       </div>
     } @empty {

@@ -65,11 +65,12 @@ export class ReviewWizardStepComponent implements OnInit {
 
   readonly isAddingVdevs = input<boolean>();
 
-  readonly vDevType = VDevType;
   readonly createPool = output();
 
   state: PoolManagerState;
   nonEmptyTopologyCategories: [VDevType, PoolManagerTopologyCategory][] = [];
+  // Disk names of each vdev the user built by hand, so they can be checked before the pool is created.
+  manualVdevDisks = new Map<VDevType, string[]>();
   poolCreationErrors: PoolCreationError[];
   isCreateDisabled = false;
 
@@ -109,6 +110,9 @@ export class ReviewWizardStepComponent implements OnInit {
     this.store.state$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((state) => {
       this.state = state;
       this.nonEmptyTopologyCategories = this.filterNonEmptyCategories(state.topology);
+      this.manualVdevDisks = new Map(this.nonEmptyTopologyCategories
+        .filter(([, category]) => category.hasCustomDiskSelection)
+        .map(([type, category]) => [type, category.vdevs.map((vdev) => vdev.map((disk) => disk.devname).join(', '))]));
       this.cdr.markForCheck();
     });
 

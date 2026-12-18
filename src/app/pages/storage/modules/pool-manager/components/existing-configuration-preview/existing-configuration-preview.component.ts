@@ -57,8 +57,6 @@ export class ExistingConfigurationPreviewComponent implements OnChanges {
   readonly size = input<number>();
   readonly disks = input.required<DetailsDisk[]>();
 
-  protected readonly vDevType = VDevType;
-
   protected readonly vdevTypeLabels = vdevTypeLabels;
   protected poolTopology: PoolManagerTopology;
   protected isLimitedToOneLayout = isTopologyLimitedToOneLayout;

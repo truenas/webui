@@ -35,5 +35,12 @@
 
   .value {
     font-weight: normal;
+    text-align: right;
+  }
+
+  .vdev-disks {
+    color: var(--fg2);
+    font-size: 12px;
+    margin-top: 2px;
   }
 }
