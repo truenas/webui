@@ -42,7 +42,9 @@ export class CertificatesStore extends ComponentStore<CertificatesState> {
         return this.api.call('certificate.query').pipe(
           tap((allCertificates) => {
             const certificates = allCertificates.filter((cert) => cert.certificate !== null);
-            const csrs = allCertificates.filter((cert) => cert.CSR !== null);
+            // A certificate issued from a CSR (e.g. via ACME) keeps a copy of that CSR,
+            // but only real CSR entries can be used to create a new certificate.
+            const csrs = allCertificates.filter((cert) => cert.cert_type_CSR);
 
             this.patchState({
               isLoading: false,

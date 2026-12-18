@@ -11,16 +11,19 @@ describe('CertificatesStore', () => {
 
   const certificates = [
     {
-      id: 1, name: 'cert1', certificate: '---CERT---', CSR: null,
+      id: 1, name: 'cert1', certificate: '---CERT---', CSR: null, cert_type_CSR: false,
     },
     {
-      id: 2, name: 'cert2', certificate: '---CERT---', CSR: null,
+      id: 2, name: 'cert2', certificate: '---CERT---', CSR: null, cert_type_CSR: false,
+    },
+    {
+      id: 4, name: 'acme-cert', certificate: '---CERT---', CSR: '---CSR---', cert_type_CSR: false,
     },
   ] as Certificate[];
 
   const csrs = [
     {
-      id: 3, name: 'csr1', certificate: null, CSR: '---CSR---',
+      id: 3, name: 'csr1', certificate: null, CSR: '---CSR---', cert_type_CSR: true,
     },
   ] as Certificate[];
 
@@ -59,7 +62,7 @@ describe('CertificatesStore', () => {
     expect(spectator.service.certificates()).toEqual(certificates);
   });
 
-  it('should filter CSRs where CSR !== null', () => {
+  it('lists only real CSRs, not certificates issued from a CSR', () => {
     spectator.service.loadCertificates();
 
     expect(spectator.service.csrs()).toEqual(csrs);
