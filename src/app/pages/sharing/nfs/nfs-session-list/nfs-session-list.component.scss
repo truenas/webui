@@ -1,8 +1,45 @@
 @import 'mixins/a11y';
+@import '../../components/tn-table-in-card';
+@import '../../components/page-header-title-row';
+
+@include tn-table-in-card;
+@include page-header-title-row;
 
 // Standard clip-pattern screen-reader-only text: labels the NFS version
-// button-toggle-group (via aria-labelledby) without rendering visibly in the
-// page header.
+// button-toggle-group (via aria-labelledby) without rendering visibly.
 .visually-hidden-label {
   @include visually-hidden;
+}
+
+// The version toggle, then the search and the column picker. On a phone the search wraps under the
+// toggle at full width. tn-card's header never wraps by itself, so this styles its markup from
+// outside: recheck it on every @truenas/ui-components bump.
+:host > tn-card > ::ng-deep .tn-card > .tn-card__header {
+  flex-wrap: wrap;
+  row-gap: 12px;
+
+  > .tn-card__header-left {
+    flex: 0 0 auto;
+  }
+
+  > .tn-card__header-right {
+    flex: 1 1 240px;
+    min-width: 0;
+  }
+}
+
+.actions {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+ix-basic-search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+:host > tn-card:has(tn-table.tn-table--cards) ix-table-column-picker {
+  display: none;
 }

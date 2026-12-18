@@ -4,6 +4,7 @@
     <div class="title-and-indicator">
       @let title = pageTitle();
       <h1 tnTestId="page-title" tnTestIdType="text">{{ title ? (title | translate) : (currentTitle$ | async) | translate }}</h1>
+      <ng-content select="[title-badge]"></ng-content>
 
       @if (tooltip()) {
         <ix-tooltip

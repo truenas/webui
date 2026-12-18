@@ -1,0 +1,19 @@
+// Keeps the page's actions beside its title on a phone, and wraps them under it as one group when
+// they don't fit. Below tablet width ix-page-header otherwise gives them a full-width row of their
+// own under a rule. Include where the page renders its own <ix-page-header>.
+@mixin page-header-title-row {
+  :host ::ng-deep ix-page-header {
+    .title-container {
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .actions-container {
+      border-top: 0;
+      flex-wrap: nowrap;
+      margin-top: 0;
+      padding: 0;
+      width: auto;
+    }
+  }
+}
