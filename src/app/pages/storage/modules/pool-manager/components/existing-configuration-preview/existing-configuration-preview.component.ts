@@ -51,7 +51,6 @@ export class ExistingConfigurationPreviewComponent {
   readonly size = input<number>();
   readonly disks = input.required<DetailsDisk[]>();
 
-  protected readonly vDevType = VDevType;
 
   protected readonly vdevTypeLabels = vdevTypeLabels;
   protected isLimitedToOneLayout = isTopologyLimitedToOneLayout;
