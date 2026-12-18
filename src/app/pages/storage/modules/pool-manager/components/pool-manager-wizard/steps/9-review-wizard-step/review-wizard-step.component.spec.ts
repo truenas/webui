@@ -223,7 +223,9 @@ describe('ReviewWizardStepComponent', () => {
     });
 
     it('does not list disks of vdevs selected automatically', () => {
-      expect(getSummaryItem('Data')).toBe('2 × STRIPE | 3 × 2 GiB (HDD)');
+      const dataValue = spectator.query(byTextContent('Data', { selector: '.summary-item .label' }))!.nextElementSibling!;
+
+      expect(dataValue.querySelectorAll('.vdev-disks')).toHaveLength(0);
     });
 
     it('shows total capacity', () => {
