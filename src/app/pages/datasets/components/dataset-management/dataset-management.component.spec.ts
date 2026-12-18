@@ -162,14 +162,14 @@ describe('DatasetsManagementComponent', () => {
     });
 
     it('reserves room for the value columns only while the tree is collapsed', () => {
-      expect(reservedWidth()).toBe('687px');
+      expect(reservedWidth()).toBe('557px');
     });
 
     it('reserves one more indent once a deeper row becomes visible', () => {
       spectator.component.treeControl.expand(spectator.component.treeControl.dataNodes[0]);
       spectator.detectChanges();
 
-      expect(reservedWidth()).toBe('727px');
+      expect(reservedWidth()).toBe('597px');
     });
   });
 });

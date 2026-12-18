@@ -49,16 +49,17 @@ ix-dataset-details-panel {
 .tree-header {
   // Value columns are kept narrow (and must match .tree-node-grid exactly, so the labels
   // stay above their values) to leave the dataset name as much of the table as possible.
-  // The name column's floor is what makes a deeply nested tree scroll horizontally instead
-  // of truncating the name down to a few characters.
-  grid-template-columns: minmax(280px, 1fr) 85px 90px 95px 55px 40px;
+  // The name column has no px floor of its own (see .tree-node-grid); the reserved scroll
+  // width is what makes a deeply nested tree scroll horizontally instead of truncating the
+  // name down to a few characters.
+  grid-template-columns: minmax(0, 1fr) 85px 90px 95px 55px 40px;
 
   @media (max-width: $breakpoint-tablet) {
     grid-template-columns: minmax(0, 1fr) 0 0 0 0 0;
   }
 
   @media (min-width: $breakpoint-singlecolumn) {
-    grid-template-columns: minmax(280px, 1fr) 85px 90px 95px 55px;
+    grid-template-columns: minmax(0, 1fr) 85px 90px 95px 55px;
   }
 
   .available-header {
