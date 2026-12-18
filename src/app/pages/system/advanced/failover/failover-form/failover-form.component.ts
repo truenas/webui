@@ -78,7 +78,6 @@ export class FailoverFormComponent {
     this.isLoading.set(true);
     const values = this.form.getRawValue();
     const payload = {
-      master: true,
       timeout: values.timeout,
       disabled: !values.enabled,
     };
