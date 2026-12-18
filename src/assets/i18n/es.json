@@ -1,7 +1,6 @@
 {
   "0": "0",
   "{name} submenu": "Submenú de {name}",
-  "{from} to {to}": "",
   "{type} «{name}»": "",
   "{used_pct} ({used} of {total})": "{used_pct} ({used} de {total})",
   "Account": "Cuenta",
@@ -15,7 +14,6 @@
   "Link State": "Estado del enlace",
   "Minimum value is {min}": "",
   "Name of the new cloned boot environment. Alphanumeric characters, dashes (-), underscores (_), periods (.) and colons (:) are allowed.": "Nombre del nuevo entorno de arranque clonado. Se permiten caracteres alfanuméricos, guiones (-), guiones bajos (_), puntos (.) y dos puntos (:).",
-  "Newer images available": "",
   "Not Now": "",
   "Path Used Elsewhere": "",
   "Restart {app}": "Reiniciar {app}",
@@ -27,7 +25,6 @@
   "Stop {app}": "Detener {app}",
   "The name \"{value}\" is already in use.": "El nombre \"{value}\" ya está en uso.",
   "The selected path is also used by:": "",
-  "updates to version {version}": "",
   "Use only letters (a–z, A–Z), digits, and _ . - The name cannot start with -.": "Use solo letras (a–z, A–Z), dígitos y los caracteres _ . - El nombre no puede empezar por -.",
   "Use only letters (a–z, A–Z), digits, and _ . - The name must start with a letter or _.": "Use solo letras (a–z, A–Z), dígitos y los caracteres _ . - El nombre debe empezar por una letra o por _.",
   "Use only letters (a–z, A–Z), digits, and _ . : - The name cannot be . or ..": "Use solo letras (a–z, A–Z), dígitos y los caracteres _ . : - El nombre no puede ser . ni ..",

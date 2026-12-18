@@ -1,6 +1,5 @@
 {
   "0": "0",
-  "{from} to {to}": "",
   "{n, plural, one {SED disk unlocked successfully} other {# SED disks unlocked successfully}}": "",
   "{name} is offline, so ZFS cannot list its VDEVs.": "",
   "{name} submenu": "",
@@ -50,7 +49,6 @@
   "Minimum value is {min}": "",
   "Name of the new cloned boot environment. Alphanumeric characters, dashes (-), underscores (_), periods (.) and colons (:) are allowed.": "",
   "Network Time Security": "",
-  "Newer images available": "",
   "No Limit": "",
   "Not available": "",
   "Not Now": "",
@@ -104,7 +102,6 @@
   "TrueNAS Connect could not complete the registration. Resolve the issue below, then click Retry Connection.": "",
   "Unlock SED": "",
   "Unlock SEDs": "",
-  "updates to version {version}": "",
   "Use Network Time Security (NTS) to authenticate this server. The server must support NTS key establishment on TCP port 4460, and its TLS certificate must be trusted and match <i>Address</i>. While at least one NTS server is configured, servers without NTS (including servers from DHCP) are ignored.": "",
   "Use only letters (a–z, A–Z), digits, and _ . - The name cannot start with -.": "",
   "Use only letters (a–z, A–Z), digits, and _ . - The name must start with a letter or _.": "",
