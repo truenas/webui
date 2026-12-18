@@ -73,7 +73,6 @@ describe('FailoverFormComponent', () => {
 
     expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('failover.update', [{
       disabled: false,
-      master: true,
       timeout: 20,
     }]);
   });

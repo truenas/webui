@@ -18,7 +18,6 @@ describe('FailoverCardComponent', () => {
   let loader: HarnessLoader;
   const fakeConfig = {
     disabled: false,
-    master: true,
     timeout: 5,
   } as FailoverConfig;
 
@@ -48,21 +47,20 @@ describe('FailoverCardComponent', () => {
     return parallel(() => items.map((item) => item.getFullText()));
   }
 
-  it('displays the failover timeout but not the default controller when failover is enabled', async () => {
+  it('displays the failover timeout when failover is enabled', async () => {
     expect(await getItemTexts()).toEqual([
       'Enabled: Yes',
       'Network Timeout Before Initiating Failover: 5s',
     ]);
   });
 
-  it('displays the default controller but not the timeout when failover is disabled', async () => {
+  it('does not display the failover timeout when failover is disabled', async () => {
     spectator.inject(MockApiService).mockCall('failover.config', { ...fakeConfig, disabled: true });
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
 
     expect(await getItemTexts()).toEqual([
       'Enabled: No',
-      'Default Controller: Yes',
     ]);
   });
 
