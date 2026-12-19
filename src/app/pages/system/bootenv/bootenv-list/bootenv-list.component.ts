@@ -43,6 +43,7 @@ import { TableActionsCellComponent } from 'app/modules/tn-table-cells/actions-ce
 import { TableTextCellComponent } from 'app/modules/tn-table-cells/text-cell/table-text-cell.component';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { BootPoolDeleteDialog } from 'app/pages/system/bootenv/boot-pool-delete-dialog/boot-pool-delete-dialog.component';
+import { BootPoolUsageComponent } from 'app/pages/system/bootenv/boot-pool-usage/boot-pool-usage.component';
 import { getBootenvFormConfig } from 'app/pages/system/bootenv/bootenv-form/bootenv.form-config';
 import { bootListElements } from 'app/pages/system/bootenv/bootenv-list/bootenv-list.elements';
 import { BootenvStatsDialog } from 'app/pages/system/bootenv/bootenv-stats-dialog/bootenv-stats-dialog.component';
@@ -69,6 +70,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnEmptyComponent,
     TnTablePagerComponent,
     TableActionsCellComponent,
+    BootPoolUsageComponent,
     FormatDateTimePipe,
     FileSizePipe,
     YesNoPipe,
@@ -110,6 +112,7 @@ export class BootEnvironmentListComponent implements OnInit {
   protected readonly trackByBootenvId = (_: number, row: BootEnvironment): string => row.id;
 
   private readonly tnTable = viewChild(TnTableComponent);
+  private readonly bootPoolUsage = viewChild(BootPoolUsageComponent);
 
   /**
    * The sort the list opens with. One declaration for both halves of it — `setDefaultSort` maps
@@ -195,7 +198,10 @@ export class BootEnvironmentListComponent implements OnInit {
   }
 
   protected handleSlideInClosed(result$: SlideInResult<boolean>): void {
-    result$.onSuccess(() => this.refresh(), this.destroyRef);
+    result$.onSuccess(() => {
+      this.refresh();
+      this.bootPoolUsage()?.load();
+    }, this.destroyRef);
   }
 
   protected openBootenvStats(): void {
@@ -236,6 +242,7 @@ export class BootEnvironmentListComponent implements OnInit {
       .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         this.refresh();
+        this.bootPoolUsage()?.load({ settle: true });
       });
   }
 

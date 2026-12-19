@@ -1,0 +1,46 @@
+<section class="boot-pool-usage" [attr.aria-label]="'Boot Pool Usage' | translate">
+  @if (state(); as state) {
+    @let percent = usedPercent();
+    <dl class="stats">
+      <div class="stat">
+        <dt>{{ 'Size' | translate }}</dt>
+        <dd tnTestIdType="text" [tnTestId]="'boot-pool-size'">{{ state.size | ixFileSize }}</dd>
+      </div>
+      <div class="stat">
+        <dt>{{ 'Used' | translate }}</dt>
+        <dd tnTestIdType="text" [tnTestId]="'boot-pool-used'">{{ state.allocated | ixFileSize }}</dd>
+      </div>
+      <div class="stat">
+        <dt>{{ 'Free' | translate }}</dt>
+        <dd tnTestIdType="text" [tnTestId]="'boot-pool-free'">{{ state.free | ixFileSize }}</dd>
+      </div>
+      @if (percent !== null) {
+        <div class="stat">
+          <dt>{{ 'Used %' | translate }}</dt>
+          <dd tnTestIdType="text" [tnTestId]="'boot-pool-used-percent'">{{ percent }}%</dd>
+        </div>
+      }
+    </dl>
+
+    @if (percent !== null) {
+      <tn-progress-bar
+        class="usage-bar"
+        [value]="percent"
+        [ariaLabel]="'Boot pool space used' | translate"
+      ></tn-progress-bar>
+    }
+  } @else if (hasError()) {
+    <p class="load-error" tnTestIdType="text" [tnTestId]="'boot-pool-usage-error'">
+      {{ 'Boot pool usage could not be loaded.' | translate }}
+    </p>
+  }
+
+  @if (capacityWarning(); as bannerType) {
+    <tn-banner
+      [type]="bannerType"
+      [testId]="'boot-pool-capacity-warning'"
+      [heading]="'The boot pool is almost full' | translate"
+      [message]="'Updates may fail without enough free space. Delete boot environments that are no longer needed.' | translate"
+    ></tn-banner>
+  }
+</section>
