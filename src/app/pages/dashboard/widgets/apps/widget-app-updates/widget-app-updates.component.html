@@ -1,0 +1,185 @@
+<tn-card class="card" [padContent]="false">
+  <div [class]="['card-content', size()]">
+    <div class="header">
+      <div class="title">
+        <h3 tnTestIdType="text" [tnTestId]="['app-updates', 'title']">{{ name | translate }}</h3>
+
+        @if (size() !== SlotSize.Quarter) {
+          @if (isLoading()) {
+            <ngx-skeleton-loader class="status-skeleton"></ngx-skeleton-loader>
+          } @else if (appsCount()) {
+            <div class="status">
+              @if (updates().length) {
+                <tn-icon name="alert-circle" library="mdi" class="status-icon warning"></tn-icon>
+                <span tnTestIdType="text" [tnTestId]="['app-updates', 'status']">
+                  {{ '{count, plural, =1 {# update} other {# updates}}' | translate: { count: updates().length } }}
+                </span>
+              } @else {
+                <tn-icon name="check-circle" library="mdi" class="status-icon healthy"></tn-icon>
+                <span tnTestIdType="text" [tnTestId]="['app-updates', 'status']">{{ 'Up to date' | translate }}</span>
+              }
+            </div>
+          }
+        }
+      </div>
+
+      <div class="controls">
+        @if (size() === SlotSize.Half && updates().length) {
+          <ng-container *ngTemplateOutlet="updateAllButton"></ng-container>
+        }
+        <a
+          class="installed-apps-link"
+          tnTestIdType="link"
+          tnTooltipPosition="above"
+          [tnTestId]="'go-to-installed-apps'"
+          [attr.aria-label]="'Installed Apps' | translate"
+          [tnTooltip]="'Installed Apps' | translate"
+          [routerLink]="installedAppsLink"
+        >
+          <tn-icon name="open-in-new" library="mdi" size="lg"></tn-icon>
+        </a>
+      </div>
+    </div>
+
+    <div class="body">
+      @if (isLoading()) {
+        @if (size() !== SlotSize.Quarter) {
+          @for (row of skeletonRows; track row) {
+            <div class="row skeleton-row">
+              <ngx-skeleton-loader class="avatar-skeleton"></ngx-skeleton-loader>
+              <div class="row-text">
+                <ngx-skeleton-loader class="line-skeleton"></ngx-skeleton-loader>
+                <ngx-skeleton-loader class="line-skeleton short"></ngx-skeleton-loader>
+              </div>
+            </div>
+          }
+        } @else {
+          <ngx-skeleton-loader class="count-skeleton"></ngx-skeleton-loader>
+        }
+      } @else if (hasError()) {
+        <div class="message">
+          <tn-icon name="alert-circle" library="mdi" class="message-icon"></tn-icon>
+          <span class="message-title">{{ 'Apps could not be loaded.' | translate }}</span>
+        </div>
+      } @else if (!appsCount()) {
+        <div class="message no-apps">
+          <tn-icon name="apps" library="mdi" class="message-icon"></tn-icon>
+          <span class="message-title">{{ 'No apps installed' | translate }}</span>
+          @if (size() === SlotSize.Full) {
+            <span class="message-text">
+              {{ 'Apps you install from the catalog show here when they have an update.' | translate }}
+            </span>
+          }
+          <a class="discover-link" tnTestIdType="link" [tnTestId]="'discover-apps'" [routerLink]="discoverAppsLink">
+            {{ 'Discover Apps' | translate }}
+          </a>
+        </div>
+      } @else if (!updates().length) {
+        <div class="message up-to-date">
+          <tn-icon name="check-circle" library="mdi" class="message-icon healthy"></tn-icon>
+          <span class="message-title" tnTestIdType="text" [tnTestId]="['app-updates', 'up-to-date']">
+            @if (size() === SlotSize.Quarter) {
+              {{ 'Up to date' | translate }}
+            } @else {
+              {{ '{count, plural, =1 {# app is up to date} other {All # apps are up to date}}' | translate: { count: appsCount() } }}
+            }
+          </span>
+          @if (size() !== SlotSize.Quarter) {
+            <span class="message-text">{{ 'Updates are checked once a day.' | translate }}</span>
+          }
+        </div>
+      } @else if (size() === SlotSize.Quarter) {
+        <div class="summary">
+          <tn-icon name="alert-circle" library="mdi" class="summary-icon warning"></tn-icon>
+          <div>
+            <div class="summary-count" tnTestIdType="text" [tnTestId]="['app-updates', 'count']">{{ updates().length }}</div>
+            <div class="summary-label" tnTestIdType="text" [tnTestId]="['app-updates', 'count-label']">
+              {{ '{count, plural, =1 {app has an update} other {apps have updates}}' | translate: { count: updates().length } }}
+            </div>
+          </div>
+        </div>
+        <div class="footer">
+          <ng-container *ngTemplateOutlet="updateAllButton; context: { fullWidth: true }"></ng-container>
+        </div>
+      } @else {
+        <ul class="rows">
+          @for (row of shownRows(); track row.app.name) {
+            <li class="row">
+              <span
+                class="avatar"
+                aria-hidden="true"
+                tnTestIdType="text"
+                [tnTestId]="['app-updates', row.app.name, 'initial']"
+              >{{ row.app.name.charAt(0).toUpperCase() }}</span>
+              <div class="row-text">
+                <a
+                  class="app-name"
+                  tnTestIdType="link"
+                  [tnTestId]="['app-updates', row.app.name]"
+                  [routerLink]="appLink(row.app)"
+                >{{ row.app.name }}</a>
+                <span class="change" tnTestIdType="text" [tnTestId]="['app-updates', row.app.name, 'change']">
+                  @switch (row.change.kind) {
+                    @case (AppUpdateKind.AppVersion) {
+                      {{ row.change.from }} → {{ row.change.to }}
+                    }
+                    @case (AppUpdateKind.Revision) {
+                      {{ 'Revision {from} → {to}' | translate: { from: row.change.from, to: row.change.to } }}
+                    }
+                    @case (AppUpdateKind.Image) {
+                      {{ 'New image for the same tag' | translate }}
+                    }
+                  }
+                </span>
+              </div>
+              @if (size() === SlotSize.Full) {
+                <button
+                  *ixRequiresRoles="requiredRoles"
+                  type="button"
+                  class="row-update"
+                  tnTestIdType="button"
+                  [tnTestId]="['app-updates', row.app.name, 'update']"
+                  (click)="onUpdate(row.app)"
+                >{{ 'Update' | translate }}</button>
+              }
+            </li>
+          }
+        </ul>
+
+        @if (hiddenRows().length) {
+          <div class="more">
+            <a tnTestIdType="link" [tnTestId]="'app-updates-more'" [routerLink]="installedAppsLink">
+              @if (size() === SlotSize.Full) {
+                {{ '{count} more in Installed Apps' | translate: { count: hiddenRows().length } }}
+              } @else {
+                {{ '{count} more' | translate: { count: hiddenRows().length } }}
+              }
+            </a>
+            @if (size() === SlotSize.Half) {
+              <span class="more-names" tnTestIdType="text" [tnTestId]="['app-updates', 'more-names']">{{ hiddenNames() }}</span>
+            }
+          </div>
+        }
+
+        @if (size() === SlotSize.Full) {
+          <div class="footer">
+            <span class="hint">{{ 'Updates are checked once a day.' | translate }}</span>
+            <ng-container *ngTemplateOutlet="updateAllButton"></ng-container>
+          </div>
+        }
+      }
+    </div>
+  </div>
+</tn-card>
+
+<ng-template #updateAllButton let-fullWidth="fullWidth">
+  <tn-button
+    *ixRequiresRoles="requiredRoles"
+    class="update-all"
+    color="primary"
+    testId="app-updates-update-all"
+    [fullWidth]="!!fullWidth"
+    [label]="'Update All' | translate"
+    (onClick)="onUpdateAll()"
+  ></tn-button>
+</ng-template>
