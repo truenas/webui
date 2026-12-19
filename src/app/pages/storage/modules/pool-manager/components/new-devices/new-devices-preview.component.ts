@@ -6,7 +6,7 @@ import {
 import { TranslateModule } from '@ngx-translate/core';
 import { omitBy } from 'lodash-es';
 import { map } from 'rxjs';
-import { VDevType, vdevTypeLabels } from 'app/enums/v-dev-type.enum';
+import { vdevTypeLabels } from 'app/enums/v-dev-type.enum';
 import { isTopologyLimitedToOneLayout } from 'app/helpers/storage.helper';
 import { CastPipe } from 'app/modules/pipes/cast/cast.pipe';
 import { MapValuePipe } from 'app/modules/pipes/map-value/map-value.pipe';
@@ -46,6 +46,4 @@ export class NewDevicesPreviewComponent {
   );
 
   protected isLimitedToOneLayout = isTopologyLimitedToOneLayout;
-
-  readonly vDevType = VDevType;
 }
