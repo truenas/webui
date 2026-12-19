@@ -11,7 +11,7 @@
           <h3>{{ layout() }}</h3>
           @if (minDisks[layout()] <= vdev()?.disks?.length) {
             <p>
-              {{ sizeEstimation | ixFileSize }}{{ ' Est. Usable Raw Capacity' | translate }}
+              {{ '{size} Est. Usable Capacity' | translate: { size: sizeEstimation | ixFileSize } }}
             </p>
           } @else {
             <p>{{ 'Add the required no. of disks to get a vdev size estimate' | translate }}</p>

@@ -124,9 +124,9 @@ describe('ConfigurationPreviewComponent', () => {
     });
   });
 
-  it('shows total raw capacity', async () => {
+  it('shows the estimated usable capacity', async () => {
     expect(await configurationPreview.getItems()).toMatchObject({
-      'Total Raw Capacity:': '10 GiB',
+      'Est. Usable Capacity:': '10 GiB',
     });
   });
 });
