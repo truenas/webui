@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, DestroyRef, input, OnChanges, OnIni
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
-import { Observable, combineLatest, of } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { Observable, merge, of } from 'rxjs';
+import { map, startWith } from 'rxjs/operators';
 import { emptyRootNode } from 'app/constants/basic-root-nodes.constant';
 import { truenasDbKeyLocation } from 'app/constants/truenas-db-key-location.constant';
 import { EncryptionKeyFormat, encryptionKeyFormatNames } from 'app/enums/encryption-key-format.enum';
@@ -123,16 +123,21 @@ export class TargetSectionComponent implements OnInit, OnChanges {
       }
     });
 
-    this.form.controls.encryption_key_format.disable();
-
-    combineLatest([
+    // Merged rather than combined, and started from the current values: Inherit Encryption is
+    // rarely touched, so waiting for both checkboxes to emit left the format disabled and out
+    // of the payload. An edited task is loaded in ngOnChanges, before this subscription exists.
+    merge(
       this.form.controls.encryption.valueChanges,
       this.form.controls.encryption_inherit.valueChanges,
-    ]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(([encryption, encryptionInherit]) => {
+    ).pipe(
+      startWith(null),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(() => {
+      const { encryption, encryption_inherit: encryptionInherit } = this.form.getRawValue();
       if (encryption && !encryptionInherit) {
-        this.form.controls.encryption_key_format.enable();
+        this.form.controls.encryption_key_format.enable({ emitEvent: false });
       } else {
-        this.form.controls.encryption_key_format.disable();
+        this.form.controls.encryption_key_format.disable({ emitEvent: false });
       }
     });
   }
