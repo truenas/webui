@@ -9,13 +9,15 @@ import {
   TnFormListHarness,
   TnFilePickerComponent,
 } from '@truenas/ui-components';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
+import { ApiErrorName, JsonRpcErrorCode } from 'app/enums/api.enum';
 import { EntitlementFeature } from 'app/enums/entitlement-feature.enum';
 import {
-  S3Access, S3AuditOverflow, S3GrantAction, S3LogLevel, S3PrincipalType,
+  S3Access, S3AuditOverflow, S3GrantAction, S3LogLevel, S3PrincipalType, S3TlsVersion,
 } from 'app/enums/s3.enum';
+import { ApiErrorDetails } from 'app/interfaces/api-error.interface';
 import { Certificate } from 'app/interfaces/certificate.interface';
 import { S3Config } from 'app/interfaces/s3.interface';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
@@ -25,6 +27,7 @@ import { WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-clie
 import { ServiceS3Component } from 'app/pages/services/components/service-s3/service-s3.component';
 import { DatasetService } from 'app/services/dataset/dataset.service';
 import { EntitlementsService } from 'app/services/entitlements.service';
+import { ApiCallError } from 'app/services/errors/error.classes';
 import { SystemGeneralService } from 'app/services/system-general.service';
 
 describe('ServiceS3Component', () => {
@@ -41,6 +44,8 @@ describe('ServiceS3Component', () => {
 
   const config = {
     id: 1,
+    require_tls: false,
+    tls_min_version: S3TlsVersion.Tls13,
     listeners: [{ address: '192.168.1.10', port: 9000, tls: true }],
     servers: 2,
     certificate: 5,
@@ -62,6 +67,22 @@ describe('ServiceS3Component', () => {
   const getAllFields = (label: string): Promise<TnFormControlHarness[]> => loader.getAllHarnesses(
     TnFormControlHarness.with({ label }),
   );
+  const getCheckbox = (label: string): Promise<TnCheckboxHarness> => loader.getHarness(
+    TnCheckboxHarness.with({ label }),
+  );
+  const getListenerTlsCheckboxes = (): Promise<TnCheckboxHarness[]> => loader.getAllHarnesses(
+    TnCheckboxHarness.with({ label: 'TLS' }),
+  );
+  const addListener = async (address: string, port: string): Promise<void> => {
+    const listeners = await loader.getHarness(TnFormListHarness.with({ label: 'Listen Addresses' }));
+    await listeners.add();
+    await (await getAllFields('Address')).at(-1)!.setValue(address);
+    await (await getAllFields('Port')).at(-1)!.setValue(port);
+  };
+  const submit = async (): Promise<void> => {
+    spectator.component.submit();
+    await spectator.fixture.whenStable();
+  };
 
   const createComponent = createRoutingFactory({
     component: ServiceS3Component,
@@ -103,6 +124,8 @@ describe('ServiceS3Component', () => {
   it('loads current config into the form', async () => {
     expect(api.call).toHaveBeenCalledWith('s3.config');
 
+    expect(await (await getCheckbox('Require TLS')).isChecked()).toBe(false);
+    expect(await (await getField('Minimum TLS Version')).getValue()).toBe('TLS 1.3');
     expect(await (await getField('Address')).getValue()).toBe('192.168.1.10');
     expect(await (await getField('Port')).getValue()).toBe('9000');
     expect(await (await loader.getHarness(TnCheckboxHarness.with({ label: 'TLS' }))).isChecked()).toBe(true);
@@ -119,27 +142,24 @@ describe('ServiceS3Component', () => {
   });
 
   it('saves updated config', async () => {
+    await (await getCheckbox('Require TLS')).check();
+    await (await getField('Minimum TLS Version')).setValue('TLS 1.2');
     await (await getField('Servers')).setValue('4');
     await (await getField('Region')).setValue('eu-west-1');
     await (await getField('Log Level')).setValue('Info');
     await (await getField('Managed Root Dataset')).setValue('tank/buckets');
-
-    const listeners = await loader.getHarness(TnFormListHarness.with({ label: 'Listen Addresses' }));
-    await listeners.add();
-    const [, newAddress] = await getAllFields('Address');
-    await newAddress.setValue('0.0.0.0');
-    const [, newPort] = await getAllFields('Port');
-    await newPort.setValue('9001');
+    await addListener('0.0.0.0', '9001');
 
     const closed = jest.fn();
     spectator.component.closed.subscribe(closed);
-    spectator.component.submit();
-    await spectator.fixture.whenStable();
+    await submit();
 
     expect(api.call).toHaveBeenCalledWith('s3.update', [{
+      require_tls: true,
+      tls_min_version: S3TlsVersion.Tls12,
       listeners: [
         { address: '192.168.1.10', port: 9000, tls: true },
-        { address: '0.0.0.0', port: 9001, tls: false },
+        { address: '0.0.0.0', port: 9001, tls: true },
       ],
       certificate: 5,
       servers: 4,
@@ -151,6 +171,86 @@ describe('ServiceS3Component', () => {
       default_audit_overflow: S3AuditOverflow.Drop,
     }]);
     expect(closed).toHaveBeenCalledWith(true);
+  });
+
+  describe('listener TLS', () => {
+    it('adds a listener with TLS on, as middleware defaults it', async () => {
+      await addListener('0.0.0.0', '9001');
+
+      const [, added] = await getListenerTlsCheckboxes();
+      expect(await added.isChecked()).toBe(true);
+      expect(await added.isDisabled()).toBe(false);
+    });
+
+    it('saves plaintext and TLS listeners side by side while TLS is not required', async () => {
+      await addListener('0.0.0.0', '9001');
+      const [, added] = await getListenerTlsCheckboxes();
+      await added.uncheck();
+
+      await submit();
+
+      expect(api.call).toHaveBeenCalledWith('s3.update', [expect.objectContaining({
+        require_tls: false,
+        listeners: [
+          { address: '192.168.1.10', port: 9000, tls: true },
+          { address: '0.0.0.0', port: 9001, tls: false },
+        ],
+      })]);
+    });
+
+    it('turns TLS on for every listener and locks it while TLS is required', async () => {
+      const [stored] = await getListenerTlsCheckboxes();
+      await stored.uncheck();
+      await addListener('0.0.0.0', '9001');
+      const [, added] = await getListenerTlsCheckboxes();
+      await added.uncheck();
+
+      await (await getCheckbox('Require TLS')).check();
+
+      for (const checkbox of await getListenerTlsCheckboxes()) {
+        expect(await checkbox.isChecked()).toBe(true);
+        expect(await checkbox.isDisabled()).toBe(true);
+      }
+
+      await submit();
+
+      expect(api.call).toHaveBeenCalledWith('s3.update', [expect.objectContaining({
+        require_tls: true,
+        listeners: [
+          { address: '192.168.1.10', port: 9000, tls: true },
+          { address: '0.0.0.0', port: 9001, tls: true },
+        ],
+      })]);
+    });
+
+    it('unlocks the listeners\' TLS when the requirement is lifted, leaving it on', async () => {
+      const requireTls = await getCheckbox('Require TLS');
+      await requireTls.check();
+      await requireTls.uncheck();
+
+      const [stored] = await getListenerTlsCheckboxes();
+      expect(await stored.isChecked()).toBe(true);
+      expect(await stored.isDisabled()).toBe(false);
+    });
+
+    it('shows middleware\'s certificate error under the Certificate field', async () => {
+      jest.spyOn(api, 'call').mockReturnValue(throwError(() => new ApiCallError({
+        code: JsonRpcErrorCode.CallError,
+        message: 'Validation error',
+        data: {
+          error: 22,
+          errname: ApiErrorName.Validation,
+          reason: '',
+          trace: null,
+          extra: [['s3_update.certificate', 'A listener served over TLS needs a certificate.', 22]],
+        } as unknown as ApiErrorDetails,
+      })));
+
+      await submit();
+
+      expect(await (await getField('Certificate')).getErrorMessage())
+        .toBe('A listener served over TLS needs a certificate.');
+    });
   });
 
   it('saves a global grant that lists its own actions', async () => {

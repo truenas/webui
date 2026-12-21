@@ -1,8 +1,8 @@
 import {
-  ChangeDetectionStrategy, Component, OnInit, inject, signal,
+  ChangeDetectionStrategy, Component, OnInit, effect, inject, signal, untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { applyEach, form, required } from '@angular/forms/signals';
+import { applyEach, disabled, form, required } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   InputType, TnCheckboxComponent, TnFormFieldComponent, TnFormListComponent, TnFormListItemComponent,
@@ -19,10 +19,12 @@ import {
   S3AuditMode,
   S3AuditOverflow,
   S3LogLevel,
+  S3TlsVersion,
   s3AuditAll,
   s3AuditModeLabels,
   s3AuditOverflowLabels,
   s3LogLevelLabels,
+  s3TlsVersionLabels,
 } from 'app/enums/s3.enum';
 import { choicesToOptions } from 'app/helpers/operators/options.operators';
 import { mapToOptions } from 'app/helpers/options.helper';
@@ -62,6 +64,8 @@ interface S3ListenerRow {
 
 /** The form's own value shape, which is NOT the `s3.update` payload: audit and grants are reshaped on save. */
 interface S3ServiceFormModel {
+  require_tls: boolean;
+  tls_min_version: S3TlsVersion;
   listeners: S3ListenerRow[];
   certificate: number | null;
   servers: number | null;
@@ -78,6 +82,8 @@ interface S3ServiceFormModel {
 const defaultPort = 9000;
 
 const defaultModel: S3ServiceFormModel = {
+  require_tls: true,
+  tls_min_version: S3TlsVersion.Tls12,
   listeners: [],
   certificate: null,
   servers: 1,
@@ -139,10 +145,13 @@ export class ServiceS3Component extends IxFormHostForm<boolean, S3ServiceFormMod
   private readonly model = signal<S3ServiceFormModel>(structuredClone(defaultModel));
 
   protected readonly form = form(this.model, (path) => {
+    required(path.tls_min_version);
     applyEach(path.listeners, (row) => {
       required(row.address);
       required(row.port);
       validateRange(row.port, 1, 65535);
+      // Held on, not dropped: `requireTlsOnListeners` keeps every row's value true meanwhile.
+      disabled(row.tls, { when: ({ valueOf }) => valueOf(path.require_tls) });
     });
     required(path.servers);
     validateRange(path.servers, 1, 12);
@@ -170,6 +179,7 @@ export class ServiceS3Component extends IxFormHostForm<boolean, S3ServiceFormMod
   );
 
   protected readonly logLevelOptions = mapToOptions(s3LogLevelLabels, this.translate);
+  protected readonly tlsVersionOptions = mapToOptions(s3TlsVersionLabels, this.translate);
   protected readonly auditOverflowOptions = mapToOptions(s3AuditOverflowLabels, this.translate);
   protected readonly auditActionOptions = toSignal(
     this.api.call('sharing.s3.audit_choices').pipe(choicesToOptions()),
@@ -203,6 +213,14 @@ export class ServiceS3Component extends IxFormHostForm<boolean, S3ServiceFormMod
     { initialValue: [] as TnSelectOption<string>[] },
   );
 
+  constructor() {
+    super();
+    effect(() => {
+      const model = this.model();
+      untracked(() => this.requireTlsOnListeners(model));
+    });
+  }
+
   ngOnInit(): void {
     this.loadFormConfig(this.config$, (config) => this.patchConfig(config));
   }
@@ -210,7 +228,7 @@ export class ServiceS3Component extends IxFormHostForm<boolean, S3ServiceFormMod
   protected addListener(): void {
     this.model.update((model) => ({
       ...model,
-      listeners: [...model.listeners, { address: '', port: defaultPort, tls: false }],
+      listeners: [...model.listeners, { address: '', port: defaultPort, tls: true }],
     }));
   }
 
@@ -220,7 +238,9 @@ export class ServiceS3Component extends IxFormHostForm<boolean, S3ServiceFormMod
 
   protected handleSubmit = (): SubmitResult => {
     const values = this.model();
-    const update = {
+    const update: S3ConfigUpdate = {
+      require_tls: values.require_tls,
+      tls_min_version: values.tls_min_version,
       listeners: values.listeners.map(({ address, port, tls }): S3Listener => ({ address, port: port as number, tls })),
       certificate: values.certificate,
       servers: values.servers,
@@ -254,6 +274,8 @@ export class ServiceS3Component extends IxFormHostForm<boolean, S3ServiceFormMod
   private patchConfig(config: S3Config): void {
     const [auditMode, auditActions] = this.auditMaskToForm(config.default_audit ?? []);
     this.model.set({
+      require_tls: config.require_tls ?? defaultModel.require_tls,
+      tls_min_version: config.tls_min_version ?? defaultModel.tls_min_version,
       listeners: (config.listeners ?? []).map(({ address, port, tls }) => ({ address, port, tls })),
       certificate: config.certificate ?? null,
       servers: config.servers ?? defaultModel.servers,
@@ -264,6 +286,20 @@ export class ServiceS3Component extends IxFormHostForm<boolean, S3ServiceFormMod
       default_audit_mode: auditMode,
       default_audit_actions: auditActions,
       default_audit_overflow: (config.default_audit_overflow ?? defaultModel.default_audit_overflow) as S3AuditOverflow,
+    });
+  }
+
+  /**
+   * Middleware refuses a plaintext listener while TLS is required, so turning the requirement on turns TLS on for
+   * every row. Turning it off leaves the rows as they are.
+   */
+  private requireTlsOnListeners(model: S3ServiceFormModel): void {
+    if (!model.require_tls || model.listeners.every((listener) => listener.tls)) {
+      return;
+    }
+    this.model.set({
+      ...model,
+      listeners: model.listeners.map((listener) => ({ ...listener, tls: true })),
     });
   }
 
