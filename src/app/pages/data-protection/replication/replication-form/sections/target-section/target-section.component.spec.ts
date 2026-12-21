@@ -111,6 +111,52 @@ describe('TargetSectionComponent', () => {
     });
   });
 
+  describe('encryption key format', () => {
+    it('lets the format be picked after only Encryption is ticked on a new task', async () => {
+      await form.fillForm({ Encryption: true });
+
+      const keyFormat = await form.getControl('Encryption Key Format') as IxSelectHarness;
+      expect(await keyFormat.isDisabled()).toBe(false);
+
+      await form.fillForm({
+        'Encryption Key Format': 'PASSPHRASE',
+        Passphrase: 'secret123',
+      });
+
+      expect(spectator.component.getPayload()).toMatchObject({
+        encryption: true,
+        encryption_inherit: false,
+        encryption_key_format: EncryptionKeyFormat.Passphrase,
+        encryption_key: 'secret123',
+      });
+    });
+
+    it('keeps the format editable and in the payload when the task is passed in on creation', async () => {
+      spectator = createComponent({
+        props: {
+          replication: {
+            encryption: true,
+            encryption_inherit: false,
+            encryption_key_format: EncryptionKeyFormat.Passphrase,
+            encryption_key: 'secret123',
+            encryption_key_location: truenasDbKeyLocation,
+          } as ReplicationTask,
+        },
+      });
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+      form = await loader.getHarness(IxFieldsetHarness);
+
+      const keyFormat = await form.getControl('Encryption Key Format') as IxSelectHarness;
+      expect(await keyFormat.isDisabled()).toBe(false);
+      expect(await keyFormat.getValue()).toBe('PASSPHRASE');
+
+      expect(spectator.component.getPayload()).toMatchObject({
+        encryption_key_format: EncryptionKeyFormat.Passphrase,
+        encryption_key: 'secret123',
+      });
+    });
+  });
+
   describe('encryption', () => {
     beforeEach(() => {
       spectator.setInput('replication', {
