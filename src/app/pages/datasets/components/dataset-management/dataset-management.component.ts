@@ -123,8 +123,13 @@ export class DatasetsManagementComponent implements OnInit, AfterViewInit, OnDes
   private readonly rowToggleWidth = 50;
   /** The four fixed value columns (85 + 90 + 95 + 55) plus the row grid's four 8px gaps. */
   private readonly valueColumnsWidth = 357;
-  /** The name column's `minmax(280px, 1fr)` floor. */
-  private readonly minNameColumnWidth = 280;
+  /**
+   * Room kept for the deepest row's name, so it can't be squeezed to nothing. Kept small: it
+   * is reserved on top of every indent, toggle and value column, and a larger floor made the
+   * tree scroll sideways (hiding Usage) on laptop-width windows with the details panel open,
+   * even when every name was short (NAS-145874).
+   */
+  private readonly minNameColumnWidth = 150;
 
   /**
    * Width of the tree's horizontally scrollable content. Fed to the CSS as

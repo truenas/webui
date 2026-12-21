@@ -15,7 +15,13 @@
   background-color: var(--bg2);
   display: grid;
   grid-gap: 8px;
-  grid-template-columns: minmax(280px, 1fr) 85px 90px 95px 55px;
+  // The name column is `minmax(0, 1fr)`: `1fr` hands it every spare pixel of the row, so a
+  // name that fits is shown in full and only a longer one ellipsizes (with its tooltip).
+  // A px floor here would make the row wider than the tree on a laptop-width window with
+  // the details panel open, and push the Usage column behind a horizontal scrollbar
+  // (NAS-145874). The floor that keeps a deeply nested name readable lives in the
+  // reserved scroll width instead (`minNameColumnWidth` in the management component).
+  grid-template-columns: minmax(0, 1fr) 85px 90px 95px 55px;
   min-width: fit-content;
   width: 100%;
 
