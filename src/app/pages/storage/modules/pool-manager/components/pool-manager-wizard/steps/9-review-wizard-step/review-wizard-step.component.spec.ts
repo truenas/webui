@@ -55,7 +55,11 @@ describe('ReviewWizardStepComponent', () => {
         vdevs: [[{ }], [{ }]],
       },
       [VDevType.Log]: {
-        vdevs: [{}],
+        layout: CreateVdevLayout.Mirror,
+        vdevs: [[
+          { devname: 'sdc', size: 10 * GiB, type: DiskType.Ssd },
+          { devname: 'sdd', size: 10 * GiB, type: DiskType.Ssd },
+        ]],
         hasCustomDiskSelection: true,
       },
     },
@@ -115,7 +119,8 @@ describe('ReviewWizardStepComponent', () => {
   });
 
   function getSummaryItem(name: string): string {
-    return spectator.query(byTextContent(name, { selector: '.summary-item .label' }))!.nextSibling!.textContent!.trim();
+    const value = spectator.query(byTextContent(name, { selector: '.summary-item .label' }))!.nextSibling!;
+    return value.textContent!.replace(/\s+/g, ' ').trim();
   }
 
   describe('buttons', () => {
@@ -190,25 +195,37 @@ describe('ReviewWizardStepComponent', () => {
     it('shows vdev summary', () => {
       expect(spectator.queryAll('.topology-summary .summary-item')).toHaveLength(2);
       expect(getSummaryItem('Data')).toBe('2 × STRIPE | 3 × 2 GiB (HDD)');
-      expect(getSummaryItem('Log')).toBe('Manual layout | 1 VDEVs');
+      expect(getSummaryItem('Log')).toBe('Manual layout | 1 × MIRROR | 2 × 10 GiB (SSD) sdc, sdd');
     });
 
-    it('shows VDEVs count for spare disks with null disk info', () => {
+    it('lists the disks of each manually selected vdev', () => {
       currentState.set({
         ...state,
         topology: {
           ...state.topology,
           [VDevType.Spare]: {
+            layout: CreateVdevLayout.Stripe,
             diskSize: null,
             diskType: null,
             width: null,
-            vdevs: [[{}], [{}]],
+            vdevs: [[
+              { devname: 'sde', size: 10 * GiB, type: DiskType.Ssd },
+              { devname: 'sdf', size: 10 * GiB, type: DiskType.Ssd },
+            ]],
+            hasCustomDiskSelection: true,
           },
         },
       } as PoolManagerState);
       spectator.detectChanges();
 
-      expect(getSummaryItem('Spare')).toBe('Manual layout | 2 VDEVs');
+      expect(getSummaryItem('Spare')).toBe('Manual layout | 2 × 10 GiB (SSD) sde, sdf');
+      expect(spectator.queryAll('.vdev-disks').map((item) => item.textContent!.trim())).toEqual(['sdc, sdd', 'sde, sdf']);
+    });
+
+    it('does not list disks of vdevs selected automatically', () => {
+      const dataValue = spectator.query(byTextContent('Data', { selector: '.summary-item .label' }))!.nextElementSibling!;
+
+      expect(dataValue.querySelectorAll('.vdev-disks')).toHaveLength(0);
     });
 
     it('shows total capacity', () => {

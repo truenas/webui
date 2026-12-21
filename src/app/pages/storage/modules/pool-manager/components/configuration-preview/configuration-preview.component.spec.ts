@@ -64,7 +64,10 @@ describe('ConfigurationPreviewComponent', () => {
             width: 3,
             diskType: DiskType.Hdd,
             hasCustomDiskSelection: true,
-            vdevs: [[{} as DetailsDisk], [{} as DetailsDisk]],
+            vdevs: [
+              [{ devname: 'sde', size: 3 * GiB, type: DiskType.Hdd } as DetailsDisk],
+              [{ devname: 'sdf', size: 3 * GiB, type: DiskType.Hdd } as DetailsDisk],
+            ],
           },
           [VDevType.Cache]: {
             diskSize: 5 * GiB,
@@ -114,7 +117,7 @@ describe('ConfigurationPreviewComponent', () => {
       'Data:': '2 × STRIPE | 3 × 2 GiB (HDD)',
       'Cache:': '2 × 5 GiB (HDD)',
       'Log:': '2 × RAIDZ1 | 3 × 3 GiB (HDD)',
-      'Spare:': '3 × 3 GiB (HDD)',
+      'Spare:': 'Manual layout | 2 × 3 GiB (HDD)',
     });
   });
 
