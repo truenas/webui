@@ -211,7 +211,7 @@ describe('DirectoryServicesFormComponent', () => {
     });
 
     it('refuses another configuration type while the service is enabled, and puts it back', async () => {
-      await testbed.fill({ 'Configuration Type': 'LDAP' });
+      await testbed.fill({ 'Enable Service': false, 'Configuration Type': 'LDAP' });
 
       expect(testbed.spectator.inject(DialogService).info).toHaveBeenCalledWith(
         'Directory Service Type Change Not Allowed',
@@ -219,6 +219,7 @@ describe('DirectoryServicesFormComponent', () => {
       );
       expect(await (await testbed.control('Configuration Type')).getValue()).toBe('Active Directory');
       expect(await (await testbed.control('Username')).getValue()).toBe('admin');
+      expect(await (await testbed.control('Enable Service')).getValue()).toBe(false);
     });
 
     it('shows a refused join under Configuration Type, and any edit clears it', async () => {

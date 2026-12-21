@@ -132,6 +132,7 @@ export class DirectoryServicesFormComponent extends IxFormHostForm<boolean, Dire
     this.serverErrors.apply(path);
   });
 
+  private isRevertingServiceType = false;
   protected readonly serviceType = computed(() => this.form.service_type().value());
 
   protected readonly ipaConfig = computed(() => {
@@ -183,6 +184,12 @@ export class DirectoryServicesFormComponent extends IxFormHostForm<boolean, Dire
   }
 
   private onServiceTypeChanged(serviceType: DirectoryServiceType | null): void {
+    // Putting back a refused type is not a change the user made, so it leaves the rest of the form alone.
+    if (this.isRevertingServiceType) {
+      this.isRevertingServiceType = false;
+      return;
+    }
+
     // Switching away from a service that is enabled would lose its configuration, so it is refused and undone.
     const stored = this.existingConfig();
     const storedServiceType = stored?.service_type;
@@ -194,6 +201,7 @@ export class DirectoryServicesFormComponent extends IxFormHostForm<boolean, Dire
           newType: this.getServiceTypeDisplayName(serviceType),
         }),
       ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+        this.isRevertingServiceType = true;
         this.form.service_type().value.set(storedServiceType);
       });
       return;
