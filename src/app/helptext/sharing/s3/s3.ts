@@ -60,9 +60,14 @@ export const helptextSharingS3 = {
   auditTooltip: T('Which S3 actions on this bucket are recorded in the audit log.'),
   auditOverflowTooltip: T('What an audited request gets when no audit record slot is free.'),
 
-  listenersTooltip: T('Where the S3 service listens. Leave empty to listen on every address on port 9000 in\
- plaintext. Changing it restarts the service.'),
-  listenerTlsTooltip: T('Serve this address over TLS with the certificate below.'),
+  requireTlsTooltip: T('Serve every listen address over TLS, with the certificate below. Plaintext addresses cannot\
+ be saved while this is on. Changing it restarts the service when no listen addresses are set.'),
+  tlsMinVersionTooltip: T('Lowest TLS version the TLS listen addresses accept. <b>TLS 1.3</b> refuses TLS 1.2\
+ clients.'),
+  listenersTooltip: T('Where the S3 service listens. Leave empty to listen on every address on port 9000, over TLS\
+ while <b>Require TLS</b> is on and in plaintext otherwise. Changing it restarts the service.'),
+  listenerTlsTooltip: T('Serve this address over TLS with the certificate below. Always on while <b>Require TLS</b>\
+ is on.'),
   certificateTooltip: T('Certificate served by the TLS listeners. Leave empty to use the UI certificate, so a\
  renewal or a change there reaches the S3 service too.'),
   serversTooltip: T('Number of servers handling the listen addresses, at most twelve and no more than the system\

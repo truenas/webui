@@ -11,6 +11,7 @@ export enum WidgetType {
   AppNetwork = 'app-network',
   AppMemory = 'app-memory',
   AppInfo = 'app-info',
+  AppUpdates = 'app-updates',
   Ipv4Address = 'ipv4-address',
   Ipv6Address = 'ipv6-address',
   Help = 'help',

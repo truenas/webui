@@ -71,6 +71,11 @@ export interface App {
    * Latest upstream app version available. Provided by backend for version comparison.
    */
   latest_app_version?: string;
+  /**
+   * A newer image is available for a tag the app runs. For a custom app or ix-app this alone sets
+   * `upgrade_available`, and upgrading pulls the image for the same tag.
+   */
+  image_updates_available: boolean;
   human_version: string;
   metadata: AppMetadata;
   notes: string;
