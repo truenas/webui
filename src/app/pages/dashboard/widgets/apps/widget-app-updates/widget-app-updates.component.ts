@@ -8,7 +8,9 @@ import { TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnCardComponent, TnDialog, TnIconComponent, TnTestIdDirective, TnTooltipDirective,
 } from '@truenas/ui-components';
+import { ImgFallbackModule } from 'ngx-img-fallback';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
+import { appImagePlaceholder } from 'app/constants/catalog.constants';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { Role } from 'app/enums/role.enum';
 import { LoadingState, toLoadingState } from 'app/helpers/operators/to-loading-state.helper';
@@ -49,6 +51,7 @@ const maxRowsBySize: Record<SlotSize, number> = {
     RequiresRolesDirective,
     RouterLink,
     NgTemplateOutlet,
+    ImgFallbackModule,
     NgxSkeletonLoaderModule,
     TranslateModule,
   ],
@@ -68,6 +71,7 @@ export class WidgetAppUpdatesComponent implements WidgetComponent {
   protected readonly installedAppsLink = ['/apps', 'installed'];
   protected readonly discoverAppsLink = ['/apps', 'available'];
   protected readonly skeletonRows = [1, 2, 3, 4];
+  protected readonly imagePlaceholder = appImagePlaceholder;
 
   private readonly appsState = toSignal(
     this.resources.installedApps$.pipe(toLoadingState()),

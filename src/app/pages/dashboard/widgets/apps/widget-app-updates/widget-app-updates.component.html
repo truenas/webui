@@ -105,12 +105,9 @@
         <ul class="rows">
           @for (row of shownRows(); track row.app.name) {
             <li class="row">
-              <span
-                class="avatar"
-                aria-hidden="true"
-                tnTestIdType="text"
-                [tnTestId]="['app-updates', row.app.name, 'initial']"
-              >{{ row.app.name.charAt(0).toUpperCase() }}</span>
+              <span class="avatar">
+                <img alt="" [src]="row.app.metadata.icon" [src-fallback]="imagePlaceholder" />
+              </span>
               <div class="row-text">
                 <a
                   class="app-name"
@@ -139,6 +136,7 @@
                   class="row-update"
                   tnTestIdType="button"
                   [tnTestId]="['app-updates', row.app.name, 'update']"
+                  [attr.aria-label]="'Update {app}' | translate: { app: row.app.name }"
                   (click)="onUpdate(row.app)"
                 >{{ 'Update' | translate }}</button>
               }

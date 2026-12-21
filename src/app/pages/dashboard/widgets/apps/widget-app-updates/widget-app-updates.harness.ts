@@ -23,6 +23,12 @@ export class WidgetAppUpdatesHarness extends ComponentHarness {
     })));
   }
 
+  /** Each row's icon URL, in row order. */
+  async getRowIcons(): Promise<(string | null)[]> {
+    const icons = await this.locatorForAll('.rows .row .avatar img')();
+    return Promise.all(icons.map((icon) => icon.getProperty<string>('src')));
+  }
+
   async getMore(): Promise<string | null> {
     const more = await this.locatorForOptional('.more')();
     return more ? collapse(await more.text()) : null;

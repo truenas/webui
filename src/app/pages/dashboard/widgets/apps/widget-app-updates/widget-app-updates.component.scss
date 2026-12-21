@@ -101,18 +101,16 @@
 }
 
 .avatar {
-  align-items: center;
-  background: var(--bg2);
-  border: 1px solid var(--lines);
-  border-radius: 4px;
-  box-sizing: border-box;
-  color: var(--fg2);
   display: inline-flex;
   flex-shrink: 0;
-  font-weight: bold;
   height: 32px;
-  justify-content: center;
   width: 32px;
+
+  img {
+    height: 100%;
+    object-fit: contain;
+    width: 100%;
+  }
 }
 
 .row-text {
@@ -164,7 +162,6 @@
   }
 
   .avatar {
-    font-size: var(--font-size-small);
     height: 24px;
     width: 24px;
   }

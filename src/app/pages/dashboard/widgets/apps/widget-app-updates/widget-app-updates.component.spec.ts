@@ -21,7 +21,7 @@ const immich = {
   latest_version: '1.6.0',
   human_version: '1.132.3_1.5.0',
   latest_app_version: '1.133.0',
-  metadata: { app_version: '1.132.3', train: 'community' },
+  metadata: { app_version: '1.132.3', train: 'community', icon: 'https://example.com/immich.png' },
 } as App;
 
 const homeAssistant = {
@@ -43,7 +43,7 @@ const unifi = {
   latest_version: null,
   latest_app_version: null,
   human_version: '1.0.0',
-  metadata: { app_version: 'custom', train: 'stable' },
+  metadata: { app_version: 'custom', train: 'stable', icon: 'https://example.com/unifi.png' },
 } as unknown as App;
 
 const ixApp = {
@@ -139,6 +139,24 @@ describe('WidgetAppUpdatesComponent', () => {
       await (await widget.getUpdateAllButton())!.click();
 
       expect(spectator.inject(TnDialog).open).toHaveBeenCalledWith(AppBulkUpdateComponent, { data: [immich, unifi] });
+    });
+
+    it('shows each app\'s icon', async () => {
+      await setup(of([immich, unifi]));
+
+      expect(await widget.getRowIcons()).toEqual([
+        'https://example.com/immich.png',
+        'https://example.com/unifi.png',
+      ]);
+    });
+
+    it('names the app in each row\'s Update for screen readers', async () => {
+      await setup(of([immich, unifi]));
+
+      const labels = await Promise.all(
+        (await widget.getUpdateButtons()).map((button) => button.getAttribute('aria-label')),
+      );
+      expect(labels).toEqual(['Update immich', 'Update unifi-controller']);
     });
 
     it('runs the single app update when a row\'s Update is pressed', async () => {
