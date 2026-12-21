@@ -1,190 +1,283 @@
-import { HarnessLoader } from '@angular/cdk/testing';
-import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
+import { TnChipInputHarness, TnFormFieldHarness } from '@truenas/ui-components';
+import { of, throwError } from 'rxjs';
+import { ApiErrorName, JsonRpcErrorCode } from 'app/enums/api.enum';
 import {
-  TnCheckboxComponent,
-  TnCheckboxHarness,
-  TnFormFieldComponent,
-  TnFormSectionComponent,
-  TnInputComponent,
-  TnInputHarness,
-  TnSelectComponent,
-  TnSelectHarness,
-} from '@truenas/ui-components';
-import { MockComponents, ngMocks } from 'ng-mocks';
-import { of } from 'rxjs';
-import { mockApi, mockJob } from 'app/core/testing/utils/mock-api.utils';
-import { JobState } from 'app/enums/job-state.enum';
-import { AuthService } from 'app/modules/auth/auth.service';
+  DirectoryServiceCredentialType, DirectoryServiceType, LdapSchema,
+} from 'app/enums/directory-services.enum';
+import { ActiveDirectoryConfig } from 'app/interfaces/active-directory-config.interface';
+import { ApiErrorDetails } from 'app/interfaces/api-error.interface';
+import { DirectoryServicesConfig } from 'app/interfaces/directoryservices-config.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
-import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
-import { ActiveDirectoryConfigComponent } from 'app/pages/directory-service/components/directory-services-form/active-directory-config/active-directory-config.component';
-import { CredentialConfigComponent } from 'app/pages/directory-service/components/directory-services-form/credential-config/credential-config.component';
-import { IpaConfigComponent } from 'app/pages/directory-service/components/directory-services-form/ipa-config/ipa-config.component';
-import { LdapConfigComponent } from 'app/pages/directory-service/components/directory-services-form/ldap-config/ldap-config.component';
-import { DirectoryServicesFormComponent } from './directory-services-form.component';
+import { ApiService } from 'app/modules/websocket/api.service';
+import {
+  DirectoryServicesFormTestbed, setupDirectoryServicesForm,
+} from 'app/pages/directory-service/components/directory-services-form/directory-services-form.testing';
+import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+import { ApiCallError } from 'app/services/errors/error.classes';
 
-// MockComponents(...) on the child config forms deep-mocks the tn-* form controls they import,
-// which would otherwise render the parent's own tn-select/tn-checkbox as empty mocks.
-ngMocks.globalKeep(TnFormSectionComponent, true);
-ngMocks.globalKeep(TnFormFieldComponent, true);
-ngMocks.globalKeep(TnInputComponent, true);
-ngMocks.globalKeep(TnSelectComponent, true);
-ngMocks.globalKeep(TnCheckboxComponent, true);
+/** A stored, enabled Active Directory join with Kerberos User credentials. */
+const storedActiveDirectory = {
+  id: 1,
+  service_type: DirectoryServiceType.ActiveDirectory,
+  enable: true,
+  enable_account_cache: true,
+  enable_dns_updates: false,
+  timeout: 30,
+  kerberos_realm: 'AD.EXAMPLE.COM',
+  credential: {
+    credential_type: DirectoryServiceCredentialType.KerberosUser,
+    username: 'admin',
+    password: 'secret',
+  },
+  configuration: {
+    hostname: 'truenas',
+    domain: 'ad.example.com',
+    site: null,
+    computer_account_ou: null,
+    use_default_domain: false,
+    enable_trusted_domains: false,
+    trusted_domains: [],
+    idmap: null,
+  } as ActiveDirectoryConfig,
+} as DirectoryServicesConfig;
 
-describe('DirectoryServicesConfigFormComponent', () => {
-  let spectator: Spectator<DirectoryServicesFormComponent>;
-  let closedSpy: jest.SpyInstance;
-  let loader: HarnessLoader;
-
-  const createComponent = createComponentFactory({
-    component: DirectoryServicesFormComponent,
-    declarations: [
-      MockComponents(
-        CredentialConfigComponent,
-        LdapConfigComponent,
-        ActiveDirectoryConfigComponent,
-        IpaConfigComponent,
-      ),
-    ],
-    imports: [
-      ReactiveFormsModule,
-    ],
-    providers: [
-      ...ixFormTestingProviders(),
-      mockProvider(AuthService, {
-        hasRole: jest.fn(() => of(true)),
-      }),
-      mockProvider(DialogService, {
-        confirm: jest.fn(() => of(true)),
-        jobDialog: jest.fn(() => ({
-          afterClosed: () => of(null),
-        })),
-      }),
-      mockApi([
-        mockJob('directoryservices.update', { state: JobState.Success }),
-      ]),
-    ],
+function validationError(field: string, message: string): ApiCallError {
+  return new ApiCallError({
+    code: JsonRpcErrorCode.CallError,
+    message: 'Validation error',
+    data: {
+      error: 11,
+      errname: ApiErrorName.Validation,
+      reason: '',
+      trace: null,
+      extra: [[field, message, 22]],
+    } as unknown as ApiErrorDetails,
   });
+}
 
-  beforeEach(() => {
-    spectator = createComponent();
-    closedSpy = jest.spyOn(spectator.component.closed, 'emit');
-    spectator.detectChanges();
-    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
-  });
+describe('DirectoryServicesFormComponent', () => {
+  let testbed: DirectoryServicesFormTestbed;
 
-  it('should create', () => {
-    expect(spectator.component).toBeTruthy();
-  });
-
-  describe('form validation', () => {
-    it('should require configuration type selection', async () => {
-      const enable = await loader.getHarness(TnCheckboxHarness.with({ label: 'Enable Service' }));
-      await enable.check();
-      const timeout = await loader.getHarness(TnInputHarness.with({ name: 'timeout' }));
-      await timeout.setValue('60');
-
-      // The configuration-type select is present but unset, so the form stays invalid and the
-      // host-driven Save action (canSubmit) is disabled.
-      const serviceType = await loader.getHarness(TnSelectHarness);
-      expect(serviceType).toBeTruthy();
-      expect(spectator.component.canSubmit()).toBe(false);
+  describe('a new configuration', () => {
+    beforeEach(async () => {
+      testbed = await setupDirectoryServicesForm();
     });
 
-    it('should show Active Directory fields when AD configuration is selected', async () => {
-      const serviceType = await loader.getHarness(TnSelectHarness);
-      await serviceType.selectOption('Active Directory');
-      spectator.detectChanges();
+    it('cannot be saved before a configuration type is picked', async () => {
+      await testbed.fill({ 'Enable Service': true });
 
-      expect(spectator.query(ActiveDirectoryConfigComponent)).toBeTruthy();
+      expect(testbed.spectator.component.canSubmit()).toBe(false);
+      expect(testbed.spectator.query('ix-credential-config')).toBeNull();
     });
 
-    it('should show LDAP fields when LDAP configuration is selected', async () => {
-      const serviceType = await loader.getHarness(TnSelectHarness);
-      await serviceType.selectOption('LDAP');
-      spectator.detectChanges();
+    it('shows the section of the picked type and ticks Enable Service', async () => {
+      await testbed.fill({ 'Configuration Type': 'LDAP' });
 
-      expect(spectator.query(LdapConfigComponent)).toBeTruthy();
+      expect(testbed.spectator.query('ix-ldap-config')).toExist();
+      expect(testbed.spectator.query('ix-active-directory-config')).toBeNull();
+      expect(await (await testbed.control('Enable Service')).getValue()).toBe(true);
+
+      await testbed.fill({ 'Configuration Type': 'IPA' });
+      expect(testbed.spectator.query('ix-ipa-config')).toExist();
+      expect(testbed.spectator.query('ix-ldap-config')).toBeNull();
     });
 
-    it('should show IPA fields when IPA configuration is selected', async () => {
-      const serviceType = await loader.getHarness(TnSelectHarness);
-      await serviceType.selectOption('IPA');
-      spectator.detectChanges();
+    it('checks Timeout is from 5 to 60 seconds', async () => {
+      const timeout = testbed.tree().timeout;
+      await testbed.fill({ 'Timeout (seconds)': 4 });
+      expect(timeout().errors()).toEqual([expect.objectContaining({ kind: 'min' })]);
 
-      expect(spectator.query(IpaConfigComponent)).toBeTruthy();
-    });
-  });
+      await testbed.fill({ 'Timeout (seconds)': 61 });
+      expect(timeout().errors()).toEqual([expect.objectContaining({ kind: 'max' })]);
 
-  describe('clearing stale credential validation errors', () => {
-    interface TestableComponent {
-      form: FormGroup;
-      onCredentialDataChanged: (data: unknown) => void;
-      onCredentialValidityChanged: (isValid: boolean) => void;
-    }
-
-    function setBindPasswordError(component: TestableComponent): void {
-      // FormErrorHandlerService maps credential errors (e.g. a wrong bind password) onto
-      // the main form's service_type control via getFieldsMap().
-      component.form.controls.service_type.setErrors({
-        manualValidateError: true,
-        manualValidateErrorMsg: 'The bind password is not correct.',
-        ixManualValidateError: { message: 'The bind password is not correct.' },
-      });
-    }
-
-    it('clears the manual error when the user edits the credential data', () => {
-      const component = spectator.component as unknown as TestableComponent;
-      setBindPasswordError(component);
-      expect(component.form.controls.service_type.errors).not.toBeNull();
-
-      component.onCredentialDataChanged({ username: 'Administrator', password: 'correct' });
-
-      expect(component.form.controls.service_type.errors).toBeNull();
+      await testbed.fill({ 'Timeout (seconds)': 60 });
+      expect(timeout().errors()).toEqual([]);
     });
 
-    it('clears the manual error when credential validity changes', () => {
-      const component = spectator.component as unknown as TestableComponent;
-      setBindPasswordError(component);
-      expect(component.form.controls.service_type.errors).not.toBeNull();
+    it('joins Active Directory with Kerberos User credentials, which it starts on', async () => {
+      await testbed.fill({ 'Configuration Type': 'Active Directory' });
+      expect(await (await testbed.control('Credential Type')).getValue()).toBe('Kerberos User');
 
-      component.onCredentialValidityChanged(true);
-
-      expect(component.form.controls.service_type.errors).toBeNull();
-    });
-  });
-
-  describe('clear config', () => {
-    // "Clear Config" is now a side-panel footer action; the host container renders the button,
-    // so the isolated component spec invokes the action's onClick directly.
-    function clickClearConfig(): void {
-      const action = spectator.component.footerActions.find((item) => item.testId === 'clear-config');
-      action?.onClick();
-    }
-
-    it('should show confirmation dialog and call API when Clear Config is clicked', () => {
-      clickClearConfig();
-
-      expect(spectator.inject(DialogService).confirm).toHaveBeenCalledWith({
-        title: 'Clear Directory Services Configuration',
-        message: 'Directory service will be disabled and all settings will be lost. Are you sure you want to continue?',
-        buttonText: 'Clear',
+      await testbed.fill({
+        Username: 'admin',
+        Password: 'secret',
+        'Kerberos Realm': 'AD.EXAMPLE.COM',
+        'TrueNAS Hostname': 'truenas',
+        'Domain Name': 'ad.example.com',
       });
 
-      expect(spectator.inject(DialogService).jobDialog).toHaveBeenCalled();
-      expect(closedSpy).toHaveBeenCalledWith(true);
+      expect(await testbed.save()).toEqual({
+        service_type: DirectoryServiceType.ActiveDirectory,
+        enable: true,
+        enable_account_cache: true,
+        enable_dns_updates: false,
+        timeout: 30,
+        force: false,
+        kerberos_realm: 'AD.EXAMPLE.COM',
+        credential: {
+          credential_type: DirectoryServiceCredentialType.KerberosUser,
+          username: 'admin',
+          password: 'secret',
+        },
+        configuration: {
+          hostname: 'truenas',
+          domain: 'ad.example.com',
+          use_default_domain: false,
+          enable_trusted_domains: false,
+          computer_account_ou: null,
+          trusted_domains: [],
+        },
+      });
     });
 
-    it('should not call API when confirmation is cancelled', () => {
-      const dialogService = spectator.inject(DialogService);
-      (dialogService.confirm as jest.Mock).mockReturnValue(of(false));
+    it('binds to LDAP and leaves out the Kerberos realm while it is empty', async () => {
+      await testbed.fill({ 'Configuration Type': 'LDAP' });
+      const serverUrls = await testbed.loader.getHarness(TnChipInputHarness.with({ testId: 'chip-input-server-urls' }));
+      await serverUrls.addChip('ldap://ldap.example.com');
+      await testbed.fill({
+        'Base DN': 'dc=example,dc=com',
+        Schema: 'RFC2307',
+        'Credential Type': 'LDAP Anonymous',
+      });
 
-      clickClearConfig();
+      expect(await testbed.save()).toEqual({
+        service_type: DirectoryServiceType.Ldap,
+        enable: true,
+        enable_account_cache: true,
+        enable_dns_updates: false,
+        timeout: 30,
+        force: false,
+        credential: { credential_type: DirectoryServiceCredentialType.LdapAnonymous },
+        configuration: {
+          server_urls: ['ldap://ldap.example.com'],
+          basedn: 'dc=example,dc=com',
+          starttls: false,
+          validate_certificates: false,
+          schema: LdapSchema.Rfc2307,
+        },
+      });
+    });
 
-      expect(dialogService.confirm).toHaveBeenCalled();
-      expect(dialogService.jobDialog).not.toHaveBeenCalled();
+    it('drops a credential type the new service does not offer', async () => {
+      await testbed.fill({ 'Configuration Type': 'LDAP' });
+      await testbed.fill({ 'Credential Type': 'LDAP Plain' });
+
+      await testbed.fill({ 'Configuration Type': 'Active Directory' });
+      expect(await (await testbed.control('Credential Type')).getValue()).toBe('Kerberos User');
+    });
+
+    it('keeps Kerberos credentials when switching to LDAP, which offers them too', async () => {
+      await testbed.fill({ 'Configuration Type': 'Active Directory' });
+      await testbed.fill({ Username: 'admin', Password: 'secret' });
+
+      await testbed.fill({ 'Configuration Type': 'LDAP' });
+      expect(await (await testbed.control('Credential Type')).getValue()).toBe('Kerberos User');
+      expect(await (await testbed.control('Username')).getValue()).toBe('admin');
+    });
+  });
+
+  describe('editing a stored configuration', () => {
+    beforeEach(async () => {
+      testbed = await setupDirectoryServicesForm(storedActiveDirectory);
+    });
+
+    it('shows what is stored', async () => {
+      expect(await (await testbed.control('Configuration Type')).getValue()).toBe('Active Directory');
+      expect(await (await testbed.control('Kerberos Realm')).getValue()).toBe('AD.EXAMPLE.COM');
+      expect(await (await testbed.control('Username')).getValue()).toBe('admin');
+      expect(await (await testbed.control('TrueNAS Hostname')).getValue()).toBe('truenas');
+      expect(await (await testbed.control('Use TrueNAS Server IDMAP Defaults')).getValue()).toBe(true);
+    });
+
+    it('saves it back unchanged', async () => {
+      expect(await testbed.save()).toEqual({
+        service_type: DirectoryServiceType.ActiveDirectory,
+        enable: true,
+        enable_account_cache: true,
+        enable_dns_updates: false,
+        timeout: 30,
+        force: false,
+        kerberos_realm: 'AD.EXAMPLE.COM',
+        credential: storedActiveDirectory.credential,
+        configuration: {
+          hostname: 'truenas',
+          domain: 'ad.example.com',
+          use_default_domain: false,
+          enable_trusted_domains: false,
+          computer_account_ou: null,
+          trusted_domains: [],
+        },
+      });
+    });
+
+    it('refuses another configuration type while the service is enabled, and puts it back', async () => {
+      await testbed.fill({ 'Configuration Type': 'LDAP' });
+
+      expect(testbed.spectator.inject(DialogService).info).toHaveBeenCalledWith(
+        'Directory Service Type Change Not Allowed',
+        expect.stringContaining('configured as Active Directory. To change to LDAP'),
+      );
+      expect(await (await testbed.control('Configuration Type')).getValue()).toBe('Active Directory');
+      expect(await (await testbed.control('Username')).getValue()).toBe('admin');
+    });
+
+    it('shows a refused join under Configuration Type, and any edit clears it', async () => {
+      jest.mocked(testbed.spectator.inject(DialogService).jobDialog).mockReturnValueOnce({
+        afterClosed: () => throwError(() => validationError(
+          'directoryservices.update.configuration.domain',
+          'Domain cannot be found',
+        )),
+      } as unknown as ReturnType<DialogService['jobDialog']>);
+      testbed.spectator.component.submit();
+      await testbed.spectator.fixture.whenStable();
+
+      const serviceType = await testbed.loader.getHarness(TnFormFieldHarness.with({ label: 'Configuration Type' }));
+      expect(await serviceType.getErrorMessage()).toContain('Domain cannot be found');
+      expect(testbed.spectator.component.canSubmit()).toBe(false);
+
+      await testbed.fill({ Password: 'another-secret' });
+      expect(await serviceType.hasError()).toBe(false);
+      expect(testbed.spectator.component.canSubmit()).toBe(true);
+    });
+
+    it('sends an error on a field the form does not map to the error modal', async () => {
+      jest.mocked(testbed.spectator.inject(DialogService).jobDialog).mockReturnValueOnce({
+        afterClosed: () => throwError(() => validationError(
+          'directoryservices.update.credential.credential_type',
+          'Not allowed',
+        )),
+      } as unknown as ReturnType<DialogService['jobDialog']>);
+
+      testbed.spectator.component.submit();
+      await testbed.spectator.fixture.whenStable();
+
+      expect(testbed.spectator.inject(ErrorHandlerService).showErrorModal).toHaveBeenCalled();
+    });
+  });
+
+  describe('Clear Config', () => {
+    beforeEach(async () => {
+      testbed = await setupDirectoryServicesForm(storedActiveDirectory);
+    });
+
+    it('asks, disables the service and closes the form', () => {
+      const closed = jest.spyOn(testbed.spectator.component.closed, 'emit');
+      testbed.spectator.component.footerActions[0].onClick();
+
+      expect(testbed.spectator.inject(DialogService).confirm).toHaveBeenCalled();
+      expect(testbed.spectator.inject(ApiService).job).toHaveBeenCalledWith(
+        'directoryservices.update',
+        [{ enable: false, service_type: null }],
+      );
+      expect(closed).toHaveBeenCalledWith(true);
+    });
+
+    it('does nothing when the question is cancelled', () => {
+      jest.mocked(testbed.spectator.inject(DialogService).confirm).mockReturnValueOnce(of(false));
+      jest.mocked(testbed.spectator.inject(ApiService).job).mockClear();
+      testbed.spectator.component.footerActions[0].onClick();
+
+      expect(testbed.spectator.inject(ApiService).job).not.toHaveBeenCalled();
     });
   });
 });

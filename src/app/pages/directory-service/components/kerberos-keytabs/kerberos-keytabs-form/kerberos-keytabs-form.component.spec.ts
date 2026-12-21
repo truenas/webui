@@ -1,8 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnFileInputHarness, TnInputHarness } from '@truenas/ui-components';
+import { TnFileInputHarness, TnFormFieldHarness, TnInputHarness } from '@truenas/ui-components';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { KerberosKeytab } from 'app/interfaces/kerberos-config.interface';
@@ -24,9 +23,6 @@ describe('KerberosKeytabsFormComponent', () => {
 
   const createComponent = createComponentFactory({
     component: KerberosKeytabsFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockProvider(StorageService),
       mockProvider(DialogService),
@@ -86,6 +82,16 @@ describe('KerberosKeytabsFormComponent', () => {
         name: 'new_keytab',
         file: btoa('abc'),
       }]);
+    });
+
+    it('refuses a keytab larger than 40 KiB', async () => {
+      const nameInput = await loader.getHarness(TnInputHarness.with({ name: 'name' }));
+      await nameInput.setValue('new_keytab');
+      selectFile(new File(['x'.repeat(40 * 1024 + 1)], 'krb5.keytab'));
+
+      const field = await loader.getHarness(TnFormFieldHarness.with({ label: 'Kerberos Keytab' }));
+      expect(await field.getErrorMessage()).toBe('Maximum file size is limited to 40 KiB.');
+      expect(spectator.component.canSubmit()).toBe(false);
     });
   });
 

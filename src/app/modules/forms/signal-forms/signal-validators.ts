@@ -5,6 +5,7 @@ import {
 import { TranslateService } from '@ngx-translate/core';
 import ipRegex from 'ip-regex';
 import * as isCidr from 'is-cidr';
+import { buildNormalizedFileSize } from 'app/helpers/file-size.utils';
 import { findInvalidBwlimit } from 'app/modules/forms/ix-forms/validators/bwlimit-validation/bwlimit-validation';
 import { isEmailAddress } from 'app/modules/forms/ix-forms/validators/email-validation/email-validation';
 import {
@@ -198,6 +199,23 @@ export function validateBwlimit(path: SchemaPath<string[]>): void {
     return {
       kind: 'invalidRcloneBandwidthLimit',
       message: translate.instant('Invalid Rclone bandwidth limit: {value}', { value: invalid }),
+    };
+  });
+}
+
+/** `FileValidatorService.maxSize`: no picked file may be larger than `maxBytes`. Same message. */
+export function validateFileSize(path: SchemaPath<File | File[] | null>, maxBytes: number): void {
+  const translate = inject(TranslateService);
+  validate(path, ({ value }) => {
+    const files = value() ? [value()].flat() : [];
+    if (files.every((file) => file.size <= maxBytes)) {
+      return null;
+    }
+    return {
+      kind: 'maxFileSize',
+      message: translate.instant('Maximum file size is limited to {maxSize}.', {
+        maxSize: buildNormalizedFileSize(maxBytes),
+      }),
     };
   });
 }

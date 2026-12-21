@@ -3,8 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { FieldTree, form } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
-  requiredList, validateBwlimit, validateEmail, validateFutureDate, validateIpAddress, validateNamingSchema,
-  validateNotIn, validateRange, validateRegex,
+  requiredList, validateBwlimit, validateEmail, validateFileSize, validateFutureDate, validateIpAddress,
+  validateNamingSchema, validateNotIn, validateRange, validateRegex,
 } from 'app/modules/forms/signal-forms/signal-validators';
 
 interface Model {
@@ -22,6 +22,7 @@ interface Model {
   regex: string;
   limits: string[];
   expiresAt: Date | null;
+  file: File | null;
 }
 
 describe('signal validators', () => {
@@ -48,6 +49,7 @@ describe('signal validators', () => {
       regex: '',
       limits: [],
       expiresAt: null,
+      file: null,
       ...value,
     });
     return form(model, (path) => {
@@ -65,6 +67,7 @@ describe('signal validators', () => {
       validateRegex(path.regex);
       validateBwlimit(path.limits);
       validateFutureDate(path.expiresAt);
+      validateFileSize(path.file, 1024);
     });
   }
 
@@ -227,6 +230,14 @@ describe('signal validators', () => {
 
     tree.limits().value.set(['12:00, 1o0']);
     expect(kinds(tree.limits)).toEqual(['invalidRcloneBandwidthLimit']);
+  });
+
+  it('refuses a file larger than the limit', () => {
+    const tree = createForm({ file: new File(['x'.repeat(1024)], 'small.keytab') });
+    expect(kinds(tree.file)).toEqual([]);
+
+    tree.file().value.set(new File(['x'.repeat(1025)], 'big.keytab'));
+    expect(kinds(tree.file)).toEqual(['maxFileSize']);
   });
 
   describe('validateFutureDate', () => {
