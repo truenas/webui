@@ -9,6 +9,7 @@ import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { DatasetQuotaType } from 'app/enums/dataset.enum';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { IxChipsHarness } from 'app/modules/forms/ix-forms/components/ix-chips/ix-chips.harness';
+import { IxInputHarness } from 'app/modules/forms/ix-forms/components/ix-input/ix-input.harness';
 import { IxFormHarness } from 'app/modules/forms/ix-forms/testing/ix-form.harness';
 import { SlideIn } from 'app/modules/slide-ins/slide-in';
 import { SlideInRef } from 'app/modules/slide-ins/slide-in-ref';
@@ -110,6 +111,33 @@ describe('DatasetQuotaAddFormComponent', () => {
       ]);
       expect(spectator.inject(SlideInRef).close).toHaveBeenCalled();
     });
+
+    it('keeps Save disabled until a user and a quota are given', async () => {
+      const form = await loader.getHarness(IxFormHarness);
+      const saveButton = await loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
+      expect(await saveButton.isDisabled()).toBe(true);
+
+      const usersInput = await form.getControl('Apply To Users') as IxChipsHarness;
+      await usersInput.selectSuggestionValue('john');
+      expect(await saveButton.isDisabled()).toBe(true);
+
+      await form.fillForm({ 'User Object Quota': 0 });
+      expect(await saveButton.isDisabled()).toBe(true);
+
+      await form.fillForm({ 'User Object Quota': 2000 });
+      expect(await saveButton.isDisabled()).toBe(false);
+    });
+
+    it('explains under the quota fields that one of them is needed', async () => {
+      const form = await loader.getHarness(IxFormHarness);
+      const dataQuota = await form.getControl('User Data Quota (Examples: 500 KiB, 500M, 2 TB)') as IxInputHarness;
+      await dataQuota.setValueAndTriggerBlur('');
+
+      expect(spectator.query('ix-input')).toHaveText('Enter a data quota, an object quota or both.');
+
+      await form.fillForm({ 'User Object Quota': 2000 });
+      expect(spectator.query('ix-input')).not.toHaveText('Enter a data quota, an object quota or both.');
+    });
   });
 
   describe('adding group quotas', () => {
@@ -144,6 +172,17 @@ describe('DatasetQuotaAddFormComponent', () => {
         ],
       ]);
       expect(spectator.inject(SlideInRef).close).toHaveBeenCalled();
+    });
+
+    it('keeps Save disabled until a group is picked', async () => {
+      const form = await loader.getHarness(IxFormHarness);
+      const saveButton = await loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
+
+      await form.fillForm({ 'Group Data Quota (Examples: 500 KiB, 500M, 2 TB)': '500M' });
+      expect(await saveButton.isDisabled()).toBe(true);
+
+      await form.fillForm({ 'Apply To Groups': ['sys'] });
+      expect(await saveButton.isDisabled()).toBe(false);
     });
   });
 });
