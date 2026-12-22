@@ -1,9 +1,16 @@
+@import 'scss-imports/variables';
+
 // TEMP (NAS-141021): TnDialog's global `.tn-dialog-panel > .cdk-dialog-container > :first-child` rule
 // forces the projected modal host to `flex-direction: column`; this two-column scheduler (settings +
 // preview) needs a row. Scoped to our own `.scheduler-modal` panelClass so it only affects this dialog.
 // Remove if the modal adopts `tn-dialog-shell` or the library stops forcing the column direction.
 ::ng-deep .scheduler-modal.tn-dialog-panel > .cdk-dialog-container > ix-scheduler-modal {
   flex-direction: row;
+
+  // Too narrow for both columns: stack them so all weekdays and months stay visible.
+  @media (max-width: $breakpoint-tablet) {
+    flex-direction: column;
+  }
 }
 
 :host {
@@ -113,4 +120,18 @@
 ix-scheduler-preview-column {
   max-height: 90vh;
   overflow: hidden auto;
+}
+
+@media (max-width: $breakpoint-tablet) {
+  // Stacked: the dialog scrolls as a whole instead of each column scrolling on its own.
+  :host {
+    max-height: 90vh;
+    overflow: hidden auto;
+  }
+
+  .settings-column,
+  ix-scheduler-preview-column {
+    max-height: none;
+    overflow: visible;
+  }
 }
