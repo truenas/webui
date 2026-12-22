@@ -13,6 +13,7 @@ import { SmbSharesec, SmbSharesecAce } from 'app/interfaces/smb-share.interface'
 import { User, User as TnUser } from 'app/interfaces/user.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { IxComboboxHarness } from 'app/modules/forms/ix-forms/components/ix-combobox/ix-combobox.harness';
+import { IxListItemHarness } from 'app/modules/forms/ix-forms/components/ix-list/ix-list-item/ix-list-item.harness';
 import { IxListHarness } from 'app/modules/forms/ix-forms/components/ix-list/ix-list.harness';
 import { ModalHeaderComponent } from 'app/modules/slide-ins/components/modal-header/modal-header.component';
 import { SlideIn } from 'app/modules/slide-ins/slide-in';
@@ -236,6 +237,54 @@ describe('SmbAclComponent', () => {
         Type: 'DENIED',
       },
     ]);
+  });
+
+  // [required] next to formControlName adds Angular's RequiredValidator, which is what keeps these entries invalid.
+  describe('incomplete entries', () => {
+    const addEntry = async (): Promise<IxListItemHarness> => {
+      await entriesList.pressAddButton();
+      return entriesList.getLastListItem();
+    };
+
+    it('blocks Save until a new entry has Who, Permission and Type', async () => {
+      const saveButton = await loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
+      expect(await saveButton.isDisabled()).toBe(false);
+
+      const entry = await addEntry();
+      expect(await saveButton.isDisabled()).toBe(true);
+
+      await entry.fillForm({ Who: 'everyone@', Permission: 'READ' });
+      expect(await saveButton.isDisabled()).toBe(true);
+
+      await entry.fillForm({ Type: 'ALLOWED' });
+      expect(await saveButton.isDisabled()).toBe(false);
+    });
+
+    it('blocks Save until a User entry names a user', async () => {
+      const saveButton = await loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
+      const entry = await addEntry();
+      await entry.fillForm({ Who: 'User', Permission: 'FULL', Type: 'ALLOWED' });
+      expect(await saveButton.isDisabled()).toBe(true);
+
+      const userCombobox = (await entry.getControlHarnessesDict())['User'] as IxComboboxHarness;
+      await userCombobox.writeCustomValue('root');
+      // Wait for the combobox's debounced value update.
+      await new Promise<void>((resolve) => {
+        setTimeout(() => resolve(), 400);
+      });
+      spectator.detectChanges();
+      expect(await saveButton.isDisabled()).toBe(false);
+    });
+
+    it('lets Save through again once the empty entry is removed', async () => {
+      const saveButton = await loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
+      await addEntry();
+      expect(await saveButton.isDisabled()).toBe(true);
+
+      spectator.component.removeAce(2);
+      spectator.detectChanges();
+      expect(await saveButton.isDisabled()).toBe(false);
+    });
   });
 
   it('saves updated acl when form is submitted', async () => {
