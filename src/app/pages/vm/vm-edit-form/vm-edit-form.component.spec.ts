@@ -1,9 +1,8 @@
 import { HarnessLoader, parallel } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { AsyncValidatorFn, ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import {
-  TnBannerHarness, TnButtonHarness, TnCheckboxHarness, TnFormFieldHarness, TnInputHarness, TnSelectHarness,
+  TnBannerHarness, TnButtonHarness, TnFormFieldHarness,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
@@ -16,7 +15,12 @@ import { VirtualMachine } from 'app/interfaces/virtual-machine.interface';
 import { VmDevice } from 'app/interfaces/vm-device.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormMinSubmitFeedbackMs } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import {
+  fillControlValues, getControlValues, indexFormControls,
+} from 'app/modules/forms/ix-forms/testing/control-harnesses.helpers';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { CpuValidatorService } from 'app/pages/vm/utils/cpu-validator.service';
@@ -66,9 +70,6 @@ describe('VmEditFormComponent', () => {
 
   const createComponent = createComponentFactory({
     component: VmEditFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       ...ixFormTestingProviders(),
       // Close synchronously on submit — the panel's minimum-feedback timer would otherwise
@@ -159,30 +160,26 @@ describe('VmEditFormComponent', () => {
         updateVmGpus: jest.fn(() => of(undefined)),
       }),
       mockProvider(CriticalGpuPreventionService, {
-        setupCriticalGpuPrevention: jest.fn(() => new Map()),
-      }),
-    ],
-    componentProviders: [
-      mockProvider(CpuValidatorService, {
-        createValidator(): AsyncValidatorFn {
-          return () => of(null);
-        },
+        loadCriticalGpus: jest.fn(() => new Map([['0000:04:00.0', 'Shares an IOMMU group with the boot GPU']])),
+        rejectCriticalGpus: jest.fn((): string[] | null => null),
       }),
       mockProvider(IsolatedGpuValidatorService, {
-        validateGpu: () => of(null),
+        selectionError: jest.fn(() => of(null)),
+      }),
+    ],
+    // Replaces the component's own providers, so its SignalFormErrors has to be listed again.
+    componentProviders: [
+      SignalFormErrors,
+      mockProvider(CpuValidatorService, {
+        validateTopology: jest.fn(),
       }),
     ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
+  const fillForm = async (values: Record<string, unknown>): Promise<void> => {
+    await fillControlValues(await indexFormControls(loader), values);
+    spectator.detectChanges();
+  };
 
   beforeEach(() => {
     spectator = createComponent({ props: { vmToEdit: existingVm } });
@@ -197,9 +194,9 @@ describe('VmEditFormComponent', () => {
   it('gates the panel Save on canSubmit()', () => {
     expect(spectator.component.canSubmit()).toBe(true);
 
-    // Cleared through the control rather than the harness: TnInputHarness.setValue('') sends
+    // Cleared through the field rather than the harness: TnInputHarness.setValue('') sends
     // no keys and throws.
-    spectator.component.form.controls.name.setValue('');
+    spectator.component.form.name().value.set('');
     spectator.detectChanges();
 
     expect(spectator.component.canSubmit()).toBe(false);
@@ -215,14 +212,11 @@ describe('VmEditFormComponent', () => {
   it('reports unsaved changes to the panel close guard once edited', async () => {
     expect(spectator.component.hasUnsavedChanges()).toBe(false);
 
-    await (await getInput('name')).setValue('Edited');
+    await fillForm({ Name: 'Edited' });
 
     expect(spectator.component.hasUnsavedChanges()).toBe(true);
   });
 
-  // The cases below address controls by `formControlName`, which observes no label at all —
-  // whereas the pre-migration label-keyed `form.getValues()` would have failed on a mislabeled
-  // or untranslated field. This keeps the visible copy pinned.
   it('labels every field', async () => {
     const fields = await loader.getAllHarnesses(TnFormFieldHarness);
     const labels = await parallel(() => fields.map((field) => field.getLabel()));
@@ -234,38 +228,39 @@ describe('VmEditFormComponent', () => {
   });
 
   it('shows values when existing VM is opened for edit', async () => {
-    expect(await (await getInput('name')).getValue()).toBe('My VM');
-    expect(await (await getInput('description')).getValue()).toBe('My test description');
-    expect(await (await getSelect('time')).getDisplayText()).toBe('Local');
-    expect(await (await getSelect('bootloader')).getDisplayText()).toBe('UEFI');
-    expect(await (await getInput('shutdown_timeout')).getValue()).toBe('90');
-    expect(await (await getCheckbox('autostart')).isChecked()).toBe(true);
-    expect(await (await getCheckbox('hyperv_enlightenments')).isChecked()).toBe(false);
-    expect(await (await getCheckbox('trusted_platform_module')).isChecked()).toBe(false);
-
-    expect(await (await getInput('vcpus')).getValue()).toBe('1');
-    expect(await (await getInput('cores')).getValue()).toBe('2');
-    expect(await (await getInput('threads')).getValue()).toBe('3');
-    expect(await (await getInput('cpuset')).getValue()).toBe('0-3,8-11');
-    expect(await (await getCheckbox('pin_vcpus')).isChecked()).toBe(false);
-    expect(await (await getSelect('cpu_mode')).getDisplayText()).toBe('Custom');
-    expect(await (await getSelect('cpu_model')).getDisplayText()).toBe('EPYC');
-    expect(await (await getInput('nodeset')).getValue()).toBe('0-1');
-
-    expect(await (await getCheckbox('hide_from_msr')).isChecked()).toBe(false);
-    expect(await (await getCheckbox('ensure_display_device')).isChecked()).toBe(true);
-    expect(await (await getSelect('gpus')).getDisplayText()).toBe('GeForce [0000:02:00.0]');
-
-    // Byte counts render in a unit that states them exactly (tn-input `InputType.Size`).
-    expect(await (await getInput('memory')).getValue()).toBe('257 MiB');
-    expect(await (await getInput('min_memory')).getValue()).toBe('256 MiB');
+    expect(await getControlValues(await indexFormControls(loader))).toEqual({
+      Name: 'My VM',
+      Description: 'My test description',
+      'System Clock': 'Local',
+      'Boot Method': 'UEFI',
+      'Shutdown Timeout': '90',
+      'Start on Boot': true,
+      'Enable Hyper-V Enlightenments': false,
+      'Enable Trusted Platform Module (TPM)': false,
+      'Virtual CPUs': '1',
+      Cores: '2',
+      Threads: '3',
+      'Optional: CPU Set (Examples: 0-3,8-11)': '0-3,8-11',
+      'Pin vcpus': false,
+      'CPU Mode': 'Custom',
+      'CPU Model': 'EPYC',
+      // Byte counts render in a unit that states them exactly (tn-input `InputType.Size`).
+      'Memory Size': '257 MiB',
+      'Minimum Memory Size': '256 MiB',
+      'Optional: NUMA nodeset (Example: 0-1)': '0-1',
+      'Hide from MSR': false,
+      'Ensure Display Device': true,
+      GPUs: 'GeForce [0000:02:00.0]',
+    });
   });
 
   it('saves updated VM when form is edited and saved', async () => {
-    await (await getInput('name')).setValue('Edited');
-    await (await getInput('description')).setValue('New description');
-    await (await getInput('memory')).setValue('258 mb');
-    await (await getInput('min_memory')).setValue('257 mb');
+    await fillForm({
+      Name: 'Edited',
+      Description: 'New description',
+      'Memory Size': '258 mb',
+      'Minimum Memory Size': '257 mb',
+    });
 
     // Hosted in a <tn-side-panel>: the panel footer owns Save and calls submit() on the form.
     spectator.component.submit();
@@ -298,12 +293,14 @@ describe('VmEditFormComponent', () => {
   });
 
   it('sends cpu_model as null when CPU Mode is not Custom', async () => {
-    await (await getInput('name')).setValue('Edited');
-    await (await getInput('description')).setValue('New description');
-    await (await getSelect('cpu_model')).selectOption('EPYC');
-    await (await getSelect('cpu_mode')).selectOption('Host Passthrough');
-    await (await getInput('memory')).setValue('258 mb');
-    await (await getInput('min_memory')).setValue('257 mb');
+    await fillForm({
+      Name: 'Edited',
+      Description: 'New description',
+      'CPU Model': 'EPYC',
+      'CPU Mode': 'Host Passthrough',
+      'Memory Size': '258 mb',
+      'Minimum Memory Size': '257 mb',
+    });
 
     // Hosted in a <tn-side-panel>: the panel footer owns Save and calls submit() on the form.
     spectator.component.submit();
@@ -336,8 +333,9 @@ describe('VmEditFormComponent', () => {
   });
 
   it('updates GPU devices when form is edited and saved', async () => {
-    await (await getSelect('gpus')).selectOption('Intel Arc [0000:03:00.0]');
-    await (await getSelect('gpus')).selectOption('GeForce [0000:02:00.0]');
+    // Each pick toggles an option of the multi-select: Intel Arc on, GeForce (attached) off.
+    await fillForm({ GPUs: 'Intel Arc [0000:03:00.0]' });
+    await fillForm({ GPUs: 'GeForce [0000:02:00.0]' });
 
     // Hosted in a <tn-side-panel>: the panel footer owns Save and calls submit() on the form.
     spectator.component.submit();
@@ -383,14 +381,8 @@ describe('VmEditFormComponent', () => {
       const getRawSpy = jest.spyOn(gpuService, 'getRawGpuPciChoices');
       const transformSpy = jest.spyOn(gpuService, 'transformGpuChoicesToOptions');
 
-      // Mock getRawGpuPciChoices to return a test observable
-      getRawSpy.mockReturnValue(of({
-        'Test GPU': {
-          pci_slot: '0000:01:00.0',
-          uses_system_critical_devices: false,
-          critical_reason: '',
-        },
-      }));
+      // Not given a return value of its own: the factory's mock is shared by every test, so one set
+      // here would replace the GPU choices for the tests after it.
 
       // Create a new component instance to test initial subscriptions
       const component = spectator.component;
@@ -412,21 +404,82 @@ describe('VmEditFormComponent', () => {
     });
 
     it('should provide cached GPU choices to critical GPU prevention', () => {
-      const criticalGpuPrevention = spectator.inject(CriticalGpuPreventionService);
-      const setupSpy = jest.spyOn(criticalGpuPrevention, 'setupCriticalGpuPrevention');
-
-      // Recreate the component to capture the setupCriticalGpuPrevention call
-      spectator.component.ngOnInit();
-
-      // Verify that setupCriticalGpuPrevention was called with the cached observable
-      expect(setupSpy).toHaveBeenCalledWith(
-        spectator.component.form.controls.gpus,
+      expect(spectator.inject(CriticalGpuPreventionService).loadCriticalGpus).toHaveBeenCalledWith(
         expect.any(Object),
-        expect.any(String),
-        expect.any(String),
         // eslint-disable-next-line @typescript-eslint/dot-notation
         spectator.component['cachedGpuPciChoices$'],
       );
+    });
+  });
+
+  describe('rules', () => {
+    it('disables Pin vcpus while CPU Set is empty and leaves it out of the payload', async () => {
+      spectator.component.form.cpuset().value.set('');
+      spectator.detectChanges();
+
+      const pinVcpus = await loader.getHarness(TnFormControlHarness.with({ label: 'Pin vcpus' }));
+      expect(await pinVcpus.isDisabled()).toBe(true);
+
+      spectator.component.submit();
+      await spectator.fixture.whenStable();
+
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('vm.update', [4, expect.not.objectContaining({
+        pin_vcpus: expect.anything(),
+      })]);
+    });
+
+    it('shows CPU Model only while CPU Mode is Custom', async () => {
+      await fillForm({ 'CPU Mode': 'Host Passthrough' });
+      expect(Object.keys(await indexFormControls(loader))).not.toContain('CPU Model');
+
+      await fillForm({ 'CPU Mode': 'Custom' });
+      expect(Object.keys(await indexFormControls(loader))).toContain('CPU Model');
+    });
+
+    it('applies the CPU topology check to vCPUs, cores and threads', () => {
+      expect(spectator.inject(CpuValidatorService, true).validateTopology).toHaveBeenCalledWith({
+        vcpus: expect.anything(),
+        cores: expect.anything(),
+        threads: expect.anything(),
+      });
+    });
+
+    it('refuses a memory size under 256 MiB with its own message', async () => {
+      await fillForm({ 'Memory Size': '255 MiB' });
+
+      const field = await loader.getHarness(TnFormFieldHarness.with({ label: 'Memory Size' }));
+      expect(await field.getErrorMessage()).toBe('Allocate at least 256 MiB.');
+      expect(spectator.component.canSubmit()).toBe(false);
+    });
+
+    it('shows the isolated GPU error under GPUs and blocks Save', async () => {
+      jest.spyOn(spectator.inject(IsolatedGpuValidatorService), 'selectionError')
+        .mockReturnValue(of('At least 1 GPU is required by the host for its functions.'));
+
+      // GeForce is attached already; picking Intel Arc as well selects every GPU.
+      await fillForm({ GPUs: 'Intel Arc [0000:03:00.0]' });
+      await spectator.fixture.whenStable();
+      spectator.detectChanges();
+
+      const field = await loader.getHarness(TnFormFieldHarness.with({ label: 'GPUs' }));
+      expect(await field.getErrorMessage()).toBe('At least 1 GPU is required by the host for its functions.');
+      expect(spectator.component.canSubmit()).toBe(false);
+    });
+
+    it('takes a system-critical GPU back out of the selection', () => {
+      jest.spyOn(spectator.inject(CriticalGpuPreventionService), 'rejectCriticalGpus')
+        .mockReturnValue(['0000:02:00.0']);
+
+      // eslint-disable-next-line @typescript-eslint/dot-notation
+      spectator.component['onGpuSelectionChange'](['0000:02:00.0', '0000:04:00.0']);
+
+      expect(spectator.inject(CriticalGpuPreventionService).rejectCriticalGpus).toHaveBeenCalledWith(
+        ['0000:02:00.0', '0000:04:00.0'],
+        new Map([['0000:04:00.0', 'Shares an IOMMU group with the boot GPU']]),
+        'Cannot Select GPU',
+        'System-critical GPUs cannot be used for VMs',
+      );
+      expect(spectator.component.form.gpus().value()).toEqual(['0000:02:00.0']);
     });
   });
 });
