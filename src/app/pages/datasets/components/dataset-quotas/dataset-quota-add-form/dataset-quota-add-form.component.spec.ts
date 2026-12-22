@@ -104,6 +104,29 @@ describe('DatasetQuotaAddFormComponent', () => {
       }]);
       expect(closed).toHaveBeenCalledWith(true);
     });
+
+    it('blocks Save until a user and a quota are given', async () => {
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      const usersInput = await loader.getHarness(IxUserChipsHarness);
+      await usersInput.selectSuggestion('john');
+      await spectator.fixture.whenStable();
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      await (await getField(/Object Quota/)).setValue('0');
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      await (await getField(/Object Quota/)).setValue('2000');
+      expect(spectator.component.canSubmit()).toBe(true);
+    });
+
+    it('explains under the quota fields that one of them is needed', async () => {
+      const dataQuota = await getField(/Data Quota/);
+      await dataQuota.setValue('');
+      await (await dataQuota.host()).dispatchEvent('blur');
+
+      expect(spectator.query('tn-form-field')).toHaveText('Enter a data quota, an object quota or both.');
+    });
   });
 
   describe('adding group quotas', () => {
@@ -140,6 +163,16 @@ describe('DatasetQuotaAddFormComponent', () => {
           },
         ],
       }]);
+    });
+
+    it('blocks Save until a group is picked', async () => {
+      await (await getField(/Data Quota/)).setValue('500M');
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      const groupsInput = await loader.getHarness(IxGroupChipsHarness);
+      await groupsInput.addChip('sys');
+      await spectator.fixture.whenStable();
+      expect(spectator.component.canSubmit()).toBe(true);
     });
 
     it('blocks Save while a typed group does not exist', async () => {

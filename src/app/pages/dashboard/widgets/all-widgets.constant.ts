@@ -4,6 +4,7 @@ import { appCpuWidget } from 'app/pages/dashboard/widgets/apps/widget-app-cpu/wi
 import { appInfoWidget } from 'app/pages/dashboard/widgets/apps/widget-app-info/widget-app-info.definition';
 import { appMemoryWidget } from 'app/pages/dashboard/widgets/apps/widget-app-memory/widget-app-memory.definition';
 import { appNetworkWidget } from 'app/pages/dashboard/widgets/apps/widget-app-network/widget-app-network.definition';
+import { appUpdatesWidget } from 'app/pages/dashboard/widgets/apps/widget-app-updates/widget-app-updates.definition';
 import { backupTasksWidget } from 'app/pages/dashboard/widgets/backup/widget-backup/widget-backup.definition';
 import { cpuWidget } from 'app/pages/dashboard/widgets/cpu/widget-cpu/widget-cpu.definition';
 import { cpuModelWidget } from 'app/pages/dashboard/widgets/cpu/widget-cpu-model/widget-cpu-model.definition';
@@ -45,6 +46,7 @@ export const widgetRegistry = {
   [WidgetType.AppMemory]: appMemoryWidget,
   [WidgetType.AppNetwork]: appNetworkWidget,
   [WidgetType.AppInfo]: appInfoWidget,
+  [WidgetType.AppUpdates]: appUpdatesWidget,
   [WidgetType.Pool]: poolWidget,
   [WidgetType.PoolUsageGauge]: poolUsageGaugeWidget,
   [WidgetType.PoolStatus]: poolStatusWidget,

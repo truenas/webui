@@ -734,9 +734,8 @@ export async function configureS3Service(page: Page, serviceId: number, settings
   await listenerRows.last().click();
   await page.locator(form.listenerAddressOption(settings.address)).click();
   await page.locator(form.listenerPort).last().fill(String(settings.port));
-  if (settings.tls) {
-    await page.locator(form.listenerTls).last().click();
-  }
+  // A new row starts with TLS on, held there while the service requires TLS; setting an unchanged box is a no-op.
+  await page.locator(form.listenerTls).last().setChecked(settings.tls);
 
   await page.locator(form.servers).fill(String(settings.servers));
   await page.locator(form.region).fill(settings.region);
