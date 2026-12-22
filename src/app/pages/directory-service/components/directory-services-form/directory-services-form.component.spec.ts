@@ -158,6 +158,18 @@ describe('DirectoryServicesFormComponent', () => {
       });
     });
 
+    it('only checks the section of the picked type, so an unfinished one left behind does not block Save', async () => {
+      await testbed.fill({ 'Configuration Type': 'Active Directory', 'TrueNAS Hostname': 'truenas' });
+      expect(testbed.spectator.component.canSubmit()).toBe(false);
+
+      await testbed.fill({ 'Configuration Type': 'LDAP' });
+      const serverUrls = await testbed.loader.getHarness(TnChipInputHarness.with({ testId: 'chip-input-server-urls' }));
+      await serverUrls.addChip('ldap://ldap.example.com');
+      await testbed.fill({ 'Base DN': 'dc=example,dc=com', Schema: 'RFC2307', 'Credential Type': 'LDAP Anonymous' });
+
+      expect(testbed.spectator.component.canSubmit()).toBe(true);
+    });
+
     it('drops a credential type the new service does not offer', async () => {
       await testbed.fill({ 'Configuration Type': 'LDAP' });
       await testbed.fill({ 'Credential Type': 'LDAP Plain' });

@@ -134,4 +134,51 @@ describe('IdmapConfigComponent', () => {
       },
     });
   });
+
+  it('shows a stored RID IDMAP with its SSSD Compat value and saves it back', async () => {
+    testbed = await setupDirectoryServicesForm({
+      service_type: DirectoryServiceType.ActiveDirectory,
+      enable: false,
+      enable_account_cache: true,
+      enable_dns_updates: false,
+      timeout: 30,
+      kerberos_realm: null,
+      credential: {
+        credential_type: DirectoryServiceCredentialType.KerberosPrincipal,
+        principal: 'host/test@REALM.COM',
+      },
+      configuration: {
+        hostname: 'truenas',
+        domain: 'ad.example.com',
+        site: null,
+        computer_account_ou: null,
+        use_default_domain: false,
+        enable_trusted_domains: false,
+        trusted_domains: [],
+        idmap: {
+          builtin: { name: 'BUILTIN', range_low: 90000001, range_high: 100000000 },
+          idmap_domain: {
+            idmap_backend: IdmapBackend.Rid,
+            name: 'AD',
+            range_low: 100000001,
+            range_high: 200000000,
+            sssd_compat: true,
+          },
+        },
+      } as ActiveDirectoryConfig,
+    } as DirectoryServicesConfig);
+
+    expect(await (await testbed.control('SSSD Compat', idmap)).getValue()).toBe(true);
+    expect((await testbed.save()).configuration).toMatchObject({
+      idmap: {
+        idmap_domain: {
+          idmap_backend: IdmapBackend.Rid,
+          name: 'AD',
+          range_low: 100000001,
+          range_high: 200000000,
+          sssd_compat: true,
+        },
+      },
+    });
+  });
 });
