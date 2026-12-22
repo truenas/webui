@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import * as cronParser from 'cron-parser';
+import { CronExpressionParser } from 'cron-parser';
 import { invalidDate } from 'app/constants/invalid-date';
 import { formatDistanceToNowShortened } from 'app/helpers/format-distance-to-now-shortened';
 import { Option } from 'app/interfaces/option.interface';
@@ -119,17 +119,11 @@ export class TaskService {
 
   getTaskNextRun(scheduleExpression: string): string {
     try {
-      const schedule = cronParser.parseExpression(scheduleExpression, {
-        iterator: true,
+      const schedule = CronExpressionParser.parse(scheduleExpression, {
         tz: this.localeService.timezone,
       });
 
-      const date = schedule?.next()?.value?.toDate();
-      if (!date) {
-        return this.translate.instant('N/A');
-      }
-
-      return formatDistanceToNowShortened(date);
+      return formatDistanceToNowShortened(schedule.next().toDate());
     } catch {
       return this.translate.instant(invalidDate);
     }
@@ -137,12 +131,11 @@ export class TaskService {
 
   getTaskNextTime(scheduleExpression: string): Date | string {
     try {
-      const schedule = cronParser.parseExpression(scheduleExpression, {
-        iterator: true,
+      const schedule = CronExpressionParser.parse(scheduleExpression, {
         tz: this.localeService.timezone,
       });
 
-      return schedule.next().value.toDate();
+      return schedule.next().toDate();
     } catch {
       return this.translate.instant(invalidDate);
     }

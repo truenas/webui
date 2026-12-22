@@ -10,8 +10,7 @@ import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnCheckboxComponent, TnFormFieldComponent, TnInputComponent, TnSelectComponent, TnSelectOption,
 } from '@truenas/ui-components';
-import * as cronParser from 'cron-parser';
-import { DayOfTheWeekRange, MonthRange } from 'cron-parser/types';
+import { CronExpressionParser, DayOfWeekRange, MonthRange } from 'cron-parser';
 import { distinctUntilChanged, map, startWith } from 'rxjs';
 import { helptextGlobal } from 'app/helptext/global-helptext';
 import {
@@ -189,14 +188,14 @@ export class SchedulerModalComponent implements OnInit {
     const [minutes, hours, days] = crontab.split(' ');
     this.form.patchValue({ minutes, hours, days });
     try {
-      const parsed = cronParser.parseExpression(crontab);
+      const parsed = CronExpressionParser.parse(crontab);
 
       const monthValues: Record<string, boolean> = {};
       this.months.forEach((month) => {
-        monthValues[month.value] = parsed.fields.month.includes(Number(month.value) as MonthRange);
+        monthValues[month.value] = parsed.fields.month.values.includes(Number(month.value) as MonthRange);
       });
 
-      const weekdayNumberToWeekday = new Map<DayOfTheWeekRange, string>([
+      const weekdayNumberToWeekday = new Map<DayOfWeekRange, string>([
         [0, 'sun'],
         [1, 'mon'],
         [2, 'tue'],
@@ -206,7 +205,7 @@ export class SchedulerModalComponent implements OnInit {
         [6, 'sat'],
         [7, 'sun'], // Sunday can be expressed both as 0 and 7
       ]);
-      const enabledWeekdays = parsed.fields.dayOfWeek.map((weekdayNumber) => {
+      const enabledWeekdays = parsed.fields.dayOfWeek.values.map((weekdayNumber) => {
         return weekdayNumberToWeekday.get(weekdayNumber);
       });
       const weekdayValues: Record<string, boolean> = {};

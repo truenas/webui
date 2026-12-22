@@ -1,8 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
-import * as cronParser from 'cron-parser';
 import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
+import { isValidCrontab } from 'app/modules/scheduler/utils/is-valid-crontab.utils';
 
 export enum CrontabPart {
   Minutes = 0,
@@ -24,10 +24,7 @@ export class CrontabPartValidatorService {
       const parts = (new Array(5)).fill('*');
       parts[part] = control.value;
 
-      const crontab = parts.join(' ');
-      const parsingResult = cronParser.parseString(crontab);
-
-      if (!Object.keys(parsingResult.errors).length) {
+      if (isValidCrontab(parts.join(' '))) {
         return {};
       }
 
