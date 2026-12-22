@@ -1,3 +1,5 @@
+@import 'scss-imports/variables';
+
 :host {
   background-color: var(--contrast-lighter);
   border-radius: 0 4px 4px 0;
@@ -5,6 +7,12 @@
   flex-direction: column;
   padding-top: 6px;
   width: 400px;
+
+  // Stacked under the settings column in the scheduler modal.
+  @media (max-width: $breakpoint-tablet) {
+    border-radius: 0 0 4px 4px;
+    width: auto;
+  }
 }
 
 .calendar {
@@ -59,6 +67,11 @@
   .schedule-example-section {
     flex: 1;
     flex-basis: 0;
+
+    // Stacked, the column has no fixed height to share out, so a zero basis would collapse the list.
+    @media (max-width: $breakpoint-tablet) {
+      flex: none;
+    }
   }
 }
 
