@@ -85,6 +85,7 @@ describe('VmEditFormComponent', () => {
           Pentium: 'Pentium',
         }),
         mockCall('vm.update', null),
+        mockCall('vm.maximum_supported_vcpus', 16),
         mockCall('system.advanced.update_gpu_pci_ids', null),
         mockCall('system.advanced.get_gpu_pci_choices', {
           'GeForce [0000:02:00.0]': {
@@ -167,13 +168,8 @@ describe('VmEditFormComponent', () => {
         selectionError: jest.fn(() => of(null)),
       }),
     ],
-    // Replaces the component's own providers, so its SignalFormErrors has to be listed again.
-    componentProviders: [
-      SignalFormErrors,
-      mockProvider(CpuValidatorService, {
-        validateTopology: jest.fn(),
-      }),
-    ],
+    // Replaces the component's own providers, so both of them have to be listed again.
+    componentProviders: [SignalFormErrors, CpuValidatorService],
   });
 
   const fillForm = async (values: Record<string, unknown>): Promise<void> => {
@@ -436,12 +432,19 @@ describe('VmEditFormComponent', () => {
       expect(Object.keys(await indexFormControls(loader))).toContain('CPU Model');
     });
 
-    it('applies the CPU topology check to vCPUs, cores and threads', () => {
-      expect(spectator.inject(CpuValidatorService, true).validateTopology).toHaveBeenCalledWith({
-        vcpus: expect.anything(),
-        cores: expect.anything(),
-        threads: expect.anything(),
-      });
+    // Cores differ from vCPUs and threads, so the check fails only if each path reads its own field.
+    it('refuses a CPU topology over the host maximum on vCPUs, cores and threads', async () => {
+      await fillForm({ 'Virtual CPUs': '1', Cores: '17', Threads: '1' });
+
+      const message = 'The product of vCPUs, cores and threads must not exceed 16 on this system.';
+      for (const label of ['Virtual CPUs', 'Cores', 'Threads']) {
+        const field = await loader.getHarness(TnFormFieldHarness.with({ label }));
+        expect(await field.getErrorMessage()).toBe(message);
+      }
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      await fillForm({ Cores: '16' });
+      expect(spectator.component.canSubmit()).toBe(true);
     });
 
     it('refuses a memory size under 256 MiB with its own message', async () => {
@@ -466,20 +469,22 @@ describe('VmEditFormComponent', () => {
       expect(spectator.component.canSubmit()).toBe(false);
     });
 
-    it('takes a system-critical GPU back out of the selection', () => {
+    // Through the select, so the corrected selection has to survive the select's own write to the field.
+    it('takes a system-critical GPU back out of the selection', async () => {
       jest.spyOn(spectator.inject(CriticalGpuPreventionService), 'rejectCriticalGpus')
         .mockReturnValue(['0000:02:00.0']);
 
-      // eslint-disable-next-line @typescript-eslint/dot-notation
-      spectator.component['onGpuSelectionChange'](['0000:02:00.0', '0000:04:00.0']);
+      // GeForce is attached already; picking Intel Arc as well is what the user refused to keep.
+      await fillForm({ GPUs: 'Intel Arc [0000:03:00.0]' });
 
       expect(spectator.inject(CriticalGpuPreventionService).rejectCriticalGpus).toHaveBeenCalledWith(
-        ['0000:02:00.0', '0000:04:00.0'],
+        ['0000:02:00.0', '0000:03:00.0'],
         new Map([['0000:04:00.0', 'Shares an IOMMU group with the boot GPU']]),
         'Cannot Select GPU',
         'System-critical GPUs cannot be used for VMs',
       );
       expect(spectator.component.form.gpus().value()).toEqual(['0000:02:00.0']);
+      expect((await getControlValues(await indexFormControls(loader))).GPUs).toBe('GeForce [0000:02:00.0]');
     });
   });
 });
