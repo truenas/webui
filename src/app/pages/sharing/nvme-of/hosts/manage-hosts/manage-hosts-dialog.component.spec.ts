@@ -3,7 +3,9 @@ import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnButtonHarness, TnDialog, TnIconButtonHarness, TnTableHarness } from '@truenas/ui-components';
+import {
+  TnButtonHarness, TnDialog, TnIconButtonHarness, TnTableHarness, TnTableTesting,
+} from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -31,7 +33,7 @@ describe('ManageHostsDialog', () => {
     {
       id: 2,
       hostnqn: 'nqn.2014-09.org.nvmexpress',
-      description: '',
+      description: 'esxi-02',
     },
   ] as NvmeOfHost[];
 
@@ -69,17 +71,22 @@ describe('ManageHostsDialog', () => {
     ],
   });
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
   });
 
+  afterEach(() => restoreResizeObserver());
+
   it('shows a list of hosts', async () => {
     expect(await table.getHeaderTexts()).toEqual(['NQN', 'Description', 'Has Host Authentication', 'Used In Subsystems']);
     expect(await table.getAllRowTexts()).toEqual([
       ['nqn.2014-08.org.nvmexpress', '', 'Yes', '2'],
-      ['nqn.2014-09.org.nvmexpress', '', 'No', '1'],
+      ['nqn.2014-09.org.nvmexpress', 'esxi-02', 'No', '1'],
     ]);
   });
 
@@ -127,5 +134,26 @@ describe('ManageHostsDialog', () => {
     expect(spectator.inject(FormSidePanelService).open).toHaveBeenCalledWith(HostFormComponent, { title: 'Add Host' });
     expect(spectator.inject(NvmeOfStore).reloadHosts).toHaveBeenCalled();
     expect(spectator.inject(DialogRef).close).not.toHaveBeenCalled();
+  });
+
+  it('shows each host as a card in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(2);
+    // A host without a description is named by its NQN instead.
+    expect(await table.getCardTitle(0)).toBe('nqn.2014-08.org.nvmexpress');
+    expect(await table.getCardFieldValue(0, 'usedInSubsystems')).toBe('2');
+    expect(await table.getCardTitle(1)).toBe('esxi-02');
+    expect(await table.getCardFieldValue(1, 'hostnqn')).toBe('nqn.2014-09.org.nvmexpress');
+    // A host without a key has no `dhchap_key`, yet the field reads "No" rather than empty.
+    expect(await table.getCardFieldValue(1, 'dhchap_key')).toBe('No');
+
+    const editButton = (await loader.getAllHarnesses(TnIconButtonHarness.with({ name: 'mdi-pencil' })))[0];
+    await editButton.click();
+    expect(spectator.inject(FormSidePanelService).open).toHaveBeenCalledWith(
+      HostFormComponent,
+      { title: 'Edit Host', inputs: { host: expect.objectContaining(hosts[0]) } },
+    );
   });
 });

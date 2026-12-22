@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, DestroyRef,
+  ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild, DestroyRef,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
@@ -115,6 +115,9 @@ export class InitiatorListComponent implements OnInit {
       propertyName: 'comment',
     }),
   ]));
+
+  private readonly table = viewChild<TnTableComponent<IscsiInitiatorGroup>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
 
   protected readonly displayedColumns = computed<string[]>(() => toDisplayedColumns(this.columns()));
 

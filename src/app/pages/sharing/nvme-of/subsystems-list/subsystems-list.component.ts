@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, input, output, inject, signal } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import {
-  TnCardComponent, TnCardHeaderActionsDirective, TnCardHeaderDirective, TnCellDefDirective, TnEmptyComponent,
+  TnCardComponent, TnCardHeaderActionsDirective, TnCellDefDirective, TnEmptyComponent,
   TnRowActionsDefDirective,
   TnIconButtonComponent, TnTableColumnDirective, TnTableComponent, TnTablePagerComponent,
   TnTestIdDirective,
@@ -22,7 +22,6 @@ import { SubSystemNameCellComponent } from 'app/pages/sharing/nvme-of/subsystems
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TnCardComponent,
-    TnCardHeaderDirective,
     TnCardHeaderActionsDirective,
     BasicSearchComponent,
     TranslateModule,

@@ -4,7 +4,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import {
-  TnCardComponent, TnDialog, TnIconButtonHarness, TnTableHarness,
+  TnCardComponent, TnDialog, TnIconButtonHarness, TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { EMPTY, Observable, of, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -122,16 +122,21 @@ describe('FibreChannelPortsComponent', () => {
     ],
   });
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
     store$ = spectator.inject(MockStore);
   });
 
-  it('shows accurate page title', () => {
+  afterEach(() => restoreResizeObserver());
+
+  it('gives the card no heading of its own, since the active tab names the list', () => {
     // White-box: no TnCardHarness in @truenas/ui-components yet.
-    expect(spectator.query(TnCardComponent)!.title()).toBe('Fibre Channel Ports');
+    expect(spectator.query(TnCardComponent)!.title()).toBeFalsy();
   });
 
   it('should show correct table rows', async () => {
@@ -237,5 +242,23 @@ describe('FibreChannelPortsComponent', () => {
 
     const headers = await table.getHeaderTexts();
     expect(headers).not.toContain('WWPN (B)');
+  });
+
+  it('shows each port as a card in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(5);
+    expect(await table.getCardTitle(0)).toBe('fc0');
+    expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['state', 'target', 'wwpn']);
+    // Rows have no `state` property — the cell composes it — yet the field isn't marked empty.
+    expect(await table.getCardFieldValue(0, 'state')).toBe('A: Online B: Offline');
+    // A card stands alone, so a virtual port drops the dash that nests it under its host's row.
+    expect(await table.getCardTitle(1)).toBe('fc0/1 (virtual)');
+
+    const [firstEditButton] = await loader.getAllHarnesses(TnIconButtonHarness.with({ name: 'mdi-pencil' }));
+    await firstEditButton.click();
+    expect(spectator.inject(TnDialog).open)
+      .toHaveBeenCalledWith(VirtualPortsNumberDialog, { data: hosts[0] });
   });
 });

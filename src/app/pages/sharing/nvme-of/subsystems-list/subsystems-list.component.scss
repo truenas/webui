@@ -1,4 +1,13 @@
 @import 'scss-imports/variables';
+@import '../../components/tn-table-in-card';
+@import '../../components/card-search-header';
+
+@include tn-table-in-card;
+@include card-search-header;
+
+:host {
+  display: block;
+}
 
 :host ::ng-deep .view-details-column {
   align-items: center;
@@ -8,19 +17,5 @@
 
   @media (min-width: calc($breakpoint-tablet + 1px)) {
     display: none;
-  }
-}
-
-// A table on a card has square corners, so it meets the card's header and the pager flush. Since
-// 0.10.5 tn-table rounds its host, and its scroller inherits the radius and clips the header row to it.
-// The pager's bottom corners stay rounded, so the two read as one block with an 8px rounded edge.
-:host ::ng-deep {
-  tn-table {
-    border-radius: 0;
-  }
-
-  tn-table-pager {
-    border-bottom-left-radius: 8px;
-    border-bottom-right-radius: 8px;
   }
 }

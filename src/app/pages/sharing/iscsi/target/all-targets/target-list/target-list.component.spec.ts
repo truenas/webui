@@ -1,7 +1,9 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
-import { TnButtonHarness, TnCardComponent, TnTableHarness } from '@truenas/ui-components';
+import {
+  TnButtonHarness, TnCardComponent, TnIconButtonHarness, TnTableHarness, TnTableTesting,
+} from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -47,7 +49,10 @@ describe('TargetListComponent', () => {
     ],
   });
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     spectator = createComponent({
       props: {
         dataProvider: new AsyncDataProvider(of(targets)),
@@ -57,9 +62,11 @@ describe('TargetListComponent', () => {
     table = await loader.getHarness(TnTableHarness);
   });
 
-  it('shows accurate page title', () => {
+  afterEach(() => restoreResizeObserver());
+
+  it('gives the card no heading of its own, since the active tab names the list', () => {
     // White-box: no TnCardHarness in @truenas/ui-components yet.
-    expect(spectator.query(TnCardComponent)!.title()).toBe('Targets');
+    expect(spectator.query(TnCardComponent)!.title()).toBeFalsy();
   });
 
   it('opens target form when "Add" button is pressed', async () => {
@@ -87,5 +94,24 @@ describe('TargetListComponent', () => {
     expect(await table.getAllRowTexts()).toEqual([
       ['test-iscsi-target', 'test-iscsi-target-alias', 'Fibre Channel'],
     ]);
+  });
+
+  it('shows each target as a card that toggles its details in a narrow container', async () => {
+    const toggleDetails = jest.fn();
+    spectator.output('toggleShowMobileDetails').subscribe(toggleDetails);
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(1);
+    expect(await table.getCardTitle(0)).toBe('test-iscsi-target');
+    expect(await table.getCardFieldValue(0, 'alias')).toBe('test-iscsi-target-alias');
+
+    await table.clickCard(0);
+    expect(toggleDetails).toHaveBeenLastCalledWith(true);
+    expect(await table.isRowActive(0)).toBe(true);
+
+    const viewDetails = await loader.getHarness(TnIconButtonHarness.with({ name: 'chevron-right', ancestor: 'tn-table' }));
+    await viewDetails.click();
+    expect(toggleDetails).toHaveBeenLastCalledWith(false);
   });
 });
