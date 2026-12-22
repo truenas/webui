@@ -7,7 +7,7 @@ import { provideMockStore } from '@ngrx/store/testing';
 import {
   TnButtonHarness,
   TnDialog,
-  TnMenuHarness, TnSlideToggleHarness, TnTableHarness,
+  TnMenuHarness, TnSlideToggleHarness, TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { of, Subject } from 'rxjs';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
@@ -122,7 +122,10 @@ describe('SmbCardComponent', () => {
   }
 
   describe('with active pool shares', () => {
+    let restoreResizeObserver: () => void;
+
     beforeEach(async () => {
+      restoreResizeObserver = TnTableTesting.installResizeObserver();
       spectator = createComponent();
       loader = TestbedHarnessEnvironment.loader(spectator.fixture);
       table = await loader.getHarness(TnTableHarness);
@@ -133,6 +136,8 @@ describe('SmbCardComponent', () => {
         writable: false,
       });
     });
+
+    afterEach(() => restoreResizeObserver());
 
     it('should show table rows', async () => {
       expect(await table.getHeaderTexts()).toEqual(['Name', 'Path', 'Description', 'Enabled', 'Audit Logging']);
@@ -234,10 +239,43 @@ describe('SmbCardComponent', () => {
       const toggle = await loader.getHarness(TnSlideToggleHarness.with({ ancestor: 'tn-table' }));
       expect(await toggle.isDisabled()).toBe(false);
     });
+
+    it('shows each share as a card in a narrow container', async () => {
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+
+      expect(await table.getCardCount()).toBe(1);
+      expect(await table.getCardTitle(0)).toBe('smb123');
+      expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['path', 'comment']);
+      expect(await table.getCardFieldValue(0, 'path')).toBe('/mnt/APPS/smb1');
+
+      const menu = await openRowMenu();
+      await menu.clickItem({ label: 'Delete' });
+      expect(spectator.inject(DialogService).confirmDelete).toHaveBeenCalled();
+    });
+
+    it('turns a share off from its card\'s ⋮ menu, since a card has no Enabled switch', async () => {
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+
+      expect(await loader.getAllHarnesses(TnSlideToggleHarness.with({ ancestor: 'tn-table' }))).toHaveLength(0);
+
+      const menu = await openRowMenu();
+      expect(await menu.getItemLabels()).toContain('Disable');
+      await menu.clickItem({ label: 'Disable' });
+
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
+        'sharing.smb.update',
+        [3, { enabled: false }, { force_path_conflicts: false }],
+      );
+    });
   });
 
   describe('enabling a share whose path is used elsewhere', () => {
+    let restoreResizeObserver: () => void;
+
     beforeEach(() => {
+      restoreResizeObserver = TnTableTesting.installResizeObserver();
       spectator = createComponent({ detectChanges: false });
       const mockApiService = spectator.inject(MockApiService);
       mockApiService.mockQuery('sharing.smb.query', [{ ...smbShares[0], enabled: false }]);
@@ -249,6 +287,8 @@ describe('SmbCardComponent', () => {
       spectator.detectChanges();
       loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     });
+
+    afterEach(() => restoreResizeObserver());
 
     it('keeps the toggle disabled while the user decides', async () => {
       const decision$ = new Subject<boolean>();
@@ -276,6 +316,23 @@ describe('SmbCardComponent', () => {
       expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Path Used Elsewhere' }));
       expect(spectator.inject(ApiService).call).not.toHaveBeenCalledWith('sharing.smb.update', expect.anything());
       expect(await toggle.isChecked()).toBe(false);
+    });
+
+    it('leaves the share off when the user cancels after choosing Enable from a card\'s ⋮ menu', async () => {
+      const dialog = spectator.inject(DialogService);
+      jest.mocked(dialog.confirm).mockReturnValueOnce(of(false));
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+
+      const menu = await openRowMenu();
+      await menu.clickItem({ label: 'Enable' });
+      // RxJS rethrows an error from `complete` on a timer, where jest-fail-on-console reports it.
+      await new Promise((resolve) => {
+        setTimeout(resolve);
+      });
+
+      expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Path Used Elsewhere' }));
+      expect(spectator.inject(ApiService).call).not.toHaveBeenCalledWith('sharing.smb.update', expect.anything());
     });
   });
 

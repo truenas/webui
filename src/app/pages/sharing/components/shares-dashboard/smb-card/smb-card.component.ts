@@ -1,7 +1,7 @@
 import { AsyncPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy, Component, OnInit, computed,
-  inject, DestroyRef, signal,
+  inject, DestroyRef, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -60,6 +60,7 @@ import { SharingTierService } from 'app/pages/sharing/components/sharing-tier.se
 import { TierStatusComponent } from 'app/pages/sharing/components/tier-status/tier-status.component';
 import { SmbAclComponent } from 'app/pages/sharing/smb/smb-acl/smb-acl.component';
 import { SmbFormComponent } from 'app/pages/sharing/smb/smb-form/smb-form.component';
+import { createShareEnabledActions } from 'app/pages/sharing/utils/share-enabled-actions.utils';
 import { getFilesystemAclUnavailableReason, getUnavailableReason, isShareUnavailable } from 'app/pages/sharing/utils/share-exported-pool.utils';
 import { isRootShare } from 'app/pages/sharing/utils/smb.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
@@ -145,13 +146,25 @@ export class SmbCardComponent implements OnInit {
     requiredRoles: this.requiredRoles,
   });
 
-  protected readonly actions: IconActionConfig<SmbShare>[] = [
-    {
-      iconName: tnIconMarker('pencil', 'mdi'),
-      tooltip: this.translate.instant('Edit'),
-      disabled: (row) => this.loadingMap$.pipe(map((ids) => Boolean(ids.get(row.id)))),
-      onClick: (row) => this.openForm(row),
-    },
+  private readonly table = viewChild<TnTableComponent<SmbShare>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  private readonly editAction: IconActionConfig<SmbShare> = {
+    iconName: tnIconMarker('pencil', 'mdi'),
+    tooltip: this.translate.instant('Edit'),
+    disabled: (row) => this.loadingMap$.pipe(map((ids) => Boolean(ids.get(row.id)))),
+    onClick: (row) => this.openForm(row),
+  };
+
+  private readonly enabledActions = createShareEnabledActions<SmbShare>({
+    translate: this.translate,
+    requiredRoles: this.requiredRoles,
+    isUnavailable: (row) => this.isToggleDisabled(row),
+    unavailableReason: (row) => this.getEnabledTooltip(row),
+    onToggle: (row) => this.onChangeEnabledState(row),
+  });
+
+  private readonly otherActions: IconActionConfig<SmbShare>[] = [
     {
       iconName: tnIconMarker('share-variant', 'mdi'),
       tooltip: this.translate.instant('Edit Share ACL'),
@@ -176,6 +189,13 @@ export class SmbCardComponent implements OnInit {
       requiredRoles: this.requiredRoles,
     },
   ];
+
+  /** A card has no Enabled switch, so it offers Enable or Disable here instead. */
+  protected readonly actions = computed(() => [
+    this.editAction,
+    ...(this.isCardMode() ? this.enabledActions : []),
+    ...this.otherActions,
+  ]);
 
   /**
    * Column order matches the legacy ix-table columns. The `tier` column is only
@@ -319,7 +339,8 @@ export class SmbCardComponent implements OnInit {
     });
   }
 
-  protected onChangeEnabledState(row: SmbShare, toggle: TableToggleCellComponent): void {
+  /** `toggle` is the table's switch, put back if the change fails; a card's menu has none. */
+  protected onChangeEnabledState(row: SmbShare, toggle?: TableToggleCellComponent): void {
     const enabled = !row.enabled;
 
     let isSaved = false;
@@ -344,13 +365,13 @@ export class SmbCardComponent implements OnInit {
         );
       },
       error: (error: unknown) => {
-        toggle.revert();
+        toggle?.revert();
         this.errorHandler.showErrorModal(error);
       },
       complete: () => {
         // Declined to share the path with its other consumers.
         if (!isSaved) {
-          toggle.revert();
+          toggle?.revert();
         }
       },
     });
