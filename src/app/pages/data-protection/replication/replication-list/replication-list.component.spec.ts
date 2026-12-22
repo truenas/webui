@@ -5,10 +5,10 @@ import { createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import { CallResponse } from '@truenas/api-client';
 import {
-  TnButtonHarness, TnDialog, TnSelectHarness, TnSlideToggleHarness, TnTableHarness,
+  TnButtonHarness, TnDialog, TnSelectHarness, TnSlideToggleHarness, TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { mockApi, mockCall, mockJob, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { fakeDate, restoreDate } from 'app/core/testing/utils/mock-clock.utils';
@@ -116,9 +116,22 @@ describe('ReplicationListComponent', () => {
   let spectator: Spectator<ReplicationListComponent>;
   let loader: HarnessLoader;
   let table: TnTableHarness;
+  let restoreResizeObserver: () => void;
 
-  beforeEach(() => fakeDate(new Date('2026-01-20T00:00:00Z')));
-  afterEach(() => restoreDate());
+  const initialState = tasks[0].state;
+
+  beforeEach(() => {
+    // Run Now writes the job's state into the task it was given, which is this shared fixture.
+    tasks[0].state = initialState;
+    tasks[0].job = null;
+    fakeDate(new Date('2026-01-20T00:00:00Z'));
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
+  });
+
+  afterEach(() => {
+    restoreResizeObserver();
+    restoreDate();
+  });
 
   const createComponent = createComponentFactory({
     component: ReplicationListComponent,
@@ -307,11 +320,10 @@ describe('ReplicationListComponent', () => {
 
     await table.toggleRowExpansion(0);
 
-    // The job subscription has replaced the task's own state with its last job by now.
     const detailsRow = spectator.query('ix-table-details-row');
-    expect(detailsRow).toHaveText('State:Completed');
-    expect(detailsRow).not.toHaveText(JobState.Success);
-    expect(detailsRow).toHaveText('Last Run:N/A');
+    expect(detailsRow).toHaveText('State:Hold');
+    expect(detailsRow).not.toHaveText(TaskState.Hold);
+    expect(detailsRow).toHaveText('Last Run:1 min. ago');
   });
 
   it('checks if downloads encryption keys when button is pressed', async () => {
@@ -327,6 +339,57 @@ describe('ReplicationListComponent', () => {
       fileName: 'pewl - pewl_encryption_keys.json',
       method: 'pool.dataset.export_keys_for_replication',
       mimeType: 'application/json',
+    });
+  });
+
+  describe('in a narrow container', () => {
+    beforeEach(() => {
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+    });
+
+    it('shows each task as a card', async () => {
+      expect(await table.getCardCount()).toBe(1);
+      // The badge follows the name, because this task is disabled.
+      expect(await table.getCardTitle(0)).toBe('pewl - pewlDisabled');
+      expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['state', 'direction', 'last-run']);
+      expect(await table.getCardFieldValue(0, 'last-run')).toBe('1 min. ago');
+      expect(await loader.getAllHarnesses(TnSlideToggleHarness.with({ ancestor: 'tn-table' }))).toHaveLength(0);
+    });
+
+    it('shows the remaining column, the hidden columns and the row actions under Details', async () => {
+      await table.toggleCardDetail(0);
+
+      expect(await table.getCardFieldValue(0, 'last-snapshot')).toBe('No snapshots sent yet');
+      expect(spectator.query('ix-table-details-row')).toHaveText('Target Datasetpewl');
+
+      const deleteButton = await loader.getHarness(TnButtonHarness.with({ label: 'Delete' }));
+      await deleteButton.click();
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('replication.delete', [1]);
+    });
+
+    it('keeps the details open when the list replaces the task, as Run Now does', async () => {
+      await table.toggleCardDetail(0);
+      const runNowButton = await loader.getHarness(TnButtonHarness.with({ label: 'Run Now' }));
+      await runNowButton.click();
+
+      expect(await table.getCardFieldValue(0, 'state')).toBe('Completed');
+      expect(spectator.query('ix-table-details-row')).toExist();
+    });
+
+    it('enables a disabled task from its details, once even when pressed again while saving', async () => {
+      const update$ = new Subject<CallResponse<WebUiApiDirectory, 'replication.update'>>();
+      const call = jest.spyOn(spectator.inject(ApiService), 'call').mockReturnValue(update$);
+
+      await table.toggleCardDetail(0);
+      const enableButton = await loader.getHarness(TnButtonHarness.with({ label: 'Enable' }));
+      await enableButton.click();
+
+      expect(call).toHaveBeenCalledWith('replication.update', [1, { enabled: true }]);
+      expect(await enableButton.isDisabled()).toBe(true);
+
+      update$.error(new Error('Update failed'));
+      expect(await enableButton.isDisabled()).toBe(false);
     });
   });
 });
