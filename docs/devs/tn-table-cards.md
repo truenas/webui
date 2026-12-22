@@ -146,7 +146,7 @@ pages settled it. Copy from the page that matches yours:
 | Your table | Copy | What it shows |
 |---|---|---|
 | A full-page list | `sharing/nfs/nfs-list` | Page header, search, sort bar, "Disabled" badge |
-| A full-page list whose controls all sit in the page header | `sharing/nfs/nfs-session-list` | The table moved into a page card |
+| A full-page list with no page card yet, or with its row actions under "Details" | `data-protection/replication/replication-list` | The table moved into a page card, Enable and Disable under "Details" |
 | A list in a tab, or beside a details pane | `sharing/iscsi/portal/portal-list` | No heading, Add beside the search |
 | A page card with a heading, on a dashboard or settings page | `sharing/components/shares-dashboard/nfs-card` | 16px rows under the card's own header |
 | A table in a dialog | `sharing/nvme-of/ports/manage-ports` | Rows that line up with the dialog's edge |
@@ -167,9 +167,13 @@ pages settled it. Copy from the page that matches yours:
   the column a `[cardIsEmpty]` check when its cell shows anything else. Without one, a dash can replace a real value, or
   a blank can stay blank:
   - an empty array counts as a value, so NFS Networks uses `!share.networks?.length`;
+  - a column named after something the row doesn't have, such as `last-run`, always counts as empty, so check the value
+    its cell reads: `!row.state?.datetime?.$date`;
   - a cell that turns `null` into "No", or composes several properties, uses a check that returns `false`.
 - **State is among the first three fields**: a status, or "Enabled" as plain Yes/No text. Raise its `cardPriority` if
   it folds. A switch is different, as the next section says.
+- **A table with a detail row sets `[expansionKey]`** to a function that returns the row's id. Without it, "Details"
+  closes whenever the list reloads, which is after most actions taken inside it.
 - **Selectable tables** need `[rowLabel]` when the title cell shows something other than `row[column]`. Without it a
   screen reader hears "Select row 3".
 
@@ -182,6 +186,8 @@ card:
 - **Enable** or **Disable**, whichever applies, is in the row's "⋮" menu, only in card mode.
   `createShareEnabledActions()` in `sharing/utils/share-enabled-actions.utils.ts` builds the pair. It works for any row
   with an `enabled` property.
+- **A list with no "⋮" menu**, because its row actions are buttons under "Details", gets Enable or Disable as one more
+  of those buttons, before Delete and only in card mode. Don't add a "⋮" menu for it. Replication Tasks does this.
 - A disabled row shows a **"Disabled"** badge after its title. An enabled row shows nothing.
 
 ```ts
@@ -206,7 +212,8 @@ protected readonly actions = computed(() => [
 Two traps:
 
 - **A row that is still saving.** `isUnavailable` must be true for it, or a second tap sends the change twice. The
-  sharing pages don't check this yet, so take that line from here, not from them.
+  sharing pages don't check this yet, so take that line from here, not from them. A button under "Details" needs the
+  same check: `[disabled]="busyRows.isBusy(row.id)"`.
 - **There is no switch to put back.** The handler gets the switch only from the table, so take it as an optional
   argument and call `toggle?.revert()`, both when the call fails and when the user cancels a confirmation.
 
@@ -226,7 +233,8 @@ stays a field, among the first three.
 - **A badge about the page** ("Early Access", a service's state) goes beside the page title, in `ix-page-header`'s
   `[title-badge]` slot.
 - **A full-page list without a page card gets one**, holding the search, the table and the pager. Without it, the
-  search and every button stack up in the page header on a phone.
+  search and every button stack up in the page header on a phone. This changes the page on desktop too: the search gets
+  its own row, so the table starts lower.
 - **A list beside a details pane that has no page card** (Users, Installed Apps, Containers, Audit, TrueCloud Backup)
   keeps its layout and the library's own boxed cards. Switch the table, and leave the page around it and its styles
   alone.
@@ -268,6 +276,8 @@ These are Sass mixins in `src/app/pages/sharing/components/`. Import them by rel
 | `sort-bar-link` | A link at the right end of the sort bar. Wrap it in a `.sort-bar-link` div just before the table. |
 | `share-disabled-badge` | The "Disabled" badge. Give the badge the class `share-disabled-badge`. |
 
+`ix-table-details-row` needs no mixin: on a card it already lays out the hidden columns like the card's own fields.
+
 The Data Protection task cards have a `card-flush-table` of their own, in `data-protection/_card-title.scss`, that only
 squares the corners. Keep it, and add `@include tn-table-card-rows(16px)` to each card's stylesheet.
 
@@ -288,7 +298,8 @@ For each template in the issue:
    - the first card's title is the row's identifier;
    - one row action runs from the card;
    - when the table is selectable, ticking a card selects its row;
-   - when Enabled moved to the "⋮" menu, a disabled row shows its badge, and Enable and Disable both send the change.
+   - when Enabled moved to the "⋮" menu or to "Details", a disabled row shows its badge, and Enable and Disable both
+     send the change.
 3. Run `yarn check-test-ids`. The E2E suite runs on the pull request in CI at 1280×720, where tables in narrow page
    cards render as cards, so their selectors must still resolve. A failing spec for a page in the batch blocks the
    pull request.
@@ -310,15 +321,19 @@ there.
 - Every row action works. Three or more inline actions sit under "⋮".
 - When the table is selectable: "Select all" and each card's checkbox select rows, and the batch-operations bar appears.
 - The sort menu lists the sortable columns and shows the current sort.
-- "Details" opens the detail row. A `[clickable]` card opens the row's details pane.
+- "Details" opens the detail row, and it stays open after an action inside it reloads the list. A `[clickable]` card
+  opens the row's details pane.
 - Paging, the empty state and the loading state still show.
 - At 1280px and wider, the table looks as it did before.
 
 Fix what fails inside the issue's folders (a `cardTitle`, a `cardPriority`, a label, a missing mixin). What you can't
 fix there goes first in the pull request, under **Problems found**, with the shot that shows it.
 
-One failure is known, so leave it: at 320 wide, a list beside a details pane runs 32px past its page. `.table-container`
-in `src/assets/styles/mixins/layout.scss` has a fixed minimum width.
+Two failures are known, so leave them:
+
+- At 320 wide, a list beside a details pane runs 32px past its page. `.table-container` in
+  `src/assets/styles/mixins/layout.scss` has a fixed minimum width.
+- Below about 370 wide, the pager's left end is cut off, because `tn-table-pager` doesn't wrap.
 
 ### Data
 
@@ -424,7 +439,9 @@ Made with the team, December 2026:
 - A card has one disclosure. The library merges "More fields" into "Details" when a table has a detail row.
 - On a card, three or more inline row actions fold into the "⋮" menu.
 - Cards are rows divided by a rule, with stacked fields and "—" for an empty one, styled in one shared place in webui.
-- On a card, Enable and Disable are in the "⋮" menu, and only a disabled row is marked. Desktop tables keep the switch.
+- Every full-page list sits in a page card, on phones and on desktop. Lists beside a details pane are left as they are.
+- On a card, Enable and Disable are with the row's other actions, in the "⋮" menu or under "Details", and only a
+  disabled row is marked. Desktop tables keep the switch.
 - A list its page title or tab already names has no heading of its own, on phones and on desktop.
 - Phase 1 (labels) ran on 0.8.27 while the library release was pending.
 - The lint rule lands after the last area, not first with bulk suppressions. Every area's pull request would otherwise
