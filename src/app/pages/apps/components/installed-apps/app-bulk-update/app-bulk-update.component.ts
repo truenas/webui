@@ -37,8 +37,21 @@ import { FakeProgressBarComponent } from 'app/modules/loader/components/fake-pro
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ApplicationsService } from 'app/pages/apps/services/applications.service';
+import { analyzeVersionChange } from 'app/pages/apps/utils/version-comparison.utils';
 import { extractAppVersion, formatVersionWithRevision, resolveAppVersion } from 'app/pages/apps/utils/version-formatting.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+
+enum UpdateTargetType {
+  AppVersion = 'appVersion',
+  Revision = 'revision',
+  Images = 'images',
+}
+
+/** What an app's update installs, as its row's header says it. */
+type UpdateTarget
+  = | { type: UpdateTargetType.AppVersion; appVersion: string }
+    | { type: UpdateTargetType.Revision; from: string; to: string }
+    | { type: UpdateTargetType.Images };
 
 @Component({
   selector: 'ix-app-bulk-update',
@@ -90,6 +103,7 @@ export class AppBulkUpdateComponent {
 
   readonly trackByKey: TrackByFunction<KeyValue<string, BulkListItem<App>>> = (_, entry) => entry.key;
   readonly imagePlaceholder = appImagePlaceholder;
+  protected readonly UpdateTargetType = UpdateTargetType;
   protected readonly requiredRoles = [Role.AppsWrite];
 
   constructor() {
@@ -136,23 +150,8 @@ export class AppBulkUpdateComponent {
   } {
     const currentAppVersion = extractAppVersion(app.human_version, app.version);
     const currentCatalogVersion = app.version;
-
-    const summary = this.upgradeSummaryMap.get(appName);
-    const selectedVersion = this.form.value[appName];
-
-    // Find the selected version's app_version from available_versions_for_upgrade
-    const selectedAvailableVersion = summary?.available_versions_for_upgrade?.find(
-      (vrs) => vrs.version === selectedVersion,
-    );
-    const directAppVersion = selectedAvailableVersion?.app_version
-      ?? (selectedVersion === summary?.latest_version ? summary?.latest_app_version : undefined);
-    const selectedHumanVersion = selectedAvailableVersion?.human_version ?? summary?.latest_human_version;
-    const latestAppVersion = resolveAppVersion({
-      appVersion: directAppVersion,
-      humanVersion: selectedHumanVersion,
-      libraryVersion: summary?.latest_version || app.latest_version,
-    });
-    const latestCatalogVersion = selectedVersion || app.latest_version;
+    const latestCatalogVersion = this.form.value[appName] || app.latest_version;
+    const latestAppVersion = this.getTargetAppVersion(app, latestCatalogVersion) ?? latestCatalogVersion;
 
     return {
       currentAppVersion,
@@ -161,6 +160,60 @@ export class AppBulkUpdateComponent {
       latestCatalogVersion,
       hasAppVersionChange: currentAppVersion !== latestAppVersion,
     };
+  }
+
+  /**
+   * What the update installs, without loading the upgrade summary: the app version when it changes,
+   * otherwise the revision. A custom app updated only for newer images has no version to move to.
+   * Follows the version picked in an expanded row, whose summary has loaded by then.
+   */
+  protected getUpdateTarget(app: App): UpdateTarget {
+    const targetVersion = this.form.value[app.name] || app.latest_version;
+    if (!targetVersion) {
+      return { type: UpdateTargetType.Images };
+    }
+
+    const targetAppVersion = this.getTargetAppVersion(app, targetVersion);
+    const change = analyzeVersionChange({
+      ...app,
+      latest_version: targetVersion,
+      latest_app_version: targetAppVersion,
+    });
+    if (change.hasAppVersionChange && targetAppVersion) {
+      return { type: UpdateTargetType.AppVersion, appVersion: targetAppVersion };
+    }
+    if (change.hasRevisionChange) {
+      return { type: UpdateTargetType.Revision, from: app.version, to: targetVersion };
+    }
+    return { type: UpdateTargetType.Images };
+  }
+
+  /**
+   * The app version that installing `version` brings, for both the row's header and its expanded view:
+   * from the loaded upgrade summary when it lists `version`, otherwise from the `App` record or the
+   * summary's latest. Undefined when neither knows `version`.
+   */
+  private getTargetAppVersion(app: App, version: string): string | undefined {
+    const summary = this.upgradeSummaryMap.get(app.name);
+    const picked = summary?.available_versions_for_upgrade?.find((option) => option.version === version);
+    if (picked) {
+      return resolveAppVersion({
+        appVersion: picked.app_version,
+        humanVersion: picked.human_version,
+        libraryVersion: picked.version,
+      });
+    }
+    if (version === app.latest_version && app.latest_app_version) {
+      return app.latest_app_version;
+    }
+    if (summary?.latest_version && version === summary.latest_version) {
+      return resolveAppVersion({
+        appVersion: summary.latest_app_version,
+        humanVersion: summary.latest_human_version,
+        libraryVersion: summary.latest_version,
+      });
+    }
+    return undefined;
   }
 
   private getUpgradeSummary(app: App, version?: string): void {

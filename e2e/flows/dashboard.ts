@@ -1,11 +1,12 @@
 /**
- * Editing the Dashboard layout in Configure mode, through the UI.
+ * Editing the Dashboard layout in Configure mode, through the UI, and the actions a card offers.
  *
  * Nothing here is persisted until {@link saveDashboard}: adding and deleting change only the layout
  * on screen, and {@link cancelConfigure} puts back the one the store holds.
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 import { selectOption } from './storage';
+import { appBulkUpdateDialogLocators, appUpdateDialogLocators } from '../locators/apps';
 import { dashboardLocators } from '../locators/dashboard';
 import { confirmDialogLocators } from '../locators/dialogs';
 
@@ -145,4 +146,22 @@ export async function saveDashboard(page: Page): Promise<void> {
 export async function cancelConfigure(page: Page): Promise<void> {
   await page.locator(dashboardLocators.edit.cancel).click();
   await expect(page.locator(dashboardLocators.configure)).toBeVisible();
+}
+
+/**
+ * Presses an app's Update on the App Updates card. Returns once the Update dialog, which waits on
+ * `app.upgrade_summary`, is open; `confirmAppUpdate` in `flows/catalog-apps.ts` goes on from there.
+ */
+export async function openAppUpdateFromWidget(page: Page, name: string): Promise<void> {
+  await page.locator(dashboardLocators.appUpdates.update(name)).click();
+  await expect(page.locator(appUpdateDialogLocators.title)).toBeVisible();
+}
+
+/**
+ * Presses Update All on the App Updates card. Returns once the bulk Update dialog, the one Installed
+ * Apps' Update All opens, is open; `confirmAppsBulkUpdate` in `flows/catalog-apps.ts` goes on from there.
+ */
+export async function openAppUpdatesUpdateAll(page: Page): Promise<void> {
+  await page.locator(dashboardLocators.appUpdates.updateAll).click();
+  await expect(page.locator(appBulkUpdateDialogLocators.title)).toBeVisible();
 }

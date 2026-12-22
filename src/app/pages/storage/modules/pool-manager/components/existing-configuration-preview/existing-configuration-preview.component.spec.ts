@@ -80,13 +80,17 @@ describe('ExistingConfigurationPreviewComponent', () => {
   it('reports a manual layout when the vdevs in a category differ', () => {
     spectator.setInput('topology', topology({ data: [mirror('sda', 'sdb'), mirror('sdc', 'sde')] }));
 
-    expect(valueOf('Data')).toBe('Manual layout | 2 VDEVs');
+    expect(valueOf('Data')).toBe(
+      'Manual layout | 1 × MIRROR | 2 × 1 TiB (HDD), 1 × MIRROR | 1 × 1 TiB (HDD) + 1 × 2 TiB (HDD)',
+    );
   });
 
   it('reports a manual layout when vdev widths differ', () => {
     spectator.setInput('topology', topology({ data: [mirror('sda', 'sdb'), mirror('sdc', 'sdd', 'sde')] }));
 
-    expect(valueOf('Data')).toBe('Manual layout | 2 VDEVs');
+    expect(valueOf('Data')).toBe(
+      'Manual layout | 1 × MIRROR | 2 × 1 TiB (HDD), 1 × MIRROR | 2 × 1 TiB (HDD) + 1 × 2 TiB (HDD)',
+    );
   });
 
   it('re-describes the pool when only the disk details change', () => {

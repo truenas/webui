@@ -94,7 +94,6 @@ export class FailoverFormComponent extends IxFormHostForm<boolean, FailoverFormM
 
     return {
       request$: this.api.call('failover.update', [{
-        master: true,
         timeout: values.timeout,
         disabled: !values.enabled,
       }]),
