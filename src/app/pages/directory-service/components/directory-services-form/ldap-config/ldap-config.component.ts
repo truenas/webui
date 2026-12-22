@@ -1,11 +1,5 @@
-import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, output, OnInit, input, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  FormBuilder,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { FieldTree, required, SchemaPathTree } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   TnCheckboxComponent,
@@ -15,24 +9,59 @@ import {
   TnInputComponent,
   TnSelectComponent,
 } from '@truenas/ui-components';
-import { Observable, of } from 'rxjs';
 import { LdapSchema } from 'app/enums/directory-services.enum';
 import { helptextLdap } from 'app/helptext/directory-service/ldap';
-import {
-  PrimaryDomainIdmap,
-} from 'app/interfaces/active-directory-config.interface';
-import { LdapConfig, LdapSearchBases, LdapAttributeMaps } from 'app/interfaces/ldap-config.interface';
+import { LdapConfig } from 'app/interfaces/ldap-config.interface';
 import { Option } from 'app/interfaces/option.interface';
-import { hasDeepNonNullValue } from 'app/pages/directory-service/components/directory-services-form/utils';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { requiredList } from 'app/modules/forms/signal-forms/signal-validators';
+import { LdapModel } from 'app/pages/directory-service/components/directory-services-form/directory-services-form.model';
+
+/** Rules for the LDAP group. */
+export function ldapSchema(path: SchemaPathTree<LdapModel>): void {
+  requiredList(path.server_urls);
+  required(path.basedn);
+  required(path.schema);
+}
+
+/**
+ * The LDAP `configuration` of the `directoryservices.update` payload. Search bases, attribute maps and
+ * auxiliary parameters are left out while their standard box is ticked, so middleware uses its own.
+ */
+export function ldapPayload(model: LdapModel): LdapConfig {
+  const config: Partial<LdapConfig> = {
+    server_urls: model.server_urls,
+    basedn: model.basedn,
+    starttls: model.starttls,
+    validate_certificates: model.validate_certificates,
+    schema: model.schema,
+  };
+
+  if (!model.use_standard_search_bases) {
+    config.search_bases = {
+      base_user: model.search_bases.base_user || null,
+      base_group: model.search_bases.base_group || null,
+      base_netgroup: model.search_bases.base_netgroup,
+    };
+  }
+
+  if (!model.use_standard_attribute_maps) {
+    config.attribute_maps = model.attribute_maps;
+  }
+
+  if (!model.use_standard_auxiliary_parameters && model.auxiliary_parameters) {
+    config.auxiliary_parameters = model.auxiliary_parameters;
+  }
+
+  return config as LdapConfig;
+}
 
 @Component({
   selector: 'ix-ldap-config',
   templateUrl: './ldap-config.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  standalone: true,
   imports: [
-    AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormFieldComponent,
     TnFormSectionComponent,
     TnInputComponent,
@@ -42,142 +71,20 @@ import { hasDeepNonNullValue } from 'app/pages/directory-service/components/dire
     TranslateModule,
   ],
 })
-export class LdapConfigComponent implements OnInit {
-  private fb = inject(FormBuilder);
-  private destroyRef = inject(DestroyRef);
+export class LdapConfigComponent {
+  /** The LDAP group of the directory services form; its rules are {@link ldapSchema}. */
+  readonly form = input.required<FieldTree<LdapModel>>();
 
-  readonly ldapConfig = input.required<LdapConfig | null>();
-  readonly configurationChanged = output<LdapConfig>();
-  readonly isValid = output<boolean>();
   protected readonly helptext = helptextLdap;
 
-  protected readonly form = this.fb.group({
-    server_urls: [[] as string[], [Validators.required]],
-    basedn: [null as string, Validators.required],
-    starttls: [false as boolean, Validators.required],
-    validate_certificates: [false as boolean, Validators.required],
-    schema: [null as LdapSchema, Validators.required],
-
-    use_standard_search_bases: [true],
-    search_bases: this.fb.group({
-      base_user: [null as string],
-      base_group: [null as string],
-      base_netgroup: [null as string],
-    }),
-
-    use_standard_attribute_maps: [true],
-    attribute_maps: this.fb.group({
-      passwd: this.fb.group({
-        user_object_class: [null as string],
-        user_name: [null as string],
-        user_uid: [null as string],
-        user_gid: [null as string],
-        user_gecos: [null as string],
-        user_home_directory: [null as string],
-        user_shell: [null as string],
-      }),
-      shadow: this.fb.group({
-        shadow_last_change: [null as string],
-        shadow_min: [null as string],
-        shadow_max: [null as string],
-        shadow_warning: [null as string],
-        shadow_inactive: [null as string],
-        shadow_expire: [null as string],
-      }),
-      group: this.fb.group({
-        group_object_class: [null as string],
-        group_gid: [null as string],
-        group_member: [null as string],
-      }),
-      netgroup: this.fb.group({
-        netgroup_object_class: [null as string],
-        netgroup_member: [null as string],
-        netgroup_triple: [null as string],
-      }),
-    }),
-    use_standard_auxiliary_parameters: [true],
-    auxiliary_parameters: [null as string],
+  protected readonly useStandardSearchBases = computed(() => this.form().use_standard_search_bases().value());
+  protected readonly useStandardAttributeMaps = computed(() => this.form().use_standard_attribute_maps().value());
+  protected readonly useStandardAuxiliaryParameters = computed(() => {
+    return this.form().use_standard_auxiliary_parameters().value();
   });
 
-  protected readonly ldapSchemaOptions$: Observable<Option[]> = of([
-    // { label: '', value: null },
+  protected readonly ldapSchemaOptions: Option[] = [
     { label: LdapSchema.Rfc2307, value: LdapSchema.Rfc2307 },
     { label: LdapSchema.Rfc2307Bis, value: LdapSchema.Rfc2307Bis },
-  ] as Option[]);
-
-  ngOnInit(): void {
-    this.fillFormWithExistingConfig();
-    this.watchForFormChanges();
-
-    // Emit current configuration data immediately if form has valid data
-    this.emitCurrentConfigurationData();
-  }
-
-  private fillFormWithExistingConfig(): void {
-    this.form.patchValue({
-      ...this.ldapConfig(),
-      use_standard_attribute_maps: !hasDeepNonNullValue(this.ldapConfig()?.attribute_maps),
-      use_standard_search_bases: !hasDeepNonNullValue(this.ldapConfig()?.search_bases),
-      use_standard_auxiliary_parameters: !hasDeepNonNullValue(this.ldapConfig()?.auxiliary_parameters),
-    });
-  }
-
-  private watchForFormChanges(): void {
-    this.form.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.isValid.emit(this.form.valid);
-        this.configurationChanged.emit(this.buildLdapConfig());
-      });
-  }
-
-  private emitCurrentConfigurationData(): void {
-    // Always emit validity state, even if there's no existing config
-    this.isValid.emit(this.form.valid);
-    this.configurationChanged.emit(this.buildLdapConfig());
-  }
-
-  private buildLdapConfig(): LdapConfig {
-    const formValue = this.form.value;
-
-    const searchBases: LdapSearchBases = formValue.use_standard_search_bases
-      ? null
-      : {
-          base_user: (formValue.search_bases.base_user as string | null) || null,
-          base_group: (formValue.search_bases.base_group as string | null) || null,
-          base_netgroup: (formValue.search_bases.base_netgroup as string | null),
-        } as LdapSearchBases;
-
-    const attributeMaps: LdapAttributeMaps = formValue.use_standard_attribute_maps
-      ? null
-      : formValue.attribute_maps as LdapAttributeMaps;
-
-    const ldapConfig: Partial<LdapConfig & { idmap?: PrimaryDomainIdmap }> = {
-      server_urls: formValue.server_urls,
-      basedn: formValue.basedn,
-      starttls: formValue.starttls,
-      validate_certificates: formValue.validate_certificates,
-      schema: formValue.schema,
-    };
-
-    // Only include search_bases if not null/empty
-    if (searchBases) {
-      ldapConfig.search_bases = searchBases;
-    }
-
-    // Only include attribute_maps if not null/empty
-    if (attributeMaps) {
-      ldapConfig.attribute_maps = attributeMaps;
-    }
-
-    // Only include auxiliary_parameters if not null/empty
-    const auxiliaryParams = formValue.use_standard_auxiliary_parameters
-      ? null
-      : formValue.auxiliary_parameters;
-    if (auxiliaryParams) {
-      ldapConfig.auxiliary_parameters = auxiliaryParams;
-    }
-
-    return ldapConfig as LdapConfig;
-  }
+  ];
 }

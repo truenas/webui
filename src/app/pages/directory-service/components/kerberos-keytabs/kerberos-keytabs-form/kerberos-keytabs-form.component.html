@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="isEditMode()"
   [addTitle]="'Add Kerberos Keytab' | translate"
   [editTitle]="'Edit Kerberos Keytab' | translate"
@@ -11,7 +11,7 @@
     <tn-form-field [label]="helptext.name | translate" [required]="true">
       <tn-input
         name="name"
-        formControlName="name"
+        [formField]="form.name"
         [placeholder]="helptext.name | translate"
         [required]="true"
       ></tn-input>
@@ -27,9 +27,9 @@
         `file-input` prefix, and pinning the id here keeps the legacy `input-file` value intact.
       -->
       <tn-file-input
-        formControlName="file"
         accept="binary"
         tnTestIdType="input"
+        [formField]="form.file"
         [tnTestId]="'file'"
         [showFileName]="true"
         [buttonLabel]="'Choose File' | translate"
