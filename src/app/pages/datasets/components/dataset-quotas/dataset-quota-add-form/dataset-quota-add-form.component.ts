@@ -1,7 +1,7 @@
 import {
   ChangeDetectionStrategy, Component, inject, input, signal,
 } from '@angular/core';
-import { form, hidden } from '@angular/forms/signals';
+import { form, hidden, validate } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { InputType, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent } from '@truenas/ui-components';
 import { DatasetQuotaType } from 'app/enums/dataset.enum';
@@ -17,6 +17,7 @@ import { IxGroupChipsComponent } from 'app/modules/forms/ix-forms/components/use
 import { IxUserChipsComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-user-chips.component';
 import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { requiredList } from 'app/modules/forms/signal-forms/signal-validators';
 import { validatePrincipalExists } from 'app/modules/forms/signal-forms/validate-principal-exists';
 import { DatasetQuotaService } from 'app/services/dataset/dataset-quota.service';
 
@@ -98,10 +99,28 @@ export class DatasetQuotaAddFormComponent extends IxFormHostForm<boolean, Datase
     // `formControlName`; under `[formField]` the schema has to ask for it.
     hidden(path.users, { when: () => this.quotaType() !== DatasetQuotaType.User });
     hidden(path.groups, { when: () => this.quotaType() !== DatasetQuotaType.Group });
+    // A hidden field is not validated, so only the list on screen is required.
+    requiredList(path.users);
+    requiredList(path.groups);
     validatePrincipalExists(path.users, { kind: 'user' });
     validatePrincipalExists(path.groups, { kind: 'group' });
+    // Rows without a quota are dropped from the request, so at least one of the two has to be set.
+    const quotaMissing = (): boolean => !this.hasQuota(this.model());
+    validate(path.data_quota, () => (quotaMissing() ? this.quotaMissingError() : null));
+    validate(path.obj_quota, () => (quotaMissing() ? this.quotaMissingError() : null));
     this.serverErrors.apply(path);
   });
+
+  private hasQuota(values: DatasetQuotaAddFormModel): boolean {
+    return Number(values.data_quota) > 0 || Number(values.obj_quota) > 0;
+  }
+
+  private quotaMissingError(): { kind: string; message: string } {
+    return {
+      kind: 'quotaMissing',
+      message: this.translate.instant('Enter a data quota, an object quota or both.'),
+    };
+  }
 
   readonly tooltips = {
     users: helptextQuotas.users.tooltip,
