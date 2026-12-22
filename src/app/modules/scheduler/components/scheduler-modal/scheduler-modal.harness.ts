@@ -2,7 +2,7 @@ import { ComponentHarness, parallel } from '@angular/cdk/testing';
 import {
   TnButtonHarness, TnCheckboxHarness, TnInputHarness,
 } from '@truenas/ui-components';
-import { DayOfTheWeekRange, MonthRange } from 'cron-parser/types';
+import { DayOfWeekRange, MonthRange } from 'cron-parser';
 
 export class SchedulerModalHarness extends ComponentHarness {
   static readonly hostSelector = 'ix-scheduler-modal';
@@ -37,11 +37,11 @@ export class SchedulerModalHarness extends ComponentHarness {
     }));
   }
 
-  async setDaysOfWeek(daysOfWeek: readonly DayOfTheWeekRange[]): Promise<void> {
+  async setDaysOfWeek(daysOfWeek: readonly DayOfWeekRange[]): Promise<void> {
     // TODO: Will break if Sunday is not the first day of the week.
     const checkboxes = await this.getDaysOfWeekCheckboxes();
     await parallel(() => checkboxes.map((checkbox, i) => {
-      return daysOfWeek.includes(i as DayOfTheWeekRange)
+      return daysOfWeek.includes(i as DayOfWeekRange)
         ? checkbox.check()
         : checkbox.uncheck();
     }));
