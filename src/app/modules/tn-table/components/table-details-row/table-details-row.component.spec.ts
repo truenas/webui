@@ -1,4 +1,6 @@
+import { signal } from '@angular/core';
 import { Spectator, createComponentFactory } from '@ngneat/spectator/jest';
+import { TnTableComponent } from '@truenas/ui-components';
 import {
   TableDetailsRowComponent,
 } from 'app/modules/tn-table/components/table-details-row/table-details-row.component';
@@ -9,6 +11,7 @@ interface TestRow {
   size: number;
   enabled: boolean;
   lastRun: number;
+  comment?: string;
 }
 
 const testRow: TestRow = {
@@ -22,9 +25,12 @@ describe('TableDetailsRowComponent', () => {
     component: TableDetailsRowComponent<TestRow>,
   });
 
-  function setColumns(hiddenColumns: TableColumn<TestRow>[]): void {
+  function setColumns(hiddenColumns: TableColumn<TestRow>[], isCardMode = false): void {
     spectator = createComponent({
       props: { hiddenColumns, row: testRow, uniqueRowTag: 'row-first' },
+      providers: [
+        { provide: TnTableComponent, useValue: { isCardMode: signal(isCardMode) } },
+      ],
     });
   }
 
@@ -77,6 +83,23 @@ describe('TableDetailsRowComponent', () => {
 
     expect(spectator.query('.table-hidden-columns dd'))
       .toHaveAttribute('data-test', 'text-recursive-row-first-row-yesno');
+  });
+
+  it('leaves an empty value blank in a table', () => {
+    setColumns([{ title: 'Comment', propertyName: 'comment' }]);
+
+    expect(spectator.query('.table-hidden-columns dt')).toHaveExactText('Comment:');
+    expect(spectator.query('.table-hidden-columns dd')).toHaveExactText('');
+  });
+
+  it('labels a value without a colon on a card, and shows a dash for an empty one but not for 0', () => {
+    setColumns([
+      { title: 'Comment', propertyName: 'comment' },
+      { title: 'Size', propertyName: 'size' },
+    ], true);
+
+    expect(spectator.queryAll('.table-hidden-columns dt').map((label) => label.textContent)).toEqual(['Comment', 'Size']);
+    expect(spectator.queryAll('.table-hidden-columns dd').map((value) => value.textContent)).toEqual(['—', '0']);
   });
 
   it('renders nothing when every column is visible', () => {
