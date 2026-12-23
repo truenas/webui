@@ -239,12 +239,13 @@ describe('SnapshotTaskListComponent', () => {
 
   describe('in a narrow container', () => {
     // Two tasks on one dataset, which only their naming schemas tell apart.
-    const createComponent = createFactory([
+    const narrowTasks = [
       { ...snapshotTasksList[0], dataset: 'tank/a', naming_schema: 'hourly-%H' },
       {
         ...snapshotTasksList[0], id: 2, dataset: 'tank/a', naming_schema: 'nightly-%H', enabled: false,
       },
-    ]);
+    ];
+    const createComponent = createFactory(narrowTasks);
 
     beforeEach(async () => {
       spectator = createComponent();
@@ -287,9 +288,18 @@ describe('SnapshotTaskListComponent', () => {
       narrow();
       await table.toggleCardDetail(0);
 
+      // Fresh rows with another state, so the test can tell that the reload has landed.
+      spectator.inject(MockApiService).mockQuery(
+        'pool.snapshottask.query',
+        narrowTasks.map((task) => ({
+          ...task, state: { state: TaskState.Finished },
+        })) as unknown as WebUiQueryEntity<'pool.snapshottask.query'>[],
+      );
       spectator.component.dataProvider.load();
+      await spectator.fixture.whenStable();
       spectator.detectChanges();
 
+      expect(await table.getCardFieldValue(0, 'state')).toBe('Completed');
       expect(spectator.query('ix-table-details-row')).toExist();
     });
 
