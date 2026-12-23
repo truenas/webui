@@ -469,11 +469,6 @@
       "count": 1
     }
   },
-  "src/app/pages/vm/devices/device-form/device-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
-    }
-  },
   "src/app/pages/vm/devices/device-list/device-delete-modal/device-delete-modal.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
@@ -495,11 +490,6 @@
     }
   },
   "src/app/pages/vm/utils/image-virtual-size-validator.service.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/vm/vm-edit-form/vm-edit-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }
