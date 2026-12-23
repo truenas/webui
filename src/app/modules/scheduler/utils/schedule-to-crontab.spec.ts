@@ -1,5 +1,5 @@
 import { Schedule } from 'app/interfaces/schedule.interface';
-import { extractActiveHoursFromCron, scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
+import { getScheduleActiveHours, scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
 
 describe('scheduleToCrontab', () => {
   it('converts schedule with minutes to crontab', () => {
@@ -24,12 +24,33 @@ describe('scheduleToCrontab', () => {
 
     expect(scheduleToCrontab(schedule)).toBe('0 10 * 2-5 6');
   });
+});
 
-  it('extracts start and end value from crontab', () => {
-    expect(extractActiveHoursFromCron('15 10 * 2-5 6')).toEqual({ start: '10:15', end: '10:15' });
-    expect(extractActiveHoursFromCron('15,25,35 10 * 2-5 6')).toEqual({ start: '10:15,25,35', end: '10:15,25,35' });
-    expect(extractActiveHoursFromCron('0 08-18 * * mon,tue,wed,thu,fri,sat')).toEqual({ start: '08:00', end: '18:00' });
-    expect(extractActiveHoursFromCron('0 08,10 * * *')).toEqual({ start: '08:00', end: '10:00' });
-    expect(extractActiveHoursFromCron('0 0 * * *')).toEqual({ start: '00:00', end: '23:59' });
+describe('getScheduleActiveHours', () => {
+  it('uses begin and end for a schedule that runs every hour', () => {
+    expect(getScheduleActiveHours({
+      minute: '0', hour: '*', begin: '10:00', end: '08:00',
+    })).toEqual({ start: '10:00', end: '08:00' });
+  });
+
+  it('covers the whole day for an hourly schedule without begin and end', () => {
+    expect(getScheduleActiveHours({ minute: '0', hour: '*' })).toEqual({ start: '00:00', end: '23:59' });
+  });
+
+  it('spans the first to the last run for an hour range or list', () => {
+    expect(getScheduleActiveHours({ minute: '0', hour: '08-18' })).toEqual({ start: '08:00', end: '18:00' });
+    expect(getScheduleActiveHours({ minute: '0', hour: '08,10' })).toEqual({ start: '08:00', end: '10:00' });
+    expect(getScheduleActiveHours({ minute: '15,25,35', hour: '10' })).toEqual({ start: '10:15', end: '10:35' });
+    expect(getScheduleActiveHours({ minute: '*/15', hour: '*/6' })).toEqual({ start: '00:00', end: '18:45' });
+  });
+
+  it('starts and ends at the run time of a schedule that runs once a day', () => {
+    expect(getScheduleActiveHours({ minute: '15', hour: '3' })).toEqual({ start: '03:15', end: '03:15' });
+    expect(getScheduleActiveHours({ minute: '0', hour: '0' })).toEqual({ start: '00:00', end: '00:00' });
+    expect(getScheduleActiveHours({ hour: '22' })).toEqual({ start: '22:00', end: '22:00' });
+  });
+
+  it('falls back to the whole day for a field it cannot read', () => {
+    expect(getScheduleActiveHours({ minute: '0', hour: 'H' })).toEqual({ start: '00:00', end: '23:59' });
   });
 });

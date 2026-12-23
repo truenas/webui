@@ -143,7 +143,7 @@ describe('SnapshotTaskListComponent', () => {
           'm60pool/manual-2024-02-05_11-19-clone',
           'No',
           'auto-%Y-%m-%d_%H-%M',
-          'From 00:00 to 23:59',
+          'At 00:00',
           'At 12:00 AM, every day',
           'Yes',
           'Pending',
@@ -226,6 +226,27 @@ describe('SnapshotTaskListComponent', () => {
       });
 
       expect(spectator.component.dataProvider.load).toHaveBeenCalled();
+    });
+  });
+
+  describe('with an hourly task', () => {
+    const hourlyTask = {
+      ...snapshotTasksList[0],
+      schedule: {
+        minute: '0', hour: '*', dom: '*', month: '*', dow: '*', begin: '10:00', end: '08:00',
+      },
+    } as PeriodicSnapshotTaskUi;
+
+    const createComponent = createFactory([hourlyTask]);
+
+    beforeEach(async () => {
+      spectator = createComponent();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+      table = await loader.getHarness(TnTableHarness);
+    });
+
+    it('shows the Begin and End of the task in When', async () => {
+      expect(await table.getCellText(0, 'when')).toBe('From 10:00 to 08:00');
     });
   });
 
