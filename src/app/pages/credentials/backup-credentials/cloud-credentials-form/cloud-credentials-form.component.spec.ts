@@ -2,7 +2,6 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Component } from '@angular/core';
-import { FormGroup } from '@angular/forms';
 import {
   createComponentFactory, mockProvider, Spectator,
 } from '@ngneat/spectator/jest';
@@ -19,7 +18,7 @@ import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-fo
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import {
-  BaseProviderFormComponent,
+  CloudProviderForm,
 } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
 import {
   S3ProviderFormComponent,
@@ -37,27 +36,16 @@ jest.mock('./provider-forms/s3-provider-form/s3-provider-form.component', () => 
     S3ProviderFormComponent: Component({
       selector: 'ix-s3-provider-form',
       template: '',
-    })(class {
+    })(class implements CloudProviderForm {
       provider: CloudSyncProvider;
-      formPatcher$ = {
-        next: jest.fn(),
-      };
-
-      getFormSetter$ = jest.fn(() => this.formPatcher$);
+      setValues = jest.fn();
       getSubmitAttributes = jest.fn(() => ({
         s3attribute: 's3 value',
-      })) as BaseProviderFormComponent['getSubmitAttributes'];
+      })) as CloudProviderForm['getSubmitAttributes'];
 
-      beforeSubmit = jest.fn(() => of(true)) as BaseProviderFormComponent['beforeSubmit'];
-      form = {
-        get invalid(): boolean {
-          return false;
-        },
-        get valid(): boolean {
-          return true;
-        },
-        statusChanges: of('VALID'),
-      } as Partial<FormGroup>;
+      beforeSubmit = jest.fn(() => of(true)) as CloudProviderForm['beforeSubmit'];
+      isValid = (): boolean => true;
+      isDirty = (): boolean => false;
     }),
   };
 });
@@ -69,6 +57,21 @@ jest.mock('./provider-forms/token-provider-form/token-provider-form.component', 
       template: '',
     })(class {
       provider: CloudSyncProvider;
+      isValid = (): boolean => true;
+    }),
+  };
+});
+
+// The parent's own Name input is then the only `tn-input` rendered.
+jest.mock('./provider-forms/storj-provider-form/storj-provider-form.component', () => {
+  return {
+    StorjProviderFormComponent: Component({
+      selector: 'ix-storj-provider-form',
+      template: '',
+    })(class {
+      provider: CloudSyncProvider;
+      isValid = (): boolean => true;
+      isDirty = (): boolean => false;
     }),
   };
 });
@@ -97,12 +100,9 @@ describe('CloudCredentialsFormComponent', () => {
   } as CloudSyncCredentialEntry;
   const fakeCloudSyncCredential = fakeCloudSyncCredentialEntry as unknown as CloudSyncCredential;
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getProviderSelect = (): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: '[formControlName="type"]' }),
-  );
+  // The provider sub-forms are mocked, so the Name input and the Provider select are the only ones rendered.
+  const getInput = (_: 'name'): Promise<TnInputHarness> => loader.getHarness(TnInputHarness);
+  const getProviderSelect = (): Promise<TnSelectHarness> => loader.getHarness(TnSelectHarness);
 
   const createComponent = createComponentFactory({
     component: CloudCredentialsFormComponent,
@@ -143,7 +143,7 @@ describe('CloudCredentialsFormComponent', () => {
 
       const providerForm = spectator.query(S3ProviderFormComponent)!;
       expect(providerForm).toBeTruthy();
-      expect(providerForm.provider).toBe(s3Provider);
+      expect(providerForm.provider).toEqual(s3Provider);
     });
 
     it('checks storj provider specific form and description when Provider is selected', async () => {
@@ -152,7 +152,7 @@ describe('CloudCredentialsFormComponent', () => {
 
       const providerForm = spectator.query(StorjProviderFormComponent)!;
       expect(providerForm).toBeTruthy();
-      expect(providerForm.provider).toBe(storjProvider);
+      expect(providerForm.provider).toEqual(storjProvider);
       expect(spectator.query(CloudSyncProviderDescriptionComponent)).toBeTruthy();
     });
 
@@ -162,7 +162,7 @@ describe('CloudCredentialsFormComponent', () => {
 
       const providerForm = spectator.query(TokenProviderFormComponent)!;
       expect(providerForm).toBeTruthy();
-      expect(providerForm.provider).toBe(boxProvider);
+      expect(providerForm.provider).toEqual(boxProvider);
     });
 
     describe('verification', () => {
@@ -259,6 +259,40 @@ describe('CloudCredentialsFormComponent', () => {
         expect(await (await getInput('name')).getValue()).toBe('My Box');
         expect(await (await getProviderSelect()).getDisplayText()).toBe('Amazon S3');
       });
+
+      it('reports unsaved changes when only the provider sub-form has been edited', () => {
+        expect(spectator.component.hasUnsavedChanges()).toBe(false);
+
+        spectator.query(StorjProviderFormComponent)!.isDirty = () => true;
+        expect(spectator.component.hasUnsavedChanges()).toBe(true);
+      });
+    });
+  });
+
+  describe('names in use', () => {
+    beforeEach(() => {
+      spectator = createComponent({ detectChanges: false });
+      spectator.inject(MockApiService).mockQuery('cloudsync.credentials.query', [
+        { name: 'Amazon S3' } as CloudSyncCredentialEntry,
+      ]);
+      spectator.detectChanges();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    });
+
+    it('picks a default name that is not in use yet', async () => {
+      await (await getProviderSelect()).selectOption('Amazon S3');
+
+      expect(await (await getInput('name')).getValue()).toBe('Amazon S3 (2)');
+    });
+
+    it('does not allow saving under a name that is already in use', async () => {
+      await (await getProviderSelect()).selectOption('Amazon S3');
+      const nameInput = await getInput('name');
+      await nameInput.setValue('Amazon S3');
+      await nameInput.blur();
+
+      expect(spectator.fixture.nativeElement).toHaveText('The name "Amazon S3" is already in use.');
+      expect(spectator.component.canSubmit()).toBe(false);
     });
   });
 
@@ -276,7 +310,7 @@ describe('CloudCredentialsFormComponent', () => {
 
       const providerForm = spectator.query(S3ProviderFormComponent)!;
       expect(providerForm).toBeTruthy();
-      expect(providerForm.getFormSetter$().next).toHaveBeenCalledWith({
+      expect(providerForm.setValues).toHaveBeenCalledWith({
         type: CloudSyncProviderName.AmazonS3,
         access_key_id: 'key',
         secret_access_key: 'secret',
@@ -304,6 +338,34 @@ describe('CloudCredentialsFormComponent', () => {
       ]);
       expect(closedSpy).toHaveBeenCalledWith(fakeCloudSyncCredential);
       expect(spectator.inject(SnackbarService).success).toHaveBeenCalled();
+    });
+  });
+
+  describe('editing with other credentials present', () => {
+    beforeEach(() => {
+      spectator = createComponent({
+        detectChanges: false,
+        props: { editInput: { existingCredential: fakeCloudSyncCredential } },
+      });
+      spectator.inject(MockApiService).mockQuery('cloudsync.credentials.query', [
+        fakeCloudSyncCredentialEntry,
+        { id: 234, name: 'Other server' } as CloudSyncCredentialEntry,
+      ]);
+      spectator.detectChanges();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    });
+
+    it('keeps its own name valid, so it can be saved without renaming it', () => {
+      expect(spectator.component.canSubmit()).toBe(true);
+    });
+
+    it('still flags the name of another credential', async () => {
+      const nameInput = await getInput('name');
+      await nameInput.setValue('Other server');
+      await nameInput.blur();
+
+      expect(spectator.fixture.nativeElement).toHaveText('The name "Other server" is already in use.');
+      expect(spectator.component.canSubmit()).toBe(false);
     });
   });
 });

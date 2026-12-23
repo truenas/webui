@@ -2,9 +2,10 @@ import { AsyncPipe } from '@angular/common';
 import { Component, ChangeDetectionStrategy, output, input, inject } from '@angular/core';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
-  TnCellDefDirective, TnHeaderCellDefDirective, TnTableColumnDirective,
+  TnCellDefDirective, TnTableColumnDirective,
   TnTableComponent, TnTablePagerComponent, TnTestIdDirective, type TnSortEvent,
 } from '@truenas/ui-components';
+import { emptyListTitles } from 'app/constants/empty-configs';
 import { getUserType } from 'app/helpers/user.helper';
 import { User } from 'app/interfaces/user.interface';
 import { EmptyService } from 'app/modules/empty/empty.service';
@@ -25,7 +26,6 @@ import { UserAccessCellComponent } from './user-access-cell/user-access-cell.com
     AsyncPipe,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnTablePagerComponent,
     TnTestIdDirective,
@@ -38,6 +38,8 @@ export class UserListComponent {
   protected emptyService = inject(EmptyService);
   private translate = inject(TranslateService);
   private searchDirectives = inject(UiSearchDirectivesService);
+
+  protected readonly emptyTitle = emptyListTitles.users;
 
   readonly toggleShowMobileDetails = output<boolean>();
   readonly userSelected = output<User>();

@@ -246,10 +246,10 @@ describe('SshConnectionCardComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Name', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Name']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['test-conn-1', ''],
-      ['test-conn-2', ''],
+      ['test-conn-1'],
+      ['test-conn-2'],
     ]);
   });
 });

@@ -67,8 +67,7 @@
     (selectionChange)="onSelectionChange($event)"
     (sortChange)="onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'id'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'id'" [label]="'Name' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.id"
@@ -78,8 +77,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'active'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Active' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'active'" [label]="'Active' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="activeLabel(row)"
@@ -89,8 +87,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'created'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Date Created' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'created'" [label]="'Date Created' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -99,8 +96,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'used_bytes'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Used Space' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'used_bytes'" [label]="'Used Space' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -109,8 +105,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'keep'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Keep' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'keep'" [label]="'Keep' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.keep | yesNo | translate"

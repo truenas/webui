@@ -1,9 +1,8 @@
-<tn-form-section [heading]="'Transport Options' | translate" [formGroup]="form">
+<tn-form-section [heading]="'Transport Options' | translate">
   @if (!isLocal()) {
     <ix-ssh-credentials-select
-      formControlName="ssh_credentials"
+      [formField]="form().ssh_credentials"
       [label]="'SSH Connection' | translate"
-      [required]="true"
       [tooltip]="helptext.sshCredentialsTooltip | translate"
     ></ix-ssh-credentials-select>
   }
@@ -14,8 +13,8 @@
       [required]="true"
     >
       <tn-select
-        formControlName="netcat_active_side"
-        [options]="(netcatActiveSides$ | async) ?? []"
+        [formField]="form().netcat_active_side"
+        [options]="netcatActiveSides"
       ></tn-select>
     </tn-form-field>
     <tn-form-field
@@ -23,8 +22,7 @@
       [tooltip]="helptext.netcatActiveSideListenAddressTooltip | translate"
     >
       <tn-input
-        name="netcat_active_side_listen_address"
-        formControlName="netcat_active_side_listen_address"
+        [formField]="form().netcat_active_side_listen_address"
       ></tn-input>
     </tn-form-field>
     <tn-form-field
@@ -32,8 +30,7 @@
       [tooltip]="helptext.netcatActiveSidePortMinTooltip | translate"
     >
       <tn-input
-        name="netcat_active_side_port_min"
-        formControlName="netcat_active_side_port_min"
+        [formField]="form().netcat_active_side_port_min"
         [inputType]="InputType.Number"
       ></tn-input>
     </tn-form-field>
@@ -42,8 +39,7 @@
       [tooltip]="helptext.netcatActiveSidePortMaxTooltip | translate"
     >
       <tn-input
-        name="netcat_active_side_port_max"
-        formControlName="netcat_active_side_port_max"
+        [formField]="form().netcat_active_side_port_max"
         [inputType]="InputType.Number"
       ></tn-input>
     </tn-form-field>
@@ -52,8 +48,7 @@
       [tooltip]="helptext.netcatPassiveSideConnectAddressTooltip | translate"
     >
       <tn-input
-        name="netcat_passive_side_connect_address"
-        formControlName="netcat_passive_side_connect_address"
+        [formField]="form().netcat_passive_side_connect_address"
       ></tn-input>
     </tn-form-field>
   }
@@ -64,8 +59,8 @@
       [required]="true"
     >
       <tn-select
-        formControlName="compression"
-        [options]="(compressions$ | async) ?? []"
+        [formField]="form().compression"
+        [options]="compressions"
       ></tn-select>
     </tn-form-field>
     <tn-form-field
@@ -73,21 +68,20 @@
       [tooltip]="helptext.speedLimitTooltip | translate"
     >
       <tn-input
-        name="speed_limit"
-        formControlName="speed_limit"
+        [formField]="form().speed_limit"
         [inputType]="InputType.Size"
       ></tn-input>
     </tn-form-field>
   }
   <tn-form-field [tooltip]="helptext.largeBlockTooltip | translate">
     <tn-checkbox
-      formControlName="large_block"
+      [formField]="form().large_block"
       [label]="'Allow Blocks Larger than 128KB' | translate"
     ></tn-checkbox>
   </tn-form-field>
   <tn-form-field [tooltip]="helptext.compressedTooltip | translate">
     <tn-checkbox
-      formControlName="compressed"
+      [formField]="form().compressed"
       [label]="'Allow Compressed WRITE Records' | translate"
     ></tn-checkbox>
   </tn-form-field>

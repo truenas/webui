@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="!isNew()"
   [addTitle]="'Add Host' | translate"
   [editTitle]="'Edit Host' | translate"
@@ -14,37 +14,37 @@
       [label]="'Host NQN' | translate"
       [tooltip]="helptext.hostNqnTooltip | translate"
     >
-      <tn-input formControlName="hostnqn" [required]="true"></tn-input>
+      <tn-input [formField]="form.hostnqn" [required]="true"></tn-input>
     </tn-form-field>
 
     <tn-form-field
       [label]="'Description' | translate"
       [tooltip]="helptext.hostDescriptionTooltip | translate"
     >
-      <tn-input formControlName="description"></tn-input>
+      <tn-input [formField]="form.description"></tn-input>
     </tn-form-field>
   </tn-form-section>
 
   <tn-form-section [heading]="'Authentication' | translate">
     <tn-form-field>
       <tn-checkbox
-        formControlName="requireHostAuthentication"
+        [formField]="form.requireHostAuthentication"
         [label]="'Require Host Authentication' | translate"
       ></tn-checkbox>
     </tn-form-field>
 
-    @if (form.value.requireHostAuthentication) {
+    @if (requireHostAuthentication()) {
       <ix-details-table class="authentication-details">
         <ix-details-item [label]="'Hash' | translate">
           <ix-editable>
             <div view tnTestId="hash" tnTestIdType="text">
-              {{ form.value.dhchap_hash }}
+              {{ dhchapHash() }}
             </div>
 
             <div edit>
               <tn-select
                 name="dhchap_hash"
-                formControlName="dhchap_hash"
+                [formField]="form.dhchap_hash"
                 [options]="(hashOptions$ | async) ?? []"
               ></tn-select>
             </div>
@@ -56,15 +56,15 @@
         [label]="'Key For Host To Present' | translate"
         [tooltip]="helptext.dhchapKeyTooltip | translate"
       >
-        <tn-input formControlName="dhchap_key" [multiline]="true"></tn-input>
+        <tn-input [formField]="form.dhchap_key" [multiline]="true"></tn-input>
       </tn-form-field>
 
       <div class="generate-key-row">
         <tn-button
           [testId]="'generate-key-host'"
           [label]="'Generate Key' | translate"
-          [disabled]="!hasNqn || isGeneratingHostKey()"
-          [tnTooltip]="!hasNqn ? (helptext.generateHostKeyDisabled | translate) : ''"
+          [disabled]="!hasNqn() || isGeneratingHostKey()"
+          [tnTooltip]="!hasNqn() ? (helptext.generateHostKeyDisabled | translate) : ''"
           (onClick)="generateHostKey()"
         ></tn-button>
       </div>
@@ -73,7 +73,7 @@
         [label]="'Key For TrueNAS To Present (Optional)' | translate"
         [tooltip]="helptext.dhchapCtrlKey | translate"
       >
-        <tn-input formControlName="dhchap_ctrl_key" [multiline]="true"></tn-input>
+        <tn-input [formField]="form.dhchap_ctrl_key" [multiline]="true"></tn-input>
       </tn-form-field>
 
       <div class="generate-key-row">
@@ -90,26 +90,26 @@
         [tooltip]="helptext.dhKeyExchangeTooltip | translate"
       >
         <tn-checkbox
-          formControlName="addDhKeyExchange"
+          [formField]="form.addDhKeyExchange"
           [label]="'Also use Diffie–Hellman key exchange for additional security' | translate"
         ></tn-checkbox>
       </tn-form-field>
 
-      @if (form.value.addDhKeyExchange) {
+      @if (addDhKeyExchange()) {
         <ix-details-table class="authentication-details">
           <ix-details-item
             [label]="'DH Group' | translate"
           >
             <ix-editable>
               <div view tnTestId="dh-group" tnTestIdType="text">
-                {{ form.value.dhchap_dhgroup || (helptext.noDhText | translate) }}
+                {{ dhchapDhgroup() || (helptext.noDhText | translate) }}
               </div>
 
               <div edit>
                 <tn-select
                   class="dh-group-select"
                   name="dhchap_dhgroup"
-                  formControlName="dhchap_dhgroup"
+                  [formField]="form.dhchap_dhgroup"
                   [options]="(dhGroupOptions$ | async) ?? []"
                   [allowEmpty]="true"
                   [emptyLabel]="helptext.noDhText | translate"

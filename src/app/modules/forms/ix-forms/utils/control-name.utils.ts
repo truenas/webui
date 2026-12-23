@@ -14,7 +14,14 @@ export function injectControlName(ngControl: NgControl | null): () => string | n
     if (name != null && name !== '') {
       return String(name);
     }
-    // The last segment that is not a row index, so a control bound to `form.ports[0]` is still `ports`.
-    return formField?.state().name().split('.').findLast((part) => part !== '' && !/^\d+$/.test(part)) ?? null;
+    return formFieldName(formField);
   };
+}
+
+/**
+ * The name of a signal form `[formField]` binding: the last segment of its path that is not a row index, so a
+ * control bound to `form.ports[0]` is still `ports`. `null` without a binding.
+ */
+export function formFieldName(formField: FormField<unknown> | null | undefined): string | null {
+  return formField?.state().name().split('.').findLast((part) => part !== '' && !/^\d+$/.test(part)) ?? null;
 }

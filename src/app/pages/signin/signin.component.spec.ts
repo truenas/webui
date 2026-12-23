@@ -1,7 +1,9 @@
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
-import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnIconHarness } from '@truenas/ui-components';
+import {
+  byRole, createComponentFactory, mockProvider, Spectator,
+} from '@ngneat/spectator/jest';
+import { TnCardComponent, TnIconHarness } from '@truenas/ui-components';
 import { MockComponents } from 'ng-mocks';
 import { BehaviorSubject, of } from 'rxjs';
 import { AuthService } from 'app/modules/auth/auth.service';
@@ -140,15 +142,18 @@ describe('SigninComponent', () => {
       expect(logo).toBeTruthy();
     });
 
-    it('shows "Logging in..." message when user is authenticated and token is within the timeline', () => {
+    it('shows the logo mark, not a sign-in card, while a stored token within the timeline logs in', async () => {
       isConnected$.next(true);
       isTokenWithinTimeline$.next(true);
 
       spectator.detectChanges();
 
-      const loggingInMessage = spectator.query('.logging-in');
-      expect(loggingInMessage).toExist();
-      expect(loggingInMessage).toHaveText('Logging in...');
+      const loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+      expect(await loader.getHarness(TnIconHarness.with({ name: 'tn-truenas-logo-mark' }))).toBeTruthy();
+      // Screen readers still hear what the sign-in card used to say.
+      expect(spectator.query(byRole('status'))).toHaveText('Logging in...');
+      expect(spectator.query(TnCardComponent)).not.toExist();
+      expect(spectator.query(SigninFormComponent)).not.toExist();
     });
 
     it('keeps the sign-in form once the stored token has been cleared, whatever the token timeline says', () => {
@@ -191,7 +196,7 @@ describe('SigninComponent', () => {
       expect(spectator.query('.form-card')).toHaveClass('hidden');
     });
 
-    it('shows "Logging in..." and no sign-in form while a token from the URL logs in', () => {
+    it('shows the logo mark, not a sign-in card, while a token from the URL logs in', async () => {
       // A fresh browser has no stored token and no token timeline, so only this state covers it.
       isTokenWithinTimeline$.next(false);
       Object.defineProperty(spectator.inject(AuthService), 'hasAuthToken', { get: () => false });
@@ -199,7 +204,10 @@ describe('SigninComponent', () => {
 
       spectator.detectChanges();
 
-      expect(spectator.query('.logging-in')).toHaveText('Logging in...');
+      const loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+      expect(await loader.getHarness(TnIconHarness.with({ name: 'tn-truenas-logo-mark' }))).toBeTruthy();
+      expect(spectator.query(byRole('status'))).toHaveText('Logging in...');
+      expect(spectator.query(TnCardComponent)).not.toExist();
       expect(spectator.query(SigninFormComponent)).not.toExist();
     });
 

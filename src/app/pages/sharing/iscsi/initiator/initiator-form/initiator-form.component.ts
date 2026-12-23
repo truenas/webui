@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, OnInit, signal, inject, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ReactiveFormsModule, FormBuilder } from '@angular/forms';
+import { form, FormRoot } from '@angular/forms/signals';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import {
@@ -15,13 +15,13 @@ import {
 } from '@truenas/ui-components';
 import { unionBy } from 'lodash-es';
 import { Observable, of } from 'rxjs';
-import { startWith } from 'rxjs/operators';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { Role } from 'app/enums/role.enum';
 import { translated } from 'app/helpers/translated.helper';
 import { helptextIscsi } from 'app/helptext/sharing';
 import { IscsiGlobalSession } from 'app/interfaces/iscsi-global-config.interface';
 import { AuthService } from 'app/modules/auth/auth.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { DualListBoxComponent } from 'app/modules/lists/dual-listbox/dual-listbox.component';
 import { UnsavedChangesService } from 'app/modules/unsaved-changes/unsaved-changes.service';
 import { CanComponentDeactivate } from 'app/modules/unsaved-changes/unsaved-form.guard';
@@ -50,7 +50,8 @@ interface InitiatorSnapshot {
     TnCardComponent,
     UiSearchDirective,
     TnProgressBarComponent,
-    ReactiveFormsModule,
+    signalFormImports,
+    FormRoot,
     TnFormFieldComponent,
     TnCheckboxComponent,
     TnInputComponent,
@@ -67,7 +68,6 @@ export class InitiatorFormComponent implements OnInit, CanComponentDeactivate {
   private errorHandler = inject(ErrorHandlerService);
   private authService = inject(AuthService);
   private unsavedChangesService = inject(UnsavedChangesService);
-  private fb = inject(FormBuilder);
   private destroyRef = inject(DestroyRef);
 
   protected readonly searchableElements = initiatorFormElements;
@@ -75,11 +75,14 @@ export class InitiatorFormComponent implements OnInit, CanComponentDeactivate {
   protected isFormLoading = signal(false);
   pk: number;
 
-  form = this.fb.nonNullable.group({
-    all: [false],
-    comment: [''],
-    new_initiator: [''],
+  private readonly model = signal({
+    all: false,
+    comment: '',
+    /** Scratch space for the Add button, never saved. */
+    new_initiator: '',
   });
+
+  protected readonly form = form(this.model);
 
   /**
    * The state the page settled on, re-taken after a successful save so leaving isn't questioned.
@@ -98,9 +101,7 @@ export class InitiatorFormComponent implements OnInit, CanComponentDeactivate {
     })).concat(this.customInitiators());
   });
 
-  get isAllowAll(): boolean {
-    return this.form.getRawValue().all;
-  }
+  protected readonly isAllowAll = computed(() => this.model().all);
 
   readonly helptext = helptextIscsi;
   protected readonly requiredRoles = [
@@ -112,13 +113,6 @@ export class InitiatorFormComponent implements OnInit, CanComponentDeactivate {
   private readonly hasInitiatorWrite = toSignal(
     this.authService.hasRole(this.requiredRoles),
     { initialValue: false },
-  );
-
-  // `FormGroup.status` isn't reactive, so the declarative action's `disabled` can't read
-  // `form.invalid` directly — a computed would never re-run for it under OnPush.
-  private readonly formStatus = toSignal(
-    this.form.statusChanges.pipe(startWith(this.form.status)),
-    { initialValue: this.form.status },
   );
 
   /**
@@ -134,7 +128,7 @@ export class InitiatorFormComponent implements OnInit, CanComponentDeactivate {
     return {
       label: translate.instant('Save'),
       handler: () => this.onSubmit(),
-      disabled: this.isFormLoading() || this.formStatus() === 'INVALID',
+      disabled: this.isFormLoading() || this.form().invalid(),
       testId: 'save',
     };
   });
@@ -174,7 +168,7 @@ export class InitiatorFormComponent implements OnInit, CanComponentDeactivate {
    * post-save navigation look like a discard.
    */
   private captureSavedState(): void {
-    const { comment, all } = this.form.getRawValue();
+    const { comment, all } = this.model();
 
     this.savedState.set({
       comment,
@@ -190,7 +184,7 @@ export class InitiatorFormComponent implements OnInit, CanComponentDeactivate {
       return false;
     }
 
-    const { comment, all } = this.form.getRawValue();
+    const { comment, all } = this.model();
 
     if (comment !== saved.comment || all !== saved.all) {
       return true;
@@ -207,8 +201,8 @@ export class InitiatorFormComponent implements OnInit, CanComponentDeactivate {
 
   protected onSubmit(): void {
     const payload = {
-      comment: this.form.getRawValue().comment,
-      initiators: this.isAllowAll ? [] : this.selectedInitiators().map((item) => item.id),
+      comment: this.model().comment,
+      initiators: this.isAllowAll() ? [] : this.selectedInitiators().map((item) => item.id),
     };
 
     let request;
@@ -245,13 +239,13 @@ export class InitiatorFormComponent implements OnInit, CanComponentDeactivate {
   }
 
   protected onAddInitiator(): void {
-    const newInitiator = this.form.value.new_initiator;
+    const newInitiator = this.model().new_initiator;
     if (newInitiator) {
       if (!this.allInitiators().find((item) => item.id === newInitiator)) {
         this.customInitiators.set([...this.customInitiators(), { id: newInitiator, name: newInitiator }]);
         this.selectedInitiators.set([...this.selectedInitiators(), { id: newInitiator, name: newInitiator }]);
       }
-      this.form.controls.new_initiator.setValue('');
+      this.form.new_initiator().value.set('');
     }
   }
 
@@ -262,8 +256,11 @@ export class InitiatorFormComponent implements OnInit, CanComponentDeactivate {
         next: (initiators) => {
           if (initiators.length) {
             const initiator = initiators[0];
-            this.form.controls.comment.setValue(initiator.comment);
-            this.form.controls.all.setValue(initiator.initiators.length === 0);
+            this.model.update((model) => ({
+              ...model,
+              comment: initiator.comment,
+              all: initiator.initiators.length === 0,
+            }));
             this.customInitiators.set(initiator.initiators.map((item) => ({ id: item, name: item })));
             this.selectedInitiators.set(initiator.initiators.map((item) => ({ id: item, name: item })));
           }

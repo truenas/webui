@@ -2,8 +2,8 @@ import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { UiSearchableElement } from 'app/modules/global-search/interfaces/ui-searchable-element.interface';
 
 export const userMenuElements = {
-  hierarchy: [T('Toolbar'), T('Settings Menu')],
-  synonyms: [T('Toolbar')],
+  hierarchy: [T('Toolbar'), T('User Menu')],
+  synonyms: [T('Toolbar'), T('Settings Menu'), T('Account')],
   triggerAnchor: 'user-menu',
   elements: {
     userMenu: {

@@ -14,9 +14,8 @@ import {
   TnCardFooterActionsDirective,
   TnCardHeaderActionsDirective,
   TnCardHeaderDirective,
-  TnCellDefDirective,
+  TnCellDefDirective, TnRowActionsDefDirective,
   TnEmptyComponent,
-  TnHeaderCellDefDirective,
   TnIconComponent,
   TnSlideToggleComponent,
   TnTableColumnDirective,
@@ -87,8 +86,7 @@ import { selectService } from 'app/store/services/services.selectors';
     TnEmptyComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TablePagerShowMoreComponent,
     CardAlertBadgeComponent,
     TableActionsCellComponent,
@@ -179,7 +177,7 @@ export class WebShareCardComponent implements OnInit {
     },
   ];
 
-  protected readonly displayedColumns = ['name', 'path', 'actions'];
+  protected readonly displayedColumns = ['name', 'path'];
 
   private readonly defaultSort: TnSortEvent = { column: 'name', direction: 'asc' };
   protected readonly sortColumn = signal(this.defaultSort.column);

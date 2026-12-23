@@ -1,3 +1,4 @@
+import { EventEmitter } from '@angular/core';
 import { of } from 'rxjs';
 import { AuditService, AuditEvent } from 'app/enums/audit.enum';
 import { ControllerType } from 'app/enums/controller-type.enum';
@@ -49,6 +50,7 @@ export const mockAuditApiDataProvider = {
   setParams: jest.fn(),
   setQueryFilters: jest.fn(),
   setSorting: jest.fn(),
+  sortingOrPaginationUpdate: new EventEmitter<void>(),
   sorting: {
     propertyName: 'message_timestamp',
     direction: 'desc',

@@ -1,7 +1,7 @@
 import { AsyncPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy, Component, OnInit, computed,
-  inject, DestroyRef, signal,
+  inject, DestroyRef, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -14,9 +14,8 @@ import {
   TnCardFooterActionsDirective,
   TnCardHeaderActionsDirective,
   TnCardHeaderDirective,
-  TnCellDefDirective,
+  TnCellDefDirective, TnRowActionsDefDirective,
   TnEmptyComponent,
-  TnHeaderCellDefDirective,
   TnIconComponent,
   TnSlideToggleComponent,
   TnTableColumnDirective,
@@ -26,12 +25,12 @@ import {
   type TnSortEvent,
 } from '@truenas/ui-components';
 import {
-  map, BehaviorSubject, of,
+  finalize, map, BehaviorSubject, of, switchMap,
 } from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { Role } from 'app/enums/role.enum';
 import { ServiceName, serviceNames } from 'app/enums/service-name.enum';
-import { LoadingMap, accumulateLoadingState } from 'app/helpers/operators/accumulate-loading-state.helper';
+import { LoadingMap } from 'app/helpers/operators/accumulate-loading-state.helper';
 import {
   ExternalSmbShareOptions, LegacySmbShareOptions, SmbShare, SmbSharesec, toSmbShare,
 } from 'app/interfaces/smb-share.interface';
@@ -63,10 +62,12 @@ import { TruesearchStatusComponent } from 'app/pages/sharing/components/truesear
 import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
 import { SmbAclComponent } from 'app/pages/sharing/smb/smb-acl/smb-acl.component';
 import { SmbFormComponent } from 'app/pages/sharing/smb/smb-form/smb-form.component';
+import { createShareEnabledActions } from 'app/pages/sharing/utils/share-enabled-actions.utils';
 import { getFilesystemAclUnavailableReason, getUnavailableReason, isShareUnavailable } from 'app/pages/sharing/utils/share-exported-pool.utils';
 import { isRootShare } from 'app/pages/sharing/utils/smb.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { poolStore } from 'app/services/global-store/stores.constant';
+import { PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 import { ServicesState } from 'app/store/services/services.reducer';
 import { selectService } from 'app/store/services/services.selectors';
 
@@ -88,8 +89,7 @@ import { selectService } from 'app/store/services/services.selectors';
     TnTooltipDirective,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TablePagerShowMoreComponent,
     TranslateModule,
     AsyncPipe,
@@ -108,6 +108,7 @@ export class SmbCardComponent implements OnInit {
   private translate = inject(TranslateService);
   private errorHandler = inject(ErrorHandlerService);
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private dialogService = inject(DialogService);
   protected emptyService = inject(EmptyService);
   private router = inject(Router);
@@ -122,6 +123,7 @@ export class SmbCardComponent implements OnInit {
 
   requiredRoles = [Role.SharingSmbWrite, Role.SharingWrite];
   loadingMap$ = new BehaviorSubject<LoadingMap>(new Map());
+  private loadingRows = toSignal(this.loadingMap$, { requireSync: true });
   protected readonly cardMenuPath = ['sharing', 'smb'];
 
   service$ = this.store$.select(selectService(ServiceName.Cifs));
@@ -148,13 +150,25 @@ export class SmbCardComponent implements OnInit {
     requiredRoles: this.requiredRoles,
   });
 
-  protected readonly actions: IconActionConfig<SmbShare>[] = [
-    {
-      iconName: tnIconMarker('pencil', 'mdi'),
-      tooltip: this.translate.instant('Edit'),
-      disabled: (row) => this.loadingMap$.pipe(map((ids) => Boolean(ids.get(row.id)))),
-      onClick: (row) => this.openForm(row),
-    },
+  private readonly table = viewChild<TnTableComponent<SmbShare>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  private readonly editAction: IconActionConfig<SmbShare> = {
+    iconName: tnIconMarker('pencil', 'mdi'),
+    tooltip: this.translate.instant('Edit'),
+    disabled: (row) => this.loadingMap$.pipe(map((ids) => Boolean(ids.get(row.id)))),
+    onClick: (row) => this.openForm(row),
+  };
+
+  private readonly enabledActions = createShareEnabledActions<SmbShare>({
+    translate: this.translate,
+    requiredRoles: this.requiredRoles,
+    isUnavailable: (row) => this.isToggleDisabled(row),
+    unavailableReason: (row) => this.getEnabledTooltip(row),
+    onToggle: (row) => this.onChangeEnabledState(row),
+  });
+
+  private readonly otherActions: IconActionConfig<SmbShare>[] = [
     {
       iconName: tnIconMarker('share-variant', 'mdi'),
       tooltip: this.translate.instant('Edit Share ACL'),
@@ -183,6 +197,13 @@ export class SmbCardComponent implements OnInit {
   /** Live TrueSearch indexing status, shown as an icon beside the name of each indexed share. */
   protected readonly truesearchStatus = toSignal(this.truesearchService.status$, { initialValue: null });
 
+  /** A card has no Enabled switch, so it offers Enable or Disable here instead. */
+  protected readonly actions = computed(() => [
+    this.editAction,
+    ...(this.isCardMode() ? this.enabledActions : []),
+    ...this.otherActions,
+  ]);
+
   /**
    * Column order matches the legacy ix-table columns. The `tier` column is only
    * displayed when tiering is enabled — replacing the old `hidden`/`setColumns`
@@ -193,7 +214,6 @@ export class SmbCardComponent implements OnInit {
     if (this.tierService.tierEnabled()) {
       columns.push('tier');
     }
-    columns.push('actions');
     return columns;
   });
 
@@ -219,6 +239,10 @@ export class SmbCardComponent implements OnInit {
 
   protected isToggleDisabled(row: SmbShare): boolean {
     return isShareUnavailable(row, this.activePoolPaths());
+  }
+
+  protected isRowLoading(row: SmbShare): boolean {
+    return Boolean(this.loadingRows().get(row.id));
   }
 
   protected getEnabledTooltip(row: SmbShare): string {
@@ -322,14 +346,24 @@ export class SmbCardComponent implements OnInit {
     });
   }
 
-  protected onChangeEnabledState(row: SmbShare, toggle: TableToggleCellComponent): void {
+  /** `toggle` is the table's switch, put back if the change fails; a card's menu has none. */
+  protected onChangeEnabledState(row: SmbShare, toggle?: TableToggleCellComponent): void {
     const enabled = !row.enabled;
 
-    this.api.call('sharing.smb.update', [row.id, { enabled }]).pipe(
-      accumulateLoadingState(row.id, this.loadingMap$),
+    let isSaved = false;
+    // The row stays busy from the conflict check, through the confirmation, until the update is done.
+    this.setRowLoading(row.id, true);
+    // Only an enabled share on a local path is a consumer of that path.
+    this.pathConflicts.confirmConflictsWhen(
+      enabled && row.path.startsWith('/'),
+      () => this.api.call('sharing.smb.path_compatibility_checks', [[row.path]]),
+    ).pipe(
+      switchMap((options) => this.api.call('sharing.smb.update', [row.id, { enabled }, options])),
+      finalize(() => this.setRowLoading(row.id, false)),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {
+        isSaved = true;
         this.dataProvider.load();
         this.snackbar.success(
           enabled
@@ -338,10 +372,21 @@ export class SmbCardComponent implements OnInit {
         );
       },
       error: (error: unknown) => {
-        toggle.revert();
+        toggle?.revert();
         this.errorHandler.showErrorModal(error);
       },
+      complete: () => {
+        // Declined to share the path with its other consumers.
+        if (!isSaved) {
+          toggle?.revert();
+        }
+      },
     });
+  }
+
+  private setRowLoading(id: number, isLoading: boolean): void {
+    // A new map, so that `loadingRows` changes and the toggle re-renders.
+    this.loadingMap$.next(new Map(this.loadingMap$.getValue()).set(id, isLoading));
   }
 
   protected setDefaultSort(): void {

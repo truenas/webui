@@ -8,8 +8,8 @@ import {
   TnButtonComponent, TnDialog, TnMenuComponent, TnMenuItemComponent, TnMenuTriggerDirective,
 } from '@truenas/ui-components';
 import { filter } from 'rxjs/operators';
-import { HasRolesPipe } from 'app/directives/requires-roles/has-roles.pipe';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
+import { RoleLockPipe } from 'app/directives/requires-roles/role-lock.pipe';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { Role } from 'app/enums/role.enum';
 import { helptextSystemGeneral as helptext } from 'app/helptext/system/general';
@@ -28,7 +28,7 @@ import {
   templateUrl: './manage-configuration-menu.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    HasRolesPipe,
+    RoleLockPipe,
     RequiresRolesDirective,
     UiSearchDirective,
     TnButtonComponent,

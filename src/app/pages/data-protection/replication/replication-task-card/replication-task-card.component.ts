@@ -1,6 +1,6 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, Type, inject,
+  ChangeDetectionStrategy, Component, Type, inject, signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -13,13 +13,14 @@ import {
   TnCardHeaderDirective,
   TnCellDefDirective,
   TnEmptyComponent,
-  TnHeaderCellDefDirective,
   TnIconComponent,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTestIdDirective,
   TnTooltipDirective,
   TnDialog,
+  type TnSortEvent,
 } from '@truenas/ui-components';
 import {
   catchError, EMPTY, Observable, filter, map, of, switchMap, tap,
@@ -79,8 +80,8 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnTooltipDirective,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TablePagerShowMoreComponent,
     TranslateModule,
     AsyncPipe,
@@ -103,8 +104,11 @@ export class ReplicationTaskCardComponent extends JobTaskCardBase<ReplicationTas
 
   protected readonly requiredRoles = [Role.ReplicationTaskWrite, Role.ReplicationTaskWritePull];
   protected readonly cardMenuPath = ['data-protection', 'replication'];
-  protected readonly displayedColumns = ['name', 'state', 'enabled', 'actions'];
+  protected readonly displayedColumns = ['name', 'state', 'enabled'];
   protected readonly defaultSortProperty = 'name';
+  // Mirrors the ascending default sort JobTaskCardBase gives the data provider, so the table shows it.
+  protected readonly sortColumn = signal<string>(this.defaultSortProperty);
+  protected readonly sortDirection = signal<TnSortEvent['direction']>('asc');
   protected readonly addTestId = 'replication-task-add';
   protected readonly runMethod = 'replication.run' as const;
 

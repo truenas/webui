@@ -1,6 +1,6 @@
-import { FormControl, ValidationErrors } from '@angular/forms';
+import { ValidationErrors } from '@angular/forms';
 import { createServiceFactory, mockProvider, SpectatorService } from '@ngneat/spectator/jest';
-import { Observable, of, throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { JsonRpcError } from 'app/interfaces/api-message.interface';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { SmbValidationService } from 'app/pages/sharing/smb/smb-form/smb-validator.service';
@@ -14,12 +14,7 @@ describe('SmbValidationService', () => {
   });
 
   beforeEach(() => {
-    jest.useFakeTimers();
     spectator = createService();
-  });
-
-  afterEach(() => {
-    jest.useRealTimers();
   });
 
   function refuseWith(reason: string): void {
@@ -28,14 +23,12 @@ describe('SmbValidationService', () => {
     );
   }
 
-  /** Runs the validator against a name typed into a control, past its debounce. */
+  /** The error the share-name check gives a name; the API mocks answer synchronously. */
   function validate(name: string): ValidationErrors | null | undefined {
-    const control = new FormControl('');
     let result: ValidationErrors | null | undefined;
-    (spectator.service.validate()(control) as Observable<ValidationErrors | null>)
-      .subscribe((errors) => { result = errors; });
-    control.setValue(name);
-    jest.advanceTimersByTime(300);
+    spectator.service.checkName(name).subscribe((errors) => {
+      result = errors;
+    });
     return result;
   }
 

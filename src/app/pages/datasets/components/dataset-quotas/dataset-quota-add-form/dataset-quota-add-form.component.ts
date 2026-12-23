@@ -1,7 +1,7 @@
 import {
-  ChangeDetectionStrategy, Component, inject, input,
+  ChangeDetectionStrategy, Component, inject, input, signal,
 } from '@angular/core';
-import { ReactiveFormsModule, FormBuilder } from '@angular/forms';
+import { form, hidden, validate } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { InputType, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent } from '@truenas/ui-components';
 import { DatasetQuotaType } from 'app/enums/dataset.enum';
@@ -11,18 +11,29 @@ import { helptextQuotas } from 'app/helptext/storage/volumes/datasets/dataset-qu
 import { SetDatasetQuota } from 'app/interfaces/dataset-quota.interface';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import {
-  FormSubmitEvent, IxFormComponent, SubmitResult,
+  IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
 import { IxGroupChipsComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-group-chips.component';
 import { IxUserChipsComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-user-chips.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { requiredList } from 'app/modules/forms/signal-forms/signal-validators';
+import { validatePrincipalExists } from 'app/modules/forms/signal-forms/validate-principal-exists';
 import { DatasetQuotaService } from 'app/services/dataset/dataset-quota.service';
+
+interface DatasetQuotaAddFormModel {
+  data_quota: number | null;
+  obj_quota: number | null;
+  users: string[];
+  groups: string[];
+}
 
 @Component({
   selector: 'ix-dataset-quota-add-form',
   templateUrl: './dataset-quota-add-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -31,9 +42,10 @@ import { DatasetQuotaService } from 'app/services/dataset/dataset-quota.service'
     IxGroupChipsComponent,
     IxUserChipsComponent,
   ],
+  providers: [SignalFormErrors],
 })
-export class DatasetQuotaAddFormComponent extends IxFormHostForm {
-  private formBuilder = inject(FormBuilder);
+export class DatasetQuotaAddFormComponent extends IxFormHostForm<boolean, DatasetQuotaAddFormModel> {
+  private serverErrors = inject(SignalFormErrors);
   private quotaService = inject(DatasetQuotaService);
   private translate = inject(TranslateService);
 
@@ -75,19 +87,47 @@ export class DatasetQuotaAddFormComponent extends IxFormHostForm {
       : this.translate.instant(helptextQuotas.groups.objectQuota.tooltip);
   }
 
-  protected form = this.formBuilder.nonNullable.group({
-    data_quota: [null as number | null],
-    obj_quota: [null as number | null],
-    users: [[] as string[]],
-    groups: [[] as string[]],
+  private readonly model = signal<DatasetQuotaAddFormModel>({
+    data_quota: null,
+    obj_quota: null,
+    users: [],
+    groups: [],
   });
+
+  protected readonly form = form(this.model, (path) => {
+    // Only the list for the quota type is on screen. The chips ran their own existence check under
+    // `formControlName`; under `[formField]` the schema has to ask for it.
+    hidden(path.users, { when: () => this.quotaType() !== DatasetQuotaType.User });
+    hidden(path.groups, { when: () => this.quotaType() !== DatasetQuotaType.Group });
+    // A hidden field is not validated, so only the list on screen is required.
+    requiredList(path.users);
+    requiredList(path.groups);
+    validatePrincipalExists(path.users, { kind: 'user' });
+    validatePrincipalExists(path.groups, { kind: 'group' });
+    // Rows without a quota are dropped from the request, so at least one of the two has to be set.
+    const quotaMissing = (): boolean => !this.hasQuota(this.model());
+    validate(path.data_quota, () => (quotaMissing() ? this.quotaMissingError() : null));
+    validate(path.obj_quota, () => (quotaMissing() ? this.quotaMissingError() : null));
+    this.serverErrors.apply(path);
+  });
+
+  private hasQuota(values: DatasetQuotaAddFormModel): boolean {
+    return Number(values.data_quota) > 0 || Number(values.obj_quota) > 0;
+  }
+
+  private quotaMissingError(): { kind: string; message: string } {
+    return {
+      kind: 'quotaMissing',
+      message: this.translate.instant('Enter a data quota, an object quota or both.'),
+    };
+  }
 
   readonly tooltips = {
     users: helptextQuotas.users.tooltip,
     groups: helptextQuotas.groups.tooltip,
   };
 
-  protected handleSubmit = (_: FormSubmitEvent): SubmitResult => {
+  protected handleSubmit = (): SubmitResult => {
     const quotas = this.getQuotas();
     const request$ = this.quotaService.setQuotas(this.datasetId(), quotas);
 
@@ -99,7 +139,7 @@ export class DatasetQuotaAddFormComponent extends IxFormHostForm {
 
   private getQuotas(): SetDatasetQuota[] {
     const quotas: SetDatasetQuota[] = [];
-    const formValues = this.form.getRawValue();
+    const formValues = this.model();
 
     switch (this.quotaType()) {
       case DatasetQuotaType.User:

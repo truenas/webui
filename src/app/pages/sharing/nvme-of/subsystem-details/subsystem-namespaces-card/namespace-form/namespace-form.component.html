@@ -1,12 +1,9 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="isEdit()"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
   (closed)="closed.emit($event)"
 >
-  <ix-base-namespace-form
-    [group]="form"
-    [namespace]="existingNamespace()"
-  ></ix-base-namespace-form>
+  <ix-base-namespace-form [field]="form"></ix-base-namespace-form>
 </ix-form>

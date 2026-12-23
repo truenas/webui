@@ -1,15 +1,15 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewContainerRef, viewChild,
+  ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewContainerRef, computed, viewChild,
   signal, inject, input,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import { form, required, validate } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnSelectComponent,
 } from '@truenas/ui-components';
-import { combineLatest, of, Subscription } from 'rxjs';
+import { combineLatest, of } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { CloudSyncProviderName } from 'app/enums/cloudsync-provider.enum';
@@ -21,11 +21,11 @@ import { Option } from 'app/interfaces/option.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
-import { forbiddenValues } from 'app/modules/forms/ix-forms/validators/forbidden-values-validation/forbidden-values-validation';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import {
-  BaseProviderFormComponent,
+  CloudProviderForm,
 } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
 import { CloudSyncProviderDescriptionComponent } from 'app/pages/data-protection/cloudsync/cloudsync-provider-description/cloudsync-provider-description.component';
 import { getName, getProviderFormClass } from 'app/pages/data-protection/cloudsync/cloudsync-wizard/steps/cloudsync-provider/cloudsync-provider.common';
@@ -36,6 +36,11 @@ export interface CloudCredentialFormInput {
   existingCredential: CloudSyncCredential;
 }
 
+interface CloudCredentialsFormModel {
+  name: string;
+  type: CloudSyncProviderName;
+}
+
 // TODO: Form is partially backend driven and partially hardcoded on the frontend.
 @Component({
   selector: 'ix-cloud-credentials-form',
@@ -43,7 +48,7 @@ export interface CloudCredentialFormInput {
   styleUrls: ['./cloud-credentials-form.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -55,11 +60,13 @@ export interface CloudCredentialFormInput {
     TranslateModule,
     AsyncPipe,
   ],
+  providers: [SignalFormErrors],
 })
-export class CloudCredentialsFormComponent extends IxFormHostForm<CloudSyncCredential | null> implements OnInit {
-  private formBuilder = inject(FormBuilder);
+export class CloudCredentialsFormComponent
+  extends IxFormHostForm<CloudSyncCredential | null, CloudCredentialsFormModel>
+  implements OnInit {
   private dialogService = inject(DialogService);
-  private formErrorHandler = inject(FormErrorHandlerService);
+  private serverErrors = inject(SignalFormErrors);
   private translate = inject(TranslateService);
   private snackbarService = inject(SnackbarService);
   private cloudCredentialService = inject(CloudCredentialService);
@@ -70,23 +77,39 @@ export class CloudCredentialsFormComponent extends IxFormHostForm<CloudSyncCrede
   /** Data supplied by the `<tn-side-panel>` host (undefined = create with no provider limit). */
   readonly editInput = input<CloudCredentialFormInput | undefined>(undefined);
 
-  commonForm = this.formBuilder.nonNullable.group({
-    name: ['Storj', Validators.required],
-    type: [CloudSyncProviderName.Storj],
+  protected readonly model = signal<CloudCredentialsFormModel>({
+    name: 'Storj',
+    type: CloudSyncProviderName.Storj,
   });
 
-  // The group the inner `<ix-form>` owns. The provider sub-form is rendered dynamically alongside
+  private readonly forbiddenNames = signal<string[]>([]);
+
+  // The form the inner `<ix-form>` owns. The provider sub-form is rendered dynamically alongside
   // it and is not part of it, so `canSubmit` / `hasUnsavedChanges` are widened below.
-  protected readonly form = this.commonForm;
+  protected readonly form = form(this.model, (path) => {
+    required(path.name);
+    validate(path.name, ({ value }) => {
+      const name = value();
+      if (!name || !this.forbiddenNames().includes(name)) {
+        return null;
+      }
+      return {
+        kind: 'forbidden',
+        message: this.translate.instant('The name "{value}" is already in use.', { value: name }),
+      };
+    });
+    this.serverErrors.apply(path);
+  });
 
   /** A "Verify Credential" round-trip — neither a config load nor a save, so tracked separately. */
   private readonly isVerifying = signal(false);
 
-  // Mirrors the dynamically-created provider sub-form's validity into a signal so the
-  // `<tn-side-panel>` host's footer Save can react to it (its child validity isn't otherwise
-  // observable from the outside). Re-tracked whenever the provider form is re-rendered.
-  private providerFormValid = signal(false);
-  private providerFormStatusSub?: Subscription;
+  /** The provider sub-form rendered for the selected provider, kept as a signal so its validity is tracked. */
+  private readonly providerFormRef = signal<CloudProviderForm | null>(null);
+  private readonly providerFormValid = computed(() => this.providerFormRef()?.isValid() ?? false);
+
+  /** The provider the sub-form was last rendered for, so only a real change re-renders it. */
+  private renderedType: CloudSyncProviderName = this.model().type;
 
   /** Folds the verify round-trip into the panel's progress bar. */
   override isBusy(): boolean {
@@ -102,8 +125,6 @@ export class CloudCredentialsFormComponent extends IxFormHostForm<CloudSyncCrede
   limitProviders: CloudSyncProviderName[];
   providers: CloudSyncProvider[] = [];
   providerOptions = of<Option[]>([]);
-  providerForm: BaseProviderFormComponent;
-  forbiddenNames: string[] = [];
   credentials: CloudSyncCredential[] = [];
 
   private readonly providerFormContainer = viewChild.required('providerFormContainer', { read: ViewContainerRef });
@@ -115,13 +136,14 @@ export class CloudCredentialsFormComponent extends IxFormHostForm<CloudSyncCrede
    * the base's single-form check to also account for the dynamic provider sub-form.
    */
   override hasUnsavedChanges(): boolean {
-    return super.hasUnsavedChanges() || Boolean(this.providerForm?.form?.dirty);
+    return super.hasUnsavedChanges() || Boolean(this.providerForm?.isDirty());
   }
 
-  get showProviderDescription(): boolean {
-    return this.commonForm.controls.type.enabled
-      && this.commonForm.controls.type.value === CloudSyncProviderName.Storj;
+  get providerForm(): CloudProviderForm | null {
+    return this.providerFormRef();
   }
+
+  protected readonly showProviderDescription = computed(() => this.model().type === CloudSyncProviderName.Storj);
 
   get isNew(): boolean {
     return !this.existingCredential;
@@ -129,22 +151,20 @@ export class CloudCredentialsFormComponent extends IxFormHostForm<CloudSyncCrede
 
   get selectedProvider(): CloudSyncProvider | undefined {
     return this.providers?.find((provider) => {
-      return provider.name === this.commonForm.controls.type.value;
+      return provider.name === this.model().type;
     });
   }
 
   get areActionsDisabled(): boolean {
     return this.isBusy()
-      || this.commonForm.invalid
-      || this.providerForm?.form?.invalid;
+      || this.form().invalid()
+      || !this.providerFormValid();
   }
 
   ngOnInit(): void {
     const data = this.editInput();
     this.existingCredential = data?.existingCredential;
     this.limitProviders = data?.providers;
-    // Has to be earlier than potential `setCredentialsForEdit` call
-    this.setFormEvents();
 
     this.loadProviders();
 
@@ -154,14 +174,12 @@ export class CloudCredentialsFormComponent extends IxFormHostForm<CloudSyncCrede
   }
 
   setCredentialsForEdit(): void {
-    this.commonForm.setValue({
+    this.model.set({
       name: this.existingCredential.name,
       type: this.existingCredential.provider.type,
     });
-
-    if (this.providerForm) {
-      this.providerForm.getFormSetter$().next(this.existingCredential.provider);
-    }
+    // Set programmatically, so not a provider change: the sub-form renders once the providers load.
+    this.renderedType = this.existingCredential.provider.type;
   }
 
   // TODO: Errors raised by the nested provider form still surface in a modal rather than on the
@@ -211,13 +229,13 @@ export class CloudCredentialsFormComponent extends IxFormHostForm<CloudSyncCrede
         },
         error: (error: unknown) => {
           this.isVerifying.set(false);
-          this.formErrorHandler.handleValidationErrors(error, this.commonForm);
+          this.serverErrors.handleValidationErrors(error);
         },
       });
   }
 
   private preparePayload(): CloudCredentialPayload {
-    const commonValues = this.commonForm.getRawValue();
+    const commonValues = this.model();
     return {
       name: commonValues.name,
       // Middleware declares one model per provider, discriminated on `type`.
@@ -248,46 +266,40 @@ export class CloudCredentialsFormComponent extends IxFormHostForm<CloudSyncCrede
           })),
         );
         this.credentials = credentials;
-        this.setNamesInUseValidator(credentials);
+        // The credential being edited keeps its own name, so it is not "in use".
+        this.forbiddenNames.set(
+          credentials
+            .filter((credential) => !this.existingCredential || credential.id !== this.existingCredential.id)
+            .map((credential) => credential.name),
+        );
         this.renderProviderForm();
-        if (this.existingCredential) {
-          this.providerForm.getFormSetter$().next(this.existingCredential.provider);
-        }
       },
     );
   }
 
-  private setFormEvents(): void {
-    this.commonForm.controls.type.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.renderProviderForm();
-
-        this.setDefaultName();
-      });
-  }
-
-  // `setValidators`, not `addValidators`: this runs from the `loadFormConfig` patch, which replays
-  // on retry, and appending would stack a second forbidden-values validator each time.
-  private setNamesInUseValidator(credentials: CloudSyncCredential[]): void {
-    this.forbiddenNames = credentials.map((credential) => credential.name);
-    this.commonForm.controls.name.setValidators([
-      Validators.required,
-      forbiddenValues(this.forbiddenNames),
-    ]);
-    this.commonForm.controls.name.updateValueAndValidity();
-  }
-
-  private setDefaultName(): void {
-    if (!this.isNew || this.commonForm.controls.name.touched) {
+  /** Bound to the Provider select's `selectionChange`, so it runs for the user's pick only. */
+  protected onProviderSelected(): void {
+    if (this.model().type === this.renderedType) {
       return;
     }
 
-    this.commonForm.controls.name.setValue(getName(this.selectedProvider?.title || '', this.forbiddenNames));
+    this.renderProviderForm();
+    this.setDefaultName();
   }
 
+  private setDefaultName(): void {
+    if (!this.isNew || this.form.name().touched()) {
+      return;
+    }
+
+    this.form.name().value.set(getName(this.selectedProvider?.title || '', this.forbiddenNames()));
+  }
+
+  /** Renders the sub-form for the selected provider, filled from the credential being edited if there is one. */
   private renderProviderForm(): void {
+    this.renderedType = this.model().type;
     this.providerFormContainer()?.clear();
+    this.providerFormRef.set(null);
     if (!this.selectedProvider) {
       return;
     }
@@ -295,21 +307,9 @@ export class CloudCredentialsFormComponent extends IxFormHostForm<CloudSyncCrede
     const formClass = getProviderFormClass(this.selectedProvider.name);
     const formRef = this.providerFormContainer().createComponent(formClass);
     formRef.instance.provider = this.selectedProvider;
-    this.providerForm = formRef.instance;
-    this.trackProviderFormValidity();
-  }
-
-  /** Keeps {@link providerFormValid} in sync with the current provider sub-form's status. */
-  private trackProviderFormValidity(): void {
-    this.providerFormStatusSub?.unsubscribe();
-    const providerControl = this.providerForm?.form;
-    if (!providerControl) {
-      this.providerFormValid.set(false);
-      return;
+    if (this.existingCredential && this.existingCredential.provider.type === this.selectedProvider.name) {
+      formRef.instance.setValues(this.existingCredential.provider);
     }
-    this.providerFormValid.set(providerControl.valid);
-    this.providerFormStatusSub = providerControl.statusChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.providerFormValid.set(providerControl.valid));
+    this.providerFormRef.set(formRef.instance);
   }
 }

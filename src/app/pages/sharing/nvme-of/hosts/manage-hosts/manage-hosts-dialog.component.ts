@@ -1,10 +1,11 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, computed, inject,
+  ChangeDetectionStrategy, Component, DestroyRef, computed, inject, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
-  TnButtonComponent, TnCellDefDirective, TnDialog, TnDialogShellComponent, TnHeaderCellDefDirective,
+  TnButtonComponent, TnCellDefDirective, TnDialog, TnDialogShellComponent,
+  TnRowActionsDefDirective,
   TnTableColumnDirective, TnTableComponent, TnTestIdDirective, tnIconMarker,
 } from '@truenas/ui-components';
 import { filter, switchMap } from 'rxjs/operators';
@@ -39,8 +40,7 @@ interface NvmeOfHostAndUsage extends NvmeOfHost {
     TranslateModule,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TnTestIdDirective,
     TableActionsCellComponent,
   ],
@@ -59,7 +59,12 @@ export class ManageHostsDialog {
 
   protected readonly requiredRoles = [Role.SharingNvmeTargetWrite];
 
-  protected readonly displayedColumns = ['hostnqn', 'description', 'dhchap_key', 'usedInSubsystems', 'actions'];
+  protected readonly displayedColumns = ['hostnqn', 'description', 'dhchap_key', 'usedInSubsystems'];
+
+  private readonly table = viewChild<TnTableComponent<NvmeOfHostAndUsage>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+  /** A card judges a field empty by its raw value, but a host without a key still reads "No". */
+  protected readonly isNeverEmpty = (): boolean => false;
 
   protected readonly trackByHostId = (_: number, row: NvmeOfHostAndUsage): number => row.id;
 

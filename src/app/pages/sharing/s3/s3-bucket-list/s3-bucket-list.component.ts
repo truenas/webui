@@ -1,33 +1,37 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal,
+  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
-  tnIconMarker, TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective, TnCardHeaderDirective,
-  TnCellDefDirective, TnEmptyComponent, TnHeaderCellDefDirective,
+  tnIconMarker, TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective,
+  TnCellDefDirective, TnRowActionsDefDirective, TnEmptyComponent,
   TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective, TnTooltipDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
-import { map, of, tap } from 'rxjs';
+import {
+  map, of, switchMap, tap,
+} from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
 import { Role } from 'app/enums/role.enum';
 import { s3ObjectOwnershipLabels, s3PermissionsModelLabels, s3VersioningLabels } from 'app/enums/s3.enum';
+import { BusyRows } from 'app/helpers/busy-rows.helper';
 import { helptextSharingS3 } from 'app/helptext/sharing';
 import { S3Bucket, toS3Bucket } from 'app/interfaces/s3.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { EmptyService } from 'app/modules/empty/empty.service';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
+import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { YesNoPipe } from 'app/modules/pipes/yes-no/yes-no.pipe';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
-import { actionsColumn, column } from 'app/modules/tn-table/column-configs';
+import { column } from 'app/modules/tn-table/column-configs';
 import { TableColumnPickerComponent } from 'app/modules/tn-table/components/table-column-picker/table-column-picker.component';
-import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
 import {
   createTable, dataProviderLoading, dataProviderRows, mapTnSortToTableSort, toDisplayedColumns, toUniqueRowTag,
@@ -41,11 +45,13 @@ import { S3BucketFormComponent } from 'app/pages/sharing/s3/s3-bucket-form/s3-bu
 import { s3BucketListElements } from 'app/pages/sharing/s3/s3-bucket-list/s3-bucket-list.elements';
 import { S3BucketRecoverFormComponent } from 'app/pages/sharing/s3/s3-bucket-recover-form/s3-bucket-recover-form.component';
 import { bucketDataPath, bucketToShareRow } from 'app/pages/sharing/s3/utils/s3-bucket.utils';
+import { createShareEnabledActions } from 'app/pages/sharing/utils/share-enabled-actions.utils';
 import {
   getFilesystemAclUnavailableReason, getUnavailableReason, isShareUnavailable,
 } from 'app/pages/sharing/utils/share-exported-pool.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { poolStore } from 'app/services/global-store/stores.constant';
+import { PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 
 @Component({
   selector: 'ix-s3-bucket-list',
@@ -53,8 +59,9 @@ import { poolStore } from 'app/services/global-store/stores.constant';
   styleUrls: ['./s3-bucket-list.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NgTemplateOutlet,
+    PageHeaderComponent,
     TnCardComponent,
-    TnCardHeaderDirective,
     TnCardHeaderActionsDirective,
     BasicSearchComponent,
     TableColumnPickerComponent,
@@ -66,8 +73,7 @@ import { poolStore } from 'app/services/global-store/stores.constant';
     TnEmptyComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TableToggleCellComponent,
     TableActionsCellComponent,
     TnTablePagerComponent,
@@ -79,6 +85,7 @@ import { poolStore } from 'app/services/global-store/stores.constant';
 })
 export class S3BucketListComponent implements OnInit {
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private translate = inject(TranslateService);
   private dialog = inject(DialogService);
   private router = inject(Router);
@@ -95,6 +102,10 @@ export class S3BucketListComponent implements OnInit {
 
   protected readonly searchQuery = signal('');
 
+  private readonly table = viewChild<TnTableComponent<S3Bucket>>(TnTableComponent);
+  /** In card mode the column picker hides and the Access Keys link moves over the sort bar. */
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
   private readonly buckets$ = this.api.query('sharing.s3.query').pipe(
     map((buckets) => buckets.map(toS3Bucket)),
     tap((buckets) => this.buckets = buckets),
@@ -105,6 +116,8 @@ export class S3BucketListComponent implements OnInit {
   protected readonly rows = dataProviderRows(this.dataProvider);
   protected readonly isLoading = dataProviderLoading(this.dataProvider);
   protected readonly emptyType = toSignal(this.dataProvider.emptyType$);
+  /** Rows whose toggle is between the path conflict check and the end of the save. */
+  protected readonly busyRows = new BusyRows<number>();
   protected readonly currentPageCount = toSignal(this.dataProvider.currentPageCount$);
 
   private buckets: S3Bucket[] = [];
@@ -117,12 +130,21 @@ export class S3BucketListComponent implements OnInit {
     requiredRoles: this.requiredRoles,
   });
 
-  protected readonly actions: IconActionConfig<S3Bucket>[] = [
-    {
-      iconName: tnIconMarker('pencil', 'mdi'),
-      tooltip: this.translate.instant('Edit'),
-      onClick: (row) => this.doEdit(row),
-    },
+  private readonly editAction: IconActionConfig<S3Bucket> = {
+    iconName: tnIconMarker('pencil', 'mdi'),
+    tooltip: this.translate.instant('Edit'),
+    onClick: (row) => this.doEdit(row),
+  };
+
+  private readonly enabledActions = createShareEnabledActions<S3Bucket>({
+    translate: this.translate,
+    requiredRoles: this.requiredRoles,
+    isUnavailable: (row) => this.isToggleDisabled(row),
+    unavailableReason: (row) => this.getEnabledTooltip(row),
+    onToggle: (row) => this.onChangeEnabledState(row),
+  });
+
+  private readonly otherActions: IconActionConfig<S3Bucket>[] = [
     {
       iconName: tnIconMarker('security', 'mdi'),
       tooltip: this.translate.instant('Edit Filesystem ACL'),
@@ -146,6 +168,13 @@ export class S3BucketListComponent implements OnInit {
       requiredRoles: this.requiredRoles,
     },
   ];
+
+  /** A card has no Enabled switch, so it offers Enable or Disable here instead. */
+  protected readonly actions = computed(() => [
+    this.editAction,
+    ...(this.isCardMode() ? this.enabledActions : []),
+    ...this.otherActions,
+  ]);
 
   // Column model retained purely to drive <ix-table-column-picker>; tn-table renders
   // cells from the template and derives `displayedColumns` from these. The
@@ -188,18 +217,19 @@ export class S3BucketListComponent implements OnInit {
       title: this.translate.instant('Enabled'),
       propertyName: 'enabled',
     }),
-    actionsColumn(),
   ]));
 
   protected readonly displayedColumns = computed<string[]>(() => {
     const columns = toDisplayedColumns(this.columns());
     if (this.tierService.tierEnabled()) {
-      const actionsIndex = columns.indexOf('actions');
-      const insertAt = actionsIndex >= 0 ? actionsIndex : columns.length;
-      columns.splice(insertAt, 0, 'tier');
+      columns.push('tier');
     }
     return columns;
   });
+
+  private readonly defaultSort: TnSortEvent = { column: 'name', direction: 'asc' };
+  protected readonly sortColumn = signal(this.defaultSort.column);
+  protected readonly sortDirection = signal(this.defaultSort.direction);
 
   protected readonly trackByBucketId = (_index: number, row: S3Bucket): number => row.id;
 
@@ -261,11 +291,7 @@ export class S3BucketListComponent implements OnInit {
   }
 
   private setDefaultSort(): void {
-    this.dataProvider.setSorting({
-      active: 0,
-      direction: SortDirection.Asc,
-      propertyName: 'name',
-    });
+    this.dataProvider.setSorting(mapTnSortToTableSort<S3Bucket>(this.defaultSort, this.displayedColumns()));
   }
 
   protected doAdd(): void {
@@ -335,17 +361,33 @@ export class S3BucketListComponent implements OnInit {
     this.dataProvider.load();
   }
 
-  protected onChangeEnabledState(row: S3Bucket, toggle: TableToggleCellComponent): void {
-    this.api.call('sharing.s3.update', [row.id, { enabled: !row.enabled }]).pipe(
+  /** `toggle` is the table's switch, put back if the change fails; a card's menu has none. */
+  protected onChangeEnabledState(row: S3Bucket, toggle?: TableToggleCellComponent): void {
+    const enabled = !row.enabled;
+    let isSaved = false;
+    // Only an enabled bucket is a consumer of its dataset.
+    this.pathConflicts.confirmConflictsWhen(
+      enabled,
+      () => this.api.call('sharing.s3.path_compatibility_checks', [[row.dataset]]),
+    ).pipe(
+      switchMap((options) => this.api.call('sharing.s3.update', [row.id, { enabled }, options])),
+      this.busyRows.track(row.id),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {
+        isSaved = true;
         this.dataProvider.load();
       },
       error: (error: unknown) => {
         // A reload re-emits the unchanged row, so the optimistic flip has to be undone on the cell itself.
-        toggle.revert();
+        toggle?.revert();
         this.errorHandler.showErrorModal(error);
+      },
+      complete: () => {
+        // Declined to share the dataset with its other consumers.
+        if (!isSaved) {
+          toggle?.revert();
+        }
       },
     });
   }

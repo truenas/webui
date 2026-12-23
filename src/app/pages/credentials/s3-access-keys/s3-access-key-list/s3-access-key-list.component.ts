@@ -6,7 +6,7 @@ import { RouterLink } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   tnIconMarker, TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective,
-  TnCellDefDirective, TnDialog, TnEmptyComponent, TnHeaderCellDefDirective,
+  TnCellDefDirective, TnDialog, TnEmptyComponent, TnRowActionsDefDirective,
   TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
@@ -30,9 +30,8 @@ import { YesNoPipe } from 'app/modules/pipes/yes-no/yes-no.pipe';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
-import { actionsColumn, column } from 'app/modules/tn-table/column-configs';
+import { column } from 'app/modules/tn-table/column-configs';
 import { TableColumnPickerComponent } from 'app/modules/tn-table/components/table-column-picker/table-column-picker.component';
-import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
 import {
   createTable, dataProviderLoading, dataProviderRows, mapTnSortToTableSort, toDisplayedColumns, toUniqueRowTag,
@@ -64,8 +63,8 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnEmptyComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TableActionsCellComponent,
     TnTablePagerComponent,
     IxDateComponent,
@@ -162,10 +161,13 @@ export class S3AccessKeyListComponent implements OnInit {
       propertyName: 'created_at',
       hidden: true,
     }),
-    actionsColumn(),
   ]));
 
   protected readonly displayedColumns = computed<string[]>(() => toDisplayedColumns(this.columns()));
+
+  private readonly defaultSort: TnSortEvent = { column: 'name', direction: 'asc' };
+  protected readonly sortColumn = signal(this.defaultSort.column);
+  protected readonly sortDirection = signal(this.defaultSort.direction);
 
   protected readonly trackByKeyId = (_index: number, row: S3AccessKey): number => row.id;
 
@@ -199,11 +201,9 @@ export class S3AccessKeyListComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.dataProvider.setSorting({
-      active: 0,
-      direction: SortDirection.Asc,
-      propertyName: 'name',
-    });
+    this.dataProvider.setSorting(
+      mapTnSortToTableSort<S3AccessKey>(this.defaultSort, this.displayedColumns(), { columns: this.columns() }),
+    );
     this.dataProvider.emptyType$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.onListFiltered(this.searchQuery());
     });

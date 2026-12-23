@@ -21,6 +21,8 @@
 }
 
 .label {
+  // A count of two or three digits has to fit the 16px circle, which 12px bold does not.
+  // stylelint-disable-next-line declaration-property-value-disallowed-list
   font-size: 10px;
   font-weight: 700;
   line-height: 16px;

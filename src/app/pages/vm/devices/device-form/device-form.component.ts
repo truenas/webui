@@ -1,12 +1,12 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit,
-  inject, input, signal,
+  ChangeDetectionStrategy, Component, DestroyRef, OnInit,
+  computed, inject, input, signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  AbstractControl, FormBuilder, FormControl, FormGroup, Validators, ReactiveFormsModule,
-} from '@angular/forms';
+  FieldTree, SchemaPath, form, hidden, max, maxLength, min, pattern, required,
+} from '@angular/forms/signals';
 import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
@@ -27,6 +27,7 @@ import {
   FileSystemItem,
   FilePickerSelection,
 } from '@truenas/ui-components';
+import { omit } from 'lodash-es';
 import { BehaviorSubject, Observable, forkJoin, of, shareReplay } from 'rxjs';
 import { catchError, filter, map, switchMap, tap } from 'rxjs/operators';
 import { macAddressInvalidMessage } from 'app/constants/mac-address.constant';
@@ -55,9 +56,10 @@ import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix
 import {
   FormSubmitEvent, IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
-import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
 import { FileValidatorService } from 'app/modules/forms/ix-forms/validators/file-validator/file-validator.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { activeValue, patchModelValue, toFormModel } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { ApiService } from 'app/modules/websocket/api.service';
 import {
   AnnotatedZvolOption, buildAnnotatedZvolOptions,
@@ -75,6 +77,88 @@ export interface DeviceFormData {
   vmName?: string;
 }
 
+/**
+ * One group per device type, keyed by {@link groupByType}. Only the group of the selected type is shown; the
+ * others are hidden, so they neither block Save nor reach the payload. The groups' keys are the attribute names
+ * the API takes, which is also what keeps each control's `data-test` id what `formControlName` gave it.
+ */
+interface DeviceFormModel {
+  dtype: VmDeviceType | null;
+  order: number | null;
+  newOrExisting: NewOrExisting;
+  cdrom: { path: string };
+  disk: {
+    path: string;
+    datastore: string;
+    volsize: number | null;
+    type: VmDiskMode | null;
+    sectorsize: number;
+  };
+  nic: {
+    type: VmNicType | null;
+    mac: string;
+    nic_attach: string;
+    trust_guest_rx_filters: boolean;
+  };
+  raw: {
+    path: string;
+    sectorsize: number;
+    type: VmDiskMode | null;
+    // `tn-input` in `InputType.Size` mode emits the parsed byte count (or null for empty /
+    // unparseable text), so this is a plain number the API can take as-is.
+    size: number | null;
+    exists: boolean;
+  };
+  pci: { pptdev: string };
+  display: {
+    type: VmDisplayType | null;
+    bind: string;
+    password: string;
+    resolution: string;
+    port: number | null;
+    web: boolean;
+    web_port: number | null;
+  };
+  usb: {
+    controller_type: string;
+    device: string;
+    usb: { vendor_id: string; product_id: string };
+  };
+}
+
+type DeviceGroup = Exclude<keyof DeviceFormModel, 'dtype' | 'order' | 'newOrExisting'>;
+
+const groupByType: Record<VmDeviceType, DeviceGroup> = {
+  [VmDeviceType.Cdrom]: 'cdrom',
+  [VmDeviceType.Disk]: 'disk',
+  [VmDeviceType.Nic]: 'nic',
+  [VmDeviceType.Raw]: 'raw',
+  [VmDeviceType.Pci]: 'pci',
+  [VmDeviceType.Usb]: 'usb',
+  [VmDeviceType.Display]: 'display',
+};
+
+const defaultModel: DeviceFormModel = {
+  dtype: VmDeviceType.Cdrom,
+  order: null,
+  newOrExisting: NewOrExisting.Existing,
+  cdrom: { path: mntPath },
+  disk: {
+    path: '', datastore: '', volsize: null, type: null, sectorsize: 0,
+  },
+  nic: {
+    type: null, mac: '', nic_attach: '', trust_guest_rx_filters: false,
+  },
+  raw: {
+    path: '', sectorsize: 0, type: null, size: null, exists: false,
+  },
+  pci: { pptdev: '' },
+  display: {
+    type: null, bind: '', password: '', resolution: '1920x1080', port: null, web: true, web_port: null,
+  },
+  usb: { controller_type: '', device: '', usb: { vendor_id: '', product_id: '' } },
+};
+
 @Component({
   selector: 'ix-device-form',
   templateUrl: './device-form.component.html',
@@ -86,7 +170,7 @@ export interface DeviceFormData {
     FilePickerSourcePipe,
     CreateDatasetActionPipe,
     AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -103,16 +187,14 @@ export interface DeviceFormData {
     TnBannerComponent,
     TnTestIdDirective,
   ],
+  providers: [SignalFormErrors],
 })
-export class DeviceFormComponent extends IxFormHostForm implements OnInit {
-  private formBuilder = inject(FormBuilder);
+export class DeviceFormComponent extends IxFormHostForm<boolean, DeviceFormModel> implements OnInit {
   private api = inject(ApiService);
   private translate = inject(TranslateService);
   private networkService = inject(NetworkService);
-  private validators = inject(IxValidatorsService);
   private filesystemService = inject(FilesystemService);
-  private formErrorHandler = inject(FormErrorHandlerService);
-  private cdr = inject(ChangeDetectorRef);
+  private serverErrors = inject(SignalFormErrors);
   private dialogService = inject(DialogService);
   private errorHandler = inject(ErrorHandlerService);
   private fileValidator = inject(FileValidatorService);
@@ -138,7 +220,7 @@ export class DeviceFormComponent extends IxFormHostForm implements OnInit {
     if (!this.isNew && this.existingDevice?.attributes?.dtype === VmDeviceType.Display) {
       return this.existingDevice.attributes.type;
     }
-    return this.displayForm.value.type || null;
+    return this.model().display.type || null;
   }
 
   protected getCurrentDisplayTypeLabel(): string {
@@ -152,106 +234,68 @@ export class DeviceFormComponent extends IxFormHostForm implements OnInit {
     return this.translate.instant('Unknown');
   }
 
-  private updateDisplayFormForType(displayType: VmDisplayType | null): void {
-    if (displayType === VmDisplayType.Vnc) {
-      // VNC-specific: disable web interface, set maxLength for password
-      this.displayForm.controls.web.patchValue(false);
-      this.displayForm.controls.web.disable();
-      this.displayForm.controls.web_port.disable();
-      this.displayForm.controls.bind.setValidators([Validators.required]);
-      this.displayForm.controls.password.setValidators([Validators.required, Validators.maxLength(8)]);
-    } else if (displayType === VmDisplayType.Spice) {
-      // SPICE: enable web interface, remove maxLength restriction
-      this.displayForm.controls.web.enable();
-      this.displayForm.controls.bind.setValidators([Validators.required]);
-      this.displayForm.controls.password.setValidators([Validators.required]);
-    } else {
-      // No display type selected: clear validators for bind and password
-      this.displayForm.controls.bind.clearValidators();
-      this.displayForm.controls.password.clearValidators();
-    }
-
-    // Update validation state
-    this.displayForm.controls.bind.updateValueAndValidity();
-    this.displayForm.controls.password.updateValueAndValidity();
-  }
-
   existingDevice: VmDevice;
   private hostData: DeviceFormData;
 
   /** The item last picked in the raw file picker, with `path` as the form holds it. */
   private readonly rawFileItem = signal<FileSystemItem | null>(null);
 
-  typeControl = new FormControl(VmDeviceType.Cdrom, Validators.required);
-  orderControl = new FormControl(null as number | null);
-  newOrExistingControl = new FormControl<NewOrExisting>(NewOrExisting.Existing);
+  private readonly model = signal<DeviceFormModel>(toFormModel(defaultModel));
 
-  cdromForm = this.formBuilder.nonNullable.group({
-    path: [mntPath, Validators.required],
+  readonly form = form(this.model, (path) => {
+    required(path.dtype);
+    (Object.entries(groupByType) as [VmDeviceType, DeviceGroup][]).forEach(([type, group]) => {
+      hidden(path[group] as SchemaPath<unknown>, { when: ({ valueOf }) => valueOf(path.dtype) !== type });
+    });
+
+    required(path.cdrom.path);
+
+    // Use an existing zvol, or create one in a location with a size.
+    hidden(path.disk.path, { when: ({ valueOf }) => valueOf(path.newOrExisting) === NewOrExisting.New });
+    hidden(path.disk.datastore, { when: ({ valueOf }) => valueOf(path.newOrExisting) !== NewOrExisting.New });
+    hidden(path.disk.volsize, { when: ({ valueOf }) => valueOf(path.newOrExisting) !== NewOrExisting.New });
+    required(path.disk.path);
+    required(path.disk.datastore);
+    required(path.disk.volsize);
+
+    required(path.nic.type);
+    pattern(path.nic.mac, this.networkService.macRegex, {
+      message: this.translate.instant(macAddressInvalidMessage),
+    });
+    required(path.nic.nic_attach);
+
+    required(path.raw.path);
+    this.fileValidator.validateFileIsSelected(path.raw.path, this.rawFileItem);
+
+    required(path.pci.pptdev);
+
+    // Bind and Password are asked for once a display type is picked; VNC takes a password of at most 8 characters
+    // and has no web interface.
+    const displayType = path.display.type;
+    required(displayType);
+    required(path.display.bind, { when: ({ valueOf }) => Boolean(valueOf(displayType)) });
+    required(path.display.password, { when: ({ valueOf }) => Boolean(valueOf(displayType)) });
+    maxLength(path.display.password, 8, { when: ({ valueOf }) => valueOf(displayType) === VmDisplayType.Vnc });
+    hidden(path.display.web, { when: ({ valueOf }) => valueOf(displayType) !== VmDisplayType.Spice });
+    hidden(path.display.web_port, {
+      when: ({ valueOf }) => valueOf(displayType) !== VmDisplayType.Spice || !valueOf(path.display.web),
+    });
+    min(path.display.web_port, 5900);
+    max(path.display.web_port, 65535);
+
+    required(path.usb.controller_type);
+    required(path.usb.device);
+    hidden(path.usb.usb, { when: ({ valueOf }) => valueOf(path.usb.device) !== specifyCustom });
+    required(path.usb.usb.vendor_id);
+    required(path.usb.usb.product_id);
+
+    this.serverErrors.apply(path);
   });
 
-  diskForm = this.formBuilder.group({
-    path: ['', Validators.required],
-    datastore: [''],
-    volsize: [null as number | null],
-    type: [null as VmDiskMode | null],
-    sectorsize: [0],
-  });
-
-  nicForm = this.formBuilder.group({
-    type: [null as VmNicType | null, Validators.required],
-    mac: ['', this.validators.withMessage(
-      Validators.pattern(this.networkService.macRegex),
-      this.translate.instant(macAddressInvalidMessage),
-    )],
-    nic_attach: ['', Validators.required],
-    trust_guest_rx_filters: [false],
-  });
-
-  rawFileForm = this.formBuilder.group({
-    path: ['', [Validators.required, this.fileValidator.fileIsSelected(this.rawFileItem)]],
-    sectorsize: [0],
-    type: [null as VmDiskMode | null],
-    // `tn-input` in `InputType.Size` mode emits the parsed byte count (or null for empty /
-    // unparseable text), so this is a plain number the API can take as-is.
-    size: [null as number | null],
-    exists: [false as boolean | null],
-  });
-
-  pciForm = this.formBuilder.nonNullable.group({
-    pptdev: ['', Validators.required],
-  });
-
-  displayForm = this.formBuilder.group({
-    type: [null as VmDisplayType | null, Validators.required],
-    bind: [''],
-    password: [''],
-    resolution: ['1920x1080'],
-    port: [null as number | null],
-    web: [true],
-    web_port: [null as number | null, [Validators.min(5900), Validators.max(65535)]],
-  });
-
-  usbForm = this.formBuilder.group({
-    controller_type: ['', Validators.required],
-    device: ['', Validators.required],
-    usb: this.formBuilder.group({
-      vendor_id: ['', Validators.required],
-      product_id: ['', Validators.required],
-    }),
-  });
-
-  /**
-   * One root over the standalone controls and whichever type-specific group is on screen, so the
-   * inner `<ix-form>`'s Save gate and unsaved-changes guard see the whole submission.
-   * {@link handleDeviceTypeChange} swaps `typeSpecific`. The standalone controls bind with
-   * `[formControl]` because `formControlName` would re-derive their explicit test ids.
-   */
-  protected readonly form = new FormGroup({
-    dtype: this.typeControl,
-    order: this.orderControl,
-    newOrExisting: this.newOrExistingControl,
-    typeSpecific: this.cdromForm as AbstractControl,
+  /** The group of the selected device type, or `null` while none is selected. */
+  private readonly activeGroup = computed(() => {
+    const type = this.model().dtype;
+    return type ? groupByType[type] : null;
   });
 
   readonly helptext = helptextDevice;
@@ -333,38 +377,10 @@ export class DeviceFormComponent extends IxFormHostForm implements OnInit {
     { label: '4096', value: 4096 },
   ]);
 
-  get typeSpecificForm(): DeviceFormComponent['cdromForm']
-    | DeviceFormComponent['diskForm']
-    | DeviceFormComponent['nicForm']
-    | DeviceFormComponent['rawFileForm']
-    | DeviceFormComponent['pciForm']
-    | DeviceFormComponent['usbForm']
-    | DeviceFormComponent['displayForm'] {
-    switch (this.typeControl.value) {
-      case VmDeviceType.Cdrom:
-        return this.cdromForm;
-      case VmDeviceType.Disk:
-        return this.diskForm;
-      case VmDeviceType.Nic:
-        return this.nicForm;
-      case VmDeviceType.Raw:
-        return this.rawFileForm;
-      case VmDeviceType.Pci:
-        return this.pciForm;
-      case VmDeviceType.Usb:
-        return this.usbForm;
-      case VmDeviceType.Display:
-        return this.displayForm;
-      default:
-        assertUnreachable(this.typeControl.value);
-        return undefined;
-    }
-  }
-
   private virtualMachineId: number;
 
   get selectedZvolOtherVmNames(): string[] {
-    const selectedPath = this.diskForm.controls.path.value;
+    const selectedPath = this.model().disk.path;
     const match = this.annotatedZvolOptions.find((opt) => opt.value === selectedPath);
     return match?.otherVmNames ?? [];
   }
@@ -407,29 +423,6 @@ export class DeviceFormComponent extends IxFormHostForm implements OnInit {
   ngOnInit(): void {
     this.resolveHostData();
 
-    this.usbForm.controls.usb.disable();
-    this.usbForm.controls.device.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((device) => {
-      if (device === specifyCustom) {
-        this.usbForm.controls.usb.enable();
-      } else {
-        this.usbForm.controls.usb.disable();
-      }
-    });
-
-    // Handle display type changes for new devices
-    if (this.isNew) {
-      this.displayForm.controls.type.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((displayType) => {
-        this.updateDisplayFormForType(displayType);
-      });
-
-      // Initialize display form with no validators since no type is selected
-      this.updateDisplayFormForType(null);
-    }
-
-    this.newOrExistingControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
-      this.setDiskFormValidators(value);
-    });
-
     if (this.hostData.virtualMachineId) {
       this.virtualMachineId = this.hostData.virtualMachineId;
       this.setVirtualMachineId();
@@ -439,9 +432,6 @@ export class DeviceFormComponent extends IxFormHostForm implements OnInit {
       this.existingDevice = this.hostData.device;
       this.setDeviceForEdit();
     }
-
-    this.handleDeviceTypeChange();
-    this.setupRawFileExistsTracking();
   }
 
   private toSelectOption(option: AnnotatedZvolOption): SelectOption {
@@ -460,57 +450,54 @@ export class DeviceFormComponent extends IxFormHostForm implements OnInit {
   }
 
   setDeviceForEdit(): void {
-    this.typeControl.setValue(this.existingDevice.attributes.dtype);
-    this.orderControl.setValue(this.existingDevice.order);
-    switch (this.existingDevice.attributes.dtype) {
+    const { attributes, order } = toFormModel(this.existingDevice);
+    const model = { ...this.model(), dtype: attributes.dtype, order };
+    switch (attributes.dtype) {
       case VmDeviceType.Pci:
-        this.pciForm.patchValue(this.existingDevice.attributes);
+        model.pci = patchModelValue(model.pci, attributes);
         break;
       case VmDeviceType.Raw:
-        this.rawFileForm.patchValue({
-          ...this.existingDevice.attributes,
-          sectorsize: this.existingDevice.attributes.logical_sectorsize === null
-            ? 0
-            : this.existingDevice.attributes.logical_sectorsize,
+        model.raw = patchModelValue(model.raw, {
+          ...attributes,
+          sectorsize: attributes.logical_sectorsize === null ? 0 : attributes.logical_sectorsize,
           exists: true,
         });
         break;
       case VmDeviceType.Nic:
-        this.nicForm.patchValue(this.existingDevice.attributes);
+        model.nic = patchModelValue(model.nic, attributes);
         break;
       case VmDeviceType.Display:
-        this.displayForm.patchValue({
-          type: this.existingDevice.attributes.type,
-          bind: this.existingDevice.attributes.bind,
-          password: this.existingDevice.attributes.password,
-          resolution: this.existingDevice.attributes.resolution,
-          port: this.existingDevice.attributes.port,
-          web: this.existingDevice.attributes.web,
-          web_port: this.existingDevice.attributes.web_port,
+        model.display = patchModelValue(model.display, {
+          type: attributes.type,
+          bind: attributes.bind,
+          password: attributes.password,
+          resolution: attributes.resolution,
+          port: attributes.port,
+          web: attributes.web,
+          web_port: attributes.web_port,
         });
-        // Configure form for the specific display type
-        this.updateDisplayFormForType(this.existingDevice.attributes.type);
         break;
       case VmDeviceType.Disk:
-        this.diskForm.patchValue({
-          ...this.existingDevice.attributes,
-          sectorsize: this.existingDevice.attributes.logical_sectorsize === null
-            ? 0
-            : this.existingDevice.attributes.logical_sectorsize,
+        model.disk = patchModelValue(model.disk, {
+          ...attributes,
+          sectorsize: attributes.logical_sectorsize === null ? 0 : attributes.logical_sectorsize,
         });
         break;
       case VmDeviceType.Cdrom:
-        this.cdromForm.patchValue(this.existingDevice.attributes);
+        model.cdrom = patchModelValue(model.cdrom, attributes);
         break;
       case VmDeviceType.Usb:
-        if (!this.existingDevice.attributes.device) {
-          this.existingDevice.attributes.device = specifyCustom;
-        }
-        this.usbForm.patchValue(this.existingDevice.attributes);
+        model.usb = patchModelValue(model.usb, {
+          ...attributes,
+          device: attributes.device || specifyCustom,
+          // A device picked from the list has no vendor and product ids.
+          usb: attributes.usb ?? null,
+        });
         break;
       default:
-        assertUnreachable(this.existingDevice as never);
+        assertUnreachable(attributes as never);
     }
+    this.model.set(model);
   }
 
   generateMacAddress(): void {
@@ -518,34 +505,14 @@ export class DeviceFormComponent extends IxFormHostForm implements OnInit {
       this.errorHandler.withErrorHandler(),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((randomMac) => {
-      this.nicForm.patchValue({ mac: randomMac });
+      this.form.nic.mac().value.set(randomMac);
     });
   }
 
-  handleDeviceTypeChange(): void {
-    // Seed from the CURRENT value before subscribing. On the edit path `setDeviceForEdit()` has
-    // already set `typeControl` by the time this runs, and the Type picker is hidden behind
-    // `@if (isNew)` — so `valueChanges` may never fire again, and the slot would sit on the
-    // default `cdromForm` (always valid, never dirty) for the whole session.
-    this.syncTypeSpecificSlot();
-
-    this.typeControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((type) => {
-      this.syncTypeSpecificSlot();
-
-      if (type === VmDeviceType.Nic && this.nicForm.value.mac === '') {
-        this.generateMacAddress();
-      }
-    });
-  }
-
-  /**
-   * Points the root group's `typeSpecific` slot at the group currently on screen, so the
-   * wrapper's Save gate and close guard see it. Guarded on the value because
-   * {@link typeSpecificForm}'s default branch calls `assertUnreachable`.
-   */
-  private syncTypeSpecificSlot(): void {
-    if (this.typeControl.value) {
-      this.form.setControl('typeSpecific', this.typeSpecificForm);
+  /** Runs when the user picks a device type: a new NIC starts with a random MAC address. */
+  protected onDeviceTypeChange(type: VmDeviceType | null): void {
+    if (type === VmDeviceType.Nic && this.model().nic.mac === '') {
+      this.generateMacAddress();
     }
   }
 
@@ -555,8 +522,7 @@ export class DeviceFormComponent extends IxFormHostForm implements OnInit {
    * - Sets exists to false when a directory is selected or path is cleared
    * - Does not update exists when path is manually typed (handled by shouldIncludeExistsField)
    *
-   * Runs on the picker's `itemSelectionChange`, which follows the control's value change, so the
-   * path is revalidated here once the item behind it is known.
+   * The path's "must be a file" rule reads {@link rawFileItem}, so it re-checks once the item is set.
    */
   protected onRawFileSelection({ value, items }: FilePickerSelection): void {
     const paths = [value].flat();
@@ -567,32 +533,12 @@ export class DeviceFormComponent extends IxFormHostForm implements OnInit {
 
     if (selectedItem?.type === 'file') {
       // User selected an existing file from the listing
-      this.rawFileForm.patchValue({ exists: true }, { emitEvent: false });
-    } else if (selectedItem) {
-      // User selected a directory or dataset - reset exists
-      this.rawFileForm.patchValue({ exists: false }, { emitEvent: false });
-    } else if (!this.rawFileForm.value.path) {
-      // Path was cleared - reset exists
-      this.rawFileForm.patchValue({ exists: false }, { emitEvent: false });
+      this.form.raw.exists().value.set(true);
+    } else if (selectedItem || !this.model().raw.path) {
+      // User selected a directory or dataset, or cleared the path - reset exists
+      this.form.raw.exists().value.set(false);
     }
     // Note: if no item was listed (manual typing), don't update exists here
-
-    this.rawFileForm.controls.path.updateValueAndValidity();
-  }
-
-  setupRawFileExistsTracking(): void {
-    // set up a subscription that updates the *path field's* validity upon changing the size field, since
-    // if the user were to submit a nonexistent path without a size, (which is allowed) it would affect
-    // the path field with an API error asking the user to provide the size. so, providing the size should
-    // clear the error message.
-    this.rawFileForm.controls.size.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((size) => {
-      if (size) {
-        this.rawFileForm.controls.path.updateValueAndValidity();
-      }
-    });
-
-    // update the validity immediately on setup
-    this.rawFileForm.controls.path.updateValueAndValidity({ emitEvent: false });
   }
 
   /**
@@ -606,7 +552,7 @@ export class DeviceFormComponent extends IxFormHostForm implements OnInit {
     }
 
     const selectedItem = this.rawFileItem();
-    const hasSize = !!this.rawFileForm.value.size;
+    const hasSize = !!this.model().raw.size;
 
     // User selected an existing file from the tree
     if (selectedItem?.type === 'file') {
@@ -622,7 +568,7 @@ export class DeviceFormComponent extends IxFormHostForm implements OnInit {
     return true;
   }
 
-  protected handleSubmit = (event: FormSubmitEvent): SubmitResult => ({
+  protected handleSubmit = (event: FormSubmitEvent<DeviceFormModel>): SubmitResult => ({
     // A PCI device without a reset mechanism asks first; declining completes the request without
     // emitting, which `<ix-form>` reads as "nothing happened" — no snackbar, no close. Folding the
     // pre-flight into the request is also what keeps Save disabled across it, so a second press
@@ -632,7 +578,7 @@ export class DeviceFormComponent extends IxFormHostForm implements OnInit {
       switchMap(() => {
         const update: VmDeviceUpdate = {
           vm: this.virtualMachineId,
-          order: this.orderControl.value,
+          order: this.model().order,
           attributes: this.getUpdateAttributes(),
         };
 
@@ -646,20 +592,17 @@ export class DeviceFormComponent extends IxFormHostForm implements OnInit {
     successMessage: event.isEdit
       ? this.translate.instant('Device updated')
       : this.translate.instant('Device added'),
-    // Errors belong on the active type-specific group, not the root the wrapper owns — and the
-    // raw-file branch rewrites one API message before mapping it.
+    // Errors name `attributes.<field>`, which lives in the active type's group — and the raw-file
+    // branch rewrites one API message before mapping it.
     onError: (error) => {
       this.handleFormError(error);
-      // `handleValidationErrors` writes errors onto the form controls, which are not signals,
-      // so OnPush needs telling.
-      this.cdr.markForCheck();
       return true;
     },
   });
 
   /** `true` straight away for every device type but PCI; see {@link confirmPciResetMechanism}. */
   private confirmPciResetMechanismIfNeeded(): Observable<boolean> {
-    if (this.typeControl.value !== VmDeviceType.Pci) {
+    if (this.model().dtype !== VmDeviceType.Pci) {
       return of(true);
     }
     return this.confirmPciResetMechanism();
@@ -675,7 +618,7 @@ export class DeviceFormComponent extends IxFormHostForm implements OnInit {
       this.api.call('system.advanced.config'),
     ]).pipe(
       switchMap(([passthroughDevices, advancedConfig]) => {
-        const dev = this.pciForm.controls.pptdev.value;
+        const dev = this.model().pci.pptdev;
         if (passthroughDevices[dev]?.reset_mechanism_defined || advancedConfig.isolated_gpu_pci_ids.includes(dev)) {
           return of(true);
         }
@@ -693,108 +636,100 @@ export class DeviceFormComponent extends IxFormHostForm implements OnInit {
    * currently has the following behavior:
    *   * if we get an API error while on the raw device form, transform the error message
    *     'Path must exist when "exists" is set' to something more user-friendly.
-   *   * otherwise, propagate the error normally to `handleValidationErrors`.
+   *   * either way, pin the errors under the active group's fields: middleware names them
+   *     `attributes.<field>`, so each of that group's fields is mapped by its leaf name.
    */
   private handleFormError(error: unknown): void {
-    if (this.typeControl.value === VmDeviceType.Raw && isApiCallError(error)) {
-      const transformedError = transformApiCallErrorMessage(
-        error,
-        'Path must exist when "exists" is set',
-        this.translate.instant('The specified file path does not exist. Please select an existing file or specify a file size to create a new file.'),
-      );
-      this.formErrorHandler.handleValidationErrors(transformedError, this.rawFileForm);
-    } else {
-      this.formErrorHandler.handleValidationErrors(error, this.typeSpecificForm);
-    }
+    const transformed = this.model().dtype === VmDeviceType.Raw && isApiCallError(error)
+      ? transformApiCallErrorMessage(
+          error,
+          'Path must exist when "exists" is set',
+          this.translate.instant('The specified file path does not exist. Please select an existing file or specify a file size to create a new file.'),
+        )
+      : error;
+    this.serverErrors.handleValidationErrors(transformed, this.activeGroupFieldsMap());
   }
 
-  private setDiskFormValidators(mode: NewOrExisting | null): void {
-    if (mode === NewOrExisting.New) {
-      this.diskForm.controls.datastore.setValidators(Validators.required);
-      this.diskForm.controls.volsize.setValidators(Validators.required);
-      this.diskForm.controls.path.clearValidators();
-    } else {
-      this.diskForm.controls.path.setValidators(Validators.required);
-      this.diskForm.controls.datastore.clearValidators();
-      this.diskForm.controls.volsize.clearValidators();
+  /** `{ path: 'raw.path', ... }` for the active group, so a leaf name in an API error finds its field. */
+  private activeGroupFieldsMap(): Record<string, string> {
+    const group = this.activeGroup();
+    if (!group) {
+      return {};
     }
-    this.diskForm.controls.path.updateValueAndValidity();
-    this.diskForm.controls.datastore.updateValueAndValidity();
-    this.diskForm.controls.volsize.updateValueAndValidity();
+    const fieldsMap = Object.fromEntries(Object.keys(this.model()[group]).map((key) => [key, `${group}.${key}`]));
+    if (group === 'usb') {
+      // An error on the custom ids as a whole (`attributes.usb`, e.g. "HA capable systems do not support USB
+      // passthrough") goes under their first field: only fields bound to a control can show an error.
+      fieldsMap.usb = 'usb.usb.vendor_id';
+    }
+    return fieldsMap;
   }
 
   private getUpdateAttributes(): VmDeviceUpdate['attributes'] {
-    const values = {
-      ...this.typeSpecificForm.value,
-      dtype: this.typeControl.value,
+    const { dtype, newOrExisting } = this.model();
+    const group = groupByType[dtype];
+    const values: Record<string, unknown> = {
+      ...activeValue(this.form[group] as unknown as FieldTree<Record<string, unknown>>),
+      dtype,
     };
 
-    if ('device' in values && values.device === specifyCustom) {
+    if (dtype === VmDeviceType.Usb && values.device === specifyCustom) {
       values.device = null;
     }
 
-    if ('sectorsize' in values) {
-      const { sectorsize, ...otherAttributes } = values;
-      // Remove exists from otherAttributes if present
-      if ('exists' in otherAttributes) {
-        delete (otherAttributes as { exists?: boolean }).exists;
-      }
+    if (dtype === VmDeviceType.Disk || dtype === VmDeviceType.Raw) {
+      // `exists` is decided below, and the zvol location and size only go into a new zvol.
+      const { sectorsize, ...otherAttributes } = omit(values, ['exists', 'datastore', 'volsize']);
+      const sectorSize = sectorsize === 0 ? null : sectorsize;
 
       // Handle creating a new zvol for disk devices
-      if (this.typeControl.value === VmDeviceType.Disk && this.newOrExistingControl.value === NewOrExisting.New) {
+      if (dtype === VmDeviceType.Disk && newOrExisting === NewOrExisting.New) {
+        const { disk } = this.model();
         const randomSuffix = crypto.randomUUID().slice(0, 8);
         const vmName = this.vmName?.replace(/\s+/g, '-') || 'vm';
-        const zvolName = `${this.diskForm.value.datastore}/${vmName}-${randomSuffix}`;
+        const zvolName = `${disk.datastore}/${vmName}-${randomSuffix}`;
 
         return {
           dtype: VmDeviceType.Disk,
           create_zvol: true,
           zvol_name: zvolName,
-          zvol_volsize: this.diskForm.value.volsize,
-          type: this.diskForm.value.type,
-          logical_sectorsize: sectorsize === 0 ? null : sectorsize,
-          physical_sectorsize: sectorsize === 0 ? null : sectorsize,
+          zvol_volsize: disk.volsize,
+          type: disk.type,
+          logical_sectorsize: sectorSize,
+          physical_sectorsize: sectorSize,
         } as VmDeviceUpdate['attributes'];
       }
 
-      // Remove datastore and volsize from disk device attributes (only used for create-new)
-      if ('datastore' in otherAttributes) {
-        delete (otherAttributes as { datastore?: string }).datastore;
-      }
-      if ('volsize' in otherAttributes) {
-        delete (otherAttributes as { volsize?: number | null }).volsize;
-      }
-
-      const attributes = {
+      const attributes: Record<string, unknown> = {
         ...otherAttributes,
-        logical_sectorsize: sectorsize === 0 ? null : sectorsize,
-        physical_sectorsize: sectorsize === 0 ? null : sectorsize,
+        logical_sectorsize: sectorSize,
+        physical_sectorsize: sectorSize,
       };
 
       // Include exists field for raw file devices when file exists
-      if (this.typeControl.value === VmDeviceType.Raw && this.shouldIncludeExistsField()) {
-        (attributes as { exists?: boolean }).exists = true;
+      if (dtype === VmDeviceType.Raw && this.shouldIncludeExistsField()) {
+        attributes.exists = true;
       }
 
-      return attributes as VmDeviceUpdate['attributes'];
+      return attributes as unknown as VmDeviceUpdate['attributes'];
     }
 
     // Handle display device attributes
-    if (this.typeControl.value === VmDeviceType.Display) {
-      const displayValues = this.displayForm.value;
+    if (dtype === VmDeviceType.Display) {
+      const { display } = this.model();
       return {
         dtype: VmDeviceType.Display,
-        type: displayValues.type,
-        bind: displayValues.bind,
-        password: displayValues.password,
-        resolution: displayValues.resolution,
-        port: displayValues.port,
-        web: displayValues.type === VmDisplayType.Spice ? displayValues.web : false,
-        web_port: displayValues.type === VmDisplayType.Spice ? displayValues.web_port : null,
+        type: display.type,
+        bind: display.bind,
+        password: display.password,
+        resolution: display.resolution,
+        port: display.port,
+        web: display.type === VmDisplayType.Spice ? display.web : false,
+        web_port: display.type === VmDisplayType.Spice ? display.web_port : null,
       } as VmDeviceUpdate['attributes'];
     }
 
-    return values as VmDeviceUpdate['attributes'];
+    return values as unknown as VmDeviceUpdate['attributes'];
   }
 
   /**
@@ -835,11 +770,8 @@ export class DeviceFormComponent extends IxFormHostForm implements OnInit {
 
         // Auto-select display type if only one is available
         if (availableTypes.length === 1 && this.isNew) {
-          const singleAvailableType = availableTypes[0].value;
-          this.displayForm.patchValue({ type: singleAvailableType });
-          this.displayForm.controls.type.markAsTouched();
-          this.displayForm.controls.type.updateValueAndValidity();
-          this.updateDisplayFormForType(singleAvailableType);
+          this.form.display.type().value.set(availableTypes[0].value);
+          this.form.display.type().markAsTouched();
         }
 
         // Hide display option from device type dropdown if no display types are available

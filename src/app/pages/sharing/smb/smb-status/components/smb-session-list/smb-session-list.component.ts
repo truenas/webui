@@ -4,11 +4,12 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
-  TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective, TnCardHeaderDirective, TnCellDefDirective,
-  TnHeaderCellDefDirective, TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective,
+  TnCardComponent, TnCardHeaderActionsDirective, TnCellDefDirective,
+  TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
 import { map, tap } from 'rxjs';
+import { emptyListTitles } from 'app/constants/empty-configs';
 import { SmbInfoLevel } from 'app/enums/smb-info-level.enum';
 import { SmbSession, toSmbStatus } from 'app/interfaces/smb-status.interface';
 import { EmptyService } from 'app/modules/empty/empty.service';
@@ -28,15 +29,12 @@ import { ApiService } from 'app/modules/websocket/api.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TnCardComponent,
-    TnCardHeaderDirective,
     TnCardHeaderActionsDirective,
     BasicSearchComponent,
     TableColumnPickerComponent,
-    TnButtonComponent,
     TnTestIdDirective,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnTablePagerComponent,
     TranslateModule,
@@ -47,6 +45,7 @@ export class SmbSessionListComponent implements OnInit {
   private translate = inject(TranslateService);
   private cdr = inject(ChangeDetectorRef);
   protected emptyService = inject(EmptyService);
+  protected readonly emptyTitle = emptyListTitles.smbSessions;
   private destroyRef = inject(DestroyRef);
 
   searchQuery = signal('');
@@ -62,6 +61,8 @@ export class SmbSessionListComponent implements OnInit {
   );
 
   dataProvider = new AsyncDataProvider<SmbSession>(this.smbStatus$);
+  protected readonly hasNoEncryption = (row: SmbSession): boolean => !row.encryption?.cipher;
+  protected readonly hasNoSigning = (row: SmbSession): boolean => !row.signing?.cipher;
   protected readonly rows = dataProviderRows(this.dataProvider);
   protected readonly isLoading = dataProviderLoading(this.dataProvider);
   protected readonly emptyType = toSignal(this.dataProvider.emptyType$);
@@ -99,7 +100,8 @@ export class SmbSessionListComponent implements OnInit {
     });
   }
 
-  protected loadData(): void {
+  /** Also called by the SMB Status page's Refresh, which sits above the tabs. */
+  loadData(): void {
     this.dataProvider.load();
   }
 

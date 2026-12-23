@@ -1,45 +1,119 @@
-import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, OnChanges, inject } from '@angular/core';
-import { Validators, ReactiveFormsModule, NonNullableFormBuilder } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, computed, inject, input,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import {
+  disabled, FieldTree, hidden, SchemaPathTree,
+} from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnChipInputComponent, TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent,
   TnRadioComponent, TnRadioGroupComponent, TnSelectComponent, TnFilePickerComponent,
 } from '@truenas/ui-components';
-import { of } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { emptyRootNode } from 'app/constants/basic-root-nodes.constant';
 import { Direction } from 'app/enums/direction.enum';
 import { SnapshotNamingOption, snapshotNamingOptionNames } from 'app/enums/snapshot-naming-option.enum';
 import { mapToOptions } from 'app/helpers/options.helper';
 import { helptextReplication } from 'app/helptext/data-protection/replication/replication';
-import { ReplicationCreate, ReplicationTask } from 'app/interfaces/replication-task.interface';
+import { ReplicationCreate } from 'app/interfaces/replication-task.interface';
 import { CreateDatasetActionPipe } from 'app/modules/forms/file-picker/create-dataset-action.pipe';
 import { FilePickerSourcePipe } from 'app/modules/forms/file-picker/file-picker-source.pipe';
 import { TreeNodeProvider } from 'app/modules/forms/file-picker/tree-node-provider.interface';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { requiredList } from 'app/modules/forms/signal-forms/signal-validators';
 import { SchedulerComponent } from 'app/modules/scheduler/components/scheduler/scheduler.component';
 import { crontabToSchedule } from 'app/modules/scheduler/utils/crontab-to-schedule.utils';
 import { CronPresetValue } from 'app/modules/scheduler/utils/get-default-crontab-presets.utils';
-import { scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
 import { ApiService } from 'app/modules/websocket/api.service';
 import {
-  PropertiesOverrideValidatorService,
-} from 'app/pages/data-protection/replication/replication-form/properties-override-validator/properties-override-validator.service';
+  validatePropertiesOverride,
+} from 'app/pages/data-protection/replication/replication-form/properties-override-validator/validate-properties-override';
+import { ReplicationSourceModel } from 'app/pages/data-protection/replication/replication-form/replication-form.model';
 import { TaskService } from 'app/services/task.service';
+
+export interface SourceSchemaContext {
+  /** Whether there is a tree to pick the source from: a remote source needs an SSH connection first. */
+  hasNodeProvider: () => boolean;
+}
+
+/** The Source section's rules, applied by the form to its `source` group. */
+export function sourceSchema(path: SchemaPathTree<ReplicationSourceModel>, context: SourceSchemaContext): void {
+  disabled(path.source_datasets, { when: () => !context.hasNodeProvider() });
+  requiredList(path.source_datasets);
+
+  // Only checked while it is shown, so a bad entry the user can no longer see cannot block Save.
+  hidden(path.properties_override, {
+    when: ({ valueOf }) => !valueOf(path.replicate) && !valueOf(path.properties),
+  });
+  validatePropertiesOverride(path.properties_override);
+}
+
+/** The Source section's part of the payload, from the whole group, as the Reactive section's `getRawValue()` was. */
+export function sourcePayload(values: ReplicationSourceModel, isPush: boolean): Partial<ReplicationCreate> {
+  // The picker hands over a single path when it is typed in, rather than a list.
+  const sourceDatasets = Array.isArray(values.source_datasets)
+    ? values.source_datasets
+    : [values.source_datasets as unknown as string];
+
+  const payload: Partial<ReplicationCreate> = {
+    source_datasets: sourceDatasets,
+    properties_exclude: values.properties_exclude,
+    properties_override: toPropertiesOverride(values.properties_override),
+    properties: values.properties,
+    recursive: values.recursive,
+    replicate: values.replicate,
+    hold_pending_snapshots: values.hold_pending_snapshots,
+    exclude: values.exclude,
+  };
+
+  payload.periodic_snapshot_tasks = isPush ? values.periodic_snapshot_tasks : [];
+
+  if (values.restrict_schedule) {
+    payload.restrict_schedule = {
+      ...crontabToSchedule(values.restrict_schedule_picker),
+      begin: values.restrict_schedule_begin,
+      end: values.restrict_schedule_end,
+    };
+  } else {
+    payload.restrict_schedule = null;
+  }
+
+  if (values.replicate) {
+    payload.recursive = true;
+    payload.properties = true;
+    payload.exclude = [];
+  }
+
+  if (values.schema_or_regex === SnapshotNamingOption.NamingSchema) {
+    payload.naming_schema = values.naming_schema;
+    payload.also_include_naming_schema = values.also_include_naming_schema;
+    payload.name_regex = null;
+  } else {
+    payload.also_include_naming_schema = [];
+    payload.name_regex = values.name_regex;
+  }
+
+  return payload;
+}
+
+function toPropertiesOverride(overrides: string[]): ReplicationCreate['properties_override'] {
+  return overrides.reduce((result, property) => {
+    const [key, value] = property.split('=');
+    result[key] = value;
+    return result;
+  }, {} as ReplicationCreate['properties_override']);
+}
 
 @Component({
   selector: 'ix-replication-source-section',
   templateUrl: './source-section.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [
-    PropertiesOverrideValidatorService,
-  ],
   imports: [
+    signalFormImports,
     TnFilePickerComponent,
     FilePickerSourcePipe,
     CreateDatasetActionPipe,
-    AsyncPipe,
-    ReactiveFormsModule,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnCheckboxComponent,
@@ -53,162 +127,52 @@ import { TaskService } from 'app/services/task.service';
     TranslateModule,
   ],
 })
-export class SourceSectionComponent implements OnChanges {
+export class SourceSectionComponent {
   private api = inject(ApiService);
-  private formBuilder = inject(NonNullableFormBuilder);
   private taskService = inject(TaskService);
   private translate = inject(TranslateService);
-  private propertiesOverrideValidator = inject(PropertiesOverrideValidatorService);
 
-  readonly replication = input<ReplicationTask>();
+  /** The form's `source` group. */
+  readonly form = input.required<FieldTree<ReplicationSourceModel>>();
   readonly direction = input<Direction>();
   readonly nodeProvider = input<TreeNodeProvider>();
   readonly isLocal = input(false);
 
-  form = this.formBuilder.group({
-    source_datasets: [[] as string | string[], Validators.required],
-    recursive: [false],
-    exclude: [[] as string[]],
-    properties: [true],
-    replicate: [false],
-    properties_override: [[] as string[], this.propertiesOverrideValidator.validate],
-    properties_exclude: [[] as string[]],
-    periodic_snapshot_tasks: [[] as number[]],
-    restrict_schedule: [false],
-    restrict_schedule_picker: [CronPresetValue.Daily as string],
-    restrict_schedule_begin: ['00:00'],
-    restrict_schedule_end: ['23:59'],
-    schema_or_regex: [SnapshotNamingOption.NamingSchema],
-    naming_schema: [[] as string[]],
-    also_include_naming_schema: [[] as string[]],
-    name_regex: [''],
-    hold_pending_snapshots: [false],
-  });
-
   protected readonly emptyRootNode = [emptyRootNode];
 
-  readonly timeOptions$ = of(this.taskService.getTimeOptions());
-  readonly snapshotNamingOptions$ = of(mapToOptions(snapshotNamingOptionNames, this.translate));
+  protected readonly timeOptions = this.taskService.getTimeOptions();
+  protected readonly snapshotNamingOptions = mapToOptions(snapshotNamingOptionNames, this.translate);
 
-  readonly periodicSnapshotTasks$ = this.api.query('pool.snapshottask.query').pipe(map((tasks) => {
-    return tasks.map((task) => {
-      const enabledMessage = task.enabled
-        ? this.translate.instant('Enabled')
-        : this.translate.instant('Disabled');
-      const label = `${task.dataset} - ${task.naming_schema} - ${task.lifetime_value} ${task.lifetime_unit} (S) - ${enabledMessage}`;
-      return {
-        label,
-        value: task.id,
-      };
-    });
-  }));
+  protected readonly periodicSnapshotTasks = toSignal(
+    this.api.query('pool.snapshottask.query').pipe(map((tasks) => {
+      return tasks.map((task) => {
+        const enabledMessage = task.enabled
+          ? this.translate.instant('Enabled')
+          : this.translate.instant('Disabled');
+        const label = `${task.dataset} - ${task.naming_schema} - ${task.lifetime_value} ${task.lifetime_unit} (S) - ${enabledMessage}`;
+        return {
+          label,
+          value: task.id,
+        };
+      });
+    })),
+    { initialValue: [] },
+  );
 
   protected readonly helptext = helptextReplication;
   protected readonly CronPresetValue = CronPresetValue;
-
-  ngOnChanges(): void {
-    if (this.replication()) {
-      this.setFormValues(this.replication());
-    }
-
-    if (this.nodeProvider()) {
-      this.form.controls.source_datasets.enable();
-    } else {
-      this.form.controls.source_datasets.disable();
-    }
-  }
 
   protected isPush = computed(() => {
     return this.direction() === Direction.Push;
   });
 
-  get usesNamingSchema(): boolean {
-    return this.form.controls.schema_or_regex.value === SnapshotNamingOption.NamingSchema;
-  }
+  protected readonly usesNamingSchema = computed(() => {
+    return this.form().schema_or_regex().value() === SnapshotNamingOption.NamingSchema;
+  });
 
   protected nameOrRegexLabel = computed(() => {
     return this.isPush()
       ? this.translate.instant('Also include snapshots with the name')
       : this.translate.instant('Include snapshots with the name');
   });
-
-  setFormValues(replication: ReplicationTask): void {
-    this.form.patchValue({
-      ...replication,
-      periodic_snapshot_tasks: replication.periodic_snapshot_tasks?.map((task) => task.id) || [],
-      restrict_schedule: Boolean(replication.restrict_schedule),
-      properties_override: Object.entries(replication.properties_override || {})
-        .map(([key, value]) => `${key}=${String(value)}`),
-      schema_or_regex: replication.name_regex ? SnapshotNamingOption.NameRegex : SnapshotNamingOption.NamingSchema,
-    });
-
-    if (this.replication()?.restrict_schedule) {
-      this.form.patchValue({
-        restrict_schedule_picker: replication.restrict_schedule
-          ? scheduleToCrontab(replication.restrict_schedule)
-          : null,
-        restrict_schedule_begin: replication.restrict_schedule?.begin || '00:00',
-        restrict_schedule_end: replication.restrict_schedule?.end || '23:59',
-      });
-    }
-  }
-
-  getPayload(): Partial<ReplicationCreate> {
-    const values = this.form.getRawValue();
-    const sourceDatasets = Array.isArray(values.source_datasets)
-      ? values.source_datasets as string[]
-      : [values.source_datasets];
-
-    const payload: Partial<ReplicationCreate> = {
-      source_datasets: sourceDatasets,
-      properties_exclude: values.properties_exclude,
-      properties_override: this.getPropertiesOverride(),
-      properties: values.properties,
-      recursive: values.recursive,
-      replicate: values.replicate,
-      hold_pending_snapshots: values.hold_pending_snapshots,
-      exclude: values.exclude,
-    };
-
-    if (this.isPush()) {
-      payload.periodic_snapshot_tasks = values.periodic_snapshot_tasks;
-    } else {
-      payload.periodic_snapshot_tasks = [];
-    }
-
-    if (values.restrict_schedule) {
-      payload.restrict_schedule = {
-        ...crontabToSchedule(values.restrict_schedule_picker),
-        begin: values.restrict_schedule_begin,
-        end: values.restrict_schedule_end,
-      };
-    } else {
-      payload.restrict_schedule = null;
-    }
-
-    if (values.replicate) {
-      payload.recursive = true;
-      payload.properties = true;
-      payload.exclude = [];
-    }
-
-    if (this.usesNamingSchema) {
-      payload.naming_schema = values.naming_schema;
-      payload.also_include_naming_schema = values.also_include_naming_schema;
-      payload.name_regex = null;
-    } else {
-      payload.also_include_naming_schema = [];
-      payload.name_regex = values.name_regex;
-    }
-
-    return payload;
-  }
-
-  private getPropertiesOverride(): ReplicationCreate['properties_override'] {
-    return this.form.getRawValue().properties_override.reduce((overrides, property) => {
-      const [key, value] = property.split('=');
-      overrides[key] = value;
-      return overrides;
-    }, {} as ReplicationCreate['properties_override']);
-  }
 }

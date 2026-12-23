@@ -1,11 +1,11 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnInputHarness, TnSelectHarness, TnStepperComponent } from '@truenas/ui-components';
+import { TnStepperComponent } from '@truenas/ui-components';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { CertificateDigestAlgorithm } from 'app/enums/certificate-digest-algorithm.enum';
 import { CertificateKeyType } from 'app/enums/certificate-key-type.enum';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
   CsrOptionsComponent,
 } from 'app/pages/credentials/certificates-dash/csr-add/steps/csr-options/csr-options.component';
@@ -14,18 +14,12 @@ describe('CsrOptionsComponent', () => {
   let spectator: Spectator<CsrOptionsComponent>;
   let loader: HarnessLoader;
 
-  const selectValue = async (name: string, label: string): Promise<void> => {
-    const select = await loader.getHarness(
-      TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-    );
-    await select.selectOption(label);
+  const setField = async (label: string, value: string): Promise<void> => {
+    await (await loader.getHarness(TnFormControlHarness.with({ label }))).setValue(value);
   };
 
   const createComponent = createComponentFactory({
     component: CsrOptionsComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockProvider(TnStepperComponent),
       mockApi([
@@ -44,9 +38,9 @@ describe('CsrOptionsComponent', () => {
 
   describe('RSA key type', () => {
     beforeEach(async () => {
-      await selectValue('key_type', 'RSA');
-      await selectValue('key_length', '4096');
-      await selectValue('digest_algorithm', 'SHA384');
+      await setField('Key Type', 'RSA');
+      await setField('Key Length', '4096');
+      await setField('Digest Algorithm', 'SHA384');
     });
 
     it('returns fields when getPayload() is called', () => {
@@ -77,9 +71,9 @@ describe('CsrOptionsComponent', () => {
 
   describe('EC key type', () => {
     beforeEach(async () => {
-      await selectValue('key_type', 'EC');
-      await selectValue('digest_algorithm', 'SHA384');
-      await selectValue('ec_curve', 'SECP256K1');
+      await setField('Key Type', 'EC');
+      await setField('Digest Algorithm', 'SHA384');
+      await setField('EC Curve', 'SECP256K1');
     });
 
     it('returns fields when getPayload() is called for a key of EC type', () => {
@@ -112,10 +106,7 @@ describe('CsrOptionsComponent', () => {
     it('shows Lifetime field when hasLifetime is true', async () => {
       spectator.setInput({ hasLifetime: true });
 
-      const lifetime = await loader.getHarness(
-        TnInputHarness.with({ selector: '[formControlName="lifetime"]' }),
-      );
-      await lifetime.setValue('3660');
+      await setField('Lifetime', '3660');
 
       expect(spectator.component.getPayload()).toMatchObject({
         lifetime: 3660,
@@ -125,6 +116,30 @@ describe('CsrOptionsComponent', () => {
         label: 'Lifetime',
         value: '3660',
       });
+    });
+
+    it('leaves Lifetime out and does not block the step when hasLifetime is false', async () => {
+      expect(await loader.getHarnessOrNull(TnFormControlHarness.with({ label: 'Lifetime' }))).toBeNull();
+      expect(spectator.component.getPayload()).not.toHaveProperty('lifetime');
+      expect(spectator.component.completed()).toBe(true);
+    });
+  });
+
+  it('applies the key settings of a CSR profile', async () => {
+    spectator.component.patchFromProfile({
+      key_type: CertificateKeyType.Ec,
+      key_length: 4096,
+      digest_algorithm: CertificateDigestAlgorithm.Sha512,
+      lifetime: 825,
+    });
+    spectator.detectChanges();
+
+    expect(await (await loader.getHarness(TnFormControlHarness.with({ label: 'Key Type' }))).getValue()).toBe('EC');
+    expect(await loader.getHarnessOrNull(TnFormControlHarness.with({ label: 'Key Length' }))).toBeNull();
+    expect(spectator.component.getPayload()).toEqual({
+      key_type: CertificateKeyType.Ec,
+      ec_curve: 'BrainpoolP384R1',
+      digest_algorithm: CertificateDigestAlgorithm.Sha512,
     });
   });
 });

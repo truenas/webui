@@ -28,10 +28,11 @@
     [loading]="isLoading()"
     [emptyMessage]="emptyMessage()"
     [emptyIcon]="emptyIcon()"
+    [(sortColumn)]="sortColumn"
+    [(sortDirection)]="sortDirection"
     (sortChange)="onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'destination'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Destination' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'destination'" [label]="'Destination' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.destination"
@@ -41,8 +42,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'gateway'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Gateway' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'gateway'" [label]="'Gateway' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.gateway"

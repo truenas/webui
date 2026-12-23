@@ -1,8 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnButtonHarness, TnCheckboxHarness, TnInputHarness } from '@truenas/ui-components';
+import { TnButtonHarness, TnCheckboxHarness } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -11,6 +10,7 @@ import { DialogWithSecondaryCheckboxResult } from 'app/interfaces/dialog.interfa
 import { FailoverConfig } from 'app/interfaces/failover.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { FailoverFormComponent } from 'app/pages/system/advanced/failover/failover-form/failover-form.component';
@@ -20,18 +20,15 @@ describe('FailoverFormComponent', () => {
   let spectator: Spectator<FailoverFormComponent>;
   let loader: HarnessLoader;
 
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getEnabled = (): Promise<TnCheckboxHarness> => loader.getHarness(
+    TnCheckboxHarness.with({ label: 'Enable Automatic Failover' }),
   );
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getTimeout = (): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: 'Network Timeout Before Initiating Failover' }),
   );
 
   const createComponent = createComponentFactory({
     component: FailoverFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       ...ixFormTestingProviders(),
       mockAuth(),
@@ -60,12 +57,13 @@ describe('FailoverFormComponent', () => {
   });
 
   it('shows current failover settings', async () => {
-    expect(await (await getCheckbox('enabled')).isChecked()).toBe(true);
-    expect(await (await getInput('timeout')).getValue()).toBe('0');
+    expect(await (await getEnabled()).isChecked()).toBe(true);
+    expect(await (await getTimeout()).getValue()).toBe('0');
   });
 
   it('updates failover settings when form is submitted', async () => {
-    await (await getInput('timeout')).setValue('20');
+    await (await getEnabled()).uncheck();
+    await (await getTimeout()).setValue('20');
 
     // Panel-hosted form: the `<tn-side-panel>` footer owns Save and calls `submit()`.
 
@@ -75,8 +73,7 @@ describe('FailoverFormComponent', () => {
     spectator.detectChanges();
 
     expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('failover.update', [{
-      disabled: false,
-      master: true,
+      disabled: true,
       timeout: 20,
     }]);
   });

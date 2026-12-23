@@ -7,8 +7,8 @@ import {
   TnCardFooterActionsDirective,
   TnCellDefDirective,
   TnEmptyComponent,
-  TnHeaderCellDefDirective,
   tnIconMarker,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTestIdDirective,
@@ -52,8 +52,8 @@ import { KeychainCredentialService } from 'app/services/keychain-credential.serv
     TnEmptyComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnTestIdDirective,
     TnTooltipDirective,
     TableActionsCellComponent,
@@ -100,7 +100,7 @@ export class SshKeypairCardComponent implements OnInit {
     () => this.emptyService.iconForTypeOrDefault(this.emptyType(), tnIconMarker('key-outline', 'mdi')),
   );
 
-  protected readonly displayedColumns = ['name', 'actions'];
+  protected readonly displayedColumns = ['name'];
 
   protected readonly trackById = (_index: number, row: KeychainSshKeyPair): number => row.id;
 

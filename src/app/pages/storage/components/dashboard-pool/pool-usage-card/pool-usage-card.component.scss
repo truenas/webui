@@ -151,7 +151,7 @@
 .stat-item {
   align-items: center;
   display: flex;
-  font-size: 11px;
+  font-size: var(--font-size-small);
   gap: 4px;
   white-space: nowrap;
 }

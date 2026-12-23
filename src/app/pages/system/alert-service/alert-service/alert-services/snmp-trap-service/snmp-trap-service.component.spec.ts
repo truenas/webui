@@ -1,8 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
-import { TnCheckboxHarness, TnInputHarness, TnSelectHarness } from '@truenas/ui-components';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
   SnmpTrapServiceComponent,
 } from 'app/pages/system/alert-service/alert-service/alert-services/snmp-trap-service/snmp-trap-service.component';
@@ -12,21 +11,21 @@ describe('SnmpTrapServiceComponent', () => {
   let loader: HarnessLoader;
   const createComponent = createComponentFactory({
     component: SnmpTrapServiceComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    host: 'Hostname',
+    port: 'Port',
+    v3: 'SNMPv3 Security Model',
+    v3_username: 'Username',
+    v3_authkey: 'Secret Authentication Key',
+    v3_privkey: 'Secret Encryption Key',
+    v3_authprotocol: 'Authentication Protocol',
+    v3_privprotocol: 'Encryption Protocol',
+    community: 'SNMP Community',
+  };
+  const getInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
 
   beforeEach(() => {
@@ -36,7 +35,7 @@ describe('SnmpTrapServiceComponent', () => {
 
   describe('non v3 security model', () => {
     it('renders a form with alert service values', async () => {
-      spectator.component.form.patchValue({
+      spectator.component.setValues({
         host: 'hostname.com',
         port: 162,
         v3: false,
@@ -46,14 +45,14 @@ describe('SnmpTrapServiceComponent', () => {
       expect(await (await getInput('host')).getValue()).toBe('hostname.com');
       expect(await (await getInput('port')).getValue()).toBe('162');
       expect(await (await getInput('community')).getValue()).toBe('public');
-      expect(await (await getCheckbox('v3')).isChecked()).toBe(false);
+      expect(await (await getInput('v3')).getValue()).toBe(false);
     });
 
     it('returns alert service form values when getSubmitAttributes is called', async () => {
       await (await getInput('host')).setValue('newname.com');
       await (await getInput('port')).setValue('163');
       await (await getInput('community')).setValue('my-community');
-      await (await getCheckbox('v3')).uncheck();
+      await (await getInput('v3')).setValue(false);
 
       const submittedValues = spectator.component.getSubmitAttributes();
       expect(submittedValues).toEqual({
@@ -68,25 +67,23 @@ describe('SnmpTrapServiceComponent', () => {
   describe('v3 username validation', () => {
     it('requires a username while the SNMPv3 security model is on', async () => {
       await (await getInput('host')).setValue('truenas.com');
-      await (await getCheckbox('v3')).check();
+      await (await getInput('v3')).setValue(true);
 
-      expect(spectator.component.form.valid).toBe(false);
-      expect(spectator.component.form.controls.v3_username.errors).toEqual({ required: true });
+      expect(spectator.component.isValid()).toBe(false);
     });
 
     it('stops requiring a username when the SNMPv3 security model is turned back off', async () => {
       await (await getInput('host')).setValue('truenas.com');
-      await (await getCheckbox('v3')).check();
-      await (await getCheckbox('v3')).uncheck();
+      await (await getInput('v3')).setValue(true);
+      await (await getInput('v3')).setValue(false);
 
-      expect(spectator.component.form.controls.v3_username.errors).toBeNull();
-      expect(spectator.component.form.valid).toBe(true);
+      expect(spectator.component.isValid()).toBe(true);
     });
   });
 
   describe('v3 security model', () => {
     it('renders a form with alert service values', async () => {
-      spectator.component.form.patchValue({
+      spectator.component.setValues({
         host: 'hostname.com',
         port: 162,
         v3: true,
@@ -102,25 +99,25 @@ describe('SnmpTrapServiceComponent', () => {
       expect(await (await getInput('host')).getValue()).toBe('hostname.com');
       expect(await (await getInput('port')).getValue()).toBe('162');
       expect(await (await getInput('community')).getValue()).toBe('public');
-      expect(await (await getCheckbox('v3')).isChecked()).toBe(true);
+      expect(await (await getInput('v3')).getValue()).toBe(true);
       expect(await (await getInput('v3_username')).getValue()).toBe('john');
       expect(await (await getInput('v3_authkey')).getValue()).toBe('authkey1');
       expect(await (await getInput('v3_privkey')).getValue()).toBe('encryptionkey1');
-      expect(await (await getSelect('v3_authprotocol')).getDisplayText()).toBe('MD5');
-      expect(await (await getSelect('v3_privprotocol')).getDisplayText()).toBe('CFB128-AES-128');
+      expect(await (await getInput('v3_authprotocol')).getValue()).toBe('MD5');
+      expect(await (await getInput('v3_privprotocol')).getValue()).toBe('CFB128-AES-128');
     });
 
     it('returns alert service form values when getSubmitAttributes is called', async () => {
       await (await getInput('host')).setValue('truenas.com');
       await (await getInput('port')).setValue('163');
       await (await getInput('community')).setValue('my-community');
-      await (await getCheckbox('v3')).check();
+      await (await getInput('v3')).setValue(true);
 
       await (await getInput('v3_username')).setValue('eve');
       await (await getInput('v3_authkey')).setValue('authkey2');
       await (await getInput('v3_privkey')).setValue('encryptionkey2');
-      await (await getSelect('v3_authprotocol')).selectOption('SHA');
-      await (await getSelect('v3_privprotocol')).selectOption('DES');
+      await (await getInput('v3_authprotocol')).setValue('SHA');
+      await (await getInput('v3_privprotocol')).setValue('DES');
 
       const submittedValues = spectator.component.getSubmitAttributes();
       expect(submittedValues).toEqual({

@@ -1,8 +1,16 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { form, required } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
-import { TnFormFieldComponent, TnInputComponent } from '@truenas/ui-components';
+import {
+  TnFormFieldComponent, TnInputComponent,
+} from '@truenas/ui-components';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { BaseAlertServiceForm } from 'app/pages/system/alert-service/alert-service/alert-services/base-alert-service-form';
+
+interface SplunkOnCallServiceModel {
+  api_key: string;
+  routing_key: string;
+}
 
 @Component({
   selector: 'ix-splunk-on-call-service',
@@ -10,17 +18,20 @@ import { BaseAlertServiceForm } from 'app/pages/system/alert-service/alert-servi
   styleUrls: ['../alert-service-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormFieldComponent,
     TnInputComponent,
     TranslateModule,
   ],
 })
-export class SplunkOnCallServiceComponent extends BaseAlertServiceForm {
-  private formBuilder = inject(FormBuilder);
+export class SplunkOnCallServiceComponent extends BaseAlertServiceForm<SplunkOnCallServiceModel> {
+  protected readonly model = signal<SplunkOnCallServiceModel>({
+    api_key: '',
+    routing_key: '',
+  });
 
-  form = this.formBuilder.group({
-    api_key: ['', Validators.required],
-    routing_key: ['', Validators.required],
+  protected readonly form = form(this.model, (path) => {
+    required(path.api_key);
+    required(path.routing_key);
   });
 }

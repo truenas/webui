@@ -10,7 +10,7 @@ import {
   TnCardFooterActionsDirective,
   TnCellDefDirective,
   TnEmptyComponent,
-  TnHeaderCellDefDirective,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTestIdDirective,
@@ -60,8 +60,8 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnButtonComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnEmptyComponent,
     TableActionsCellComponent,
     TablePagerShowMoreComponent,
@@ -93,7 +93,7 @@ export class CertificateSigningRequestsListComponent {
   protected dataProvider = new ArrayDataProvider<Certificate>();
 
   // The CN column aggregates CN + SAN; key it on `common` (the property master sorted by).
-  protected readonly displayedColumns = ['name', 'common', 'actions'];
+  protected readonly displayedColumns = ['name', 'common'];
 
   protected readonly trackBy = (_: number, row: Certificate): number => row.id;
 

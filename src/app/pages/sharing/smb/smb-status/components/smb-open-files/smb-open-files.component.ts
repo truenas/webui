@@ -4,11 +4,12 @@ import {
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
-  TnCardComponent, TnCardHeaderDirective, TnCellDefDirective, TnHeaderCellDefDirective, TnTableColumnDirective,
+  TnCardComponent, TnCardHeaderDirective, TnCellDefDirective, TnTableColumnDirective,
   TnTableComponent, TnTablePagerComponent,
   TnTestIdDirective,
 } from '@truenas/ui-components';
 import { of, switchMap } from 'rxjs';
+import { emptyListTitles } from 'app/constants/empty-configs';
 import { IxSimpleChanges } from 'app/interfaces/simple-changes.interface';
 import { SmbLockInfo, SmbOpenInfo } from 'app/interfaces/smb-status.interface';
 import { EmptyService } from 'app/modules/empty/empty.service';
@@ -29,7 +30,6 @@ import {
     TnTestIdDirective,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnTablePagerComponent,
     TranslateModule,
@@ -38,8 +38,11 @@ import {
 export class SmbOpenFilesComponent implements OnChanges {
   private translate = inject(TranslateService);
   protected emptyService = inject(EmptyService);
+  protected readonly emptyTitle = emptyListTitles.openFiles;
 
   lock = input<SmbLockInfo>();
+  /** Two-way bound to the pager, so hiding it follows the page size in use, including one the user picks. */
+  protected readonly pageSize = signal(50);
   files = computed<SmbOpenInfo[]>(() => {
     return Object.values(this.lock()?.opens || []);
   });

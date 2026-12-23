@@ -46,12 +46,18 @@
     [minColumnWidth]="tableMinColumnWidth()"
     [activeRow]="selectedApp ?? null"
     [loading]="isLoading()"
+    [sortColumn]="sortingInfo().active"
+    [sortDirection]="sortingInfo().direction"
     (sortChange)="onSortChange($event)"
     (rowClick)="viewDetails($event)"
     (selectionChange)="onSelectionChange($event)"
   >
-    <ng-container [tnColumnDef]="sortableField.Application" [sortable]="true" [width]="columnWidths()[sortableField.Application]">
-      <ng-template tnHeaderCellDef>{{ 'Application' | translate }}</ng-template>
+    <ng-container
+      [tnColumnDef]="sortableField.Application"
+      [label]="'Application' | translate"
+      [sortable]="true"
+      [width]="columnWidths()[sortableField.Application]"
+    >
       <ng-template let-row tnCellDef>
         <div class="name-cell">
           <div class="app-logo">
@@ -71,8 +77,13 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="sortableField.State" [sortable]="true" [width]="columnWidths()[sortableField.State]">
-      <ng-template tnHeaderCellDef>{{ 'Status' | translate }}</ng-template>
+    <ng-container
+      [tnColumnDef]="sortableField.State"
+      [label]="'Status' | translate"
+      [sortable]="true"
+      [cardPriority]="3"
+      [width]="columnWidths()[sortableField.State]"
+    >
       <ng-template let-row tnCellDef>
         <ix-app-state-cell
           tnTestIdType="text"
@@ -84,8 +95,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'cpu'" [width]="columnWidths().cpu">
-      <ng-template tnHeaderCellDef>{{ 'CPU' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'cpu'" [label]="'CPU' | translate" [width]="columnWidths().cpu">
       <ng-template let-row tnCellDef>
         @let cpuStats = getAppStats(row.name);
         <span tnTestIdType="text"
@@ -100,8 +110,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'ram'" [width]="columnWidths().ram">
-      <ng-template tnHeaderCellDef>{{ 'RAM' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'ram'" [label]="'RAM' | translate" [width]="columnWidths().ram">
       <ng-template let-row tnCellDef>
         @let ramStats = getAppStats(row.name);
         <span tnTestIdType="text"
@@ -119,8 +128,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'io'" [width]="columnWidths().io">
-      <ng-template tnHeaderCellDef>{{ 'Block I/O' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'io'" [label]="'Block I/O' | translate" [width]="columnWidths().io">
       <ng-template let-row tnCellDef>
         @let ioStats = getAppStats(row.name);
         <span tnTestIdType="text"
@@ -141,8 +149,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'network'" [width]="columnWidths().network">
-      <ng-template tnHeaderCellDef>{{ 'Network' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'network'" [label]="'Network' | translate" [width]="columnWidths().network">
       <ng-template let-row tnCellDef>
         @let networkStats = getAppStats(row.name);
         <span tnTestIdType="text"
@@ -163,7 +170,13 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="sortableField.Updates" [sortable]="hasUpdates" [width]="columnWidths()[sortableField.Updates]">
+    <ng-container
+      [tnColumnDef]="sortableField.Updates"
+      [label]="'Updates' | translate"
+      [sortable]="hasUpdates"
+      [cardPriority]="2"
+      [width]="columnWidths()[sortableField.Updates]"
+    >
       <ng-template tnHeaderCellDef>
         <span class="updates-header">
           {{ 'Updates' | translate }}
@@ -189,8 +202,12 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'controls'" [width]="columnWidths().controls">
-      <ng-template tnHeaderCellDef>{{ 'Controls' | translate }}</ng-template>
+    <ng-container
+      [tnColumnDef]="'controls'"
+      [label]="'Controls' | translate"
+      [cardPriority]="1"
+      [width]="columnWidths().controls"
+    >
       <ng-template let-row tnCellDef>
         <div class="controls-cell">
           @if (isAppStopped(row)) {

@@ -1,9 +1,8 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
-import { TnInputHarness, TnRadioHarness, TnFilePickerHarness } from '@truenas/ui-components';
+import { TnRadioHarness } from '@truenas/ui-components';
 import { firstValueFrom, of } from 'rxjs';
 import { mockApi, mockCall, mockJob } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -17,6 +16,7 @@ import {
 import { ExplorerNodeData, TreeNode } from 'app/interfaces/tree-node.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { CloudBackupRestoreFromSnapshotFormComponent } from 'app/pages/data-protection/cloud-backup/cloud-backup-details/cloud-backup-restore-form-snapshot-form/cloud-backup-restore-from-snapshot-form.component';
@@ -33,9 +33,6 @@ describe('CloudBackupRestoreFromSnapshotFormComponent', () => {
 
   const createComponent = createComponentFactory({
     component: CloudBackupRestoreFromSnapshotFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockAuth(),
       mockProvider(DialogService, {
@@ -55,10 +52,8 @@ describe('CloudBackupRestoreFromSnapshotFormComponent', () => {
     ],
   });
 
-  // The explorers render inside a `tn-form-field` that owns their label, so they are located by
-  // control name rather than through `IxFormHarness`'s label index.
-  const getExplorer = (name: string): Promise<TnFilePickerHarness> => loader.getHarness(
-    TnFilePickerHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getField = (label: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
   );
 
   describe('handles form', () => {
@@ -68,7 +63,7 @@ describe('CloudBackupRestoreFromSnapshotFormComponent', () => {
     });
 
     it('submits backup restore from snapshot with `Include Everything`', async () => {
-      await (await getExplorer('target')).setValue('/mnt/bulldozer');
+      await (await getField('Target')).setValue('/mnt/bulldozer');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -86,8 +81,8 @@ describe('CloudBackupRestoreFromSnapshotFormComponent', () => {
       const includeExclude = await loader.getHarness(TnRadioHarness.with({ label: 'Select paths to exclude' }));
       await includeExclude.check();
 
-      await (await getExplorer('target')).setValue('/mnt/bulldozer');
-      await (await getExplorer('excludedPaths')).setValue('/mnt/dozer/another');
+      await (await getField('Target')).setValue('/mnt/bulldozer');
+      await (await getField('Excluded Paths')).setValue('/mnt/dozer/another');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -109,9 +104,9 @@ describe('CloudBackupRestoreFromSnapshotFormComponent', () => {
       const includeExclude = await loader.getHarness(TnRadioHarness.with({ label: 'Include from subfolder' }));
       await includeExclude.check();
 
-      await (await getExplorer('target')).setValue('/mnt/bulldozer');
-      await (await getExplorer('subFolder')).setValue('/mnt/dozer');
-      await (await getExplorer('includedPaths')).setValue('/mnt/dozer/a');
+      await (await getField('Target')).setValue('/mnt/bulldozer');
+      await (await getField('Subfolder')).setValue('/mnt/dozer');
+      await (await getField('Included Paths')).setValue('/mnt/dozer/a');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -133,9 +128,9 @@ describe('CloudBackupRestoreFromSnapshotFormComponent', () => {
       const includeExclude = await loader.getHarness(TnRadioHarness.with({ label: 'Include from subfolder' }));
       await includeExclude.check();
 
-      await (await getExplorer('target')).setValue('/mnt/bulldozer');
-      await (await getExplorer('subFolder')).setValue('/mnt/dozer');
-      await (await getExplorer('includedPaths')).setValue('/mnt/dozer/file.txt');
+      await (await getField('Target')).setValue('/mnt/bulldozer');
+      await (await getField('Subfolder')).setValue('/mnt/dozer');
+      await (await getField('Included Paths')).setValue('/mnt/dozer/file.txt');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -157,9 +152,9 @@ describe('CloudBackupRestoreFromSnapshotFormComponent', () => {
       const includeExclude = await loader.getHarness(TnRadioHarness.with({ label: 'Include from subfolder' }));
       await includeExclude.check();
 
-      await (await getExplorer('target')).setValue('/mnt/bulldozer');
-      await (await getExplorer('subFolder')).setValue('/mnt/dozer/a');
-      await (await getExplorer('includedPaths')).setValue('/mnt/dozer/a');
+      await (await getField('Target')).setValue('/mnt/bulldozer');
+      await (await getField('Subfolder')).setValue('/mnt/dozer/a');
+      await (await getField('Included Paths')).setValue('/mnt/dozer/a');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -181,10 +176,10 @@ describe('CloudBackupRestoreFromSnapshotFormComponent', () => {
       const includeExclude = await loader.getHarness(TnRadioHarness.with({ label: 'Exclude by pattern' }));
       await includeExclude.check();
 
-      const pattern = await loader.getHarness(TnInputHarness.with({ name: 'excludePattern' }));
+      const pattern = await getField('Pattern');
       await pattern.setValue('pattern');
 
-      await (await getExplorer('target')).setValue('/mnt/bulldozer');
+      await (await getField('Target')).setValue('/mnt/bulldozer');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -248,7 +243,7 @@ describe('CloudBackupRestoreFromSnapshotFormComponent', () => {
       const includeExclude = await loader.getHarness(TnRadioHarness.with({ label: 'Include from subfolder' }));
       await includeExclude.check();
 
-      await (await getExplorer('subFolder')).setValue('/mnt/dozer/subfolder');
+      await (await getField('Subfolder')).setValue('/mnt/dozer/subfolder');
 
       const component = spectator.component as unknown as { includedPathsRootNodes: () => unknown[] };
       const rootNodes = component.includedPathsRootNodes();
@@ -260,16 +255,14 @@ describe('CloudBackupRestoreFromSnapshotFormComponent', () => {
     });
 
     it('resets includedPaths when subfolder changes', async () => {
-      spectator.component.form.patchValue({
-        includedPaths: ['/mnt/dozer/path1', '/mnt/dozer/path2'],
-      });
-
       const includeExclude = await loader.getHarness(TnRadioHarness.with({ label: 'Include from subfolder' }));
       await includeExclude.check();
+      await (await getField('Included Paths')).setValue('/mnt/dozer/path1,/mnt/dozer/path2');
 
-      await (await getExplorer('subFolder')).setValue('/mnt/dozer/new-subfolder');
+      await (await getField('Subfolder')).setValue('/mnt/dozer/new-subfolder');
+      await spectator.fixture.whenStable();
 
-      expect(spectator.component.form.controls.includedPaths.value).toEqual([]);
+      expect(await (await getField('Included Paths')).getValue()).toBe('');
     });
   });
 
@@ -286,7 +279,7 @@ describe('CloudBackupRestoreFromSnapshotFormComponent', () => {
     it('resolves data from the restoreData input and emits closed on save', async () => {
       const closedSpy = jest.spyOn(spectator.component.closed, 'emit');
 
-      await (await getExplorer('target')).setValue('/mnt/bulldozer');
+      await (await getField('Target')).setValue('/mnt/bulldozer');
       spectator.component.submit();
       await spectator.fixture.whenStable();
 

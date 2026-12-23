@@ -1,15 +1,15 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal, viewChild,
+  ChangeDetectionStrategy, Component, computed, DestroyRef, OnInit, inject, signal, viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { Validators, ReactiveFormsModule, FormBuilder, FormControl } from '@angular/forms';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { FieldTree, form, required } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnCardComponent, TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent,
   TnTestIdDirective, TnTooltipDirective,
 } from '@truenas/ui-components';
-import { forkJoin, startWith } from 'rxjs';
+import { forkJoin } from 'rxjs';
 import { filter, switchMap } from 'rxjs/operators';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { AclType } from 'app/enums/acl-type.enum';
@@ -22,7 +22,9 @@ import {
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
 import { IxGroupComboboxComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-group-combobox.component';
 import { IxUserComboboxComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-user-combobox.component';
-import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { validatePrincipalExists } from 'app/modules/forms/signal-forms/validate-principal-exists';
 import { FakeProgressBarComponent } from 'app/modules/loader/components/fake-progress-bar/fake-progress-bar.component';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { DatasetApiService } from 'app/services/dataset/dataset-api.service';
@@ -41,6 +43,16 @@ interface AccessMode {
   otherExec: boolean;
 }
 
+interface TrivialPermissionsModel {
+  owner: string | null;
+  applyUser: boolean;
+  ownerGroup: string | null;
+  accessMode: AccessMode;
+  applyGroup: boolean;
+  recursive: boolean;
+  traverse: boolean;
+}
+
 @Component({
   selector: 'ix-dataset-trivial-permissions',
   templateUrl: './dataset-trivial-permissions.component.html',
@@ -49,7 +61,7 @@ interface AccessMode {
   imports: [
     TnCardComponent,
     TnTooltipDirective,
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -63,9 +75,9 @@ interface AccessMode {
     TranslateModule,
     FakeProgressBarComponent,
   ],
+  providers: [SignalFormErrors],
 })
 export class DatasetTrivialPermissionsComponent implements OnInit {
-  private formBuilder = inject(FormBuilder);
   private router = inject(Router);
   private activatedRoute = inject(ActivatedRoute);
   private api = inject(ApiService);
@@ -74,7 +86,7 @@ export class DatasetTrivialPermissionsComponent implements OnInit {
   private storageService = inject(StorageService);
   private translate = inject(TranslateService);
   private dialog = inject(DialogService);
-  private validatorService = inject(IxValidatorsService);
+  private serverErrors = inject(SignalFormErrors);
   private destroyRef = inject(DestroyRef);
 
   /**
@@ -86,30 +98,34 @@ export class DatasetTrivialPermissionsComponent implements OnInit {
 
   protected readonly requiredRoles = [Role.DatasetWrite];
 
-  form = this.formBuilder.group({
-    owner: new FormControl(null as string | null, [this.validatorService.validateOnCondition(
-      () => this.isToApplyUser,
-      Validators.required,
-    )]),
-    applyUser: [false],
-    ownerGroup: new FormControl(null as string | null, [this.validatorService.validateOnCondition(
-      () => this.isToApplyGroup,
-      Validators.required,
-    )]),
-    accessMode: this.formBuilder.group({
-      ownerRead: [false],
-      ownerWrite: [false],
-      ownerExec: [false],
-      groupRead: [false],
-      groupWrite: [false],
-      groupExec: [false],
-      otherRead: [false],
-      otherWrite: [false],
-      otherExec: [false],
-    }),
-    applyGroup: [false],
-    recursive: [false],
-    traverse: [false],
+  private readonly model = signal<TrivialPermissionsModel>({
+    owner: null,
+    applyUser: false,
+    ownerGroup: null,
+    accessMode: {
+      ownerRead: false,
+      ownerWrite: false,
+      ownerExec: false,
+      groupRead: false,
+      groupWrite: false,
+      groupExec: false,
+      otherRead: false,
+      otherWrite: false,
+      otherExec: false,
+    },
+    applyGroup: false,
+    recursive: false,
+    traverse: false,
+  });
+
+  /** User and Group are required only when they are going to be applied. */
+  protected readonly form = form(this.model, (path) => {
+    required(path.owner, { when: ({ valueOf }) => valueOf(path.applyUser) });
+    required(path.ownerGroup, { when: ({ valueOf }) => valueOf(path.applyGroup) });
+    // The pickers check that the name exists on their own only under `formControlName`.
+    validatePrincipalExists(path.owner, { kind: 'user' });
+    validatePrincipalExists(path.ownerGroup, { kind: 'group' });
+    this.serverErrors.apply(path);
   });
 
   // `prefix`/`suffix` build the form control name; `testId` keeps the resolved
@@ -128,7 +144,7 @@ export class DatasetTrivialPermissionsComponent implements OnInit {
 
   protected readonly isLoading = signal(false);
 
-  aclType: AclType;
+  private readonly aclType = signal<AclType | null>(null);
   datasetPath: string;
   datasetId: string;
 
@@ -142,20 +158,18 @@ export class DatasetTrivialPermissionsComponent implements OnInit {
     traverse: helptextPermissions.traverseTooltip,
   };
 
-  protected readonly isRecursive = toSignal(
-    this.form.controls.recursive.valueChanges.pipe(startWith(this.form.controls.recursive.value)),
-  );
+  protected readonly isRecursive = computed(() => this.model().recursive);
+  protected readonly canSetAcl = computed(() => this.aclType() !== AclType.Off);
+  protected readonly isToApplyUser = computed(() => this.model().applyUser);
+  protected readonly isToApplyGroup = computed(() => this.model().applyGroup);
 
-  get canSetAcl(): boolean {
-    return this.aclType !== AclType.Off;
+  constructor() {
+    this.setRecursiveWarning();
   }
 
-  get isToApplyUser(): boolean {
-    return this.form?.value?.applyUser;
-  }
-
-  get isToApplyGroup(): boolean {
-    return this.form?.value?.applyGroup;
+  /** The checkbox field for one cell of the Access Mode table. */
+  protected accessModeField(prefix: string, suffix: string): FieldTree<boolean> {
+    return this.form.accessMode[`${prefix}${suffix}` as keyof AccessMode];
   }
 
   ngOnInit(): void {
@@ -163,7 +177,6 @@ export class DatasetTrivialPermissionsComponent implements OnInit {
     this.datasetPath = '/mnt/' + this.datasetId;
 
     this.loadPermissionsInformation();
-    this.setRecursiveWarning();
   }
 
   onSetAclPressed(): void {
@@ -204,13 +217,14 @@ export class DatasetTrivialPermissionsComponent implements OnInit {
         next: ([datasets, stat]) => {
           this.isLoading.set(false);
           // TODO: DatasetAclType and AclType may represent the same thing
-          this.aclType = datasets[0].acltype.value as unknown as AclType;
+          this.aclType.set(datasets[0].acltype.value as unknown as AclType);
           const mode = stat.mode.toString(8).substring(2, 5);
-          this.form.patchValue({
+          this.model.update((model) => ({
+            ...model,
             accessMode: this.modeToAccessMode(mode),
-            owner: stat.user,
-            ownerGroup: stat.group,
-          });
+            owner: stat.user ?? null,
+            ownerGroup: stat.group ?? null,
+          }));
         },
         error: (error: unknown) => {
           this.isLoading.set(false);
@@ -244,11 +258,11 @@ export class DatasetTrivialPermissionsComponent implements OnInit {
   }
 
   private preparePayload(): FilesystemSetPermParams {
-    const values = this.form.value;
+    const values = this.model();
 
     const update = {
       path: this.datasetPath,
-      mode: this.accessModeToMode(this.form.controls.accessMode.getRawValue()),
+      mode: this.accessModeToMode(values.accessMode),
       options: {
         stripacl: values.recursive,
         recursive: values.recursive,
@@ -267,8 +281,9 @@ export class DatasetTrivialPermissionsComponent implements OnInit {
     return update;
   }
 
+  /** Called from the constructor: `toObservable` needs an injection context. */
   private setRecursiveWarning(): void {
-    this.form.controls.recursive.valueChanges.pipe(
+    toObservable(this.isRecursive).pipe(
       filter(Boolean),
       switchMap(() => {
         return this.dialog.confirm({
@@ -282,9 +297,7 @@ export class DatasetTrivialPermissionsComponent implements OnInit {
         return;
       }
 
-      this.form.patchValue({
-        recursive: false,
-      });
+      this.form.recursive().value.set(false);
     });
   }
 }

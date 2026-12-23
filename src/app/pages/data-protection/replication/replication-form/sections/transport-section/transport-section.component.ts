@@ -1,30 +1,104 @@
-import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, OnChanges, inject } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, computed, inject, input,
+} from '@angular/core';
+import {
+  disabled, FieldTree, hidden, required, SchemaPathTree,
+} from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   InputType, TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnSelectComponent,
 } from '@truenas/ui-components';
 import { isNull, omitBy } from 'lodash-es';
-import { of } from 'rxjs';
 import { CompressionType, compressionTypeNames } from 'app/enums/compression-type.enum';
-import { NetcatMode, netcatModeNames } from 'app/enums/netcat-mode.enum';
+import { netcatModeNames } from 'app/enums/netcat-mode.enum';
 import { TransportMode } from 'app/enums/transport-mode.enum';
 import { mapToOptions } from 'app/helpers/options.helper';
 import { helptextReplication } from 'app/helptext/data-protection/replication/replication';
 import { helptextGlobal } from 'app/helptext/global-helptext';
-import { newOption } from 'app/interfaces/option.interface';
-import { ReplicationCreate, ReplicationTask } from 'app/interfaces/replication-task.interface';
+import { ReplicationCreate } from 'app/interfaces/replication-task.interface';
 import { SshCredentialsSelectComponent } from 'app/modules/forms/custom-selects/ssh-credentials-select/ssh-credentials-select.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { TranslatedString } from 'app/modules/translate/translate.helper';
+import { ReplicationTransportModel } from 'app/pages/data-protection/replication/replication-form/replication-form.model';
+
+export interface TransportSchemaContext {
+  /** The General section's Transport. */
+  transport: () => TransportMode;
+  /** Large blocks, once a task has sent them, cannot be turned off for it. */
+  lockLargeBlock: () => boolean;
+}
+
+/** The Transport Options section's rules, applied by the form to its `transport` group. */
+export function transportSchema(
+  path: SchemaPathTree<ReplicationTransportModel>,
+  context: TransportSchemaContext,
+): void {
+  hidden(path.ssh_credentials, { when: () => context.transport() === TransportMode.Local });
+  required(path.ssh_credentials);
+  disabled(path.large_block, { when: () => context.lockLargeBlock() });
+}
+
+/**
+ * The Transport Options section's part of the payload, from the whole group: a locked Large Block still goes
+ * out. What another transport uses is sent as `null`, so switching transports clears it.
+ */
+export function transportPayload(
+  values: ReplicationTransportModel,
+  transport: TransportMode,
+): Partial<ReplicationCreate> {
+  const noNetcat: Partial<ReplicationCreate> = {
+    netcat_active_side: null,
+    netcat_active_side_listen_address: null,
+    netcat_active_side_port_min: null,
+    netcat_active_side_port_max: null,
+    netcat_passive_side_connect_address: null,
+  };
+
+  if (transport === TransportMode.Local) {
+    return {
+      large_block: values.large_block,
+      compressed: values.compressed,
+      ssh_credentials: null,
+      ...noNetcat,
+    };
+  }
+
+  if (transport === TransportMode.Ssh) {
+    return {
+      ...omitBy({
+        ssh_credentials: values.ssh_credentials,
+        large_block: values.large_block,
+        compressed: values.compressed,
+      }, isNull),
+      compression: values.compression === CompressionType.Disabled ? null : values.compression,
+      // speed_limit is only available for SSH connections
+      // on all other types of replication tasks it should be null or not submitted at all
+      speed_limit: values.speed_limit || null,
+      ...noNetcat,
+    } as Partial<ReplicationCreate>;
+  }
+
+  return {
+    ...omitBy({
+      ssh_credentials: values.ssh_credentials,
+      large_block: values.large_block,
+      compressed: values.compressed,
+      netcat_active_side: values.netcat_active_side,
+      netcat_active_side_listen_address: values.netcat_active_side_listen_address,
+      netcat_active_side_port_min: values.netcat_active_side_port_min,
+      netcat_active_side_port_max: values.netcat_active_side_port_max,
+      netcat_passive_side_connect_address: values.netcat_passive_side_connect_address,
+    }, isNull),
+    speed_limit: null,
+  } as Partial<ReplicationCreate>;
+}
 
 @Component({
   selector: 'ix-replication-transport-section',
   templateUrl: './transport-section.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnSelectComponent,
@@ -34,47 +108,21 @@ import { TranslatedString } from 'app/modules/translate/translate.helper';
     TranslateModule,
   ],
 })
-export class TransportSectionComponent implements OnChanges {
-  private formBuilder = inject(FormBuilder);
+export class TransportSectionComponent {
   private translate = inject(TranslateService);
 
   protected readonly InputType = InputType;
 
-  readonly replication = input<ReplicationTask>();
+  /** The form's `transport` group. */
+  readonly form = input.required<FieldTree<ReplicationTransportModel>>();
   readonly transport = input<TransportMode>();
 
-  form = this.formBuilder.nonNullable.group({
-    ssh_credentials: [null as number | typeof newOption | null],
-    netcat_active_side: [NetcatMode.Local],
-    netcat_active_side_listen_address: [null as string | null],
-    netcat_active_side_port_min: [null as number | null],
-    netcat_active_side_port_max: [null as number | null],
-    netcat_passive_side_connect_address: [null as string | null],
-    compression: [CompressionType.Disabled],
-    speed_limit: [null as number | null],
-    large_block: [true],
-    compressed: [true],
-  });
-
-  readonly netcatActiveSides$ = of(mapToOptions(netcatModeNames, this.translate));
-  readonly compressions$ = of(mapToOptions(compressionTypeNames, this.translate));
+  protected readonly netcatActiveSides = mapToOptions(netcatModeNames, this.translate);
+  protected readonly compressions = mapToOptions(compressionTypeNames, this.translate);
 
   readonly sizeSuggestion = this.translate.instant(helptextGlobal.humanReadable.suggestionLabel);
 
   protected readonly helptext = helptextReplication;
-
-  ngOnChanges(): void {
-    const replication = this.replication();
-    if (replication) {
-      this.setFormValues(replication);
-    }
-
-    if (this.isLocal()) {
-      this.form.controls.ssh_credentials.disable();
-    } else {
-      this.form.controls.ssh_credentials.enable();
-    }
-  }
 
   protected isLocal = computed(() => {
     return this.transport() === TransportMode.Local;
@@ -87,70 +135,6 @@ export class TransportSectionComponent implements OnChanges {
   protected isSsh = computed(() => {
     return this.transport() === TransportMode.Ssh;
   });
-
-  setFormValues(replication: ReplicationTask): void {
-    this.form.patchValue({
-      ...replication,
-      ssh_credentials: replication.ssh_credentials?.id || null,
-      compression: replication.compression || CompressionType.Disabled,
-    });
-
-    if (replication.large_block) {
-      this.form.controls.large_block.disable();
-    } else {
-      this.form.controls.large_block.enable();
-    }
-  }
-
-  getPayload(): Partial<ReplicationCreate> {
-    const values = this.form.getRawValue();
-
-    if (this.isLocal()) {
-      return {
-        large_block: values.large_block,
-        compressed: values.compressed,
-        ssh_credentials: null,
-        netcat_active_side: null,
-        netcat_active_side_listen_address: null,
-        netcat_active_side_port_min: null,
-        netcat_active_side_port_max: null,
-        netcat_passive_side_connect_address: null,
-      };
-    }
-
-    if (this.isSsh()) {
-      return {
-        ...omitBy({
-          ssh_credentials: values.ssh_credentials,
-          large_block: values.large_block,
-          compressed: values.compressed,
-        }, isNull),
-        compression: values.compression === CompressionType.Disabled ? null : values.compression,
-        // speed_limit is only available for SSH connections
-        // on all other types of replication tasks it should be null or not submitted at all
-        speed_limit: values.speed_limit || null,
-        netcat_active_side: null,
-        netcat_active_side_listen_address: null,
-        netcat_active_side_port_min: null,
-        netcat_active_side_port_max: null,
-        netcat_passive_side_connect_address: null,
-      };
-    }
-
-    return {
-      ...omitBy({
-        ssh_credentials: values.ssh_credentials,
-        large_block: values.large_block,
-        compressed: values.compressed,
-        netcat_active_side: values.netcat_active_side,
-        netcat_active_side_listen_address: values.netcat_active_side_listen_address,
-        netcat_active_side_port_min: values.netcat_active_side_port_min,
-        netcat_active_side_port_max: values.netcat_active_side_port_max,
-        netcat_passive_side_connect_address: values.netcat_passive_side_connect_address,
-      }, isNull),
-      speed_limit: null,
-    };
-  }
 
   protected asTranslatedString(string: string): TranslatedString {
     return string as TranslatedString;

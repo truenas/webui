@@ -1,10 +1,11 @@
 import { AsyncPipe } from '@angular/common';
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
-import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
-  TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnSelectComponent, InputType,
+  ChangeDetectionStrategy, Component, OnInit, inject, signal,
+} from '@angular/core';
+import { form, required } from '@angular/forms/signals';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import {
+  InputType, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnSelectComponent,
 } from '@truenas/ui-components';
 import { Observable, of } from 'rxjs';
 import { map, switchMap, tap } from 'rxjs/operators';
@@ -13,19 +14,26 @@ import { idNameArrayToOptions } from 'app/helpers/operators/options.operators';
 import { helptextSystemCloudcredentials as helptext } from 'app/helptext/system/cloud-credentials';
 import { KeychainSshKeyPair } from 'app/interfaces/keychain-credential.interface';
 import { Option } from 'app/interfaces/option.interface';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { ApiService } from 'app/modules/websocket/api.service';
-import {
-  BaseProviderFormComponent,
-} from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
+import { BaseProviderFormComponent } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
 
 const newOption = 'NEW';
+
+interface SftpProviderModel {
+  host: string;
+  port: number | null;
+  user: string;
+  pass: string;
+  private_key: number | typeof newOption | null;
+}
 
 @Component({
   selector: 'ix-sftp-provider-form',
   templateUrl: './sftp-provider-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     TranslateModule,
     AsyncPipe,
     TnFormSectionComponent,
@@ -34,27 +42,29 @@ const newOption = 'NEW';
     TnSelectComponent,
   ],
 })
-export class SftpProviderFormComponent extends BaseProviderFormComponent implements OnInit, AfterViewInit {
+export class SftpProviderFormComponent extends BaseProviderFormComponent<SftpProviderModel> implements OnInit {
   protected readonly InputType = InputType;
 
   private api = inject(ApiService);
-  private formBuilder = inject(FormBuilder);
   private translate = inject(TranslateService);
-  private cdr = inject(ChangeDetectorRef);
-  private destroyRef = inject(DestroyRef);
 
-  form = this.formBuilder.group({
-    host: ['', Validators.required],
-    port: [null as number | null],
-    user: ['', Validators.required],
-    pass: [''],
-    private_key: [null as number | typeof newOption | null],
+  protected readonly model = signal<SftpProviderModel>({
+    host: '',
+    port: null,
+    user: '',
+    pass: '',
+    private_key: null,
+  });
+
+  protected readonly form = form(this.model, (path) => {
+    required(path.host);
+    required(path.user);
   });
 
   privateKeys$: Observable<Option[]>;
 
   override beforeSubmit(): Observable<unknown> {
-    if (this.form.value.private_key !== newOption) {
+    if (this.model().private_key !== newOption) {
       return of(true);
     }
 
@@ -65,13 +75,6 @@ export class SftpProviderFormComponent extends BaseProviderFormComponent impleme
 
   ngOnInit(): void {
     this.loadPrivateKeys();
-  }
-
-  ngAfterViewInit(): void {
-    this.formPatcher$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((values) => {
-      this.form.patchValue(values);
-      this.cdr.detectChanges();
-    });
   }
 
   private loadPrivateKeys(): void {
@@ -95,7 +98,7 @@ export class SftpProviderFormComponent extends BaseProviderFormComponent impleme
       switchMap((keypair) => {
         const createCredential: Omit<KeychainSshKeyPair, 'id'> = {
           name: this.translate.instant('{key} Key', {
-            key: this.form.value.host,
+            key: this.model().host,
           }),
           type: KeychainCredentialType.SshKeyPair,
           attributes: keypair,
@@ -104,9 +107,7 @@ export class SftpProviderFormComponent extends BaseProviderFormComponent impleme
         return this.api.call('keychaincredential.create', [createCredential]).pipe(
           tap((createdKey) => {
             this.loadPrivateKeys();
-            this.form.patchValue({
-              private_key: createdKey.id,
-            });
+            this.model.update((model) => ({ ...model, private_key: createdKey.id }));
           }),
         );
       }),

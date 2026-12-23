@@ -1,15 +1,16 @@
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit,
-  signal, viewChild, inject, input,
+  ChangeDetectionStrategy, Component, DestroyRef, Injector, OnInit,
+  computed, effect, inject, input, signal, untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AbstractControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { apply, form } from '@angular/forms/signals';
 import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { TnTestIdDirective } from '@truenas/ui-components';
-import { merge, of } from 'rxjs';
-import { debounceTime, switchMap } from 'rxjs/operators';
+import { of } from 'rxjs';
+import { skip, switchMap } from 'rxjs/operators';
 import { Direction } from 'app/enums/direction.enum';
+import { RetentionPolicy } from 'app/enums/retention-policy.enum';
 import { Role } from 'app/enums/role.enum';
 import { SnapshotNamingOption } from 'app/enums/snapshot-naming-option.enum';
 import { TransportMode } from 'app/enums/transport-mode.enum';
@@ -22,26 +23,32 @@ import { DialogService } from 'app/modules/dialog/dialog.service';
 import { TreeNodeProvider } from 'app/modules/forms/file-picker/tree-node-provider.interface';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import {
   SidePanelFooterAction,
 } from 'app/modules/slide-ins/form-side-panel/side-panel-footer-actions';
 import { ApiService } from 'app/modules/websocket/api.service';
 import {
-  GeneralSectionComponent,
+  editReplicationFormModel,
+  newReplicationFormModel,
+  ReplicationFormModel,
+  replicationFormFieldsMap,
+} from 'app/pages/data-protection/replication/replication-form/replication-form.model';
+import {
+  GeneralSectionComponent, generalPayload, generalSchema,
 } from 'app/pages/data-protection/replication/replication-form/sections/general-section/general-section.component';
 import {
-  ScheduleSectionComponent,
+  ScheduleSectionComponent, schedulePayload,
 } from 'app/pages/data-protection/replication/replication-form/sections/schedule-section/schedule-section.component';
 import {
-  SourceSectionComponent,
+  SourceSectionComponent, sourcePayload, sourceSchema,
 } from 'app/pages/data-protection/replication/replication-form/sections/source-section/source-section.component';
 import {
-  TargetSectionComponent,
+  TargetSectionComponent, targetPayload, targetSchema,
 } from 'app/pages/data-protection/replication/replication-form/sections/target-section/target-section.component';
 import {
-  TransportSectionComponent,
+  TransportSectionComponent, transportPayload, transportSchema,
 } from 'app/pages/data-protection/replication/replication-form/sections/transport-section/transport-section.component';
 import {
   ReplicationWizardComponent,
@@ -56,9 +63,8 @@ import { ReplicationService } from 'app/services/replication.service';
   templateUrl: './replication-form.component.html',
   styleUrls: ['./replication-form.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [ReplicationService],
+  providers: [ReplicationService, SignalFormErrors],
   imports: [
-    ReactiveFormsModule,
     IxFormComponent,
     GeneralSectionComponent,
     TransportSectionComponent,
@@ -69,12 +75,11 @@ import { ReplicationService } from 'app/services/replication.service';
     TranslateModule,
   ],
 })
-export class ReplicationFormComponent extends IxFormHostForm implements OnInit {
+export class ReplicationFormComponent extends IxFormHostForm<boolean, ReplicationFormModel> implements OnInit {
   private api = inject(ApiService);
   private errorParser = inject(ErrorParserService);
-  private formErrorHandler = inject(FormErrorHandlerService);
+  private serverErrors = inject(SignalFormErrors);
   private translate = inject(TranslateService);
-  private cdr = inject(ChangeDetectorRef);
   private dialog = inject(DialogService);
   private datasetService = inject(DatasetService);
   private replicationService = inject(ReplicationService);
@@ -82,38 +87,77 @@ export class ReplicationFormComponent extends IxFormHostForm implements OnInit {
   private authService = inject(AuthService);
   private formPanel = inject(FormSidePanelService);
   private destroyRef = inject(DestroyRef);
+  private injector = inject(Injector);
 
   /** The record being edited, supplied by the `<tn-side-panel>` host (undefined = create). */
   readonly replicationToEdit = input<ReplicationTask | undefined>(undefined);
-
-  protected readonly generalSection = viewChild.required(GeneralSectionComponent);
-  protected readonly transportSection = viewChild.required(TransportSectionComponent);
-  protected readonly sourceSection = viewChild.required(SourceSectionComponent);
-  protected readonly targetSection = viewChild.required(TargetSectionComponent);
-  protected readonly scheduleSection = viewChild.required(ScheduleSectionComponent);
 
   /** True while the eligible-snapshot count is in flight — surfaced through {@link isBusy}. */
   private readonly isCountingSnapshots = signal(false);
 
   protected existingReplication: ReplicationTask | undefined;
 
-  sourceNodeProvider: TreeNodeProvider;
-  targetNodeProvider: TreeNodeProvider;
-
-  eligibleSnapshotsMessage = '';
-  isEligibleSnapshotsMessageRed = false;
+  protected readonly eligibleSnapshotsMessage = signal('');
+  protected readonly isEligibleSnapshotsMessageRed = signal(false);
   private isSudoDialogShown = false;
-  sshCredentials: KeychainSshCredentials[] = [];
+  private sshCredentials: KeychainSshCredentials[] = [];
 
   readonly requiredRoles = [Role.ReplicationTaskWrite, Role.ReplicationTaskWritePull];
 
+  private readonly model = signal<ReplicationFormModel>(newReplicationFormModel());
+
+  // Narrowed to one value each, so that what derives from them (the explorers above all) only changes
+  // when they do, not on every keystroke elsewhere in the model.
+  protected readonly direction = computed(() => this.model().general.direction);
+  protected readonly transport = computed(() => this.model().general.transport);
+  private readonly sshCredential = computed(() => this.model().transport.ssh_credentials);
+
+  protected readonly isLocal = computed(() => this.transport() === TransportMode.Local);
+  protected readonly isPush = computed(() => this.direction() === Direction.Push);
+  protected readonly isSourceLocal = computed(() => this.isPush() || this.isLocal());
+  protected readonly isTargetLocal = computed(() => !this.isPush() || this.isLocal());
+  protected readonly usesNameRegex = computed(() => {
+    return this.model().source.schema_or_regex === SnapshotNamingOption.NameRegex;
+  });
+
+  private readonly localNodeProvider = this.datasetService.getDatasetNodeProvider();
+  private readonly remoteNodeProvider = computed<TreeNodeProvider | null>(() => {
+    const sshCredential = this.sshCredential();
+    if (this.isLocal() || !sshCredential) {
+      return null;
+    }
+    return this.replicationService.getTreeNodeProvider({
+      transport: this.transport(),
+      sshCredential: sshCredential as number,
+    });
+  });
+
+  protected readonly sourceNodeProvider = computed(() => {
+    return this.isSourceLocal() ? this.localNodeProvider : this.remoteNodeProvider();
+  });
+
+  protected readonly targetNodeProvider = computed(() => {
+    return this.isPush() && !this.isLocal() ? this.remoteNodeProvider() : this.localNodeProvider;
+  });
+
   /**
-   * The one group `<ix-form>` drives its lifecycle off. The fields live in five child sections that
-   * each own a group, so this starts empty and {@link registerSectionForms} adopts them as its
-   * children — validity, dirtiness and the unsaved-changes guard then roll up for free instead of
-   * being re-aggregated by hand.
+   * One model for the whole form. Each section renders its group and exports the rules for it; they are
+   * applied here, where the values they read from other sections are at hand.
    */
-  protected readonly form = new FormGroup<Record<string, AbstractControl>>({});
+  protected readonly form = form(this.model, (path) => {
+    apply(path.general, generalSchema);
+    apply(path.transport, (transport) => transportSchema(transport, {
+      transport: this.transport,
+      lockLargeBlock: () => Boolean(this.replicationToEdit()?.large_block),
+    }));
+    apply(path.source, (source) => sourceSchema(source, {
+      hasNodeProvider: () => Boolean(this.sourceNodeProvider()),
+    }));
+    apply(path.target, (target) => targetSchema(target, {
+      hasNodeProvider: () => Boolean(this.targetNodeProvider()),
+    }));
+    this.serverErrors.apply(path);
+  });
 
   /**
    * Whether the panel should show its progress bar: the wrapper's own submit/load state, plus the
@@ -124,18 +168,31 @@ export class ReplicationFormComponent extends IxFormHostForm implements OnInit {
     return this.isCountingSnapshots() || super.isBusy();
   }
 
+  constructor() {
+    super();
+    // Custom retention needs a naming schema, so picking by regular expression takes it away.
+    effect(() => {
+      if (!this.usesNameRegex()) {
+        return;
+      }
+      untracked(() => {
+        if (this.model().target.retention_policy === RetentionPolicy.Custom) {
+          this.form.target.retention_policy().value.set(RetentionPolicy.None);
+        }
+      });
+    });
+  }
+
   ngOnInit(): void {
     this.existingReplication = this.replicationToEdit();
-
-    this.registerSectionForms();
-    this.countSnapshotsOnChanges();
-    this.updateExplorersOnChanges();
-    this.updateExplorers();
-    this.listenForSudoEnabled();
-
     if (this.existingReplication) {
-      this.setForEdit();
+      this.model.set(editReplicationFormModel(this.existingReplication));
+      this.form().reset();
     }
+
+    // Started after the edited record is in the model, so each reacts to the record once and then to edits.
+    this.countSnapshotsOnChanges();
+    this.listenForSshCredentialChanges();
   }
 
   get isNew(): boolean {
@@ -152,57 +209,6 @@ export class ReplicationFormComponent extends IxFormHostForm implements OnInit {
       : [];
   }
 
-  get sections(): [
-    GeneralSectionComponent,
-    TransportSectionComponent,
-    SourceSectionComponent,
-    TargetSectionComponent,
-    ScheduleSectionComponent,
-  ] {
-    return [
-      this.generalSection(),
-      this.transportSection(),
-      this.sourceSection(),
-      this.targetSection(),
-      this.scheduleSection(),
-    ];
-  }
-
-  get isLocal(): boolean {
-    return this.generalSection().form.controls.transport.value === TransportMode.Local;
-  }
-
-  get isPush(): boolean {
-    return this.generalSection().form.controls.direction.value === Direction.Push;
-  }
-
-  get isSourceLocal(): boolean {
-    return this.isPush || this.isLocal;
-  }
-
-  get isTargetLocal(): boolean {
-    return !this.isPush || this.isLocal;
-  }
-
-  get usesNameRegex(): boolean {
-    return this.sourceSection().form.controls.schema_or_regex.value === SnapshotNamingOption.NameRegex;
-  }
-
-  private registerSectionForms(): void {
-    const registrations = [
-      ['general', this.generalSection()],
-      ['transport', this.transportSection()],
-      ['source', this.sourceSection()],
-      ['target', this.targetSection()],
-      ['schedule', this.scheduleSection()],
-    ] as const;
-    registrations.forEach(([name, section]) => this.form.addControl(name, section.form));
-  }
-
-  setForEdit(): void {
-    this.cdr.markForCheck();
-  }
-
   protected handleSubmit = (): SubmitResult => {
     const payload = this.getPayload();
     const isNew = this.isNew;
@@ -214,10 +220,9 @@ export class ReplicationFormComponent extends IxFormHostForm implements OnInit {
       successMessage: isNew
         ? this.translate.instant('Replication task created.')
         : this.translate.instant('Replication task saved.'),
-      // The section groups, not the aggregate, carry the API field names, so hand the handler all
-      // five — otherwise every validation error would fall back to a modal.
+      // Middleware names fields flat (`replication_create.name`); the model keeps them in section groups.
       onError: (error: unknown) => {
-        this.formErrorHandler.handleValidationErrors(error, this.sections.map((section) => section.form));
+        this.serverErrors.handleValidationErrors(error, replicationFormFieldsMap);
         return true;
       },
     };
@@ -233,43 +238,53 @@ export class ReplicationFormComponent extends IxFormHostForm implements OnInit {
   }
 
   private getPayload(): ReplicationCreate {
-    return this.sections.reduce((acc, section) => {
-      return { ...acc, ...section.getPayload() } as ReplicationCreate;
-    }, {} as ReplicationCreate);
+    const {
+      general, transport, source, target, schedule,
+    } = this.model();
+    return {
+      ...generalPayload(general),
+      ...transportPayload(transport, general.transport),
+      ...sourcePayload(source, this.isPush()),
+      ...targetPayload(target, {
+        hasNodeProvider: Boolean(this.targetNodeProvider()),
+        generateHexKey: () => this.replicationService.generateEncryptionHexKey(64),
+      }),
+      ...schedulePayload(schedule),
+    } as ReplicationCreate;
   }
 
+  /** What the eligible-snapshot count depends on. */
+  private readonly countInputs = computed(() => {
+    const { general, source } = this.model();
+    return [
+      general.transport,
+      general.direction,
+      source.name_regex,
+      source.also_include_naming_schema,
+      source.source_datasets,
+    ] as unknown[];
+  }, { equal: (previous, next) => previous.every((value, index) => value === next[index]) });
+
+  /** Counts for the loaded record, then again after each change to what the count depends on. */
   private countSnapshotsOnChanges(): void {
-    merge(
-      this.generalSection().form.controls.transport.valueChanges,
-      this.generalSection().form.controls.direction.valueChanges,
-      this.sourceSection().form.controls.name_regex.valueChanges,
-      this.sourceSection().form.controls.also_include_naming_schema.valueChanges,
-      this.sourceSection().form.controls.source_datasets.valueChanges,
-    )
-      .pipe(
-        // Workaround for https://github.com/angular/angular/issues/13129
-        debounceTime(0),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(() => {
-        this.countEligibleManualSnapshots();
-      });
+    toObservable(this.countInputs, { injector: this.injector })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.countEligibleManualSnapshots());
   }
 
-  private get canCountSnapshots(): boolean {
-    const formValues = this.getPayload();
-    return this.isPush
+  private canCountSnapshots(formValues: ReplicationCreate): boolean {
+    return this.isPush()
       && Boolean(formValues.source_datasets?.length)
       && (Boolean(formValues.name_regex) || Number(formValues.also_include_naming_schema?.length) > 0);
   }
 
   private countEligibleManualSnapshots(): void {
-    if (!this.canCountSnapshots) {
-      this.eligibleSnapshotsMessage = '';
+    const formValues = this.getPayload();
+    if (!this.canCountSnapshots(formValues)) {
+      this.eligibleSnapshotsMessage.set('');
       return;
     }
 
-    const formValues = this.getPayload();
     const payload: CountManualSnapshotsParams = {
       datasets: formValues.source_datasets || [],
       transport: formValues.transport,
@@ -294,94 +309,63 @@ export class ReplicationFormComponent extends IxFormHostForm implements OnInit {
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: (eligibleSnapshots) => {
-        this.isEligibleSnapshotsMessageRed = eligibleSnapshots.eligible === 0;
-        this.eligibleSnapshotsMessage = this.translate.instant(
+        this.isEligibleSnapshotsMessageRed.set(eligibleSnapshots.eligible === 0);
+        this.eligibleSnapshotsMessage.set(this.translate.instant(
           '{eligible} of {total} existing snapshots of dataset {dataset} would be replicated with this task.',
           {
             eligible: eligibleSnapshots.eligible,
             total: eligibleSnapshots.total,
             dataset: String(formValues.source_datasets),
           },
-        );
+        ));
         this.isCountingSnapshots.set(false);
-        this.cdr.markForCheck();
       },
       error: (error: unknown) => {
-        this.isEligibleSnapshotsMessageRed = true;
-        this.eligibleSnapshotsMessage = this.translate.instant('Error counting eligible snapshots.');
+        this.isEligibleSnapshotsMessageRed.set(true);
+        const message = this.translate.instant('Error counting eligible snapshots.');
         const firstError = this.errorParser.getFirstErrorMessage(error);
-        if (firstError) {
-          this.eligibleSnapshotsMessage = `${this.eligibleSnapshotsMessage} ${firstError}`;
-        }
+        this.eligibleSnapshotsMessage.set(firstError ? `${message} ${firstError}` : message);
 
         this.isCountingSnapshots.set(false);
-        this.cdr.markForCheck();
       },
     });
   }
 
-  private updateExplorersOnChanges(): void {
-    merge(
-      this.generalSection().form.controls.direction.valueChanges,
-      this.generalSection().form.controls.transport.valueChanges,
-      this.transportSection().form.controls.ssh_credentials.valueChanges,
-    )
-      .pipe(
-        // Workaround for https://github.com/angular/angular/issues/13129
-        debounceTime(0),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(() => this.updateExplorers());
+  /**
+   * Picking another SSH connection clears the destination, which belonged to the old one, and offers sudo
+   * once for a connection that does not log in as root. Only the user's picks count, not the loaded record.
+   */
+  private listenForSshCredentialChanges(): void {
+    this.keychainCredentials.getSshConnections()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((sshCredentials) => {
+        this.sshCredentials = sshCredentials;
+      });
 
-    this.transportSection().form.controls.ssh_credentials.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe(() => {
-      this.targetSection().form.controls.target_dataset.reset();
-    });
+    toObservable(this.sshCredential, { injector: this.injector })
+      .pipe(skip(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe((credentialId) => {
+        this.form.target.target_dataset().value.set(null);
+        this.offerSudo(credentialId);
+      });
   }
 
-  private updateExplorers(): void {
-    const formValues = this.getPayload();
-    const localProvider = this.datasetService.getDatasetNodeProvider();
-    let remoteProvider: TreeNodeProvider = null;
-    if (formValues.ssh_credentials) {
-      remoteProvider = this.replicationService.getTreeNodeProvider({
-        transport: formValues.transport,
-        sshCredential: formValues.ssh_credentials,
-      });
+  private offerSudo(credentialId: ReplicationFormModel['transport']['ssh_credentials']): void {
+    const selectedCredential = this.sshCredentials.find((credential) => credential.id === credentialId);
+    const isRootUser = selectedCredential?.attributes?.username === 'root';
+
+    if (!selectedCredential || isRootUser || this.isSudoDialogShown) {
+      return;
     }
 
-    this.sourceNodeProvider = this.isPush || this.isLocal ? localProvider : remoteProvider;
-    this.targetNodeProvider = this.isPush && !this.isLocal ? remoteProvider : localProvider;
-    this.cdr.markForCheck();
-  }
-
-  private listenForSudoEnabled(): void {
-    this.keychainCredentials.getSshConnections()
-      .pipe(
-        switchMap((sshCredentials) => {
-          this.sshCredentials = sshCredentials;
-          return this.transportSection().form.controls.ssh_credentials.valueChanges;
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((credentialId: number) => {
-        const selectedCredential = this.sshCredentials.find((credential) => credential.id === credentialId);
-        const isRootUser = selectedCredential?.attributes?.username === 'root';
-
-        if (!selectedCredential || isRootUser || this.isSudoDialogShown) {
-          return;
-        }
-
-        this.isSudoDialogShown = true;
-        this.dialog.confirm({
-          title: this.translate.instant('Sudo Enabled'),
-          message: this.translate.instant(helptextReplicationWizard.sudoWarning),
-          hideCheckbox: true,
-          buttonText: this.translate.instant('Use Sudo For ZFS Commands'),
-        }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((useSudo) => {
-          this.generalSection().form.controls.sudo.setValue(useSudo);
-        });
-      });
+    this.isSudoDialogShown = true;
+    this.dialog.confirm({
+      title: this.translate.instant('Sudo Enabled'),
+      message: this.translate.instant(helptextReplicationWizard.sudoWarning),
+      hideCheckbox: true,
+      buttonText: this.translate.instant('Use Sudo For ZFS Commands'),
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((useSudo) => {
+      this.form.general.sudo().value.set(useSudo);
+    });
   }
 }

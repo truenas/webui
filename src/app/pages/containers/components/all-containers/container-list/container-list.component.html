@@ -52,8 +52,7 @@
     (selectionChange)="onSelectionChange($event)"
     (sortChange)="onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'name'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           class="name"
@@ -63,8 +62,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'status'" [width]="'15%'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Status' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'status'" [label]="'Status' | translate" [width]="'15%'" [sortable]="true" [cardPriority]="2">
       <ng-template let-row tnCellDef>
         <ix-container-status-cell
           tnTestIdType="text"
@@ -74,8 +72,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'autostart'" [width]="'11%'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Autostart' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'autostart'" [label]="'Autostart' | translate" [width]="'11%'" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.autostart | yesNo"
@@ -85,8 +82,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'cpu'" [width]="'10%'">
-      <ng-template tnHeaderCellDef>{{ 'CPU' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'cpu'" [label]="'CPU' | translate" [width]="'10%'">
       <ng-template let-row tnCellDef>
         <span tnTestIdType="text"
           [tnTestId]="['CPU', uniqueRowTag(row), 'row-text']"
@@ -100,8 +96,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'ram'" [width]="'10%'">
-      <ng-template tnHeaderCellDef>{{ 'RAM' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'ram'" [label]="'RAM' | translate" [width]="'10%'">
       <ng-template let-row tnCellDef>
         <span tnTestIdType="text"
           [tnTestId]="['RAM', uniqueRowTag(row), 'row-text']"
@@ -115,8 +110,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'io'" [width]="'10%'">
-      <ng-template tnHeaderCellDef>{{ 'Disk I/O' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'io'" [label]="'Disk I/O' | translate" [width]="'10%'">
       <ng-template let-row tnCellDef>
         <span tnTestIdType="text"
           [tnTestId]="['Disk I/O', uniqueRowTag(row), 'row-text']"
@@ -130,8 +124,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'controls'" [width]="'12%'">
-      <ng-template tnHeaderCellDef>{{ 'Controls' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'controls'" [label]="'Controls' | translate" [width]="'12%'" [cardPriority]="1">
       <ng-template let-row tnCellDef>
         <div class="controls-cell">
           @if (isStopped(row)) {

@@ -1,7 +1,11 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, input, OnChanges, OnInit, output, signal, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, OnInit, output, signal, untracked,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  disabled, FieldTree, hidden, max, min, SchemaPathTree,
+} from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   InputType,
@@ -11,10 +15,8 @@ import {
   TnSelectComponent,
   TnTestIdDirective,
 } from '@truenas/ui-components';
-import {
-  combineLatest, Observable, of, take,
-} from 'rxjs';
-import { map, startWith } from 'rxjs/operators';
+import { Observable, of } from 'rxjs';
+import { map } from 'rxjs/operators';
 import {
   specialVdevDefaultThreshold,
   specialVdevMaxThreshold,
@@ -28,9 +30,7 @@ import {
   DatasetChecksum,
   DatasetPreset,
   DatasetRecordSize,
-  DatasetSnapdev,
   datasetSnapdevLabels,
-  DatasetSnapdir,
   datasetSnapdirLabels,
   DatasetSync,
   datasetSyncLabels,
@@ -38,25 +38,98 @@ import {
 import { DeduplicationSetting, deduplicationSettingLabels } from 'app/enums/deduplication-setting.enum';
 import { EntitlementFeature } from 'app/enums/entitlement-feature.enum';
 import { OnOff, onOffLabels } from 'app/enums/on-off.enum';
-import { inherit, WithInherit } from 'app/enums/with-inherit.enum';
-import { ZfsPropertySource } from 'app/enums/zfs-property-source.enum';
+import { inherit } from 'app/enums/with-inherit.enum';
 import { choicesToOptions, singleArrayToOptions } from 'app/helpers/operators/options.operators';
 import { mapToOptions } from 'app/helpers/options.helper';
 import { helptextDatasetForm } from 'app/helptext/storage/volumes/datasets/dataset-form';
 import { Dataset, DatasetCreate, DatasetUpdate } from 'app/interfaces/dataset.interface';
 import { Option } from 'app/interfaces/option.interface';
-import { IxSimpleChanges } from 'app/interfaces/simple-changes.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { IxFormatterService } from 'app/modules/forms/ix-forms/services/ix-formatter.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { WarningComponent } from 'app/modules/warning/warning.component';
 import { ApiService } from 'app/modules/websocket/api.service';
+import { OtherOptionsModel } from 'app/pages/datasets/components/dataset-form/dataset-form.model';
+import { DatasetFormStore } from 'app/pages/datasets/components/dataset-form/dataset-form.store';
 import { DatasetFormService } from 'app/pages/datasets/components/dataset-form/utils/dataset-form.service';
-import { getFieldValue } from 'app/pages/datasets/components/dataset-form/utils/zfs-property.utils';
-import { getUserProperty, transformSpecialSmallBlockSizeForPayload } from 'app/pages/datasets/utils/dataset.utils';
+import { transformSpecialSmallBlockSizeForPayload } from 'app/pages/datasets/utils/dataset.utils';
 import { SharingTierService } from 'app/pages/sharing/components/sharing-tier.service';
 import { toUpperCaseChoices } from 'app/services/dataset/zfs-resource.utils';
 import { EntitlementsService } from 'app/services/entitlements.service';
-import { SystemGeneralService } from 'app/services/system-general.service';
+
+interface SelectOptions {
+  sync: Observable<Option[]>;
+  compression: Observable<Option[]>;
+  atime: Observable<Option[]>;
+  deduplication: Observable<Option[]>;
+  checksum: Observable<Option[]>;
+  readonly: Observable<Option[]>;
+  exec: Observable<Option[]>;
+  snapdir: Observable<Option[]>;
+  snapdev: Observable<Option[]>;
+  copies: Observable<Option[]>;
+  recordsize: Observable<Option[]>;
+  specialSmallBlockSize: Observable<Option[]>;
+}
+
+/** What the section last reacted to; see {@link OtherOptionsSectionComponent.react}. */
+interface Seen {
+  datasetPreset?: DatasetPreset;
+  parent?: Dataset;
+  existing?: Dataset;
+  value?: OtherOptionsModel;
+}
+
+/**
+ * The ACL and case sensitivity locks come from the form's store, which this section keeps in step with the
+ * ACL Type and the preset. The special small block threshold is checked only while it is on.
+ */
+export function otherOptionsSchema(path: SchemaPathTree<OtherOptionsModel>, store: DatasetFormStore): void {
+  disabled(path.acltype, { when: () => store.state.aclTypeDisabled() });
+  disabled(path.aclmode, { when: () => store.state.aclModeDisabled() });
+  disabled(path.casesensitivity, { when: () => store.state.caseSensitivityDisabled() });
+
+  hidden(path.special_small_block_size_custom, {
+    when: ({ valueOf }) => valueOf(path.special_small_block_size) !== OnOff.On,
+  });
+  min(path.special_small_block_size_custom, specialVdevMinThreshold);
+  max(path.special_small_block_size_custom, specialVdevMaxThreshold);
+}
+
+/**
+ * Other Options' part of the payload, from the group's `activeValue()`: a locked ACL Type, ACL Mode or Case
+ * Sensitivity is left out, as a disabled Reactive control was.
+ */
+export function otherOptionsPayload(
+  values: Partial<OtherOptionsModel>,
+  tierEnabled: boolean,
+): Partial<DatasetCreate> | Partial<DatasetUpdate> {
+  const payload = {
+    ...values,
+    checksum: values.checksum as DatasetChecksum,
+    copies: values.copies ?? inherit,
+    snapdir: values.snapdir ?? inherit,
+  } as Record<string, unknown>;
+
+  if (tierEnabled) {
+    delete payload.special_small_block_size;
+  } else {
+    payload.special_small_block_size = transformSpecialSmallBlockSizeForPayload(
+      values.special_small_block_size ?? inherit,
+      values.special_small_block_size_custom ?? null,
+    );
+  }
+  // UI-only field.
+  delete payload.special_small_block_size_custom;
+
+  if (values.acltype && [DatasetAclType.Posix, DatasetAclType.Off].includes(values.acltype)) {
+    payload.aclmode = AclMode.Discard;
+  } else if (values.acltype === DatasetAclType.Inherit) {
+    payload.aclmode = AclMode.Inherit;
+  }
+
+  return payload as Partial<DatasetCreate> | Partial<DatasetUpdate>;
+}
 
 @Component({
   selector: 'ix-other-options-section',
@@ -64,9 +137,9 @@ import { SystemGeneralService } from 'app/services/system-general.service';
   templateUrl: './other-options-section.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    signalFormImports,
     TnTestIdDirective,
     TranslateModule,
-    ReactiveFormsModule,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnInputComponent,
@@ -75,80 +148,73 @@ import { SystemGeneralService } from 'app/services/system-general.service';
     AsyncPipe,
   ],
 })
-export class OtherOptionsSectionComponent implements OnInit, OnChanges {
-  private formBuilder = inject(NonNullableFormBuilder);
+export class OtherOptionsSectionComponent implements OnInit {
   private translate = inject(TranslateService);
   private entitlements = inject(EntitlementsService);
-  private cdr = inject(ChangeDetectorRef);
-  private systemGeneralService = inject(SystemGeneralService);
   private dialogService = inject(DialogService);
   private formatter = inject(IxFormatterService);
   private api = inject(ApiService);
   private datasetFormService = inject(DatasetFormService);
   private tierService = inject(SharingTierService);
+  private store = inject(DatasetFormStore);
   private destroyRef = inject(DestroyRef);
 
-  protected tierEnabled = signal(false);
+  readonly tierEnabled = signal(false);
 
+  readonly form = input.required<FieldTree<OtherOptionsModel>>();
   readonly parent = input<Dataset>();
   readonly existing = input<Dataset>();
   readonly datasetPreset = input<DatasetPreset>();
   readonly advancedMode = input<boolean>();
 
   readonly advancedModeChange = output();
-  readonly formValidityChange = output<boolean>();
 
   protected readonly hasDeduplication = toSignal(
     this.entitlements.entitled$(EntitlementFeature.Dedup),
     { initialValue: false },
   );
 
-  hasRecordsizeWarning = false;
-  wasDedupChecksumWarningShown = false;
-  minimumRecommendedRecordsize = '128K' as DatasetRecordSize;
+  /** The pool's recommended block size, asked for once the parent is known. */
+  private readonly recommendedRecordsize = signal<DatasetRecordSize | null>(null);
 
-  readonly form = this.formBuilder.group({
-    comments: [''],
-    sync: [inherit as WithInherit<DatasetSync>],
-    compression: [inherit as WithInherit<string>],
-    atime: [inherit as WithInherit<OnOff>],
-    deduplication: [inherit as WithInherit<DeduplicationSetting>],
-    checksum: [inherit as WithInherit<DatasetChecksum>],
-    readonly: [inherit as WithInherit<OnOff>],
-    exec: [inherit as WithInherit<OnOff>],
-    snapdir: [inherit as WithInherit<DatasetSnapdir>],
-    snapdev: [inherit as WithInherit<DatasetSnapdev>],
-    copies: [inherit as WithInherit<number>],
-    recordsize: [inherit as string],
-    acltype: [DatasetAclType.Inherit as DatasetAclType],
-    aclmode: [AclMode.Inherit as AclMode],
-    casesensitivity: [DatasetCaseSensitivity.Sensitive as DatasetCaseSensitivity],
-    special_small_block_size: [inherit as WithInherit<OnOff>],
-    special_small_block_size_custom: [null as number | null],
+  protected readonly minimumRecommendedRecordsize = computed(() => {
+    return this.recommendedRecordsize() ?? '128K' as DatasetRecordSize;
   });
 
-  syncOptions$: Observable<Option[]>;
-  compressionOptions$: Observable<Option[]>;
-  atimeOptions$: Observable<Option[]>;
-  deduplicationOptions$: Observable<Option[]>;
-  checksumOptions$: Observable<Option[]>;
-  readonlyOptions$: Observable<Option[]>;
-  execOptions$: Observable<Option[]>;
-  snapdirOptions$: Observable<Option[]>;
-  snapdevOptions$: Observable<Option[]>;
-  copiesOptions$: Observable<Option[]>;
+  protected readonly hasRecordsizeWarning = computed(() => {
+    const recommendedAsString = this.recommendedRecordsize();
+    if (!recommendedAsString) {
+      return false;
+    }
+    const recordsizeValue = this.form().recordsize().value();
+    const recordsizeAsString = recordsizeValue === '512' ? '512B' : recordsizeValue;
+    const recordsize = this.formatter.memorySizeParsing(recordsizeAsString);
+    const recommended = this.formatter.memorySizeParsing(recommendedAsString);
+    return Boolean(recordsize && !!recommended && recordsizeAsString !== inherit && recordsize < recommended);
+  });
 
-  recordsizeOptions$: Observable<Option[]>;
-  caseSensitivityOptions$ = of(mapToOptions(datasetCaseSensitivityLabels, this.translate));
-  aclTypeOptions$ = of([
+  protected readonly hasChecksumWarning = computed(() => {
+    return this.form().checksum().value() === DatasetChecksum.Sha256
+      && this.form().deduplication().value() !== DeduplicationSetting.Off;
+  });
+
+  /**
+   * Built once the parent (or, for a pool's root dataset, the dataset) is known, as Inherit names the
+   * parent's value.
+   */
+  protected readonly selectOptions = computed(() => {
+    return this.parent() || this.existing() ? this.buildSelectOptions(this.parent()) : null;
+  });
+
+  protected readonly caseSensitivityOptions = mapToOptions(datasetCaseSensitivityLabels, this.translate);
+  protected readonly aclTypeOptions = [
     { label: this.translate.instant('Inherit'), value: DatasetAclType.Inherit },
     { label: this.translate.instant('Off'), value: DatasetAclType.Off },
     { label: this.translate.instant('SMB/NFSv4'), value: DatasetAclType.Nfsv4 },
     { label: this.translate.instant('POSIX'), value: DatasetAclType.Posix },
-  ]);
+  ];
 
-  aclModeOptions$ = of(mapToOptions(aclModeLabels, this.translate));
-  specialSmallBlockSizeOptions$: Observable<Option[]>;
+  protected readonly aclModeOptions = mapToOptions(aclModeLabels, this.translate);
 
   private readonly defaultSyncOptions$ = of(mapToOptions(datasetSyncLabels, this.translate));
   private readonly defaultSpecialSmallBlockSizeOptions$ = of([
@@ -181,35 +247,28 @@ export class OtherOptionsSectionComponent implements OnInit, OnChanges {
     singleArrayToOptions(),
   );
 
+  private seen: Seen = {};
+  private wasDedupChecksumWarningShown = false;
+  private wasAclTypeWarningShown = false;
+
   readonly helptext = helptextDatasetForm;
   readonly OnOff = OnOff;
   protected readonly InputType = InputType;
 
-  get hasChecksumWarning(): boolean {
-    return this.form.value.checksum === DatasetChecksum.Sha256
-      && this.form.value.deduplication !== DeduplicationSetting.Off;
-  }
+  constructor() {
+    effect(() => {
+      const datasetPreset = this.datasetPreset();
+      const parent = this.parent();
+      const existing = this.existing();
+      const value = this.form()().value();
+      untracked(() => this.react(datasetPreset, parent, existing, value));
+    });
 
-  ngOnChanges(changes: IxSimpleChanges<this>): void {
-    if (changes.datasetPreset?.currentValue) {
-      this.setUpDatasetPresetSelect();
-    }
-
-    if (!changes.existing?.currentValue && !changes.parent?.currentValue) {
-      return;
-    }
-
-    this.setUpRecordsizeWarning();
-    this.setSelectOptions();
-
-    this.setFormValues();
-
-    this.checkDedupChecksum();
-    this.setUpDedupWarning();
-    this.setUpAclTypeWarning();
-    this.updateAclMode();
-    this.disableCaseSensitivityOnEdit();
-    this.listenForSyncChanges();
+    effect(() => {
+      if (this.hasRecordsizeWarning()) {
+        untracked(() => this.advancedModeChange.emit());
+      }
+    });
   }
 
   ngOnInit(): void {
@@ -218,315 +277,244 @@ export class OtherOptionsSectionComponent implements OnInit, OnChanges {
     ).subscribe((config) => {
       this.tierEnabled.set(config.enabled);
     });
+  }
 
-    this.form.controls.acltype.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+  /**
+   * Everything the Reactive section did from `ngOnChanges` and `valueChanges`, in one place. It compares the
+   * inputs and the model with what it last saw: a new preset applies its ACL defaults, a loaded parent or
+   * dataset runs the load-time checks, and a field the user changed gets its follow-up (a warning, ACL Mode
+   * following ACL Type). Its own writes come back as the next run's value and are marked seen, so they are
+   * not reacted to. The run that loads a record does not react to the record's values either: loading a
+   * dataset is not an edit.
+   */
+  private react(
+    datasetPreset: DatasetPreset | undefined,
+    parent: Dataset | undefined,
+    existing: Dataset | undefined,
+    value: OtherOptionsModel,
+  ): void {
+    const previous = this.seen;
+    this.seen = {
+      ...previous, datasetPreset, parent, existing,
+    };
+
+    if (datasetPreset !== previous.datasetPreset && datasetPreset) {
+      this.applyDatasetPreset(datasetPreset);
+    }
+
+    const isLoad = (parent !== previous.parent && Boolean(parent))
+      || (existing !== previous.existing && Boolean(existing));
+
+    if (isLoad) {
+      this.onLoad();
+    } else if (previous.value) {
+      this.onValueChanges(previous.value, value);
+    }
+
+    this.seen.value = this.form()().value();
+  }
+
+  private onLoad(): void {
+    this.loadRecommendedRecordsize();
+    this.checkDedupChecksum();
+    this.updateAclMode();
+    if (this.existing()) {
+      this.store.set({ caseSensitivityDisabled: true });
+    }
+  }
+
+  private onValueChanges(previous: OtherOptionsModel, value: OtherOptionsModel): void {
+    if (value.acltype !== previous.acltype) {
       this.updateAclMode();
-    });
-
-    this.form.controls.special_small_block_size.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((value) => {
-      const customControl = this.form.controls.special_small_block_size_custom;
-      if (value === OnOff.On) {
-        customControl.setValidators([
-          Validators.min(specialVdevMinThreshold),
-          Validators.max(specialVdevMaxThreshold),
-        ]);
-        // Set default threshold if not already set
-        if (!customControl.value) {
-          customControl.setValue(specialVdevDefaultThreshold);
-        }
-      } else {
-        customControl.clearValidators();
+      if (this.seen.parent || this.seen.existing) {
+        this.showAclTypeWarning();
       }
-      customControl.updateValueAndValidity();
-    });
-
-    this.form.statusChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((status) => {
-      this.formValidityChange.emit(status === 'VALID');
-    });
-  }
-
-  getPayload(): Partial<DatasetCreate> | Partial<DatasetUpdate> {
-    const values = this.form.value;
-
-    const payload = {
-      ...values,
-      checksum: values.checksum as DatasetChecksum,
-      copies: values.copies ?? inherit,
-      snapdir: values.snapdir ?? inherit,
-    } as Record<string, unknown>;
-
-    if (this.tierEnabled()) {
-      delete payload.special_small_block_size;
-      delete payload.special_small_block_size_custom;
-    } else {
-      // Handle special_small_block_size transformation
-      payload.special_small_block_size = transformSpecialSmallBlockSizeForPayload(
-        values.special_small_block_size,
-        values.special_small_block_size_custom,
-      );
-
-      // Remove UI-only field
-      delete payload.special_small_block_size_custom;
     }
 
-    if (values.acltype && [DatasetAclType.Posix, DatasetAclType.Off].includes(values.acltype)) {
-      payload.aclmode = AclMode.Discard;
-    } else if (values.acltype === DatasetAclType.Inherit) {
-      payload.aclmode = AclMode.Inherit;
+    if (value.special_small_block_size !== previous.special_small_block_size) {
+      if (value.special_small_block_size === OnOff.On && !value.special_small_block_size_custom) {
+        this.form().special_small_block_size_custom().value.set(specialVdevDefaultThreshold);
+      }
     }
 
-    return payload as Partial<DatasetCreate> | Partial<DatasetUpdate>;
-  }
-
-  private getCopiesValue(dataset: Dataset): number | typeof inherit {
-    if (!this.parent()) {
-      return Number(dataset.copies.value);
-    }
-
-    // Check if inherited or default
-    if ([ZfsPropertySource.Default, ZfsPropertySource.Inherited].includes(dataset.copies.source)) {
-      return inherit;
-    }
-
-    // Return the parsed numeric value for LOCAL source
-    return dataset.copies.parsed;
-  }
-
-  private setFormValues(): void {
-    const existing = this.existing();
-    if (!existing) {
+    if (!this.seen.parent && !this.seen.existing) {
       return;
     }
 
-    // Check if special_small_block_size is inherited or locally set
-    const isInherited = !existing.special_small_block_size
-      || existing.special_small_block_size.source === ZfsPropertySource.Inherited
-      || existing.special_small_block_size.source === ZfsPropertySource.Default;
-
-    let specialSmallBlockSizeValue: WithInherit<OnOff> = inherit;
-    let customValue: number | null = null;
-
-    if (!isInherited && existing.special_small_block_size) {
-      const sizeInBytes = this.formatter.convertHumanStringToNum(existing.special_small_block_size.value);
-
-      if (sizeInBytes === 0) {
-        // 0 means OFF (disabled)
-        specialSmallBlockSizeValue = OnOff.Off;
-      } else if (sizeInBytes > 0) {
-        // Any value > 0 means ON
-        specialSmallBlockSizeValue = OnOff.On;
-        customValue = sizeInBytes;
-      }
+    if (value.deduplication !== previous.deduplication) {
+      this.onDeduplicationChanged(value.deduplication);
     }
 
-    const comments = getUserProperty<string>(existing, 'comments');
-    this.form.patchValue({
-      comments: comments?.source === ZfsPropertySource.Local ? comments.value : '',
-      sync: getFieldValue(existing.sync, this.parent()),
-      compression: getFieldValue(existing.compression, this.parent()),
-      atime: getFieldValue(existing.atime, this.parent()),
-      deduplication: getFieldValue(existing.deduplication, this.parent()),
-      checksum: getFieldValue(existing.checksum, this.parent()),
-      readonly: getFieldValue(existing.readonly, this.parent()),
-      exec: getFieldValue(existing.exec, this.parent()),
-      recordsize: getFieldValue(existing.recordsize, this.parent()),
-      snapdir: getFieldValue(existing.snapdir, this.parent()),
-      snapdev: getFieldValue(existing.snapdev, this.parent()),
-      copies: this.getCopiesValue(existing),
-      acltype: getFieldValue(existing.acltype, this.parent()) as DatasetAclType,
-      aclmode: getFieldValue(existing.aclmode, this.parent()) as AclMode,
-      casesensitivity: existing.casesensitivity?.value,
-      special_small_block_size: specialSmallBlockSizeValue,
-      special_small_block_size_custom: customValue,
-    });
+    if (value.sync !== previous.sync && value.sync === DatasetSync.Disabled && this.form().sync().dirty()) {
+      this.dialogService.confirm({
+        title: this.translate.instant('Warning'),
+        message: this.translate.instant(helptextDatasetForm.disabledSyncWarning),
+        buttonText: this.translate.instant('Okay'),
+        hideCheckbox: true,
+        hideCancel: true,
+      });
+    }
   }
 
+  private buildSelectOptions(parent: Dataset | undefined): SelectOptions {
+    if (!parent) {
+      return {
+        sync: this.defaultSyncOptions$,
+        compression: this.defaultCompressionOptions$,
+        atime: this.defaultAtimeOptions$,
+        deduplication: this.defaultDeduplicationOptions$,
+        checksum: this.defaultChecksumOptions$,
+        readonly: this.onOffOptions$,
+        exec: this.onOffOptions$,
+        snapdir: this.defaultSnapdirOptions$,
+        snapdev: this.defaultSnapdevOptions$,
+        copies: this.defaultCopiesOptions$,
+        recordsize: this.defaultRecordSizeOptions$,
+        specialSmallBlockSize: this.defaultSpecialSmallBlockSizeOptions$,
+      };
+    }
+
+    const withInherit = (options$: Observable<Option[]>, parentValue: string): Observable<Option[]> => {
+      return options$.pipe(this.datasetFormService.addInheritOption(parentValue));
+    };
+
+    return {
+      sync: withInherit(this.defaultSyncOptions$, parent.sync.value),
+      compression: withInherit(this.defaultCompressionOptions$, parent.compression.value),
+      atime: withInherit(this.defaultAtimeOptions$, parent.atime.value),
+      deduplication: withInherit(this.defaultDeduplicationOptions$, parent.deduplication.value),
+      checksum: withInherit(this.defaultChecksumOptions$, parent.checksum.value),
+      readonly: withInherit(this.onOffOptions$, parent.readonly.value),
+      exec: withInherit(this.onOffOptions$, parent.exec.value),
+      snapdir: withInherit(this.defaultSnapdirOptions$, parent.snapdir.value),
+      snapdev: withInherit(this.defaultSnapdevOptions$, parent.snapdev.value),
+      copies: withInherit(this.defaultCopiesOptions$, String(parent.copies.value)),
+      recordsize: withInherit(this.defaultRecordSizeOptions$, parent.recordsize.value),
+      specialSmallBlockSize: withInherit(
+        this.defaultSpecialSmallBlockSizeOptions$,
+        parent.special_small_block_size?.value || 'off',
+      ),
+    };
+  }
+
+  /**
+   * ACL Mode follows ACL Type: Passthrough (on create) and editable for SMB/NFSv4, Discard for POSIX and
+   * Off, Inherit for Inherit, the last three locked. Without a parent (a pool's root dataset) both are
+   * locked. A loaded dataset whose ACL Mode doesn't fit its ACL Type is left as it is until ACL Type is
+   * changed.
+   */
   private updateAclMode(): void {
-    const aclModeControl = this.form.controls.aclmode;
-    const aclTypeControl = this.form.controls.acltype;
+    const aclTypeField = this.form().acltype;
+    const aclModeField = this.form().aclmode;
+    const aclType = aclTypeField().value();
+    const aclMode = aclModeField().value();
 
-    const invalidPosixOrOffAclType = (aclTypeControl.value === DatasetAclType.Posix
-      || aclTypeControl.value === DatasetAclType.Off) && aclModeControl.value !== AclMode.Discard;
+    const invalidPosixOrOffAclType = (aclType === DatasetAclType.Posix || aclType === DatasetAclType.Off)
+      && aclMode !== AclMode.Discard;
+    const invalidInheritAclType = aclType === DatasetAclType.Inherit && aclMode !== AclMode.Inherit;
+    const isAclTypeChanged = aclTypeField().touched() || aclTypeField().dirty();
 
-    const invalidInheritAclType = aclTypeControl.value === DatasetAclType.Inherit
-      && aclModeControl.value !== AclMode.Inherit;
-
-    if (!!this.existing() && (invalidPosixOrOffAclType || invalidInheritAclType) && !aclTypeControl.touched) {
+    if (!!this.existing() && (invalidPosixOrOffAclType || invalidInheritAclType) && !isAclTypeChanged) {
       return;
     }
 
     if (!this.parent()) {
-      aclModeControl.disable({ emitEvent: false });
-      aclTypeControl.disable({ emitEvent: false });
+      this.store.set({ aclModeDisabled: true, aclTypeDisabled: true });
       return;
     }
 
     // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check
-    switch (aclTypeControl.value) {
+    switch (aclType) {
       case DatasetAclType.Nfsv4:
         if (!this.existing()) {
-          aclModeControl.setValue(AclMode.Passthrough);
+          aclModeField().value.set(AclMode.Passthrough);
         }
-        aclModeControl.enable();
+        this.store.set({ aclModeDisabled: false });
         break;
       case DatasetAclType.Posix:
       case DatasetAclType.Off:
-        aclModeControl.setValue(AclMode.Discard);
-        aclModeControl.disable();
+        aclModeField().value.set(AclMode.Discard);
+        this.store.set({ aclModeDisabled: true });
         break;
       case DatasetAclType.Inherit:
-        aclModeControl.setValue(AclMode.Inherit);
-        aclModeControl.disable();
+        aclModeField().value.set(AclMode.Inherit);
+        this.store.set({ aclModeDisabled: true });
         break;
     }
   }
 
-  private setSelectOptions(): void {
-    const parent = this.parent();
-    if (!parent) {
-      this.syncOptions$ = this.defaultSyncOptions$;
-      this.compressionOptions$ = this.defaultCompressionOptions$;
-      this.atimeOptions$ = this.defaultAtimeOptions$;
-      this.deduplicationOptions$ = this.defaultDeduplicationOptions$;
-      this.checksumOptions$ = this.defaultChecksumOptions$;
-      this.readonlyOptions$ = this.onOffOptions$;
-      this.execOptions$ = this.onOffOptions$;
-      this.snapdirOptions$ = this.defaultSnapdirOptions$;
-      this.snapdevOptions$ = this.defaultSnapdevOptions$;
-      this.copiesOptions$ = this.defaultCopiesOptions$;
-      this.recordsizeOptions$ = this.defaultRecordSizeOptions$;
-      this.specialSmallBlockSizeOptions$ = this.defaultSpecialSmallBlockSizeOptions$;
-
+  /** The SMB preset fixes ACL Mode and Case Sensitivity; the others set defaults the user hasn't overridden. */
+  private applyDatasetPreset(datasetPreset: DatasetPreset): void {
+    if (this.existing()) {
       return;
     }
 
-    this.syncOptions$ = this.defaultSyncOptions$.pipe(
-      this.datasetFormService.addInheritOption(parent.sync.value),
-    );
-    this.compressionOptions$ = this.defaultCompressionOptions$.pipe(
-      this.datasetFormService.addInheritOption(parent.compression.value),
-    );
-    this.atimeOptions$ = this.defaultAtimeOptions$.pipe(
-      this.datasetFormService.addInheritOption(parent.atime.value),
-    );
-    this.deduplicationOptions$ = this.defaultDeduplicationOptions$.pipe(
-      this.datasetFormService.addInheritOption(parent.deduplication.value),
-    );
-    this.checksumOptions$ = this.defaultChecksumOptions$.pipe(
-      this.datasetFormService.addInheritOption(parent.checksum.value),
-    );
-    this.readonlyOptions$ = this.onOffOptions$.pipe(
-      this.datasetFormService.addInheritOption(parent.readonly.value),
-    );
-    this.execOptions$ = this.onOffOptions$.pipe(
-      this.datasetFormService.addInheritOption(parent.exec.value),
-    );
-    this.snapdirOptions$ = this.defaultSnapdirOptions$.pipe(
-      this.datasetFormService.addInheritOption(parent.snapdir.value),
-    );
-    this.snapdevOptions$ = this.defaultSnapdevOptions$.pipe(
-      this.datasetFormService.addInheritOption(parent.snapdev.value),
-    );
-    this.copiesOptions$ = this.defaultCopiesOptions$.pipe(
-      this.datasetFormService.addInheritOption(String(parent.copies.value)),
-    );
+    const aclMode = this.form().aclmode;
+    const caseSensitivity = this.form().casesensitivity;
 
-    this.recordsizeOptions$ = this.defaultRecordSizeOptions$.pipe(
-      this.datasetFormService.addInheritOption(
-        parent.recordsize.value,
-      ),
-    );
-
-    this.specialSmallBlockSizeOptions$ = this.defaultSpecialSmallBlockSizeOptions$.pipe(
-      this.datasetFormService.addInheritOption(parent.special_small_block_size?.value || 'off'),
-    );
-  }
-
-  private setUpDatasetPresetSelect(): void {
-    if (!this.datasetPreset() || this.existing()) {
+    if (datasetPreset === DatasetPreset.Smb) {
+      aclMode().value.set(AclMode.Restricted);
+      caseSensitivity().value.set(DatasetCaseSensitivity.Insensitive);
+      this.store.set({ aclModeDisabled: true, caseSensitivityDisabled: true });
       return;
     }
 
-    if (this.datasetPreset() === DatasetPreset.Smb) {
-      this.form.patchValue({
-        aclmode: AclMode.Restricted,
-        casesensitivity: DatasetCaseSensitivity.Insensitive,
-      });
-      this.form.controls.aclmode.disable();
-      this.form.controls.casesensitivity.disable();
-    } else {
-      this.form.controls.aclmode.enable();
-      this.form.controls.casesensitivity.enable();
-
-      // Only apply the preset's defaults when the user hasn't explicitly chosen a value;
-      // otherwise a preset change would silently discard their selection.
-      if (!this.form.controls.aclmode.dirty) {
-        this.form.patchValue({ aclmode: AclMode.Passthrough });
-      }
-      if (!this.form.controls.casesensitivity.dirty) {
-        this.form.patchValue({ casesensitivity: DatasetCaseSensitivity.Sensitive });
-      }
+    this.store.set({ aclModeDisabled: false, caseSensitivityDisabled: false });
+    // Only apply the preset's defaults when the user hasn't explicitly chosen a value;
+    // otherwise a preset change would silently discard their selection.
+    if (!aclMode().dirty()) {
+      aclMode().value.set(AclMode.Passthrough);
+    }
+    if (!caseSensitivity().dirty()) {
+      caseSensitivity().value.set(DatasetCaseSensitivity.Sensitive);
     }
   }
 
-  private setUpDedupWarning(): void {
-    this.form.controls.deduplication.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((dedup) => {
-      if (!dedup || [DeduplicationSetting.Off, inherit].includes(dedup)) {
-        this.cdr.markForCheck();
-        return;
-      }
-
-      this.dialogService.confirm({
-        title: this.translate.instant('Warning'),
-        message: this.translate.instant(helptextDatasetForm.deduplicationWarning),
-        hideCheckbox: true,
-      })
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe((confirmed) => {
-          if (confirmed) {
-            this.checkDedupChecksum();
-          } else {
-            this.form.patchValue({
-              deduplication: inherit,
-            });
-          }
-        });
-    });
-  }
-
-  private checkDedupChecksum(): void {
-    const dedup = this.form.controls.deduplication.value;
+  private onDeduplicationChanged(dedup: OtherOptionsModel['deduplication']): void {
     if (!dedup || [DeduplicationSetting.Off, inherit].includes(dedup)) {
       return;
     }
 
-    const checksum = this.form.controls.checksum.value;
-    if (
-      this.wasDedupChecksumWarningShown
-      || !checksum
-      || checksum === DatasetChecksum.Sha512
-      || checksum !== DatasetChecksum.Sha256
-    ) {
+    this.dialogService.confirm({
+      title: this.translate.instant('Warning'),
+      message: this.translate.instant(helptextDatasetForm.deduplicationWarning),
+      hideCheckbox: true,
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((confirmed) => {
+        if (confirmed) {
+          this.checkDedupChecksum();
+        } else {
+          this.form().deduplication().value.set(inherit);
+        }
+      });
+  }
+
+  /** Deduplication with a SHA256 checksum: switch to SHA512 and say so, once. */
+  private checkDedupChecksum(): void {
+    const dedup = this.form().deduplication().value();
+    if (!dedup || [DeduplicationSetting.Off, inherit].includes(dedup)) {
+      return;
+    }
+
+    const checksum = this.form().checksum().value();
+    if (this.wasDedupChecksumWarningShown || checksum !== DatasetChecksum.Sha256) {
       return;
     }
 
     this.showDedupChecksumWarning();
-    this.form.patchValue({
-      checksum: DatasetChecksum.Sha512,
-    });
+    this.form().checksum().value.set(DatasetChecksum.Sha512);
   }
 
-  private setUpAclTypeWarning(): void {
-    this.form.controls.acltype.valueChanges
-      .pipe(take(1), takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.dialogService.warn(
-          this.translate.instant('ACL Types & ACL Modes'),
-          helptextDatasetForm.aclTypeChangeWarning,
-        );
-      });
+  private showAclTypeWarning(): void {
+    if (this.wasAclTypeWarningShown) {
+      return;
+    }
+    this.wasAclTypeWarningShown = true;
+    this.dialogService.warn(
+      this.translate.instant('ACL Types & ACL Modes'),
+      helptextDatasetForm.aclTypeChangeWarning,
+    );
   }
 
   private showDedupChecksumWarning(): void {
@@ -540,58 +528,17 @@ export class OtherOptionsSectionComponent implements OnInit, OnChanges {
     });
   }
 
-  private disableCaseSensitivityOnEdit(): void {
-    if (!this.existing()) {
-      return;
-    }
-
-    this.form.controls.casesensitivity.disable();
-  }
-
-  private setUpRecordsizeWarning(): void {
+  private loadRecommendedRecordsize(): void {
     const parent = this.parent();
     if (!parent) {
       return;
     }
 
     const root = parent.id.split('/')[0];
-    combineLatest([
-      this.form.controls.recordsize.valueChanges.pipe(startWith(this.form.controls.recordsize.value)),
-      this.api.call('zfs.resource.recommended_zvol_blocksize', [root]).pipe(
-        map((recommended) => recommended as DatasetRecordSize),
-      ),
-    ])
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(([recordsizeValue, recommendedAsString]) => {
-        const recordsizeAsString = recordsizeValue === '512' ? '512B' : recordsizeValue;
-        const recordsize = this.formatter.memorySizeParsing(recordsizeAsString);
-        const recommended = this.formatter.memorySizeParsing(recommendedAsString);
-
-        this.hasRecordsizeWarning = Boolean(recordsize
-          && !!recommended
-          && recordsizeAsString !== inherit
-          && recordsize < recommended);
-
-        this.minimumRecommendedRecordsize = recommendedAsString;
-
-        if (this.hasRecordsizeWarning) {
-          this.advancedModeChange.emit();
-        }
-        this.cdr.markForCheck();
-      });
-  }
-
-  private listenForSyncChanges(): void {
-    this.form.controls.sync.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
-      if (value === DatasetSync.Disabled && this.form.controls.sync.dirty) {
-        this.dialogService.confirm({
-          title: this.translate.instant('Warning'),
-          message: this.translate.instant(helptextDatasetForm.disabledSyncWarning),
-          buttonText: this.translate.instant('Okay'),
-          hideCheckbox: true,
-          hideCancel: true,
-        });
-      }
+    this.api.call('zfs.resource.recommended_zvol_blocksize', [root]).pipe(
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((recommended) => {
+      this.recommendedRecordsize.set(recommended as DatasetRecordSize);
     });
   }
 }

@@ -1,17 +1,15 @@
-<ng-container [formGroup]="form">
-  <tn-form-field
-    [label]="'API Key' | translate"
-    [tooltip]="helptext.splunkOnCall.apiKeyTooltip | translate"
-    [required]="true"
-  >
-    <tn-input formControlName="api_key"></tn-input>
-  </tn-form-field>
+<tn-form-field
+  [label]="'API Key' | translate"
+  [tooltip]="helptext.splunkOnCall.apiKeyTooltip | translate"
+  [required]="true"
+>
+  <tn-input [formField]="form.api_key"></tn-input>
+</tn-form-field>
 
-  <tn-form-field
-    [label]="'Routing Key' | translate"
-    [tooltip]="helptext.splunkOnCall.routingKeyTooltip | translate"
-    [required]="true"
-  >
-    <tn-input formControlName="routing_key"></tn-input>
-  </tn-form-field>
-</ng-container>
+<tn-form-field
+  [label]="'Routing Key' | translate"
+  [tooltip]="helptext.splunkOnCall.routingKeyTooltip | translate"
+  [required]="true"
+>
+  <tn-input [formField]="form.routing_key"></tn-input>
+</tn-form-field>

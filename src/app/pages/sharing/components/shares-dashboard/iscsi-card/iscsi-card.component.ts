@@ -12,9 +12,8 @@ import {
   TnCardFooterActionsDirective,
   TnCardHeaderActionsDirective,
   TnCardHeaderDirective,
-  TnCellDefDirective,
+  TnCellDefDirective, TnRowActionsDefDirective,
   TnEmptyComponent,
-  TnHeaderCellDefDirective,
   TnIconComponent,
   TnSlideToggleComponent,
   TnTableColumnDirective,
@@ -81,8 +80,7 @@ import { selectService } from 'app/store/services/services.selectors';
     UiSearchDirective,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TablePagerShowMoreComponent,
     TranslateModule,
     RouterLink,
@@ -173,7 +171,6 @@ export class IscsiCardComponent implements OnInit {
     if (this.targets()?.some((target) => target.mode !== IscsiTargetMode.Iscsi)) {
       columns.push('mode');
     }
-    columns.push('actions');
     return columns;
   });
 

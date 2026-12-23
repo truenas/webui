@@ -111,8 +111,8 @@ describe('ReportingExportersListComponent', () => {
     const headerTexts = await table.getHeaderTexts();
     const rowTexts = await table.getAllRowTexts();
 
-    expect(headerTexts).toEqual(['Name', 'Type', 'Enabled', '']);
-    expect(rowTexts).toEqual([['test', ReportingExporterKey.Graphite, '', '']]);
+    expect(headerTexts).toEqual(['Name', 'Type', 'Enabled']);
+    expect(rowTexts).toEqual([['test', ReportingExporterKey.Graphite, '']]);
   });
 
   it('synthesizes per-row test IDs from the exporter name', () => {

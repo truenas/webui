@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="!isNew"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
@@ -13,22 +13,21 @@
           [tooltip]="helptext.extent.nameTooltip | translate"
         >
           <tn-input
-            formControlName="name"
-            [required]="true"
+            [formField]="form.name"
             [placeholder]="helptext.extent.nameLabel | translate"
           ></tn-input>
         </tn-form-field>
 
         <tn-form-field [label]="helptext.extent.commentLabel | translate">
           <tn-input
-            formControlName="comment"
+            [formField]="form.comment"
             [placeholder]="helptext.extent.commentLabel | translate"
           ></tn-input>
         </tn-form-field>
 
         <tn-form-field [tooltip]="helptext.extent.enabledTooltip | translate">
           <tn-checkbox
-            formControlName="enabled"
+            [formField]="form.enabled"
             [label]="helptext.extent.enabledLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
@@ -36,14 +35,14 @@
       <tn-form-section [heading]="helptext.fieldsetExtentOptions | translate">
         <tn-form-field [tooltip]="helptext.extent.tpcTooltip | translate">
           <tn-checkbox
-            formControlName="insecure_tpc"
+            [formField]="form.insecure_tpc"
             [label]="helptext.extent.tpcLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
 
         <tn-form-field [tooltip]="helptext.extent.xenTooltip | translate">
           <tn-checkbox
-            formControlName="xen"
+            [formField]="form.xen"
             [label]="helptext.extent.xenLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
@@ -54,14 +53,14 @@
           [required]="true"
         >
           <tn-select
-            formControlName="rpm"
+            [formField]="form.rpm"
             [options]="(rpms$ | async) ?? []"
           ></tn-select>
         </tn-form-field>
 
         <tn-form-field [tooltip]="helptext.extent.readOnlyTooltip | translate">
           <tn-checkbox
-            formControlName="ro"
+            [formField]="form.ro"
             [label]="helptext.extent.readOnlyLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
@@ -76,24 +75,24 @@
           [required]="true"
         >
           <tn-select
-            formControlName="type"
+            [formField]="form.type"
             [options]="(types$ | translateOptions | async) ?? []"
           ></tn-select>
         </tn-form-field>
 
-        @if (isDevice) {
+        @if (isDevice()) {
           <tn-form-field
             [label]="helptext.extent.deviceLabel | translate"
             [tooltip]="helptext.extent.deviceTooltip | translate"
             [required]="true"
           >
             <tn-select
-              formControlName="disk"
+              [formField]="form.disk"
               [options]="(disks$ | async) ?? []"
             ></tn-select>
           </tn-form-field>
 
-          @if (isSnapshot) {
+          @if (isSnapshot()) {
             <div class="snapshot-info-box" role="status">
               <div class="info-header">
                 <tn-icon name="information-outline" library="mdi"></tn-icon>
@@ -112,7 +111,7 @@
           >
             @let pathSource = treeNodeProvider | filePickerSource;
             <tn-file-picker
-              formControlName="path"
+              [formField]="form.path"
               [source]="pathSource"
               [createActions]="isNew ? [pathSource | createDatasetAction] : []"
               [openOnClick]="true"
@@ -126,9 +125,8 @@
             [required]="true"
           >
             <tn-input
-              formControlName="filesize"
+              [formField]="form.filesize"
               [inputType]="InputType.Size"
-              [required]="true"
               [placeholder]="helptext.extent.filesizeLabel | translate"
             ></tn-input>
           </tn-form-field>
@@ -140,7 +138,7 @@
             [tooltip]="helptext.extent.serialTooltip | translate"
           >
             <tn-input
-              formControlName="serial"
+              [formField]="form.serial"
               [placeholder]="helptext.extent.serialLabel | translate"
             ></tn-input>
           </tn-form-field>
@@ -151,7 +149,7 @@
           [tooltip]="helptext.extent.productIdTooltip | translate"
         >
           <tn-input
-            formControlName="product_id"
+            [formField]="form.product_id"
             [placeholder]="helptext.extent.productIdPlaceholder | translate"
           ></tn-input>
         </tn-form-field>
@@ -162,25 +160,25 @@
           [required]="true"
         >
           <tn-select
-            formControlName="blocksize"
+            [formField]="form.blocksize"
             [options]="(blocksizes$ | async) ?? []"
           ></tn-select>
         </tn-form-field>
 
         <tn-form-field [tooltip]="helptext.extent.disablePhysicalBlockSizeTooltip | translate">
           <tn-checkbox
-            formControlName="pblocksize"
+            [formField]="form.pblocksize"
             [label]="helptext.extent.disablePhysicalBlockSizeLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
 
-        @if (isAvailableThreshold) {
+        @if (isAvailableThreshold()) {
           <tn-form-field
             [label]="helptext.extent.thresholdLabel | translate"
             [tooltip]="helptext.extent.thresholdTooltip | translate"
           >
             <tn-input
-              formControlName="avail_threshold"
+              [formField]="form.avail_threshold"
               [inputType]="InputType.Number"
               [placeholder]="helptext.extent.thresholdLabel | translate"
             ></tn-input>

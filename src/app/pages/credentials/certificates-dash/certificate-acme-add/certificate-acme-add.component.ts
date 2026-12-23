@@ -1,8 +1,10 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, OnInit, input, inject,
+  ChangeDetectionStrategy, Component, OnInit, input, inject, signal,
 } from '@angular/core';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import {
+  applyEach, form, min, pattern, required,
+} from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   InputType,
@@ -23,9 +25,24 @@ import { Certificate, CertificateCreate, toCertificateCreateArgs } from 'app/int
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { ignoreTranslation, TranslatedString } from 'app/modules/translate/translate.helper';
 import { ApiService } from 'app/modules/websocket/api.service';
+
+interface DomainAuthenticator {
+  domain: TranslatedString;
+  authenticator: number | null;
+}
+
+interface CertificateAcmeAddModel {
+  name: string;
+  tos: boolean;
+  renew_days: number | null;
+  acme_directory_uri: string;
+  custom_acme_directory_uri: boolean;
+  domains: DomainAuthenticator[];
+}
 
 @Component({
   selector: 'ix-certificate-acme-add',
@@ -34,7 +51,7 @@ import { ApiService } from 'app/modules/websocket/api.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -45,32 +62,38 @@ import { ApiService } from 'app/modules/websocket/api.service';
     TnFormListItemComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class CertificateAcmeAddComponent extends IxFormHostForm implements OnInit {
-  private formBuilder = inject(FormBuilder);
-  private validatorsService = inject(IxValidatorsService);
+export class CertificateAcmeAddComponent extends IxFormHostForm<boolean, CertificateAcmeAddModel> implements OnInit {
   private translate = inject(TranslateService);
   private api = inject(ApiService);
   private dialogService = inject(DialogService);
+  private serverErrors = inject(SignalFormErrors);
 
   protected readonly requiredRoles = [Role.CertificateWrite];
 
-  protected form = this.formBuilder.nonNullable.group({
-    name: ['', [
-      Validators.required,
-      this.validatorsService.withMessage(
-        Validators.pattern('[A-Za-z0-9_-]+$'),
-        this.translate.instant(helptextSystemCertificates.add.name.errors),
-      ),
-    ]],
-    tos: [false, Validators.requiredTrue],
-    renew_days: [10, [Validators.required, Validators.min(0)]],
-    acme_directory_uri: ['', Validators.required],
-    custom_acme_directory_uri: [false],
-    domains: this.formBuilder.array<string>([]),
+  private readonly model = signal<CertificateAcmeAddModel>({
+    name: '',
+    tos: false,
+    renew_days: 10,
+    acme_directory_uri: '',
+    custom_acme_directory_uri: false,
+    domains: [],
   });
 
-  protected domains: TranslatedString[] = [];
+  protected readonly form = form(this.model, (path) => {
+    required(path.name);
+    pattern(path.name, /^[A-Za-z0-9_-]+$/, {
+      message: this.translate.instant(helptextSystemCertificates.add.name.errors),
+    });
+    // `required` on a checkbox fails while it is `false`, like `Validators.requiredTrue`.
+    required(path.tos);
+    required(path.renew_days);
+    min(path.renew_days, 0);
+    required(path.acme_directory_uri);
+    applyEach(path.domains, (domain) => required(domain.authenticator));
+    this.serverErrors.apply(path);
+  });
 
   /**
    * CSR to create the ACME certificate from, supplied by the `<tn-side-panel>` host. Required:
@@ -91,14 +114,14 @@ export class CertificateAcmeAddComponent extends IxFormHostForm implements OnIni
   }
 
   protected handleSubmit = (): SubmitResult => {
-    const formValues = this.form.getRawValue();
+    const formValues = this.model();
 
-    const dnsMapping = this.domains.reduce((mapping, domain, i) => {
+    const dnsMapping = formValues.domains.reduce((mapping, { domain, authenticator }) => {
       return {
         ...mapping,
-        [domain]: formValues.domains[i],
+        [domain]: authenticator,
       };
-    }, {} as Record<string, string>);
+    }, {} as Record<string, number | null>);
 
     const payload: CertificateCreate = {
       name: formValues.name,
@@ -126,18 +149,14 @@ export class CertificateAcmeAddComponent extends IxFormHostForm implements OnIni
       // Middleware declares the names as `unknown[]`; they are the CSR's domains, as strings.
       this.api.call('webui.crypto.get_certificate_domain_names', [csr.id]).pipe(map((names) => names as string[])),
       (domains) => {
-        // `loadFormConfig` replays `patch` on retry, so rebuild the array rather than
-        // appending to whatever a previous attempt left behind.
-        this.form.controls.domains.clear();
-        this.domains = domains.map(ignoreTranslation);
-        domains.forEach((domain) => this.addDomainControls(domain));
+        this.model.update((model) => ({
+          ...model,
+          domains: domains.map((domain): DomainAuthenticator => ({
+            domain: ignoreTranslation(domain),
+            authenticator: null,
+          })),
+        }));
       },
-    );
-  }
-
-  private addDomainControls(domain: string): void {
-    this.form.controls.domains.push(
-      this.formBuilder.control(domain, Validators.required),
     );
   }
 }

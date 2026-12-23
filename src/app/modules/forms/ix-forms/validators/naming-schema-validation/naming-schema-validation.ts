@@ -49,54 +49,70 @@ const validStrftimeSpecifiers = [
   '%%', // Literal '%' character
 ];
 
+/** Why a naming schema is not one ZFS takes, or `null` when it is (an empty value is left to `required`). */
+export type NamingSchemaProblem
+  = | { kind: 'containsSlash' }
+    | { kind: 'invalidCharacters' }
+    | { kind: 'empty' }
+    | { kind: 'invalidStrftimeSpecifier'; specifier: string }
+    | { kind: 'orphanedPercent' };
+
+export function findNamingSchemaProblem(value: string | null | undefined): NamingSchemaProblem | null {
+  if (!value) {
+    return null;
+  }
+
+  // Check for forward slashes (not allowed in ZFS snapshot names)
+  if (value.includes('/')) {
+    return { kind: 'containsSlash' };
+  }
+
+  // Check for invalid characters that could cause issues (be more restrictive)
+  // Only allow printable ASCII characters except for problematic ones
+  // eslint-disable-next-line no-control-regex, sonarjs/no-control-regex
+  const invalidChars = /[<>:"\\|\u0000-\u001f\u007f]/;
+  if (invalidChars.test(value)) {
+    return { kind: 'invalidCharacters' };
+  }
+
+  // Check for empty string (though this should be caught by required validator)
+  if (value.trim() === '') {
+    return { kind: 'empty' };
+  }
+
+  // Handle percent signs more carefully
+  // Split by %% first to handle literal percent signs
+  const parts = value.split('%%');
+
+  for (const part of parts) {
+    // Find all % patterns in each part (excluding %%)
+    const percentMatches = part.match(/%./g) || [];
+
+    // Check if any % patterns are invalid
+    for (const match of percentMatches) {
+      if (!validStrftimeSpecifiers.includes(match)) {
+        return { kind: 'invalidStrftimeSpecifier', specifier: match };
+      }
+    }
+
+    // Check for orphaned % at the end of this part
+    // But only if it's not at a %% boundary
+    if (part.endsWith('%') && !part.endsWith('%%')) {
+      return { kind: 'orphanedPercent' };
+    }
+  }
+
+  return null;
+}
+
 export function namingSchemaValidator(): ValidatorFn {
   return (control: FormControl<string>) => {
-    const value = control.value;
-
-    if (!value) {
+    const problem = findNamingSchemaProblem(control.value);
+    if (!problem) {
       return null;
     }
-
-    // Check for forward slashes (not allowed in ZFS snapshot names)
-    if (value.includes('/')) {
-      return { containsSlash: true };
-    }
-
-    // Check for invalid characters that could cause issues (be more restrictive)
-    // Only allow printable ASCII characters except for problematic ones
-    // eslint-disable-next-line no-control-regex, sonarjs/no-control-regex
-    const invalidChars = /[<>:"\\|\u0000-\u001f\u007f]/;
-    if (invalidChars.test(value)) {
-      return { invalidCharacters: true };
-    }
-
-    // Check for empty string (though this should be caught by required validator)
-    if (value.trim() === '') {
-      return { empty: true };
-    }
-
-    // Handle percent signs more carefully
-    // Split by %% first to handle literal percent signs
-    const parts = value.split('%%');
-
-    for (const part of parts) {
-      // Find all % patterns in each part (excluding %%)
-      const percentMatches = part.match(/%./g) || [];
-
-      // Check if any % patterns are invalid
-      for (const match of percentMatches) {
-        if (!validStrftimeSpecifiers.includes(match)) {
-          return { invalidStrftimeSpecifier: { specifier: match } };
-        }
-      }
-
-      // Check for orphaned % at the end of this part
-      // But only if it's not at a %% boundary
-      if (part.endsWith('%') && !part.endsWith('%%')) {
-        return { orphanedPercent: true };
-      }
-    }
-
-    return null;
+    return {
+      [problem.kind]: problem.kind === 'invalidStrftimeSpecifier' ? { specifier: problem.specifier } : true,
+    };
   };
 }

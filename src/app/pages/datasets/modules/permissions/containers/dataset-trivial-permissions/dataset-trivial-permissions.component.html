@@ -14,7 +14,7 @@
 
   <ix-form
     class="form"
-    [formGroup]="form"
+    [fieldTree]="form"
     [requiredRoles]="requiredRoles"
     [submitHandler]="handleSubmit"
     [externalLoading]="isLoading()"
@@ -24,16 +24,16 @@
         <tn-form-field
           [label]="'User' | translate"
           [tooltip]="tooltips.user | translate"
-          [required]="isToApplyUser"
+          [required]="isToApplyUser()"
         >
           <ix-user-combobox
-            formControlName="owner"
+            [formField]="form.owner"
           ></ix-user-combobox>
         </tn-form-field>
 
         <tn-form-field [tooltip]="tooltips.applyUser | translate">
           <tn-checkbox
-            formControlName="applyUser"
+            [formField]="form.applyUser"
             [label]="'Apply User' | translate"
           ></tn-checkbox>
         </tn-form-field>
@@ -41,16 +41,16 @@
         <tn-form-field
           [label]="'Group' | translate"
           [tooltip]="tooltips.group | translate"
-          [required]="isToApplyGroup"
+          [required]="isToApplyGroup()"
         >
           <ix-group-combobox
-            formControlName="ownerGroup"
+            [formField]="form.ownerGroup"
           ></ix-group-combobox>
         </tn-form-field>
 
         <tn-form-field [tooltip]="tooltips.applyGroup | translate">
           <tn-checkbox
-            formControlName="applyGroup"
+            [formField]="form.applyGroup"
             [label]="'Apply Group' | translate"
           ></tn-checkbox>
         </tn-form-field>
@@ -62,7 +62,6 @@
         >
           <table
             class="access-mode"
-            formGroupName="accessMode"
             tnTestIdType="table"
             [tnTestId]="'permissions-table'"
           >
@@ -79,7 +78,7 @@
                   <td class="access-mode__cell">
                     <tn-checkbox
                       class="access-mode__checkbox"
-                      [formControlName]="row.prefix + column.suffix"
+                      [formField]="accessModeField(row.prefix, column.suffix)"
                       [label]="(row.label | translate) + ' ' + (column.label | translate)"
                       [testId]="[row.testId, column.testId]"
                     ></tn-checkbox>
@@ -95,7 +94,7 @@
       <tn-form-section [heading]="'Advanced' | translate">
         <tn-form-field [tooltip]="tooltips.recursive | translate">
           <tn-checkbox
-            formControlName="recursive"
+            [formField]="form.recursive"
             [label]="'Apply permissions recursively' | translate"
           ></tn-checkbox>
         </tn-form-field>
@@ -103,7 +102,7 @@
         @if (isRecursive()) {
           <tn-form-field [tooltip]="tooltips.traverse | translate">
             <tn-checkbox
-              formControlName="traverse"
+              [formField]="form.traverse"
               [label]="'Apply permissions to child datasets' | translate"
             ></tn-checkbox>
           </tn-form-field>
@@ -113,7 +112,7 @@
 
     <div class="form-actions">
       <ng-container *ixRequiresRoles="requiredRoles">
-        @if (canSetAcl) {
+        @if (canSetAcl()) {
           <tn-button
             class="set-acl-button"
             testId="set-acl"

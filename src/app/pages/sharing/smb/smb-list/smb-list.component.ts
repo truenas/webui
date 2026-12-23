@@ -1,22 +1,27 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, computed, inject, signal,
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, computed, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
-  tnIconMarker, TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective, TnCardHeaderDirective,
-  TnCellDefDirective, TnEmptyComponent, TnHeaderCellDefDirective,
+  tnIconMarker, TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective,
+  TnCellDefDirective, TnRowActionsDefDirective, TnEmptyComponent,
   TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective, TnTooltipDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
-import { map, of, tap } from 'rxjs';
+import {
+  map, of, switchMap, tap,
+} from 'rxjs';
+import { emptyListTitles } from 'app/constants/empty-configs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
 import { Role } from 'app/enums/role.enum';
 import { ServiceName } from 'app/enums/service-name.enum';
+import { BusyRows } from 'app/helpers/busy-rows.helper';
 import { shared } from 'app/helptext/sharing';
 import {
   SmbSharePurpose, SmbShare, ExternalSmbShareOptions, toSmbShare,
@@ -25,12 +30,12 @@ import { DialogService } from 'app/modules/dialog/dialog.service';
 import { EmptyService } from 'app/modules/empty/empty.service';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
 import { LoaderService } from 'app/modules/loader/loader.service';
+import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { YesNoPipe } from 'app/modules/pipes/yes-no/yes-no.pipe';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
-import { actionsColumn, column } from 'app/modules/tn-table/column-configs';
+import { column } from 'app/modules/tn-table/column-configs';
 import { TableColumnPickerComponent } from 'app/modules/tn-table/components/table-column-picker/table-column-picker.component';
-import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
 import {
   createTable, dataProviderLoading, dataProviderRows, mapTnSortToTableSort, toDisplayedColumns, toUniqueRowTag,
@@ -47,10 +52,12 @@ import { findShareIndexes } from 'app/pages/sharing/components/truesearch-status
 import { SmbAclComponent } from 'app/pages/sharing/smb/smb-acl/smb-acl.component';
 import { SmbFormComponent } from 'app/pages/sharing/smb/smb-form/smb-form.component';
 import { smbListElements } from 'app/pages/sharing/smb/smb-list/smb-list.elements';
+import { createShareEnabledActions } from 'app/pages/sharing/utils/share-enabled-actions.utils';
 import { getFilesystemAclUnavailableReason, getUnavailableReason, isShareUnavailable } from 'app/pages/sharing/utils/share-exported-pool.utils';
 import { isRootShare } from 'app/pages/sharing/utils/smb.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { poolStore } from 'app/services/global-store/stores.constant';
+import { PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 import { ServicesState } from 'app/store/services/services.reducer';
 import { selectService } from 'app/store/services/services.selectors';
 
@@ -61,7 +68,6 @@ import { selectService } from 'app/store/services/services.selectors';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TnCardComponent,
-    TnCardHeaderDirective,
     TnCardHeaderActionsDirective,
     ServiceStateButtonComponent,
     BasicSearchComponent,
@@ -70,12 +76,13 @@ import { selectService } from 'app/store/services/services.selectors';
     TnButtonComponent,
     TnTestIdDirective,
     RouterLink,
+    NgTemplateOutlet,
+    PageHeaderComponent,
     UiSearchDirective,
     TnEmptyComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TableToggleCellComponent,
     TableActionsCellComponent,
     TierStatusComponent,
@@ -89,12 +96,14 @@ import { selectService } from 'app/store/services/services.selectors';
 export class SmbListComponent implements OnInit {
   private loader = inject(LoaderService);
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private translate = inject(TranslateService);
   private dialog = inject(DialogService);
   private errorHandler = inject(ErrorHandlerService);
   private formPanel = inject(FormSidePanelService);
   private cdr = inject(ChangeDetectorRef);
   protected emptyService = inject(EmptyService);
+  protected readonly emptyTitle = emptyListTitles.smbShares;
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
   private store$ = inject<Store<ServicesState>>(Store);
@@ -121,6 +130,8 @@ export class SmbListComponent implements OnInit {
   protected readonly rows = dataProviderRows(this.dataProvider);
   protected readonly isLoading = dataProviderLoading(this.dataProvider);
   protected readonly emptyType = toSignal(this.dataProvider.emptyType$);
+  /** Rows whose toggle is between the path conflict check and the end of the save. */
+  protected readonly busyRows = new BusyRows<number>();
   protected readonly currentPageCount = toSignal(this.dataProvider.currentPageCount$);
 
   private smbShares: SmbShare[] = [];
@@ -133,12 +144,21 @@ export class SmbListComponent implements OnInit {
     requiredRoles: this.requiredRoles,
   });
 
-  protected readonly actions: IconActionConfig<SmbShare>[] = [
-    {
-      iconName: tnIconMarker('pencil', 'mdi'),
-      tooltip: this.translate.instant('Edit'),
-      onClick: (row) => this.doEdit(row),
-    },
+  private readonly editAction: IconActionConfig<SmbShare> = {
+    iconName: tnIconMarker('pencil', 'mdi'),
+    tooltip: this.translate.instant('Edit'),
+    onClick: (row) => this.doEdit(row),
+  };
+
+  private readonly enabledActions = createShareEnabledActions<SmbShare>({
+    translate: this.translate,
+    requiredRoles: this.requiredRoles,
+    isUnavailable: (row) => this.isToggleDisabled(row),
+    unavailableReason: (row) => this.getEnabledTooltip(row),
+    onToggle: (row) => this.onChangeEnabledState(row),
+  });
+
+  private readonly otherActions: IconActionConfig<SmbShare>[] = [
     {
       iconName: tnIconMarker('share-variant', 'mdi'),
       tooltip: this.translate.instant('Edit Share ACL'),
@@ -178,6 +198,13 @@ export class SmbListComponent implements OnInit {
     },
   ];
 
+  /** A card has no Enabled switch, so it offers Enable or Disable here instead. */
+  protected readonly actions = computed(() => [
+    this.editAction,
+    ...(this.isCardMode() ? this.enabledActions : []),
+    ...this.otherActions,
+  ]);
+
   // Column model retained purely to drive <ix-table-column-picker>;
   // tn-table renders cells from the template and derives `displayedColumns` via
   // `toDisplayedColumns`. The `tier` column is reactive, not picker-managed.
@@ -202,8 +229,10 @@ export class SmbListComponent implements OnInit {
       title: this.translate.instant('Audit Logging'),
       propertyName: 'audit',
     }),
-    actionsColumn(),
   ]));
+
+  private readonly table = viewChild<TnTableComponent<SmbShare>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
 
   /** Live TrueSearch indexing status. The column shows while an index covers a share on the page. */
   protected readonly truesearchStatus = toSignal(this.truesearchService.status$, { initialValue: null });
@@ -214,14 +243,20 @@ export class SmbListComponent implements OnInit {
 
   protected readonly displayedColumns = computed<string[]>(() => {
     const columns = toDisplayedColumns(this.columns());
-    const reactive = [
-      ...(this.tierService.tierEnabled() ? ['tier'] : []),
-      ...(this.hasTruesearchIndexes() ? ['truesearch'] : []),
-    ];
-    const actionsIndex = columns.indexOf('actions');
-    columns.splice(actionsIndex >= 0 ? actionsIndex : columns.length, 0, ...reactive);
+    if (this.tierService.tierEnabled()) {
+      columns.push('tier');
+    }
+    if (this.hasTruesearchIndexes()) {
+      columns.push('truesearch');
+    }
     return columns;
   });
+
+  // Seeds both the data provider and the table's sort bindings, so the header arrow and the
+  // card sort menu show the sort the list opens with.
+  private readonly defaultSort: TnSortEvent = { column: 'name', direction: 'asc' };
+  protected readonly sortColumn = signal(this.defaultSort.column);
+  protected readonly sortDirection = signal(this.defaultSort.direction);
 
   protected readonly trackBySmbId = (_index: number, row: SmbShare): number => row.id;
 
@@ -275,11 +310,9 @@ export class SmbListComponent implements OnInit {
   }
 
   private setDefaultSort(): void {
-    this.dataProvider.setSorting({
-      active: 0,
-      direction: SortDirection.Asc,
-      propertyName: 'name',
-    });
+    this.dataProvider.setSorting(
+      mapTnSortToTableSort<SmbShare>(this.defaultSort, this.displayedColumns(), { columns: this.columns() }),
+    );
   }
 
   protected doAdd(): void {
@@ -332,17 +365,35 @@ export class SmbListComponent implements OnInit {
     this.columns.set([...columns]);
   }
 
-  protected onChangeEnabledState(row: SmbShare): void {
-    this.api.call('sharing.smb.update', [row.id, { enabled: !row.enabled }]).pipe(
-      this.loader.withLoader(),
+  /** `toggle` is the table's switch, put back if the change fails; a card's menu has none. */
+  protected onChangeEnabledState(row: SmbShare, toggle?: TableToggleCellComponent): void {
+    const enabled = !row.enabled;
+    let isSaved = false;
+    // Only an enabled share on a local path is a consumer of that path.
+    this.pathConflicts.confirmConflictsWhen(
+      enabled && row.path.startsWith('/'),
+      () => this.api.call('sharing.smb.path_compatibility_checks', [[row.path]]),
+    ).pipe(
+      switchMap((options) => this.api.call('sharing.smb.update', [row.id, { enabled }, options]).pipe(
+        this.loader.withLoader(),
+      )),
+      this.busyRows.track(row.id),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {
+        isSaved = true;
         this.dataProvider.load();
       },
       error: (error: unknown) => {
-        this.dataProvider.load();
+        // A reload re-emits the unchanged row, so the optimistic flip has to be undone on the cell itself.
+        toggle?.revert();
         this.errorHandler.showErrorModal(error);
+      },
+      complete: () => {
+        // Declined to share the path with its other consumers.
+        if (!isSaved) {
+          toggle?.revert();
+        }
       },
     });
   }

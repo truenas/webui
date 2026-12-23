@@ -2,7 +2,6 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Provider } from '@angular/core';
-import { ReactiveFormsModule, Validators } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import {
@@ -20,7 +19,6 @@ import { EncryptionKeyFormat } from 'app/enums/encryption-key-format.enum';
 import { EntitlementFeature } from 'app/enums/entitlement-feature.enum';
 import { EntitlementReason } from 'app/enums/entitlement-reason.enum';
 import { OnOff } from 'app/enums/on-off.enum';
-import { inherit } from 'app/enums/with-inherit.enum';
 import { ZfsPropertySource } from 'app/enums/zfs-property-source.enum';
 import { Dataset } from 'app/interfaces/dataset.interface';
 import { SystemInfo } from 'app/interfaces/system-info.interface';
@@ -28,19 +26,20 @@ import { DetailsTableHarness } from 'app/modules/details-table/details-table.har
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { EditableHarness } from 'app/modules/forms/editable/editable.harness';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ZvolFormComponent } from 'app/pages/datasets/components/zvol-form/zvol-form.component';
 import { DatasetApiService } from 'app/services/dataset/dataset-api.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { selectEntitlements } from 'app/store/entitlements/entitlements.selectors';
 
-async function setTnInput(loader: HarnessLoader, controlName: string, value: string): Promise<void> {
-  const input = await loader.getHarness(TnInputHarness.with({ selector: `[formControlName="${controlName}"]` }));
-  await input.setValue(value);
+async function setTnInput(loader: HarnessLoader, label: string, value: string): Promise<void> {
+  const control = await loader.getHarness(TnFormControlHarness.with({ label }));
+  await control.setValue(value);
 }
 
-async function setTnCheckbox(loader: HarnessLoader, controlName: string, checked: boolean): Promise<void> {
-  const checkbox = await loader.getHarness(TnCheckboxHarness.with({ selector: `[formControlName="${controlName}"]` }));
+async function setTnCheckbox(loader: HarnessLoader, label: string, checked: boolean): Promise<void> {
+  const checkbox = await loader.getHarness(TnCheckboxHarness.with({ label }));
   if (checked) {
     await checkbox.check();
   } else {
@@ -48,30 +47,14 @@ async function setTnCheckbox(loader: HarnessLoader, controlName: string, checked
   }
 }
 
-async function setEditableTnSelect(
-  loader: HarnessLoader,
-  details: DetailsTableHarness,
-  label: string,
-  controlName: string,
-  optionLabel: string,
-): Promise<void> {
-  const editable = await details.getHarnessForItem(label, EditableHarness);
-  await editable.open();
-  const select = await loader.getHarness(TnSelectHarness.with({ selector: `[formControlName="${controlName}"]` }));
-  await select.selectOption(optionLabel);
+/** Opens a details-row editable and picks an option in its bare `tn-select`. */
+async function setEditableSelect(details: DetailsTableHarness, label: string, option: string): Promise<void> {
+  await (await details.getHarnessForItem(label, EditableHarness)).open();
+  await (await details.getHarnessForItem(label, TnSelectHarness)).selectOption(option);
 }
 
-async function setEditableTnInput(
-  loader: HarnessLoader,
-  details: DetailsTableHarness,
-  label: string,
-  controlName: string,
-  value: string,
-): Promise<void> {
-  const editable = await details.getHarnessForItem(label, EditableHarness);
-  await editable.open();
-  const input = await loader.getHarness(TnInputHarness.with({ selector: `[formControlName="${controlName}"]` }));
-  await input.setValue(value);
+async function getSizeInput(loader: HarnessLoader): Promise<TnFormControlHarness> {
+  return loader.getHarness(TnFormControlHarness.with({ label: 'Size' }));
 }
 
 /** What `zfs.resource.compression_choices` lists; the form shows the keys upper-cased. */
@@ -168,9 +151,6 @@ describe('ZvolFormComponent', () => {
 
   const createComponent = createComponentFactory({
     component: ZvolFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockApi([
         mockCall('zfs.resource.recommended_zvol_blocksize', '16K' as DatasetRecordSize),
@@ -215,23 +195,24 @@ describe('ZvolFormComponent', () => {
     });
 
     it('adds a new zvol when new form is saved', async () => {
-      await setTnInput(loader, 'name', 'new zvol');
-      await setTnInput(loader, 'volsize', '2 GiB');
-      await setTnCheckbox(loader, 'sparse', true);
-      await setTnCheckbox(loader, 'inherit_encryption', false);
+      await setTnInput(loader, 'Name', 'new zvol');
+      await setTnInput(loader, 'Size', '2 GiB');
+      await setTnCheckbox(loader, 'Sparse', true);
+      await setTnCheckbox(loader, 'Inherit (non-encrypted)', false);
 
       const passphraseToggle = await loader.getHarness(TnButtonToggleHarness.with({ label: 'Passphrase' }));
       await passphraseToggle.check();
 
-      await setTnInput(loader, 'passphrase', '12345678');
-      await setTnInput(loader, 'confirm_passphrase', '12345678');
+      await setTnInput(loader, 'Passphrase', '12345678');
+      await setTnInput(loader, 'Confirm Passphrase', '12345678');
 
-      await setEditableTnInput(loader, mainDetails, 'Comments', 'comments', 'comments text');
-      await setEditableTnSelect(loader, mainDetails, 'Sync', 'sync', 'Standard');
-      await setEditableTnSelect(loader, mainDetails, 'Compression', 'compression', 'LZ4');
-      await setEditableTnSelect(loader, mainDetails, 'ZFS Deduplication', 'deduplication', 'Verify');
-      await setEditableTnSelect(loader, mainDetails, 'Read-only', 'readonly', 'On');
-      await setEditableTnSelect(loader, mainDetails, 'Snapdev', 'snapdev', 'Visible');
+      await (await mainDetails.getHarnessForItem('Comments', EditableHarness)).open();
+      await (await mainDetails.getHarnessForItem('Comments', TnInputHarness)).setValue('comments text');
+      await setEditableSelect(mainDetails, 'Sync', 'Standard');
+      await setEditableSelect(mainDetails, 'Compression', 'LZ4');
+      await setEditableSelect(mainDetails, 'ZFS Deduplication', 'Verify');
+      await setEditableSelect(mainDetails, 'Read-only', 'On');
+      await setEditableSelect(mainDetails, 'Snapdev', 'Visible');
 
       await setTnInput(loader, 'pbkdf2iters', '1400000');
 
@@ -263,14 +244,80 @@ describe('ZvolFormComponent', () => {
       expect(closed).toHaveBeenCalledWith(expect.objectContaining({ id: 'parentId/new zvol' }));
     });
 
+    it('creates a zvol encrypted with a key the user enters', async () => {
+      await setTnInput(loader, 'Name', 'new zvol');
+      await setTnInput(loader, 'Size', '1 GiB');
+      await setTnCheckbox(loader, 'Inherit (non-encrypted)', false);
+
+      // Key is the default type, and the key is generated unless the user unticks it.
+      await setTnCheckbox(loader, 'Generate Key', false);
+      expect(spectator.component.canSubmit()).toBe(false);
+      await setTnInput(loader, 'Key', 'a'.repeat(64));
+
+      spectator.component.submit();
+      await spectator.fixture.whenStable();
+
+      expect(spectator.inject(DatasetApiService).createDataset).toHaveBeenLastCalledWith(expect.objectContaining({
+        inherit_encryption: false,
+        encryption: true,
+        encryption_options: {
+          generate_key: false,
+          key: 'a'.repeat(64),
+        },
+      }));
+    });
+
+    it('rejects a key that is not 64 characters long', async () => {
+      await setTnCheckbox(loader, 'Inherit (non-encrypted)', false);
+      await setTnCheckbox(loader, 'Generate Key', false);
+      await setTnInput(loader, 'Key', 'short');
+
+      expect(spectator.component.form.key().errors()).toEqual([expect.objectContaining({
+        kind: 'exactLength',
+        message: 'The length must be exactly 64 (current length: 5)',
+      })]);
+    });
+
+    it('shows only the controls the chosen encryption needs', async () => {
+      const labels = async (): Promise<string[]> => {
+        const controls = await loader.getAllHarnesses(TnFormControlHarness);
+        return Promise.all(controls.map((control) => control.getLabelText()));
+      };
+      expect(await labels()).not.toContain('Encryption');
+
+      await setTnCheckbox(loader, 'Inherit (non-encrypted)', false);
+      expect(await labels()).toEqual(expect.arrayContaining(['Encryption', 'Encryption Type', 'Generate Key']));
+      expect(await labels()).not.toContain('Passphrase');
+
+      await (await loader.getHarness(TnButtonToggleHarness.with({ label: 'Passphrase' }))).check();
+      expect(await labels()).toEqual(expect.arrayContaining(['Passphrase', 'Confirm Passphrase', 'pbkdf2iters']));
+      expect(await labels()).not.toContain('Generate Key');
+
+      await setTnCheckbox(loader, 'Encryption', false);
+      expect(await labels()).not.toContain('Encryption Type');
+      expect(await labels()).not.toContain('Passphrase');
+    });
+
+    it('requires the passphrase confirmation to match', async () => {
+      await setTnCheckbox(loader, 'Inherit (non-encrypted)', false);
+      await (await loader.getHarness(TnButtonToggleHarness.with({ label: 'Passphrase' }))).check();
+      await setTnInput(loader, 'Passphrase', '12345678');
+      await setTnInput(loader, 'Confirm Passphrase', '87654321');
+
+      expect(spectator.component.form.confirm_passphrase().errors()).toEqual([expect.objectContaining({
+        kind: 'matchOther',
+        message: 'Confirm Passphrase value must match Passphrase',
+      })]);
+    });
+
     it('still closes the panel when a save completes without a record', async () => {
       // `closed` is the only signal that tears the panel down, so an unexpected response must
       // still emit — falsy, which `FormSidePanelService` reads as a cancel — rather than leaving
       // the panel wedged open with no Save in flight.
       jest.spyOn(spectator.inject(DatasetApiService), 'createDataset').mockReturnValueOnce(of(undefined));
 
-      await setTnInput(loader, 'name', 'new zvol');
-      await setTnInput(loader, 'volsize', '1 GiB');
+      await setTnInput(loader, 'Name', 'new zvol');
+      await setTnInput(loader, 'Size', '1 GiB');
 
       const closed = jest.fn();
       spectator.component.closed.subscribe(closed);
@@ -281,8 +328,8 @@ describe('ZvolFormComponent', () => {
     });
 
     it('announces the created zvol – openers rely on the form for the success message', async () => {
-      await setTnInput(loader, 'name', 'new zvol');
-      await setTnInput(loader, 'volsize', '1 GiB');
+      await setTnInput(loader, 'Name', 'new zvol');
+      await setTnInput(loader, 'Size', '1 GiB');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -291,27 +338,33 @@ describe('ZvolFormComponent', () => {
     });
 
     it('does not allow creating zvol with existing name', async () => {
-      await setTnInput(loader, 'name', 'existing-child');
-      await setTnInput(loader, 'volsize', '1 GiB');
+      await setTnInput(loader, 'Name', 'existing-child');
+      await setTnInput(loader, 'Size', '1 GiB');
 
       expect(spectator.component.canSubmit()).toBe(false);
-      expect(spectator.component.form.controls.name.hasError('forbidden')).toBe(true);
+      expect(spectator.component.form.name().errors()).toEqual([
+        expect.objectContaining({ kind: 'forbidden', message: 'The name "existing-child" is already in use.' }),
+      ]);
     });
 
     it('does not allow creating zvol with existing name in different case on case-insensitive filesystem', async () => {
-      await setTnInput(loader, 'name', 'Existing-Child');
-      await setTnInput(loader, 'volsize', '1 GiB');
+      await setTnInput(loader, 'Name', 'Existing-Child');
+      await setTnInput(loader, 'Size', '1 GiB');
 
-      expect(spectator.component.form.controls.name.hasError('forbidden')).toBe(true);
+      expect(spectator.component.form.name().errors()).toEqual([
+        expect.objectContaining({ kind: 'forbidden', message: 'The name "existing-child" is already in use.' }),
+      ]);
     });
 
     it('does not allow creating zvol with zero size', async () => {
-      await setTnInput(loader, 'name', 'new zvol');
-      await setTnInput(loader, 'volsize', '0');
+      await setTnInput(loader, 'Name', 'new zvol');
+      await setTnInput(loader, 'Size', '0');
 
       expect(spectator.component.canSubmit()).toBe(false);
-      expect(spectator.component.form.invalid).toBe(true);
-      expect(spectator.component.form.controls.volsize.hasError('min')).toBe(true);
+      expect(spectator.component.form().invalid()).toBe(true);
+      expect(spectator.component.form.volsize().errors()).toEqual([
+        expect.objectContaining({ kind: 'min', message: 'Minimum value is 1' }),
+      ]);
     });
   });
 
@@ -343,20 +396,21 @@ describe('ZvolFormComponent', () => {
     it('shows deduplication when the system is entitled to DEDUP', async () => {
       await setupVisibilityTest(true);
       expect(Object.keys(await mainDetails.getValues())).toContain('ZFS Deduplication');
-      expect(spectator.component.form.controls.deduplication.hasValidator(Validators.required)).toBe(true);
+      expect(spectator.component.form.deduplication().required()).toBe(true);
     });
 
     it('hides deduplication when DEDUP is denied', async () => {
       await setupVisibilityTest(false);
       expect(Object.keys(await mainDetails.getValues())).not.toContain('ZFS Deduplication');
-      // Hidden control drops its required validator so it never blocks submission.
-      expect(spectator.component.form.controls.deduplication.hasValidator(Validators.required)).toBe(false);
+      // A hidden field skips its rules, so it never blocks submission.
+      expect(spectator.component.form.deduplication().hidden()).toBe(true);
+      expect(spectator.component.form.deduplication().valid()).toBe(true);
     });
 
     it('omits deduplication from the create payload when hidden', async () => {
       await setupVisibilityTest(false);
-      await setTnInput(loader, 'name', 'new zvol');
-      await setTnInput(loader, 'volsize', '1 GiB');
+      await setTnInput(loader, 'Name', 'new zvol');
+      await setTnInput(loader, 'Size', '1 GiB');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -385,9 +439,6 @@ describe('ZvolFormComponent', () => {
 
     const createComponentWithEncryptedParent = createComponentFactory({
       component: ZvolFormComponent,
-      imports: [
-        ReactiveFormsModule,
-      ],
       providers: [
         mockApi([
           mockCall('zfs.resource.recommended_zvol_blocksize', '16K' as DatasetRecordSize),
@@ -409,8 +460,8 @@ describe('ZvolFormComponent', () => {
     });
 
     it('creates a zvol with inherited encryption when parent is encrypted', async () => {
-      await setTnInput(encryptedLoader, 'name', 'encrypted-zvol');
-      await setTnInput(encryptedLoader, 'volsize', '1 GiB');
+      await setTnInput(encryptedLoader, 'Name', 'encrypted-zvol');
+      await setTnInput(encryptedLoader, 'Size', '1 GiB');
 
       encryptedSpectator.component.submit();
 
@@ -440,14 +491,18 @@ describe('ZvolFormComponent', () => {
     });
 
     it('shows values for the zvol when form opened for edit', async () => {
-      const nameInput = await loader.getHarness(TnInputHarness.with({ selector: '[formControlName="name"]' }));
+      const nameInput = await loader.getHarness(TnFormControlHarness.with({ label: 'Name' }));
       expect(await nameInput.getValue()).toBe('test pool');
+      expect(await nameInput.isDisabled()).toBe(true);
 
-      const forceSize = await loader.getHarness(TnCheckboxHarness.with({ selector: '[formControlName="force_size"]' }));
+      const forceSize = await loader.getHarness(TnCheckboxHarness.with({ label: 'Force size' }));
       expect(await forceSize.isChecked()).toBe(false);
 
-      const sizeInput = await loader.getHarness(TnInputHarness.with({ selector: '[formControlName="volsize"]' }));
-      expect(await sizeInput.getValue()).toBe('64 KiB');
+      expect(await (await getSizeInput(loader)).getValue()).toBe('64 KiB');
+
+      // An existing zvol's block size, sparseness and encryption are fixed, so they aren't offered.
+      expect(await loader.getHarnessOrNull(TnCheckboxHarness.with({ label: 'Sparse' }))).toBeNull();
+      expect(await loader.getHarnessOrNull(TnCheckboxHarness.with({ label: 'Inherit (non-encrypted)' }))).toBeNull();
 
       expect(await mainDetails.getValues()).toEqual({
         Comments: 'Not Set',
@@ -461,7 +516,7 @@ describe('ZvolFormComponent', () => {
     });
 
     it('sends only changed properties when form opened for edit is saved', async () => {
-      await setTnInput(loader, 'volsize', '2 GiB');
+      await setTnInput(loader, 'Size', '2 GiB');
 
       const closed = jest.fn();
       spectator.component.closed.subscribe(closed);
@@ -476,7 +531,7 @@ describe('ZvolFormComponent', () => {
     });
 
     it('announces the updated zvol – openers rely on the form for the success message', async () => {
-      await setTnInput(loader, 'volsize', '2 GiB');
+      await setTnInput(loader, 'Size', '2 GiB');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -489,7 +544,7 @@ describe('ZvolFormComponent', () => {
       (spectator.component as unknown as { originalVolsize: number }).originalVolsize = 1073741824;
 
       // Change size to 1.002 GiB (1075890585 bytes) - just above 0.1% threshold
-      await setTnInput(loader, 'volsize', '1.002 GiB');
+      await setTnInput(loader, 'Size', '1.002 GiB');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -509,7 +564,7 @@ describe('ZvolFormComponent', () => {
 
       // Change size to 1.0001 GiB (1073848893 bytes) - below 0.1% threshold
       // This simulates formatter precision causing small rounding
-      await setTnInput(loader, 'volsize', '1.0001 GiB');
+      await setTnInput(loader, 'Size', '1.0001 GiB');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -541,12 +596,13 @@ describe('ZvolFormComponent', () => {
       });
 
       loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+      await spectator.fixture.whenStable();
       mainDetails = await loader.getHarness(DetailsTableHarness);
     });
 
     it('does not send special_small_block_size when set to Inherit', async () => {
-      await setTnInput(loader, 'name', 'zvol1');
-      await setTnInput(loader, 'volsize', '1 GiB');
+      await setTnInput(loader, 'Name', 'zvol1');
+      await setTnInput(loader, 'Size', '1 GiB');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -558,12 +614,10 @@ describe('ZvolFormComponent', () => {
     });
 
     it('sends 0 when set to Off', async () => {
-      await setTnInput(loader, 'name', 'zvol1');
-      await setTnInput(loader, 'volsize', '1 GiB');
+      await setTnInput(loader, 'Name', 'zvol1');
+      await setTnInput(loader, 'Size', '1 GiB');
 
-      spectator.component.form.patchValue({
-        special_small_block_size: OnOff.Off,
-      });
+      await setEditableSelect(mainDetails, 'Use Metadata (Special) VDEVs', 'Off');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -575,12 +629,10 @@ describe('ZvolFormComponent', () => {
     });
 
     it('sends 16 MiB when set to On but not customized', async () => {
-      await setTnInput(loader, 'name', 'zvol1');
-      await setTnInput(loader, 'volsize', '1 GiB');
+      await setTnInput(loader, 'Name', 'zvol1');
+      await setTnInput(loader, 'Size', '1 GiB');
 
-      spectator.component.form.patchValue({
-        special_small_block_size: OnOff.On,
-      });
+      await setEditableSelect(mainDetails, 'Use Metadata (Special) VDEVs', 'On');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -592,13 +644,14 @@ describe('ZvolFormComponent', () => {
     });
 
     it('sends custom value when specified', async () => {
-      await setTnInput(loader, 'name', 'zvol1');
-      await setTnInput(loader, 'volsize', '1 GiB');
+      await setTnInput(loader, 'Name', 'zvol1');
+      await setTnInput(loader, 'Size', '1 GiB');
 
-      spectator.component.form.patchValue({
-        special_small_block_size: OnOff.On,
-        special_small_block_size_custom: 262144, // 256 KiB
-      });
+      await setEditableSelect(mainDetails, 'Use Metadata (Special) VDEVs', 'On');
+      // Turning it on fills the threshold with the default, which the user then replaces.
+      const threshold = await loader.getHarness(TnFormControlHarness.with({ label: 'Threshold' }));
+      expect(await threshold.getValue()).toBe('16 MiB');
+      await threshold.setValue('256 KiB');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -617,172 +670,116 @@ describe('ZvolFormComponent', () => {
   });
 
   describe('readonly and volsize interaction', () => {
-    beforeEach(async () => {
-      spectator = createComponent({ props: { params: { isNew: false, parentOrZvolId: 'zvolId' } } });
+    const onOff = (value: OnOff, source: ZfsPropertySource): Dataset['readonly'] => ({
+      parsed: value === OnOff.On,
+      rawvalue: value === OnOff.On ? 'on' : 'off',
+      value,
+      source,
+    });
 
+    async function editZvol(zvolReadonly: Dataset['readonly'], parentReadonly: OnOff): Promise<void> {
+      spectator = createComponent({
+        props: { params: { isNew: false, parentOrZvolId: 'pool/zvolId' } },
+        providers: [
+          mockDatasetApi((path) => {
+            if (path === 'pool') {
+              return [{ ...dataset, readonly: onOff(parentReadonly, ZfsPropertySource.Local) }];
+            }
+            return [{
+              ...dataset, id: 'pool/zvolId', name: 'pool/zvolId', type: DatasetType.Volume, readonly: zvolReadonly,
+            }];
+          }, { updated: { id: 'pool/zvolId', name: 'pool/zvolId' } }),
+        ],
+      });
       loader = TestbedHarnessEnvironment.loader(spectator.fixture);
       await spectator.fixture.whenStable();
+      mainDetails = await loader.getHarness(DetailsTableHarness);
+    }
+
+    async function isSizeDisabled(): Promise<boolean> {
+      return await (await getSizeInput(loader)).isDisabled() as boolean;
+    }
+
+    function getWarning(): HTMLElement | null {
+      return spectator.query('.volsize-warning');
+    }
+
+    it('locks size when the zvol is read-only, without a warning', async () => {
+      await editZvol(onOff(OnOff.On, ZfsPropertySource.Local), OnOff.Off);
+
+      expect(await isSizeDisabled()).toBe(true);
+      expect(getWarning()).toBeNull();
     });
 
-    it('disables volsize field when readonly is ON and not changed', () => {
-      // Simulate component state after loading a zvol with readonly ON
-      (spectator.component as unknown as { originalReadonlyValue: string }).originalReadonlyValue = OnOff.On;
-      spectator.component.form.controls.readonly.setValue(OnOff.On);
-      spectator.detectChanges();
+    it('leaves size editable when the zvol is not read-only', async () => {
+      await editZvol(onOff(OnOff.Off, ZfsPropertySource.Local), OnOff.Off);
 
-      expect(spectator.component.form.controls.volsize.disabled).toBe(true);
+      expect(await isSizeDisabled()).toBe(false);
     });
 
-    it('does not show warning when readonly is ON but not toggled', () => {
-      // Simulate component state after loading a zvol with readonly ON
-      (spectator.component as unknown as { originalReadonlyValue: string }).originalReadonlyValue = OnOff.On;
-      spectator.component.form.controls.readonly.setValue(OnOff.On);
-      spectator.detectChanges();
+    it('locks size with a warning while read-only is toggled, and unlocks it when toggled back', async () => {
+      await editZvol(onOff(OnOff.Off, ZfsPropertySource.Local), OnOff.Off);
 
-      const warning = spectator.query('.volsize-warning');
-      expect(warning).toBeNull();
-    });
+      await setEditableSelect(mainDetails, 'Read-only', 'On');
+      expect(await isSizeDisabled()).toBe(true);
+      expect(getWarning()).toHaveText('Size cannot be changed when read-only is toggled.');
 
-    it('enables volsize field when readonly is OFF and not changed', () => {
-      // Simulate component state after loading a zvol with readonly OFF
-      (spectator.component as unknown as { originalReadonlyValue: string }).originalReadonlyValue = OnOff.Off;
-      spectator.component.form.controls.readonly.setValue(OnOff.Off);
-      spectator.detectChanges();
-
-      expect(spectator.component.form.controls.volsize.disabled).toBe(false);
-    });
-
-    it('disables volsize and shows warning when readonly is toggled from OFF to ON', () => {
-      // Simulate component state after loading a zvol with readonly OFF
-      (spectator.component as unknown as { originalReadonlyValue: string }).originalReadonlyValue = OnOff.Off;
-      spectator.component.form.controls.readonly.setValue(OnOff.Off);
-      spectator.detectChanges();
-
-      // Toggle readonly to ON
-      spectator.component.form.controls.readonly.setValue(OnOff.On);
-      spectator.detectChanges();
-
-      expect(spectator.component.form.controls.volsize.disabled).toBe(true);
-      const warning = spectator.query('.volsize-warning');
-      expect(warning).toBeTruthy();
-      expect(warning.textContent).toContain('Size cannot be changed when read-only is toggled.');
-    });
-
-    it('re-enables volsize and hides warning when readonly is toggled back to original value', () => {
-      // Simulate component state after loading a zvol with readonly OFF
-      (spectator.component as unknown as { originalReadonlyValue: string }).originalReadonlyValue = OnOff.Off;
-      spectator.component.form.controls.readonly.setValue(OnOff.Off);
-      spectator.detectChanges();
-
-      // Toggle readonly to ON
-      spectator.component.form.controls.readonly.setValue(OnOff.On);
-      spectator.detectChanges();
-
-      expect(spectator.component.form.controls.volsize.disabled).toBe(true);
-      expect(spectator.query('.volsize-warning')).toBeTruthy();
-
-      // Toggle back to OFF (original)
-      spectator.component.form.controls.readonly.setValue(OnOff.Off);
-      spectator.detectChanges();
-
-      expect(spectator.component.form.controls.volsize.disabled).toBe(false);
-      expect(spectator.query('.volsize-warning')).toBeNull();
+      await setEditableSelect(mainDetails, 'Read-only', 'Off');
+      expect(await isSizeDisabled()).toBe(false);
+      expect(getWarning()).toBeNull();
     });
 
     it('does not send volsize in payload when readonly is toggled', async () => {
-      // Simulate component state after loading a zvol with readonly OFF
-      (spectator.component as unknown as { originalReadonlyValue: string }).originalReadonlyValue = OnOff.Off;
-      spectator.component.form.controls.readonly.setValue(OnOff.Off);
-      spectator.detectChanges();
-
-      // Toggle readonly to ON
-      spectator.component.form.controls.readonly.setValue(OnOff.On);
-      spectator.detectChanges();
+      await editZvol(onOff(OnOff.Off, ZfsPropertySource.Local), OnOff.Off);
+      await setTnInput(loader, 'Size', '2 GiB');
+      await setEditableSelect(mainDetails, 'Read-only', 'On');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
 
-      const updateCall = (spectator.inject(DatasetApiService).updateDataset as jest.Mock).mock.calls[0];
-
-      expect(updateCall).toBeDefined();
-      expect(updateCall[1].volsize).toBeUndefined();
+      expect(spectator.inject(DatasetApiService).updateDataset).toHaveBeenLastCalledWith('pool/zvolId', {
+        readonly: OnOff.On,
+      });
     });
 
-    it('disables volsize when inherit is selected and inherited readonly is ON', () => {
-      // Simulate component state where inherited readonly value is ON
-      (spectator.component as unknown as { originalReadonlyValue: string }).originalReadonlyValue = inherit;
-      (spectator.component as unknown as { inheritedReadonlyValue: string }).inheritedReadonlyValue = OnOff.On;
-      spectator.component.form.controls.readonly.setValue(inherit);
-      spectator.detectChanges();
+    it('locks size without a warning when the zvol inherits read-only on', async () => {
+      await editZvol(onOff(OnOff.On, ZfsPropertySource.Inherited), OnOff.On);
 
-      expect(spectator.component.form.controls.volsize.disabled).toBe(true);
+      expect(await isSizeDisabled()).toBe(true);
+      expect(getWarning()).toBeNull();
     });
 
-    it('enables volsize when inherit is selected and inherited readonly is OFF', () => {
-      // Simulate component state where inherited readonly value is OFF
-      (spectator.component as unknown as { originalReadonlyValue: string }).originalReadonlyValue = inherit;
-      (spectator.component as unknown as { inheritedReadonlyValue: string }).inheritedReadonlyValue = OnOff.Off;
-      spectator.component.form.controls.readonly.setValue(inherit);
-      spectator.detectChanges();
+    it('leaves size editable when the zvol inherits read-only off', async () => {
+      await editZvol(onOff(OnOff.Off, ZfsPropertySource.Inherited), OnOff.Off);
 
-      expect(spectator.component.form.controls.volsize.disabled).toBe(false);
+      expect(await isSizeDisabled()).toBe(false);
     });
 
-    it('does not show warning when inherit is selected with readonly ON (not toggled)', () => {
-      // Simulate component state where inherited readonly value is ON and original was inherit
-      (spectator.component as unknown as { originalReadonlyValue: string }).originalReadonlyValue = inherit;
-      (spectator.component as unknown as { inheritedReadonlyValue: string }).inheritedReadonlyValue = OnOff.On;
-      spectator.component.form.controls.readonly.setValue(inherit);
-      spectator.detectChanges();
+    it('does not lock size when changing from Off to Inherit (off)', async () => {
+      await editZvol(onOff(OnOff.Off, ZfsPropertySource.Local), OnOff.Off);
 
-      const warning = spectator.query('.volsize-warning');
-      expect(warning).toBeNull();
+      await setEditableSelect(mainDetails, 'Read-only', 'Inherit (off)');
+
+      expect(await isSizeDisabled()).toBe(false);
+      expect(getWarning()).toBeNull();
     });
 
-    it('does not disable volsize when changing from OFF to Inherit (OFF)', () => {
-      // Original value was OFF, inherited value is also OFF
-      (spectator.component as unknown as { originalReadonlyValue: string }).originalReadonlyValue = OnOff.Off;
-      (spectator.component as unknown as { inheritedReadonlyValue: string }).inheritedReadonlyValue = OnOff.Off;
-      spectator.component.form.controls.readonly.setValue(OnOff.Off);
-      spectator.detectChanges();
+    it('keeps size locked without a warning when changing from On to Inherit (on)', async () => {
+      await editZvol(onOff(OnOff.On, ZfsPropertySource.Local), OnOff.On);
 
-      // Change to inherit - effective value is still OFF
-      spectator.component.form.controls.readonly.setValue(inherit);
-      spectator.detectChanges();
+      await setEditableSelect(mainDetails, 'Read-only', 'Inherit (on)');
 
-      expect(spectator.component.form.controls.volsize.disabled).toBe(false);
-      expect(spectator.query('.volsize-warning')).toBeNull();
+      expect(await isSizeDisabled()).toBe(true);
+      expect(getWarning()).toBeNull();
     });
 
-    it('does not disable volsize when changing from ON to Inherit (ON)', () => {
-      // Original value was ON, inherited value is also ON
-      (spectator.component as unknown as { originalReadonlyValue: string }).originalReadonlyValue = OnOff.On;
-      (spectator.component as unknown as { inheritedReadonlyValue: string }).inheritedReadonlyValue = OnOff.On;
-      spectator.component.form.controls.readonly.setValue(OnOff.On);
-      spectator.detectChanges();
+    it('locks size with a warning when changing from Off to Inherit (on)', async () => {
+      await editZvol(onOff(OnOff.Off, ZfsPropertySource.Local), OnOff.On);
 
-      // Change to inherit - effective value is still ON (should remain disabled, no warning)
-      spectator.component.form.controls.readonly.setValue(inherit);
-      spectator.detectChanges();
+      await setEditableSelect(mainDetails, 'Read-only', 'Inherit (on)');
 
-      // Disabled because effective value is ON, but no warning since it didn't change
-      expect(spectator.component.form.controls.volsize.disabled).toBe(true);
-      expect(spectator.query('.volsize-warning')).toBeNull();
-    });
-
-    it('disables volsize when changing from OFF to Inherit (ON)', () => {
-      // Original value was OFF, but inherited value is ON
-      (spectator.component as unknown as { originalReadonlyValue: string }).originalReadonlyValue = OnOff.Off;
-      (spectator.component as unknown as { inheritedReadonlyValue: string }).inheritedReadonlyValue = OnOff.On;
-      spectator.component.form.controls.readonly.setValue(OnOff.Off);
-      spectator.detectChanges();
-
-      // Change to inherit - effective value changes from OFF to ON
-      spectator.component.form.controls.readonly.setValue(inherit);
-      spectator.detectChanges();
-
-      expect(spectator.component.form.controls.volsize.disabled).toBe(true);
-      expect(spectator.query('.volsize-warning')).toBeTruthy();
+      expect(await isSizeDisabled()).toBe(true);
+      expect(getWarning()).toBeTruthy();
     });
   });
 });

@@ -13,7 +13,6 @@ import {
   TnButtonToggleGroupComponent,
   TnCellDefDirective,
   TnDetailRowDefDirective,
-  TnHeaderCellDefDirective,
   TnSortEvent,
   TnTableColumnDirective,
   TnTableComponent,
@@ -24,6 +23,7 @@ import {
   BehaviorSubject, combineLatest, Observable, of,
 } from 'rxjs';
 import { take, map, switchMap } from 'rxjs/operators';
+import { emptyListTitles } from 'app/constants/empty-configs';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
 import { ApiTimestamp } from 'app/interfaces/api-date.interface';
@@ -62,7 +62,6 @@ import { jobsListElements } from 'app/pages/jobs/jobs-list.elements';
     UiSearchDirective,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnDetailRowDefDirective,
     TnTestIdDirective,
@@ -81,6 +80,8 @@ export class JobsListComponent implements OnInit {
   private store$ = inject<Store<JobSlice>>(Store);
   private cdr = inject(ChangeDetectorRef);
   private route = inject(ActivatedRoute);
+
+  protected readonly emptyTitle = emptyListTitles.jobs;
   private router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 

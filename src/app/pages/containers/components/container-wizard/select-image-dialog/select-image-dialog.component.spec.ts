@@ -72,15 +72,14 @@ describe('SelectImageDialogComponent', () => {
         'Release',
         'Archs',
         'Variant',
-        '',
       ]);
     });
 
     it('shows the rows', async () => {
       const table = await loader.getHarness(TnTableHarness);
       expect(await table.getAllRowTexts()).toEqual([
-        ['almalinux', 'Linux', '8', 'amd64', 'default', 'Select'],
-        ['alpine', 'Alpine', '3.18', 'amd64', 'default', 'Select'],
+        ['almalinux', 'Linux', '8', 'amd64', 'default'],
+        ['alpine', 'Alpine', '3.18', 'amd64', 'default'],
       ]);
     });
 
@@ -90,7 +89,7 @@ describe('SelectImageDialogComponent', () => {
 
       const table = await loader.getHarness(TnTableHarness);
       expect(await table.getAllRowTexts()).toEqual([
-        ['alpine', 'Alpine', '3.18', 'amd64', 'default', 'Select'],
+        ['alpine', 'Alpine', '3.18', 'amd64', 'default'],
       ]);
     });
 
@@ -142,7 +141,7 @@ describe('SelectImageDialogComponent', () => {
 
       const table = await loader.getHarness(TnTableHarness);
       expect(await table.getAllRowTexts()).toEqual([
-        ['almalinux', 'Linux', '8', 'amd64', 'default', 'Select'],
+        ['almalinux', 'Linux', '8', 'amd64', 'default'],
       ]);
     });
   });

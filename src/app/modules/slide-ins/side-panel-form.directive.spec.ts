@@ -1,6 +1,7 @@
 /* eslint-disable max-classes-per-file */
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { FormControl } from '@angular/forms';
+import { form, required } from '@angular/forms/signals';
 import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
 import { SidePanelForm } from 'app/modules/slide-ins/side-panel-form.directive';
 
@@ -29,7 +30,42 @@ class UntrackedFormComponent extends SidePanelForm {
   protected onSubmit(): void {}
 }
 
+@Component({ selector: 'ix-test-signal-form', template: '', changeDetection: ChangeDetectionStrategy.OnPush })
+class SignalFormComponent extends SidePanelForm {
+  readonly model = signal({ name: '' });
+  readonly form = form(this.model, (path) => required(path.name));
+  readonly loading = signal(false);
+  readonly canSubmit = this.trackCanSubmit(this.loading);
+  protected onSubmit(): void {}
+}
+
 describe('SidePanelForm', () => {
+  describe('with a signal form', () => {
+    let spectator: Spectator<SignalFormComponent>;
+    const createComponent = createComponentFactory(SignalFormComponent);
+
+    beforeEach(() => {
+      spectator = createComponent();
+    });
+
+    it('can be submitted once the form is valid and nothing is loading', () => {
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      spectator.component.model.set({ name: 'photos' });
+      expect(spectator.component.canSubmit()).toBe(true);
+
+      spectator.component.loading.set(true);
+      expect(spectator.component.canSubmit()).toBe(false);
+    });
+
+    it('has unsaved changes once a field is dirty', () => {
+      expect(spectator.component.hasUnsavedChanges()).toBe(false);
+
+      spectator.component.form.name().markAsDirty();
+      expect(spectator.component.hasUnsavedChanges()).toBe(true);
+    });
+  });
+
   describe('isBusy (default, sourced from trackCanSubmit)', () => {
     let spectator: Spectator<TrackedFormComponent>;
     const createComponent = createComponentFactory(TrackedFormComponent);

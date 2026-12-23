@@ -70,7 +70,6 @@ export class ReviewWizardStepComponent implements OnInit {
 
   readonly isAddingVdevs = input<boolean>();
 
-  readonly vDevType = VDevType;
   readonly createPool = output();
 
   // Middleware rejects force_topology on systems with a support entitlement.
@@ -83,6 +82,15 @@ export class ReviewWizardStepComponent implements OnInit {
   protected readonly nonEmptyTopologyCategories = computed(() => {
     return Object.entries(this.store.topology())
       .filter(([, category]) => category.vdevs.length > 0) as [VDevType, PoolManagerTopologyCategory][];
+  });
+
+  /**
+   * Disk names of each vdev the user built by hand, so they can be checked before the pool is created.
+   */
+  protected readonly manualVdevDisks = computed(() => {
+    return new Map(this.nonEmptyTopologyCategories()
+      .filter(([, category]) => category.hasCustomDiskSelection)
+      .map(([type, category]) => [type, category.vdevs.map((vdev) => vdev.map((disk) => disk.devname).join(', '))]));
   });
 
   protected readonly poolCreationErrors = this.poolManagerValidation.poolCreationErrors;

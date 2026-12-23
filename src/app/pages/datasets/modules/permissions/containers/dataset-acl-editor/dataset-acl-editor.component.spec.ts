@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import {
   ChangeDetectionStrategy, Component, inject, input, OnChanges,
 } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
+import { FieldTree } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import {
   createRoutingFactory, mockProvider, SpectatorRouting,
@@ -22,6 +22,7 @@ import { NfsAcl, NfsAclItem } from 'app/interfaces/acl.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { IxGroupComboboxComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-group-combobox.component';
 import { IxUserComboboxComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-user-combobox.component';
+import { defaultDebounceTimeMs } from 'app/modules/forms/ix-forms/ix-forms.constants';
 import { CastPipe } from 'app/modules/pipes/cast/cast.pipe';
 import { UnsavedChangesService } from 'app/modules/unsaved-changes/unsaved-changes.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
@@ -53,6 +54,7 @@ import {
 import { DatasetAclEditorStore } from 'app/pages/datasets/modules/permissions/stores/dataset-acl-editor.store';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { StorageService } from 'app/services/storage.service';
+import { UserDirectoryService } from 'app/services/user-directory.service';
 import { UserService } from 'app/services/user.service';
 
 /**
@@ -108,6 +110,11 @@ describe('DatasetAclEditorComponent', () => {
   } as NfsAcl;
 
   const providers = [
+    // The owner pickers check that the names exist; both do.
+    mockProvider(UserDirectoryService, {
+      userExists: () => of(true),
+      groupExists: () => of(true),
+    }),
     StorageService,
     DatasetAclEditorStore,
     mockProvider(DialogService),
@@ -138,7 +145,6 @@ describe('DatasetAclEditorComponent', () => {
     component: DatasetAclEditorComponent,
     imports: [
       CastPipe,
-      ReactiveFormsModule,
     ],
     declarations: [
       // Mocked, as the ix-* wrappers they replaced were: this suite is about the ACL
@@ -203,7 +209,8 @@ describe('DatasetAclEditorComponent', () => {
       });
 
       it('fills the owner fields from the dataset once the ACL has loaded', () => {
-        expect(spectator.component.ownerFormGroup.getRawValue()).toEqual(expect.objectContaining({
+        const { ownerForm } = spectator.component as unknown as { ownerForm: FieldTree<unknown> };
+        expect(ownerForm().value()).toEqual(expect.objectContaining({
           owner: 'john',
           ownerGroup: 'johns',
         }));
@@ -417,7 +424,6 @@ describe('DatasetAclEditorComponent', () => {
       component: DatasetAclEditorComponent,
       imports: [
         CastPipe,
-        ReactiveFormsModule,
       ],
       declarations: [
         MockComponent(IxUserComboboxComponent),
@@ -444,6 +450,11 @@ describe('DatasetAclEditorComponent', () => {
     beforeEach(async () => {
       spectator = createValidatingComponent();
       loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+      await spectator.fixture.whenStable();
+      // The owner and group names are checked after a debounce, which `whenStable()` doesn't wait for.
+      await new Promise((resolve) => {
+        setTimeout(resolve, defaultDebounceTimeMs + 100);
+      });
       await spectator.fixture.whenStable();
       spectator.detectChanges();
     });

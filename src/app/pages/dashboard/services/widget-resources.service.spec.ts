@@ -9,6 +9,7 @@ import { CallResponse, EventUnion } from '@truenas/api-client';
 import { firstValueFrom } from 'rxjs';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
+import { JobState } from 'app/enums/job-state.enum';
 import { AppStats } from 'app/interfaces/app.interface';
 import { PoolScan } from 'app/interfaces/resilver-job.interface';
 import { SystemInfo } from 'app/interfaces/system-info.interface';
@@ -103,6 +104,28 @@ describe('WidgetResourcesService', () => {
 
   it('returns apps', async () => {
     expect(await firstValueFrom(spectator.service.installedApps$)).toEqual(apps);
+  });
+
+  it('queries the apps again when catalog.sync finishes, and only then', async () => {
+    const api = spectator.inject(MockApiService);
+    const appQueries = (): number => api.queryAndSubscribe.mock.calls.filter(([method]) => method === 'app.query').length;
+    spectator.service.installedApps$.subscribe();
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve);
+    });
+    expect(appQueries()).toBe(1);
+
+    const emitJob = (id: number, method: string, state: JobState): void => api.emitEvent('core.get_jobs', {
+      msg: 'changed', id, fields: { id, method, state },
+    } as EventUnion<WebUiApiDirectory, 'core.get_jobs'>);
+
+    emitJob(7, 'catalog.sync', JobState.Running);
+    emitJob(8, 'app.upgrade', JobState.Success);
+    expect(appQueries()).toBe(1);
+
+    emitJob(7, 'catalog.sync', JobState.Success);
+    emitJob(7, 'catalog.sync', JobState.Success);
+    expect(appQueries()).toBe(2);
   });
 
   describe('updateAvailable$', () => {

@@ -1,6 +1,5 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { TnInputHarness } from '@truenas/ui-components';
 import { of } from 'rxjs';
@@ -24,9 +23,6 @@ describe('LicenseComponent', () => {
 
   const createComponent = createComponentFactory({
     component: LicenseComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockApi([
         mockCall('truenas.license.upload', null),
@@ -48,6 +44,14 @@ describe('LicenseComponent', () => {
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     api = spectator.inject(ApiService);
+  });
+
+  it('keeps Save disabled until a license is entered', async () => {
+    expect(spectator.component.canSubmit()).toBe(false);
+
+    await (await loader.getHarness(TnInputHarness)).setValue('test-license');
+
+    expect(spectator.component.canSubmit()).toBe(true);
   });
 
   it('sends a create payload to websocket and closes the panel when submitted', async () => {

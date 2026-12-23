@@ -1,11 +1,8 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import {
-  TnCheckboxHarness, TnChipInputHarness, TnInputHarness, TnSelectHarness,
-} from '@truenas/ui-components';
+import { TnCheckboxHarness, TnChipInputHarness } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
@@ -14,6 +11,7 @@ import { LifetimeUnit } from 'app/enums/lifetime-unit.enum';
 import { PeriodicSnapshotTask } from 'app/interfaces/periodic-snapshot-task.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { LocaleService } from 'app/modules/language/locale.service';
 import { SchedulerHarness } from 'app/modules/scheduler/components/scheduler/scheduler.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -92,26 +90,28 @@ describe('SnapshotTaskComponent', () => {
 
   const createComponent = createComponentFactory({
     component: SnapshotTaskFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       ...baseProviders(),
     ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    dataset: 'Dataset',
+    lifetime_value: 'Snapshot Lifetime',
+    lifetime_unit: 'Unit',
+    naming_schema: 'Naming Schema',
+    recursive: 'Recursive',
+    allow_empty: 'Allow Taking Empty Snapshots',
+    enabled: 'Enabled',
+  };
+  const getControl = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
   const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+    TnCheckboxHarness.with({ label: labels[name] }),
   );
-  const getChipInput = (name: string): Promise<TnChipInputHarness> => loader.getHarness(
-    TnChipInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
+  // Exclude is the form's only chip input.
+  const getChipInput = (): Promise<TnChipInputHarness> => loader.getHarness(TnChipInputHarness);
   const getScheduler = (): Promise<SchedulerHarness> => loader.getHarness(SchedulerHarness);
 
   describe('adds a new snapshot task', () => {
@@ -122,10 +122,10 @@ describe('SnapshotTaskComponent', () => {
     });
 
     it('adds a new snapshot task when new form is saved', async () => {
-      await (await getSelect('dataset')).selectOption('test');
-      await (await getInput('lifetime_value')).setValue('2');
-      await (await getSelect('lifetime_unit')).selectOption(LifetimeUnit.Week);
-      await (await getInput('naming_schema')).setValue('auto-%Y-%m-%d_%H-%M');
+      await (await getControl('dataset')).setValue('test');
+      await (await getControl('lifetime_value')).setValue('2');
+      await (await getControl('lifetime_unit')).setValue(LifetimeUnit.Week);
+      await (await getControl('naming_schema')).setValue('auto-%Y-%m-%d_%H-%M');
       await (await getCheckbox('recursive')).check();
       await (await getCheckbox('allow_empty')).uncheck();
       await (await getCheckbox('enabled')).check();
@@ -156,6 +156,32 @@ describe('SnapshotTaskComponent', () => {
       }]);
       expect(closedSpy).toHaveBeenCalledWith(true);
     });
+
+    it('does not take a naming schema with a slash in it', async () => {
+      await (await getControl('dataset')).setValue('test');
+      await (await getControl('naming_schema')).setValue('auto/%Y');
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      await (await getControl('naming_schema')).setValue('auto-%Y');
+      expect(spectator.component.canSubmit()).toBe(true);
+    });
+
+    it('sends Begin and End inside the schedule for an hourly task', async () => {
+      await (await getControl('dataset')).setValue('test');
+      await (await getScheduler()).setValue('0 * * * *');
+      await (await loader.getHarness(TnFormControlHarness.with({ label: 'Begin' }))).setValue('09:15:00');
+
+      spectator.component.submit();
+      await spectator.fixture.whenStable();
+
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('pool.snapshottask.create', [
+        expect.objectContaining({
+          schedule: {
+            minute: '0', hour: '*', dom: '*', month: '*', dow: '*', begin: '09:15', end: '23:59',
+          },
+        }),
+      ]);
+    });
   });
 
   describe('edits snapshot task', () => {
@@ -166,19 +192,19 @@ describe('SnapshotTaskComponent', () => {
     });
 
     it('shows values for an existing snapshot task when it is open for edit', async () => {
-      expect(await (await getSelect('dataset')).getDisplayText()).toBe('test');
-      expect(await (await getChipInput('exclude')).getChips()).toEqual([]);
+      expect(await (await getControl('dataset')).getValue()).toBe('test');
+      expect(await (await getChipInput()).getChips()).toEqual([]);
       expect(await (await getCheckbox('recursive')).isChecked()).toBe(true);
-      expect(await (await getInput('lifetime_value')).getValue()).toBe('2');
-      expect(await (await getSelect('lifetime_unit')).getDisplayText()).toBe(LifetimeUnit.Week);
-      expect(await (await getInput('naming_schema')).getValue()).toBe('auto-%Y-%m-%d_%H-%M');
+      expect(await (await getControl('lifetime_value')).getValue()).toBe('2');
+      expect(await (await getControl('lifetime_unit')).getValue()).toBe(LifetimeUnit.Week);
+      expect(await (await getControl('naming_schema')).getValue()).toBe('auto-%Y-%m-%d_%H-%M');
       expect(await (await getScheduler()).getValue()).toBe('Daily At 00:00 (12:00 AM)');
       expect(await (await getCheckbox('allow_empty')).isChecked()).toBe(true);
       expect(await (await getCheckbox('enabled')).isChecked()).toBe(true);
     });
 
     it('saves updated snapshot task when form opened for edit is saved', async () => {
-      await (await getChipInput('exclude')).addChip('root');
+      await (await getChipInput()).addChip('root');
       await (await getCheckbox('recursive')).uncheck();
       await (await getCheckbox('enabled')).uncheck();
 
@@ -240,7 +266,7 @@ describe('SnapshotTaskComponent', () => {
         { 'pool/dataset': mockSnapshots },
       );
 
-      await (await getInput('lifetime_value')).setValue('5');
+      await (await getControl('lifetime_value')).setValue('5');
 
       // Wait for debounce and API call
       await new Promise((resolve) => {
@@ -264,7 +290,7 @@ describe('SnapshotTaskComponent', () => {
         throw mockError;
       });
 
-      await (await getInput('lifetime_value')).setValue('5');
+      await (await getControl('lifetime_value')).setValue('5');
 
       // Wait for debounce and API call
       await new Promise((resolve) => {
@@ -291,9 +317,6 @@ describe('SnapshotTaskComponent', () => {
     // this describe so its TestBed override is scoped here and doesn't disable the SlideIn host above.
     const createPanelComponent = createComponentFactory({
       component: SnapshotTaskFormComponent,
-      imports: [
-        ReactiveFormsModule,
-      ],
       providers: [
         ...baseProviders(),
       ],

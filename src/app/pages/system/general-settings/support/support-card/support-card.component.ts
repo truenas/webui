@@ -26,7 +26,6 @@ import { Role } from 'app/enums/role.enum';
 import { helptextSystemSupport as helptext } from 'app/helptext/system/support';
 import { License, SystemInfo } from 'app/interfaces/system-info.interface';
 import { FeedbackDialog } from 'app/modules/feedback/components/feedback-dialog/feedback-dialog.component';
-import { FeedbackType } from 'app/modules/feedback/interfaces/feedback.interface';
 import { LocaleService } from 'app/modules/language/locale.service';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
@@ -189,7 +188,7 @@ export class SupportCardComponent implements OnInit {
   }
 
   feedbackDialog(): void {
-    this.tnDialog.open(FeedbackDialog, { data: FeedbackType.Bug });
+    this.tnDialog.open(FeedbackDialog);
   }
 
   openProactive(): void {

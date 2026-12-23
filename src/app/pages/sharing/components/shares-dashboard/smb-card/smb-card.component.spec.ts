@@ -8,9 +8,9 @@ import {
   TnButtonHarness,
   TnDialog,
   TnIconHarness,
-  TnMenuHarness, TnSlideToggleHarness, TnTableHarness,
+  TnMenuHarness, TnSlideToggleHarness, TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -38,6 +38,7 @@ import { SmbCardComponent } from 'app/pages/sharing/components/shares-dashboard/
 import { mockSharingTierService } from 'app/pages/sharing/components/testing/mock-sharing-tier.utils';
 import { SmbAclComponent } from 'app/pages/sharing/smb/smb-acl/smb-acl.component';
 import { SmbFormComponent } from 'app/pages/sharing/smb/smb-form/smb-form.component';
+import { PathConsumer } from 'app/services/path-conflicts/path-conflicts.service';
 import { selectServices } from 'app/store/services/services.selectors';
 
 describe('SmbCardComponent', () => {
@@ -108,6 +109,7 @@ describe('SmbCardComponent', () => {
     providers: [
       ...commonProviders,
       mockApi([
+        mockCall('sharing.smb.path_compatibility_checks', {}),
         mockQuery('pool.query', [{ path: '/mnt/APPS' }] as WebUiQueryEntity<'pool.query'>[]),
         mockQuery('sharing.smb.query', smbShares),
         mockCall('sharing.smb.delete', null),
@@ -123,7 +125,10 @@ describe('SmbCardComponent', () => {
   }
 
   describe('with active pool shares', () => {
+    let restoreResizeObserver: () => void;
+
     beforeEach(async () => {
+      restoreResizeObserver = TnTableTesting.installResizeObserver();
       spectator = createComponent();
       loader = TestbedHarnessEnvironment.loader(spectator.fixture);
       table = await loader.getHarness(TnTableHarness);
@@ -135,15 +140,17 @@ describe('SmbCardComponent', () => {
       });
     });
 
+    afterEach(() => restoreResizeObserver());
+
     it('should show table rows', async () => {
-      expect(await table.getHeaderTexts()).toEqual(['Name', 'Path', 'Description', 'Enabled', 'Audit Logging', '']);
+      expect(await table.getHeaderTexts()).toEqual(['Name', 'Path', 'Description', 'Enabled', 'Audit Logging']);
       expect(await table.getAllRowTexts()).toEqual([
-        ['smb123', '/mnt/APPS/smb1', 'pool', '', 'Yes', ''],
+        ['smb123', '/mnt/APPS/smb1', 'pool', '', 'Yes'],
       ]);
     });
 
     it('gives the table a floor below which it scrolls inside the card', () => {
-      expect(spectator.query<HTMLElement>('table')!.style.minWidth).toBe('calc(110px * 6)');
+      expect(spectator.query<HTMLElement>('table')!.style.minWidth).toBe('calc(110px * 5 + var(--tn-table-actions-width))');
     });
 
     it('shows the TrueSearch indexing state beside the share name without adding a column', async () => {
@@ -167,7 +174,7 @@ describe('SmbCardComponent', () => {
       const icon = await loader.getHarness(TnIconHarness.with({ ancestor: '.name-cell' }));
       expect(await icon.getName()).toBe('mdi-sync');
       expect(spectator.query('.name-cell .truesearch-status')!.getAttribute('aria-label')).toContain('Indexing 42%');
-      expect(await table.getHeaderTexts()).toEqual(['Name', 'Path', 'Description', 'Enabled', 'Audit Logging', '']);
+      expect(await table.getHeaderTexts()).toEqual(['Name', 'Path', 'Description', 'Enabled', 'Audit Logging']);
     });
 
     it('opens the SMB form when the projected Add button is clicked', async () => {
@@ -222,7 +229,7 @@ describe('SmbCardComponent', () => {
 
       expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
         'sharing.smb.update',
-        [3, { enabled: false }],
+        [3, { enabled: false }, { force_path_conflicts: false }],
       );
       expect(spectator.inject(SnackbarService).success).toHaveBeenCalledWith('SMB share «smb123» disabled');
     });
@@ -259,6 +266,101 @@ describe('SmbCardComponent', () => {
       const toggle = await loader.getHarness(TnSlideToggleHarness.with({ ancestor: 'tn-table' }));
       expect(await toggle.isDisabled()).toBe(false);
     });
+
+    it('shows each share as a card in a narrow container', async () => {
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+
+      expect(await table.getCardCount()).toBe(1);
+      expect(await table.getCardTitle(0)).toBe('smb123');
+      expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['path', 'comment']);
+      expect(await table.getCardFieldValue(0, 'path')).toBe('/mnt/APPS/smb1');
+
+      const menu = await openRowMenu();
+      await menu.clickItem({ label: 'Delete' });
+      expect(spectator.inject(DialogService).confirmDelete).toHaveBeenCalled();
+    });
+
+    it('turns a share off from its card\'s ⋮ menu, since a card has no Enabled switch', async () => {
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+
+      expect(await loader.getAllHarnesses(TnSlideToggleHarness.with({ ancestor: 'tn-table' }))).toHaveLength(0);
+
+      const menu = await openRowMenu();
+      expect(await menu.getItemLabels()).toContain('Disable');
+      await menu.clickItem({ label: 'Disable' });
+
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
+        'sharing.smb.update',
+        [3, { enabled: false }, { force_path_conflicts: false }],
+      );
+    });
+  });
+
+  describe('enabling a share whose path is used elsewhere', () => {
+    let restoreResizeObserver: () => void;
+
+    beforeEach(() => {
+      restoreResizeObserver = TnTableTesting.installResizeObserver();
+      spectator = createComponent({ detectChanges: false });
+      const mockApiService = spectator.inject(MockApiService);
+      mockApiService.mockQuery('sharing.smb.query', [{ ...smbShares[0], enabled: false }]);
+      mockApiService.mockCall('sharing.smb.path_compatibility_checks', {
+        '/mnt/APPS/smb1': [{
+          service: 'app', id: 1, name: 'app1', path: '/mnt/APPS/smb1',
+        } as PathConsumer],
+      });
+      spectator.detectChanges();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    });
+
+    afterEach(() => restoreResizeObserver());
+
+    it('keeps the toggle disabled while the user decides', async () => {
+      const decision$ = new Subject<boolean>();
+      const dialog = spectator.inject(DialogService);
+      jest.mocked(dialog.confirm).mockReturnValueOnce(decision$);
+      const toggle = await loader.getHarness(TnSlideToggleHarness.with({ ancestor: 'tn-table' }));
+
+      await toggle.check();
+      expect(await toggle.isDisabled()).toBe(true);
+
+      decision$.next(false);
+      decision$.complete();
+      expect(await toggle.isDisabled()).toBe(false);
+      expect(await toggle.isChecked()).toBe(false);
+    });
+
+    it('does not enable the share and reverts the toggle when the user cancels', async () => {
+      const dialog = spectator.inject(DialogService);
+      jest.mocked(dialog.confirm).mockReturnValueOnce(of(false));
+      const toggle = await loader.getHarness(TnSlideToggleHarness.with({ ancestor: 'tn-table' }));
+      expect(await toggle.isChecked()).toBe(false);
+
+      await toggle.check();
+
+      expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Path Used Elsewhere' }));
+      expect(spectator.inject(ApiService).call).not.toHaveBeenCalledWith('sharing.smb.update', expect.anything());
+      expect(await toggle.isChecked()).toBe(false);
+    });
+
+    it('leaves the share off when the user cancels after choosing Enable from a card\'s ⋮ menu', async () => {
+      const dialog = spectator.inject(DialogService);
+      jest.mocked(dialog.confirm).mockReturnValueOnce(of(false));
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+
+      const menu = await openRowMenu();
+      await menu.clickItem({ label: 'Enable' });
+      // RxJS rethrows an error from `complete` on a timer, where jest-fail-on-console reports it.
+      await new Promise((resolve) => {
+        setTimeout(resolve);
+      });
+
+      expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Path Used Elsewhere' }));
+      expect(spectator.inject(ApiService).call).not.toHaveBeenCalledWith('sharing.smb.update', expect.anything());
+    });
   });
 
   describe('with exported pool shares', () => {
@@ -268,6 +370,7 @@ describe('SmbCardComponent', () => {
       providers: [
         ...commonProviders,
         mockApi([
+          mockCall('sharing.smb.path_compatibility_checks', {}),
           mockQuery('pool.query', [{ path: '/mnt/APPS' }] as WebUiQueryEntity<'pool.query'>[]),
           mockQuery('sharing.smb.query', [{
             ...smbShares[0],
@@ -309,6 +412,7 @@ describe('SmbCardComponent', () => {
       providers: [
         ...commonProviders,
         mockApi([
+          mockCall('sharing.smb.path_compatibility_checks', {}),
           mockQuery('pool.query', [{ path: '/mnt/APPS' }] as WebUiQueryEntity<'pool.query'>[]),
           mockQuery('sharing.smb.query', [{
             ...smbShares[0],
@@ -350,6 +454,7 @@ describe('SmbCardComponent', () => {
       providers: [
         ...commonProviders,
         mockApi([
+          mockCall('sharing.smb.path_compatibility_checks', {}),
           mockQuery('pool.query', [{ path: '/mnt/APPS' }] as WebUiQueryEntity<'pool.query'>[]),
           mockQuery('sharing.smb.query', [{
             ...smbShares[0],
@@ -370,7 +475,7 @@ describe('SmbCardComponent', () => {
 
     it('renders an em-dash placeholder in the Description cell', async () => {
       expect(await table.getAllRowTexts()).toEqual([
-        ['smb123', '/mnt/APPS/smb1', '—', '', 'Yes', ''],
+        ['smb123', '/mnt/APPS/smb1', '—', '', 'Yes'],
       ]);
     });
   });
@@ -382,6 +487,7 @@ describe('SmbCardComponent', () => {
       providers: [
         ...commonProviders,
         mockApi([
+          mockCall('sharing.smb.path_compatibility_checks', {}),
           mockQuery('pool.query', [{ path: '/mnt/APPS' }] as WebUiQueryEntity<'pool.query'>[]),
           mockQuery('sharing.smb.query', smbShares),
         ]),
@@ -397,10 +503,10 @@ describe('SmbCardComponent', () => {
 
     it('gives Storage Tier a width and raises the floor for its column', async () => {
       expect(await table.getHeaderTexts()).toEqual([
-        'Name', 'Path', 'Description', 'Enabled', 'Audit Logging', 'Storage Tier', '',
+        'Name', 'Path', 'Description', 'Enabled', 'Audit Logging', 'Storage Tier',
       ]);
       expect(spectator.query<HTMLElement>('th[data-column="tier"]')!.style.width).toBe('140px');
-      expect(spectator.query<HTMLElement>('table')!.style.minWidth).toBe('calc(110px * 7)');
+      expect(spectator.query<HTMLElement>('table')!.style.minWidth).toBe('calc(110px * 6 + var(--tn-table-actions-width))');
     });
   });
 
@@ -411,6 +517,7 @@ describe('SmbCardComponent', () => {
       providers: [
         ...commonProviders,
         mockApi([
+          mockCall('sharing.smb.path_compatibility_checks', {}),
           mockQuery('pool.query', [{ path: '/mnt/APPS' }] as WebUiQueryEntity<'pool.query'>[]),
           mockQuery('sharing.smb.query', ['share10', 'Beta', 'share2', 'alpha'].map((name, index) => ({
             ...smbShares[0],

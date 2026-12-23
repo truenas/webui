@@ -124,6 +124,13 @@ describe('CustomAppButtonComponent', () => {
         testId: 'custom-app',
       });
     });
+
+    it('shows no lock icon or tooltip on "Install via YAML"', async () => {
+      const menu = await openMenu();
+
+      expect(await menu.getItemSuffixIcon({ label: /Install via YAML$/ })).toBeNull();
+      expect(await menu.getItemTooltip({ label: /Install via YAML$/ })).toBeNull();
+    });
   });
 
   describe('without the Apps Write role', () => {
@@ -137,6 +144,13 @@ describe('CustomAppButtonComponent', () => {
       await menu.clickItem({ label: /Install via YAML$/ });
 
       expect(formPanel.open).not.toHaveBeenCalled();
+    });
+
+    it('shows the lock icon and the missing-permissions tooltip on "Install via YAML"', async () => {
+      const menu = await openMenu();
+
+      expect(await menu.getItemSuffixIcon({ label: /Install via YAML$/ })).toBe('mdi-lock');
+      expect(await menu.getItemTooltip({ label: /Install via YAML$/ })).toBe('Missing permissions for this action');
     });
   });
 });

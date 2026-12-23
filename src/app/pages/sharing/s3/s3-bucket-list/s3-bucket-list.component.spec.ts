@@ -1,10 +1,11 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Router } from '@angular/router';
-import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
+import { Spectator, byText, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
   TnButtonHarness, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnSlideToggleHarness, TnTableHarness,
+  TnTableTesting,
 } from '@truenas/ui-components';
 import { Subject, of } from 'rxjs';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
@@ -70,6 +71,7 @@ describe('S3BucketListComponent', () => {
       selectors: [{ selector: selectPreferences, value: {} }],
     }),
     mockApi([
+      mockCall('sharing.s3.path_compatibility_checks', {}),
       mockCall('sharing.s3.delete', null),
       mockCall('sharing.s3.update', { id: 10 } as WebUiQueryEntity<'sharing.s3.query'>),
       mockQuery('pool.query', [{ path: '/mnt/tank' }] as WebUiQueryEntity<'pool.query'>[]),
@@ -91,25 +93,58 @@ describe('S3BucketListComponent', () => {
     return TnMenuTesting.rootLoader(spectator.fixture).getHarness(TnMenuHarness);
   }
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     listedBuckets = buckets;
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
   });
 
-  it('shows the page title with the early access badge', () => {
-    expect(spectator.query('.tn-card__title')).toHaveText('S3 Buckets');
-    expect(spectator.query('.experimental-badge')).toHaveText('Early Access');
+  afterEach(() => restoreResizeObserver());
+
+  it('shows the early access badge beside the page title', () => {
+    expect(spectator.query(byText('Early Access'))!.closest('ix-page-header')).not.toBeNull();
   });
 
   it('shows table rows', async () => {
     expect(await table.getHeaderTexts()).toEqual([
-      'Name', 'Dataset', 'Owner', 'Permissions Model', 'Versioning', 'Object Lock', 'Enabled', '',
+      'Name', 'Dataset', 'Owner', 'Permissions Model', 'Versioning', 'Object Lock', 'Enabled',
     ]);
     expect(await table.getAllRowTexts()).toEqual([
-      ['backups', 'tank/buckets/backups', 'bob', 'S3', 'Enabled', 'Yes', '', ''],
+      ['backups', 'tank/buckets/backups', 'bob', 'S3', 'Enabled', 'Yes', ''],
     ]);
+  });
+
+  it('shows each bucket as a card in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(1);
+    expect(await table.getCardTitle(0)).toBe('backups');
+    expect(await table.getCardFieldValue(0, 'owner')).toBe('bob');
+
+    const menu = await openRowMenu();
+    await menu.clickItem({ label: 'Delete' });
+    expect(spectator.inject(DialogService).confirmDelete).toHaveBeenCalled();
+  });
+
+  it('turns a bucket off from its card\'s ⋮ menu, since a card has no Enabled switch', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await loader.getAllHarnesses(TnSlideToggleHarness.with({ ancestor: 'tn-table' }))).toHaveLength(0);
+
+    const menu = await openRowMenu();
+    expect(await menu.getItemLabels()).toEqual(['Edit', 'Disable', 'Edit Filesystem ACL', 'Delete']);
+    await menu.clickItem({ label: 'Disable' });
+
+    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
+      'sharing.s3.update',
+      [1, { enabled: false }, { force_path_conflicts: false }],
+    );
   });
 
   it('opens the recover panel when Recover is pressed and reloads however it is closed', async () => {
@@ -171,7 +206,7 @@ describe('S3BucketListComponent', () => {
     });
   });
 
-  it('reverts the toggle when the update fails', async () => {
+  it('keeps the toggle disabled while saving and reverts it when the update fails', async () => {
     const toggle = await loader.getHarness(TnSlideToggleHarness.with({ ancestor: 'tn-table' }));
     expect(await toggle.isChecked()).toBe(true);
     // The failure arrives after the flip has been applied, as a real API error would.
@@ -180,10 +215,12 @@ describe('S3BucketListComponent', () => {
 
     await toggle.uncheck();
     expect(await toggle.isChecked()).toBe(false);
+    expect(await toggle.isDisabled()).toBe(true);
     update$.error(new Error('nope'));
 
     expect(spectator.inject(ErrorHandlerService).showErrorModal).toHaveBeenCalled();
     expect(await toggle.isChecked()).toBe(true);
+    expect(await toggle.isDisabled()).toBe(false);
   });
 
   it('does not offer Change Storage Tier when tiering is disabled', async () => {
@@ -206,14 +243,14 @@ describe('S3BucketListComponent', () => {
       table = await loader.getHarness(TnTableHarness);
     }
 
-    it('shows the Storage Tier column before the actions column', async () => {
+    it('shows the Storage Tier column after the other columns', async () => {
       await createWithBuckets([{ ...buckets[0], tier }]);
 
       expect(await table.getHeaderTexts()).toEqual([
-        'Name', 'Dataset', 'Owner', 'Permissions Model', 'Versioning', 'Object Lock', 'Enabled', 'Storage Tier', '',
+        'Name', 'Dataset', 'Owner', 'Permissions Model', 'Versioning', 'Object Lock', 'Enabled', 'Storage Tier',
       ]);
       expect(await table.getAllRowTexts()).toEqual([
-        ['backups', 'tank/buckets/backups', 'bob', 'S3', 'Enabled', 'Yes', '', 'Performance', ''],
+        ['backups', 'tank/buckets/backups', 'bob', 'S3', 'Enabled', 'Yes', '', 'Performance'],
       ]);
     });
 

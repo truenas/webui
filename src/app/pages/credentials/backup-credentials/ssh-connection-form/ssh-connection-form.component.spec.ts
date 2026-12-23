@@ -1,11 +1,10 @@
 import { DialogRef } from '@angular/cdk/dialog';
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import {
   createComponentFactory, mockProvider, Spectator,
 } from '@ngneat/spectator/jest';
-import { TnButtonHarness, TnCheckboxHarness, TnInputHarness, TnSelectHarness } from '@truenas/ui-components';
+import { TnButtonHarness, TnCheckboxHarness } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -13,6 +12,7 @@ import { SshConnectionsSetupMethod } from 'app/enums/ssh-connections-setup-metho
 import { KeychainSshCredentials } from 'app/interfaces/keychain-credential.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { KeychainCredentialService } from 'app/services/keychain-credential.service';
 import { SshConnectionFormComponent } from './ssh-connection-form.component';
@@ -35,21 +35,39 @@ describe('SshConnectionFormComponent', () => {
     },
   } as KeychainSshCredentials;
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    connection_name: 'Connection Name',
+    setup_method: 'Setup Method',
+    host: 'Host',
+    port: 'Port',
+    url: 'TrueNAS URL',
+    admin_username: 'Admin Username',
+    password: 'Admin Password',
+    otp_token: 'One-Time Password (if necessary)',
+    username: 'Username',
+    private_key: 'Private Key',
+    remote_host_key: 'Remote Host Key',
+    connect_timeout: 'Connect Timeout',
+  };
+  const getInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getSudoCheckbox = (): Promise<TnCheckboxHarness> => loader.getHarness(
+    TnCheckboxHarness.with({ label: 'Enable passwordless sudo for zfs commands' }),
   );
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
+  const getSelect = async (name: string): Promise<{
+    selectOption: (option: string) => Promise<void>;
+    getDisplayText: () => Promise<unknown>;
+  }> => {
+    const control = await getInput(name);
+    return {
+      selectOption: (option) => control.setValue(option),
+      getDisplayText: () => control.getValue(),
+    };
+  };
 
   const createComponent = createComponentFactory({
     component: SshConnectionFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       ...ixFormTestingProviders(),
       mockApi([
@@ -162,7 +180,7 @@ describe('SshConnectionFormComponent', () => {
       await (await getInput('password')).setValue('12345678');
       await (await getInput('otp_token')).setValue('1234');
       await (await getSelect('private_key')).selectOption('key2');
-      await (await getCheckbox('sudo')).check();
+      await (await getSudoCheckbox()).check();
 
       spectator.component.submit();
 
@@ -202,6 +220,29 @@ describe('SshConnectionFormComponent', () => {
         host: 'remote.com',
         port: 24,
       }]);
+    });
+
+    it('only requires the fields of the chosen setup method', async () => {
+      await (await getInput('connection_name')).setValue('Test');
+      await (await getInput('url')).setValue('truenas.com');
+      await (await getInput('password')).setValue('123456');
+      await spectator.fixture.whenStable();
+      expect(spectator.component.canSubmit()).toBe(true);
+
+      await (await getSelect('setup_method')).selectOption('Manual');
+      await spectator.fixture.whenStable();
+      expect(spectator.component.canSubmit()).toBe(false);
+      expect(await loader.getHarness(TnButtonHarness.with({ label: 'Discover Remote Host Key' }))
+        .then((button) => button.isDisabled())).toBe(true);
+
+      await (await getInput('host')).setValue('remote.com');
+      await spectator.fixture.whenStable();
+      expect(spectator.component.canSubmit()).toBe(true);
+
+      await (await getSelect('setup_method')).selectOption('Semi-automatic (TrueNAS only)');
+      await (await getInput('password')).setValue('');
+      await spectator.fixture.whenStable();
+      expect(spectator.component.canSubmit()).toBe(false);
     });
 
     it('allows new primary key to be generated when creating a new connection', async () => {

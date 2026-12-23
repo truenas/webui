@@ -12,7 +12,7 @@
 
 .apps-table {
   // The table fits the master pane (no horizontal scroll), so a long value wraps rather
-  // than being cut short — but only at a space, never mid-word: tn-table's
+  // than being cut short — but only at a space, never mid-word: with `[fixedLayout]`, tn-table's
   // `.tn-table__cell-content` sets `overflow-wrap: anywhere`, which is what broke
   // "779.57 kb/s - 779.57 kb/s" into "779.57 kb" / "/s - 779." fragments. Reset it and the
   // value falls onto a second line at its separator instead. The column widths below are

@@ -1,8 +1,6 @@
-<ng-container [formGroup]="form">
-  <tn-form-field
-    [label]="'Override Admin Email' | translate"
-    [tooltip]="helptext.emailTooltip | translate"
-  >
-    <tn-input formControlName="email" [inputType]="InputType.Email"></tn-input>
-  </tn-form-field>
-</ng-container>
+<tn-form-field
+  [label]="'Override Admin Email' | translate"
+  [tooltip]="helptext.emailTooltip | translate"
+>
+  <tn-input [formField]="form.email" [inputType]="InputType.Email"></tn-input>
+</tn-form-field>

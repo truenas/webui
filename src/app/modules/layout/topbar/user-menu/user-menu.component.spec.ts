@@ -5,7 +5,7 @@ import {
   createComponentFactory, mockProvider, Spectator,
 } from '@ngneat/spectator/jest';
 import {
-  TnDialog, TnIconButtonHarness, TnMenuHarness, TnSpriteLoaderService,
+  TnDialog, TnIconButtonHarness, TnMenuHarness, TnSpriteLoaderService, TnTooltipHarness,
 } from '@truenas/ui-components';
 import { BehaviorSubject, of } from 'rxjs';
 import { mockApi } from 'app/core/testing/utils/mock-api.utils';
@@ -73,6 +73,22 @@ describe('UserMenuComponent', () => {
     const username = spectator.query('.username');
     expect(username).toBeTruthy();
     expect(username?.textContent).toContain('root');
+  });
+
+  it('shows a User Menu tooltip on the menu button', async () => {
+    // tn-icon-button puts the tooltip on its inner <button>, and tn-tooltip opens on a
+    // setTimeout, which whenStable() does not wait for.
+    jest.useFakeTimers();
+    try {
+      spectator.dispatchMouseEvent('tn-icon-button button', 'mouseenter');
+      await jest.runOnlyPendingTimersAsync();
+    } finally {
+      jest.useRealTimers();
+    }
+
+    const tooltips = await TestbedHarnessEnvironment.documentRootLoader(spectator.fixture)
+      .getAllHarnesses(TnTooltipHarness.with({ text: 'User Menu' }));
+    expect(tooltips).toHaveLength(1);
   });
 
   describe('opened menu', () => {

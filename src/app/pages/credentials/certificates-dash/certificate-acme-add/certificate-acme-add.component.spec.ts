@@ -1,10 +1,6 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import {
-  TnCheckboxHarness, TnInputHarness, TnSelectHarness,
-} from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockCall, mockJob, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -13,6 +9,7 @@ import { JobState } from 'app/enums/job-state.enum';
 import { Certificate } from 'app/interfaces/certificate.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import {
@@ -23,35 +20,25 @@ describe('CertificateAcmeAddComponent', () => {
   let spectator: Spectator<CertificateAcmeAddComponent>;
   let loader: HarnessLoader;
 
-  const selectByControlName = async (name: string, label: string): Promise<void> => {
-    const select = await loader.getHarness(
-      TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-    );
-    await select.selectOption(label);
+  const labels: Record<string, string> = {
+    name: 'Identifier',
+    tos: 'Terms of Service',
+    custom_acme_directory_uri: 'Custom ACME Server Directory URI',
+    acme_directory_uri: 'ACME Server Directory URI',
   };
+  const getField = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] ?? name }),
+  );
 
-  // Domain selects use a property-bound `[formControlName]="i"` (no DOM attribute to
-  // match on), so they are located positionally — they are always the last selects.
-  const selectDomainAuthenticators = async (...labels: string[]): Promise<void> => {
-    const selects = await loader.getAllHarnesses(TnSelectHarness);
-    const domainSelects = selects.slice(-labels.length);
-    for (let i = 0; i < labels.length; i++) {
-      await domainSelects[i].selectOption(labels[i]);
+  // Each domain's authenticator select is labelled with the domain itself.
+  const selectDomainAuthenticators = async (authenticators: Record<string, string>): Promise<void> => {
+    for (const [domain, authenticator] of Object.entries(authenticators)) {
+      await (await getField(domain)).setValue(authenticator);
     }
   };
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-
   const createComponent = createComponentFactory({
     component: CertificateAcmeAddComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       ...ixFormTestingProviders(),
       mockApi([
@@ -98,10 +85,10 @@ describe('CertificateAcmeAddComponent', () => {
   });
 
   it('creates an ACME certificate when form is submitted', async () => {
-    await (await getInput('name')).setValue('new');
-    await (await getCheckbox('tos')).check();
-    await selectByControlName('acme_directory_uri', "Let's Encrypt Staging Directory");
-    await selectDomainAuthenticators('cloudflare', 'route53');
+    await (await getField('name')).setValue('new');
+    await (await getField('tos')).setValue(true);
+    await (await getField('acme_directory_uri')).setValue("Let's Encrypt Staging Directory");
+    await selectDomainAuthenticators({ 'DNS:truenas.com': 'cloudflare', 'DNS:truenas.io': 'route53' });
 
     const closeSpy = jest.fn();
     spectator.component.closed.subscribe(closeSpy);
@@ -128,12 +115,12 @@ describe('CertificateAcmeAddComponent', () => {
   });
 
   it('allows custom ACME Server Directory URI', async () => {
-    await (await getInput('name')).setValue('new');
-    await (await getCheckbox('tos')).check();
-    await (await getCheckbox('custom_acme_directory_uri')).check();
-    await (await getInput('acme_directory_uri'))
+    await (await getField('name')).setValue('new');
+    await (await getField('tos')).setValue(true);
+    await (await getField('custom_acme_directory_uri')).setValue(true);
+    await (await getField('acme_directory_uri'))
       .setValue('https://acme-staging-v02.api.letsencrypt.org/directory-custom');
-    await selectDomainAuthenticators('cloudflare', 'route53');
+    await selectDomainAuthenticators({ 'DNS:truenas.com': 'cloudflare', 'DNS:truenas.io': 'route53' });
 
     const closeSpy = jest.fn();
     spectator.component.closed.subscribe(closeSpy);
@@ -157,5 +144,26 @@ describe('CertificateAcmeAddComponent', () => {
       }],
     );
     expect(closeSpy).toHaveBeenCalledWith(true);
+  });
+
+  it('does not save until every domain has an authenticator', async () => {
+    await (await getField('name')).setValue('new');
+    await (await getField('tos')).setValue(true);
+    await (await getField('acme_directory_uri')).setValue("Let's Encrypt Staging Directory");
+    await selectDomainAuthenticators({ 'DNS:truenas.com': 'cloudflare' });
+
+    expect(spectator.component.canSubmit()).toBe(false);
+
+    await selectDomainAuthenticators({ 'DNS:truenas.io': 'route53' });
+
+    expect(spectator.component.canSubmit()).toBe(true);
+  });
+
+  it('does not save until Terms of Service are accepted', async () => {
+    await (await getField('name')).setValue('new');
+    await (await getField('acme_directory_uri')).setValue("Let's Encrypt Staging Directory");
+    await selectDomainAuthenticators({ 'DNS:truenas.com': 'cloudflare', 'DNS:truenas.io': 'route53' });
+
+    expect(spectator.component.canSubmit()).toBe(false);
   });
 });

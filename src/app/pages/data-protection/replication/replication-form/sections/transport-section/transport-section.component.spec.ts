@@ -1,80 +1,68 @@
 import { HarnessLoader } from '@angular/cdk/testing';
-import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
-import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnCheckboxHarness, TnDialog, TnInputHarness, TnSelectHarness } from '@truenas/ui-components';
-import { of } from 'rxjs';
+import { TnCheckboxHarness, TnSelectHarness } from '@truenas/ui-components';
 import { GiB } from 'app/constants/bytes.constant';
-import { mockApi, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { NetcatMode } from 'app/enums/netcat-mode.enum';
 import { TransportMode } from 'app/enums/transport-mode.enum';
-import { KeychainCredential } from 'app/interfaces/keychain-credential.interface';
 import { ReplicationTask } from 'app/interfaces/replication-task.interface';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
-  SshCredentialsSelectComponent,
-} from 'app/modules/forms/custom-selects/ssh-credentials-select/ssh-credentials-select.component';
+  ReplicationFormTestbed, setReplicationValue, setupReplicationForm,
+} from 'app/pages/data-protection/replication/replication-form/replication-form.testing';
 import {
-  TransportSectionComponent,
+  transportPayload,
 } from 'app/pages/data-protection/replication/replication-form/sections/transport-section/transport-section.component';
 
 describe('TransportSectionComponent', () => {
-  let spectator: Spectator<TransportSectionComponent>;
+  let testbed: ReplicationFormTestbed;
   let loader: HarnessLoader;
-  const createComponent = createComponentFactory({
-    component: TransportSectionComponent,
-    imports: [
-      ReactiveFormsModule,
-      SshCredentialsSelectComponent,
-    ],
-    providers: [
-      mockApi([
-        mockQuery('keychaincredential.query', [
-          { id: 1, name: 'connection 1' },
-          { id: 2, name: 'connection 2' },
-        ] as KeychainCredential[]),
-      ]),
-      mockProvider(TnDialog, {
-        open: jest.fn(() => ({
-          closed: of(true),
-        })),
-      }),
-    ],
-  });
 
-  beforeEach(() => {
-    spectator = createComponent();
-    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
-  });
+  const setUp = async (transport: TransportMode, replicationToEdit?: ReplicationTask): Promise<void> => {
+    testbed = await setupReplicationForm({
+      replicationToEdit: replicationToEdit ? { id: 1, transport, ...replicationToEdit } : undefined,
+    });
+    if (!replicationToEdit) {
+      await setReplicationValue(testbed, 'general', 'transport', transport);
+    }
+    loader = await testbed.section('transport');
+  };
 
-  const getTnInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getControl = (label: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
   );
-  const getTnSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getTnCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getCheckbox = (label: string): Promise<TnCheckboxHarness> => loader.getHarness(
+    TnCheckboxHarness.with({ label }),
   );
   const getSshSelect = (): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ ancestor: '[formControlName="ssh_credentials"]' }),
+    TnSelectHarness.with({ ancestor: 'ix-ssh-credentials-select' }),
   );
-  const getSpeedLimit = (): Promise<TnInputHarness> => getTnInput('speed_limit');
+  const getSpeedLimit = (): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: /^Limit/ }),
+  );
+  const payload = (): ReturnType<typeof transportPayload> => {
+    return transportPayload(testbed.model().transport, testbed.model().general.transport);
+  };
 
   describe('SSH transport', () => {
-    beforeEach(() => {
-      spectator.setInput('transport', TransportMode.Ssh);
+    it('shows defaults for new replication', async () => {
+      await setUp(TransportMode.Ssh);
+
+      expect(await (await getSshSelect()).getDisplayText()).toBe('Select an option');
+      expect(await (await getControl('Stream Compression')).getValue()).toBe('Disabled');
+      expect(await (await getSpeedLimit()).getValue()).toBe('');
+      expect(await (await getCheckbox('Allow Blocks Larger than 128KB')).isChecked()).toBe(true);
+      expect(await (await getCheckbox('Allow Compressed WRITE Records')).isChecked()).toBe(true);
     });
 
-    it('shows defaults for new replication', async () => {
-      expect(await (await getSshSelect()).getDisplayText()).toBe('Select an option');
-      expect(await (await getTnSelect('compression')).getDisplayText()).toBe('Disabled');
-      expect(await (await getSpeedLimit()).getValue()).toBe('');
-      expect(await (await getTnCheckbox('large_block')).isChecked()).toBe(true);
-      expect(await (await getTnCheckbox('compressed')).isChecked()).toBe(true);
+    it('requires an SSH connection', async () => {
+      await setUp(TransportMode.Ssh);
+
+      expect(testbed.tree().transport.ssh_credentials().invalid()).toBe(true);
+      await (await getSshSelect()).selectOption('connection 1');
+      expect(testbed.tree().transport.ssh_credentials().invalid()).toBe(false);
     });
 
     it('shows existing values when editing a replication', async () => {
-      spectator.setInput('replication', {
+      await setUp(TransportMode.Ssh, {
         ssh_credentials: {
           id: 1,
         },
@@ -84,17 +72,18 @@ describe('TransportSectionComponent', () => {
       } as ReplicationTask);
 
       expect(await (await getSshSelect()).getDisplayText()).toBe('connection 1');
-      expect(await (await getTnSelect('compression')).getDisplayText()).toBe('Disabled');
+      expect(await (await getControl('Stream Compression')).getValue()).toBe('Disabled');
       expect(await (await getSpeedLimit()).getValue()).toBe('2 GiB');
-      expect(await (await getTnCheckbox('large_block')).isChecked()).toBe(true);
-      expect(await (await getTnCheckbox('compressed')).isChecked()).toBe(false);
+      expect(await (await getCheckbox('Allow Blocks Larger than 128KB')).isChecked()).toBe(true);
+      expect(await (await getCheckbox('Allow Compressed WRITE Records')).isChecked()).toBe(false);
     });
 
-    it('returns payload when getPayload() is called', async () => {
+    it('builds the transport part of the payload', async () => {
+      await setUp(TransportMode.Ssh);
       await (await getSshSelect()).selectOption('connection 2');
-      await (await getTnSelect('compression')).selectOption('lz4 (fastest)');
+      await (await getControl('Stream Compression')).setValue('lz4 (fastest)');
 
-      expect(spectator.component.getPayload()).toEqual({
+      expect(payload()).toEqual({
         ssh_credentials: 2,
         compression: 'LZ4',
         compressed: true,
@@ -109,47 +98,42 @@ describe('TransportSectionComponent', () => {
     });
 
     it('includes speed_limit as null when not provided in SSH mode', async () => {
-      // make it *something* and get the value
+      await setUp(TransportMode.Ssh);
       await (await getSshSelect()).selectOption('connection 1');
       await (await getSpeedLimit()).setValue('1GiB');
-      const shouldHaveLimit = spectator.component.getPayload();
-      expect(shouldHaveLimit).toHaveProperty('speed_limit', 1 * GiB);
+      expect(payload()).toHaveProperty('speed_limit', 1 * GiB);
 
-      // then, make it empty and ensure that it does properly return null
-      // (an empty size field maps to a null byte count in the model)
-      spectator.component.form.controls.speed_limit.setValue(null);
-
-      const shouldNotHaveLimit = spectator.component.getPayload();
-      expect(shouldNotHaveLimit).toHaveProperty('speed_limit', null);
+      // An empty size field maps to a null byte count in the model.
+      await setReplicationValue(testbed, 'transport', 'speed_limit', null);
+      expect(payload()).toHaveProperty('speed_limit', null);
     });
 
     it('sends compression: null in payload when it is disabled', async () => {
-      await (await getTnSelect('compression')).selectOption('Disabled');
+      await setUp(TransportMode.Ssh);
+      await (await getControl('Stream Compression')).setValue('Disabled');
 
-      expect(spectator.component.getPayload()).toMatchObject({
+      expect(payload()).toMatchObject({
         compression: null,
       });
     });
   });
 
   describe('SSH+NETCAT transport', () => {
-    beforeEach(() => {
-      spectator.setInput('transport', TransportMode.Netcat);
-    });
-
     it('shows defaults for new replication', async () => {
+      await setUp(TransportMode.Netcat);
+
       expect(await (await getSshSelect()).getDisplayText()).toBe('Select an option');
-      expect(await (await getTnSelect('netcat_active_side')).getDisplayText()).toBe('LOCAL');
-      expect(await (await getTnInput('netcat_active_side_listen_address')).getValue()).toBe('');
-      expect(await (await getTnInput('netcat_active_side_port_min')).getValue()).toBe('');
-      expect(await (await getTnInput('netcat_active_side_port_max')).getValue()).toBe('');
-      expect(await (await getTnInput('netcat_passive_side_connect_address')).getValue()).toBe('');
-      expect(await (await getTnCheckbox('large_block')).isChecked()).toBe(true);
-      expect(await (await getTnCheckbox('compressed')).isChecked()).toBe(true);
+      expect(await (await getControl('Netcat Active Side')).getValue()).toBe('LOCAL');
+      expect(await (await getControl('Netcat Active Side Listen Address')).getValue()).toBe('');
+      expect(await (await getControl('Netcat Active Side Min Port')).getValue()).toBe('');
+      expect(await (await getControl('Netcat Active Side Max Port')).getValue()).toBe('');
+      expect(await (await getControl('Netcat Active Side Connect Address')).getValue()).toBe('');
+      expect(await (await getCheckbox('Allow Blocks Larger than 128KB')).isChecked()).toBe(true);
+      expect(await (await getCheckbox('Allow Compressed WRITE Records')).isChecked()).toBe(true);
     });
 
     it('shows existing values when editing a replication', async () => {
-      spectator.setInput('replication', {
+      await setUp(TransportMode.Netcat, {
         ssh_credentials: {
           id: 2,
         },
@@ -162,23 +146,24 @@ describe('TransportSectionComponent', () => {
       } as ReplicationTask);
 
       expect(await (await getSshSelect()).getDisplayText()).toBe('connection 2');
-      expect(await (await getTnSelect('netcat_active_side')).getDisplayText()).toBe('REMOTE');
-      expect(await (await getTnInput('netcat_active_side_listen_address')).getValue()).toBe('0.0.0.0');
-      expect(await (await getTnInput('netcat_active_side_port_min')).getValue()).toBe('1000');
-      expect(await (await getTnInput('netcat_active_side_port_max')).getValue()).toBe('2000');
-      expect(await (await getTnInput('netcat_passive_side_connect_address')).getValue()).toBe('127.0.0.1');
-      expect(await (await getTnCheckbox('large_block')).isChecked()).toBe(false);
-      expect(await (await getTnCheckbox('compressed')).isChecked()).toBe(true);
+      expect(await (await getControl('Netcat Active Side')).getValue()).toBe('REMOTE');
+      expect(await (await getControl('Netcat Active Side Listen Address')).getValue()).toBe('0.0.0.0');
+      expect(await (await getControl('Netcat Active Side Min Port')).getValue()).toBe('1000');
+      expect(await (await getControl('Netcat Active Side Max Port')).getValue()).toBe('2000');
+      expect(await (await getControl('Netcat Active Side Connect Address')).getValue()).toBe('127.0.0.1');
+      expect(await (await getCheckbox('Allow Blocks Larger than 128KB')).isChecked()).toBe(false);
+      expect(await (await getCheckbox('Allow Compressed WRITE Records')).isChecked()).toBe(true);
     });
 
-    it('returns payload with null fields when getPayload() is called', async () => {
+    it('leaves out the netcat fields that are empty', async () => {
+      await setUp(TransportMode.Netcat);
       await (await getSshSelect()).selectOption('connection 1');
-      await (await getTnSelect('netcat_active_side')).selectOption('LOCAL');
-      await (await getTnInput('netcat_active_side_listen_address')).setValue('0.0.0.0');
-      await (await getTnInput('netcat_active_side_port_min')).setValue('1000');
-      await (await getTnCheckbox('compressed')).uncheck();
+      await (await getControl('Netcat Active Side')).setValue('LOCAL');
+      await (await getControl('Netcat Active Side Listen Address')).setValue('0.0.0.0');
+      await (await getControl('Netcat Active Side Min Port')).setValue('1000');
+      await (await getCheckbox('Allow Compressed WRITE Records')).uncheck();
 
-      expect(spectator.component.getPayload()).toEqual({
+      expect(payload()).toEqual({
         ssh_credentials: 1,
         netcat_active_side: 'LOCAL',
         netcat_active_side_listen_address: '0.0.0.0',
@@ -189,17 +174,18 @@ describe('TransportSectionComponent', () => {
       });
     });
 
-    it('returns payload with non-null fields when getPayload() is called', async () => {
+    it('sends every netcat field that is filled', async () => {
+      await setUp(TransportMode.Netcat);
       await (await getSshSelect()).selectOption('connection 1');
-      await (await getTnSelect('netcat_active_side')).selectOption('LOCAL');
-      await (await getTnInput('netcat_active_side_listen_address')).setValue('0.0.0.0');
-      await (await getTnInput('netcat_active_side_port_min')).setValue('1000');
-      await (await getTnInput('netcat_active_side_port_max')).setValue('2000');
-      await (await getTnInput('netcat_passive_side_connect_address')).setValue('127.0.0.1');
-      await (await getTnCheckbox('large_block')).uncheck();
-      await (await getTnCheckbox('compressed')).uncheck();
+      await (await getControl('Netcat Active Side')).setValue('LOCAL');
+      await (await getControl('Netcat Active Side Listen Address')).setValue('0.0.0.0');
+      await (await getControl('Netcat Active Side Min Port')).setValue('1000');
+      await (await getControl('Netcat Active Side Max Port')).setValue('2000');
+      await (await getControl('Netcat Active Side Connect Address')).setValue('127.0.0.1');
+      await (await getCheckbox('Allow Blocks Larger than 128KB')).uncheck();
+      await (await getCheckbox('Allow Compressed WRITE Records')).uncheck();
 
-      expect(spectator.component.getPayload()).toEqual({
+      expect(payload()).toEqual({
         ssh_credentials: 1,
         netcat_active_side: 'LOCAL',
         netcat_active_side_listen_address: '0.0.0.0',
@@ -214,41 +200,40 @@ describe('TransportSectionComponent', () => {
   });
 
   describe('LOCAL transport', () => {
-    beforeEach(() => {
-      spectator.setInput('transport', TransportMode.Local);
-    });
+    it('shows defaults for new replication, and no SSH connection to fill', async () => {
+      await setUp(TransportMode.Local);
 
-    it('shows defaults for new replication', async () => {
-      expect(await (await getTnCheckbox('large_block')).isChecked()).toBe(true);
-      expect(await (await getTnCheckbox('compressed')).isChecked()).toBe(true);
+      expect(await (await getCheckbox('Allow Blocks Larger than 128KB')).isChecked()).toBe(true);
+      expect(await (await getCheckbox('Allow Compressed WRITE Records')).isChecked()).toBe(true);
+      expect(await loader.getHarnessOrNull(TnSelectHarness.with({ ancestor: 'ix-ssh-credentials-select' }))).toBeNull();
+      expect(testbed.tree().transport.ssh_credentials().invalid()).toBe(false);
     });
 
     it('shows existing values when editing a replication', async () => {
-      spectator.setInput('replication', {
+      await setUp(TransportMode.Local, {
         large_block: false,
         compressed: true,
       } as ReplicationTask);
 
-      expect(await (await getTnCheckbox('large_block')).isChecked()).toBe(false);
-      expect(await (await getTnCheckbox('compressed')).isChecked()).toBe(true);
+      expect(await (await getCheckbox('Allow Blocks Larger than 128KB')).isChecked()).toBe(false);
+      expect(await (await getCheckbox('Allow Compressed WRITE Records')).isChecked()).toBe(true);
     });
 
     it('disables Large Blocks checkbox if existing replication has it set to true', async () => {
-      spectator.setInput('replication', {
+      await setUp(TransportMode.Local, {
         large_block: true,
       } as ReplicationTask);
 
-      const largeBlockCheckbox = await getTnCheckbox('large_block');
-      expect(await largeBlockCheckbox.isDisabled()).toBe(true);
+      expect(await (await getCheckbox('Allow Blocks Larger than 128KB')).isDisabled()).toBe(true);
     });
 
-    it('returns payload when getPayload() is called', () => {
-      spectator.setInput('replication', {
+    it('builds the transport part of the payload, locked Large Blocks included', async () => {
+      await setUp(TransportMode.Local, {
         large_block: true,
         compressed: true,
       } as ReplicationTask);
 
-      expect(spectator.component.getPayload()).toEqual({
+      expect(payload()).toEqual({
         large_block: true,
         compressed: true,
         netcat_active_side: null,

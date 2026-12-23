@@ -1,8 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
-import { TnInputHarness } from '@truenas/ui-components';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
   AzureProviderFormComponent,
 } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/azure-provider-form/azure-provider-form.component';
@@ -12,13 +11,15 @@ describe('AzureProviderFormComponent', () => {
   let loader: HarnessLoader;
   const createComponent = createComponentFactory({
     component: AzureProviderFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    account: 'Account Name',
+    key: 'Account Key',
+    endpoint: 'Endpoint',
+  };
+  const getInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
 
   beforeEach(() => {
@@ -27,7 +28,7 @@ describe('AzureProviderFormComponent', () => {
   });
 
   it('show existing provider attributes when they are set as form values', async () => {
-    spectator.component.getFormSetter$().next({
+    spectator.component.setValues({
       account: 'azure',
       endpoint: 'blob.core.usgovcloudapi.net',
       key: 'key-1',

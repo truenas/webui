@@ -1,8 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
-import { TnInputHarness } from '@truenas/ui-components';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
   FtpProviderFormComponent,
 } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/ftp-provider-form/ftp-provider-form.component';
@@ -12,13 +11,16 @@ describe('FtpProviderFormComponent', () => {
   let loader: HarnessLoader;
   const createComponent = createComponentFactory({
     component: FtpProviderFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    host: 'Host',
+    port: 'Port',
+    user: 'Username',
+    pass: 'Password',
+  };
+  const getInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
 
   beforeEach(() => {
@@ -27,7 +29,7 @@ describe('FtpProviderFormComponent', () => {
   });
 
   it('show existing provider attributes when they are set as form values', async () => {
-    spectator.component.getFormSetter$().next({
+    spectator.component.setValues({
       host: 'truenas.com',
       user: 'jerry',
       pass: '1234567',

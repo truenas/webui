@@ -1,12 +1,12 @@
-<form [formGroup]="form">
+<form (keydown.enter)="$event.preventDefault()" (submit)="$event.preventDefault()">
   <tn-form-section>
     <tn-form-field
       [label]="helptext.scheduleMethodLabel | translate"
       [tooltip]="helptext.scheduleMethodTooltip | translate"
       [required]="true"
     >
-      <tn-radio-group formControlName="schedule_method" [required]="true">
-        @for (option of (scheduleMethodOptions$ | async) ?? []; track option.value) {
+      <tn-radio-group [formField]="form().schedule_method">
+        @for (option of scheduleMethodOptions; track option.value) {
           <!-- `radio-button` in the base is absorbed by composeTestId's idempotent guard, keeping the
                legacy `radio-button-*` option ids that the legacy radio group produced. -->
           <tn-radio
@@ -17,23 +17,22 @@
         }
       </tn-radio-group>
     </tn-form-field>
-    @if (form.controls.schedule_picker.enabled) {
+    @if (!form().schedule_picker().disabled()) {
       <ix-scheduler
-        formControlName="schedule_picker"
-        [required]="true"
+        [formField]="form().schedule_picker"
         [label]="helptext.scheduleLabel | translate"
         [tooltip]="helptext.scheduleTooltip| translate"
       ></ix-scheduler>
     }
-    @if (form.controls.readonly.enabled) {
+    @if (!form().readonly().disabled()) {
       <tn-form-field [tooltip]="helptext.readonlyTooltip | translate">
         <tn-checkbox
-          formControlName="readonly"
+          [formField]="form().readonly"
           [label]="helptext.readonlyLabel | translate"
         ></tn-checkbox>
       </tn-form-field>
     }
-    @if (form.controls.source_lifetime_value.enabled) {
+    @if (!form().source_lifetime_value().disabled()) {
       <div class="lifetime">
         <tn-form-field
           class="value"
@@ -42,16 +41,14 @@
           [required]="true"
         >
           <tn-input
-            name="source_lifetime_value"
-            formControlName="source_lifetime_value"
+            [formField]="form().source_lifetime_value"
             [inputType]="InputType.Number"
-            [required]="true"
           ></tn-input>
         </tn-form-field>
         <tn-form-field class="unit" [label]="'Unit' | translate" [required]="true">
           <tn-select
-            formControlName="source_lifetime_unit"
-            [options]="(lifetimeUnitOptions$ | async) ?? []"
+            [formField]="form().source_lifetime_unit"
+            [options]="lifetimeUnitOptions"
           ></tn-select>
         </tn-form-field>
       </div>
@@ -61,8 +58,8 @@
       [tooltip]="helptext.retentionPolicyTooltip | translate"
       [required]="true"
     >
-      <tn-radio-group formControlName="retention_policy" [required]="true">
-        @for (option of (retentionPolicyOptions$ | async) ?? []; track option.value) {
+      <tn-radio-group [formField]="form().retention_policy">
+        @for (option of retentionPolicyOptions(); track option.value) {
           <tn-radio
             [value]="option.value"
             [label]="option.label"
@@ -72,21 +69,19 @@
       </tn-radio-group>
     </tn-form-field>
     <div class="lifetime">
-      @if (form.controls.lifetime_value.enabled) {
+      @if (!form().lifetime_value().disabled()) {
         <tn-form-field class="value" [required]="true">
           <tn-input
-            name="lifetime_value"
-            formControlName="lifetime_value"
+            [formField]="form().lifetime_value"
             [inputType]="InputType.Number"
-            [required]="true"
           ></tn-input>
         </tn-form-field>
       }
-      @if (form.controls.lifetime_unit.enabled) {
+      @if (!form().lifetime_unit().disabled()) {
         <tn-form-field class="unit" [required]="true">
           <tn-select
-            formControlName="lifetime_unit"
-            [options]="(lifetimeUnitOptions$ | async) ?? []"
+            [formField]="form().lifetime_unit"
+            [options]="lifetimeUnitOptions"
           ></tn-select>
         </tn-form-field>
       }
@@ -104,7 +99,7 @@
       color="primary"
       [testId]="'save'"
       [label]="'Save' | translate"
-      [disabled]="form.invalid || isLoading()"
+      [disabled]="form()().invalid() || isLoading()"
       (onClick)="onSave()"
     ></tn-button>
   </ix-form-actions>

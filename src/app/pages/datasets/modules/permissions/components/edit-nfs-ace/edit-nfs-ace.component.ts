@@ -1,8 +1,7 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, input, OnChanges, OnInit, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  FormBuilder, FormControl, FormGroup, Validators, ReactiveFormsModule,
-} from '@angular/forms';
+  ChangeDetectionStrategy, Component, computed, input, inject, signal,
+} from '@angular/core';
+import { form, hidden, required } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   kebabTestSegment, TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent, TnRadioGroupComponent,
@@ -13,7 +12,7 @@ import {
   NfsAclTag, nfsAclTagLabels, NfsAclType,
   nfsAclTypeLabels, NfsAdvancedFlag, nfsAdvancedFlagLabels,
   NfsAdvancedPermission, nfsAdvancedPermissionLabels,
-  NfsBasicFlag, nfsBasicFlagLabels, nfsBasicPermissionLabels,
+  NfsBasicFlag, nfsBasicFlagLabels, NfsBasicPermission, nfsBasicPermissionLabels,
 } from 'app/enums/nfs-acl.enum';
 import { mapToOptions } from 'app/helpers/options.helper';
 import { helptextAcl } from 'app/helptext/storage/volumes/datasets/dataset-acl';
@@ -28,11 +27,10 @@ import {
 } from 'app/interfaces/acl.interface';
 import { IxGroupComboboxComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-group-combobox.component';
 import { IxUserComboboxComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-user-combobox.component';
-import { DatasetAclEditorStore } from 'app/pages/datasets/modules/permissions/stores/dataset-acl-editor.store';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { validatePrincipalExists } from 'app/modules/forms/signal-forms/validate-principal-exists';
+import { connectAceEditor } from 'app/pages/datasets/modules/permissions/utils/connect-ace-editor.utils';
 import { newNfsAce } from 'app/pages/datasets/modules/permissions/utils/new-ace.utils';
-import {
-  validityAfterPendingChecks,
-} from 'app/pages/datasets/modules/permissions/utils/validity-after-pending-checks.utils';
 import {
   NfsFormFlagsType,
   nfsFormFlagsTypeLabels,
@@ -55,13 +53,17 @@ export function nfsAclTagOptionTestId(option: TnSelectOption): string {
   return kebabTestSegment(option.label) ? option.label : String(option.value);
 }
 
-/** Builds a FormGroup with one boolean control per key of the given label map. */
-function booleanGroupFromLabels<T extends string>(labels: Map<T, string>): FormGroup<Record<T, FormControl<boolean>>> {
-  const controls = {} as Record<T, FormControl<boolean>>;
-  for (const key of labels.keys()) {
-    controls[key] = new FormControl(false, { nonNullable: true });
-  }
-  return new FormGroup(controls);
+interface NfsAceModel {
+  tag: NfsAclTag;
+  user: string | null;
+  group: string | null;
+  type: NfsAclType;
+  permissionType: NfsFormPermsType;
+  basicPermission: NfsBasicPermission;
+  advancedPermissions: Record<NfsAdvancedPermission, boolean>;
+  flagsType: NfsFormFlagsType;
+  basicFlag: NfsBasicFlag;
+  advancedFlags: Record<NfsAdvancedFlag, boolean>;
 }
 
 /** Builds a full boolean record for every key of the label map, reading truthiness from `source`. */
@@ -76,13 +78,77 @@ function booleanRecordFromLabels<T extends string>(
   return record;
 }
 
+/**
+ * An entry with advanced permissions or flags leaves the basic choice as it was, as the Reactive form did, so
+ * switching back to Basic offers the last basic value again.
+ */
+function nfsAceToModel(ace: NfsAclItem, current: NfsAceModel): NfsAceModel {
+  const isUserTag = ace.tag === NfsAclTag.User;
+  const isGroupTag = ace.tag === NfsAclTag.UserGroup;
+  const permissions = ace.perms;
+  const flags = ace.flags;
+  const basicPermissions = areNfsPermissionsBasic(permissions);
+  const basicFlags = areNfsFlagsBasic(flags);
+
+  return {
+    tag: ace.tag,
+    type: ace.type,
+    user: isUserTag ? ace.who ?? null : null,
+    group: isGroupTag ? ace.who ?? null : null,
+    permissionType: basicPermissions ? NfsFormPermsType.Basic : NfsFormPermsType.Advanced,
+    basicPermission: basicPermissions ? permissions.BASIC : current.basicPermission,
+    advancedPermissions: booleanRecordFromLabels(
+      nfsAdvancedPermissionLabels,
+      basicPermissions ? {} : permissions as Partial<Record<NfsAdvancedPermission, boolean>>,
+    ),
+    flagsType: basicFlags ? NfsFormFlagsType.Basic : NfsFormFlagsType.Advanced,
+    basicFlag: basicFlags ? flags.BASIC : current.basicFlag,
+    advancedFlags: booleanRecordFromLabels(
+      nfsAdvancedFlagLabels,
+      basicFlags ? {} : flags as Partial<Record<NfsAdvancedFlag, boolean>>,
+    ),
+  };
+}
+
+function enabledKeys<T extends string>(record: Record<T, boolean>): Partial<Record<T, true>> {
+  return fromPairs(Object.entries(record).filter(([, isOn]) => isOn).map(([key]) => [key, true])) as
+    Partial<Record<T, true>>;
+}
+
+function nfsModelToAce(value: NfsAceModel): NfsAclItem {
+  const ace = {
+    tag: value.tag,
+    type: value.type,
+  } as NfsAclItem;
+
+  if (value.tag === NfsAclTag.User) {
+    ace.who = value.user || undefined;
+  } else if (value.tag === NfsAclTag.UserGroup) {
+    ace.who = value.group || undefined;
+  }
+
+  if (value.permissionType === NfsFormPermsType.Basic) {
+    ace.perms = { BASIC: value.basicPermission || newNfsAce.perms.BASIC } as BasicNfsPermissions;
+  } else {
+    ace.perms = enabledKeys(value.advancedPermissions) as AdvancedNfsPermissions;
+  }
+
+  if (value.flagsType === NfsFormFlagsType.Basic) {
+    ace.flags = { BASIC: value.basicFlag || newNfsAce.flags.BASIC } as BasicNfsFlags;
+  } else {
+    ace.flags = enabledKeys(value.advancedFlags) as AdvancedNfsFlags;
+  }
+
+  return ace;
+}
+
 @Component({
   selector: 'ix-edit-nfs-ace',
   templateUrl: './edit-nfs-ace.component.html',
   styleUrls: ['./edit-nfs-ace.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnSelectComponent,
@@ -93,25 +159,43 @@ function booleanRecordFromLabels<T extends string>(
     TranslateModule,
   ],
 })
-export class EditNfsAceComponent implements OnChanges, OnInit {
-  private formBuilder = inject(FormBuilder);
-  private store = inject(DatasetAclEditorStore);
+export class EditNfsAceComponent {
   private translate = inject(TranslateService);
-  private destroyRef = inject(DestroyRef);
 
   readonly ace = input.required<NfsAclItem>();
 
-  form = this.formBuilder.nonNullable.group({
-    tag: [NfsAclTag.User as NfsAclTag],
-    user: [null as string | null],
-    group: [null as string | null],
-    type: [NfsAclType.Allow],
-    permissionType: [NfsFormPermsType.Basic],
-    basicPermission: [newNfsAce.perms.BASIC],
-    advancedPermissions: booleanGroupFromLabels(nfsAdvancedPermissionLabels),
-    flagsType: [NfsFormFlagsType.Basic],
-    basicFlag: [NfsBasicFlag.Inherit],
-    advancedFlags: booleanGroupFromLabels(nfsAdvancedFlagLabels),
+  private readonly model = signal<NfsAceModel>({
+    tag: NfsAclTag.User,
+    user: null,
+    group: null,
+    type: NfsAclType.Allow,
+    permissionType: NfsFormPermsType.Basic,
+    basicPermission: newNfsAce.perms.BASIC,
+    advancedPermissions: booleanRecordFromLabels(nfsAdvancedPermissionLabels, {}),
+    flagsType: NfsFormFlagsType.Basic,
+    basicFlag: NfsBasicFlag.Inherit,
+    advancedFlags: booleanRecordFromLabels(nfsAdvancedFlagLabels, {}),
+  });
+
+  /**
+   * User and Group are each asked for, and must exist, only for the tag that names one. The basic and advanced
+   * halves of Permissions and Flags are shown one at a time.
+   */
+  protected readonly form = form(this.model, (path) => {
+    hidden(path.user, { when: ({ valueOf }) => valueOf(path.tag) !== NfsAclTag.User });
+    required(path.user);
+    validatePrincipalExists(path.user, { kind: 'user' });
+    hidden(path.group, { when: ({ valueOf }) => valueOf(path.tag) !== NfsAclTag.UserGroup });
+    required(path.group);
+    validatePrincipalExists(path.group, { kind: 'group' });
+    hidden(path.basicPermission, {
+      when: ({ valueOf }) => valueOf(path.permissionType) !== NfsFormPermsType.Basic,
+    });
+    hidden(path.advancedPermissions, {
+      when: ({ valueOf }) => valueOf(path.permissionType) === NfsFormPermsType.Basic,
+    });
+    hidden(path.basicFlag, { when: ({ valueOf }) => valueOf(path.flagsType) !== NfsFormFlagsType.Basic });
+    hidden(path.advancedFlags, { when: ({ valueOf }) => valueOf(path.flagsType) === NfsFormFlagsType.Basic });
   });
 
   readonly tags = mapToOptions(nfsAclTagLabels, this.translate);
@@ -137,171 +221,24 @@ export class EditNfsAceComponent implements OnChanges, OnInit {
     advancedFlags: helptextAcl.flagsTooltip,
   };
 
-  get isUserTag(): boolean {
-    return this.form.value.tag === NfsAclTag.User;
-  }
+  protected readonly isUserTag = computed(() => this.model().tag === NfsAclTag.User);
+  protected readonly isGroupTag = computed(() => this.model().tag === NfsAclTag.UserGroup);
+  protected readonly arePermissionsBasic = computed(() => this.model().permissionType === NfsFormPermsType.Basic);
+  protected readonly areFlagsBasic = computed(() => this.model().flagsType === NfsFormFlagsType.Basic);
 
-  get isGroupTag(): boolean {
-    return this.form.value.tag === NfsAclTag.UserGroup;
-  }
-
-  get arePermissionsBasic(): boolean {
-    return this.form.value.permissionType === NfsFormPermsType.Basic;
-  }
-
-  get areFlagsBasic(): boolean {
-    return this.form.value.flagsType === NfsFormFlagsType.Basic;
-  }
-
-  ngOnChanges(): void {
-    this.updateFormValues();
-  }
-
-  ngOnInit(): void {
-    this.setFormListeners();
-    this.updateFormValues();
-  }
-
-  private setFormListeners(): void {
-    this.form.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.onAceUpdated());
-    this.form.statusChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.onFormStatusUpdated());
-  }
-
-  /**
-   * Hands a user or group check still in flight to the store, run on a copy, so its verdict reaches this entry
-   * even if the entry is no longer selected by then. Only the selected entry's validity is reported from here,
-   * and leaving it cancels the live check.
-   */
-  private settlePendingChecks(): void {
-    const { user, group } = this.form.controls;
-    const pending = [user, group].filter((control) => control.pending);
-    if (pending.length === 0) {
-      return;
-    }
-
-    this.store.settleAceValidation({ ace: this.ace(), isValid$: validityAfterPendingChecks(pending) });
-  }
-
-  private onFormStatusUpdated(): void {
-    // Don't update validation status while async validators are pending
-    // This prevents the "flash of invalid" during async validation
-    if (this.form.pending) {
-      return;
-    }
-    this.store.updateSelectedAceValidation(this.form.valid);
-  }
-
-  private onAceUpdated(): void {
-    const updatedAce = this.formValuesToAce();
-
-    this.store.updateSelectedAce(updatedAce);
-  }
-
-  private formValuesToAce(): NfsAclItem {
-    const formValues = this.form.value;
-
-    const ace = {
-      tag: formValues.tag,
-      type: formValues.type,
-    } as NfsAclItem;
-
-    if (this.isUserTag) {
-      ace.who = formValues.user || undefined;
-    } else if (this.isGroupTag) {
-      ace.who = formValues.group || undefined;
-    }
-
-    if (formValues.permissionType === NfsFormPermsType.Basic) {
-      if (!formValues.basicPermission) {
-        ace.perms = { BASIC: newNfsAce.perms.BASIC };
-      } else {
-        ace.perms = { BASIC: formValues.basicPermission } as BasicNfsPermissions;
-      }
-    } else {
-      ace.perms = fromPairs(
-        Object.entries(formValues.advancedPermissions ?? {}).filter(([, isOn]) => isOn).map(([key]) => [key, true]),
-      ) as AdvancedNfsPermissions;
-    }
-
-    if (formValues.flagsType === NfsFormFlagsType.Basic) {
-      if (!formValues.basicFlag) {
-        ace.flags = { BASIC: newNfsAce.flags.BASIC };
-      } else {
-        ace.flags = { BASIC: formValues.basicFlag } as BasicNfsFlags;
-      }
-    } else {
-      ace.flags = fromPairs(
-        Object.entries(formValues.advancedFlags ?? {}).filter(([, isOn]) => isOn).map(([key]) => [key, true]),
-      ) as AdvancedNfsFlags;
-    }
-
-    return ace;
-  }
-
-  private updateFormValues(): void {
-    // Use ace input values directly here, not the form getters
-    // The getters read from this.form.value which hasn't been patched yet
-    const aceTag = this.ace().tag;
-    const isUserTag = aceTag === NfsAclTag.User;
-    const isGroupTag = aceTag === NfsAclTag.UserGroup;
-
-    const userField = this.form.controls.user;
-    const groupField = this.form.controls.group;
-
-    userField.clearValidators();
-    groupField.clearValidators();
-
-    if (isUserTag) {
-      userField.addValidators(Validators.required);
-    } else if (isGroupTag) {
-      groupField.addValidators(Validators.required);
-    }
-
-    const formValues = {
-      tag: aceTag,
-      type: this.ace().type,
-      user: isUserTag ? this.ace().who : null,
-      group: isGroupTag ? this.ace().who : null,
-    } as EditNfsAceComponent['form']['value'];
-
-    const permissions = this.ace().perms;
-    if (areNfsPermissionsBasic(permissions)) {
-      formValues.permissionType = NfsFormPermsType.Basic;
-      formValues.basicPermission = permissions.BASIC;
-      formValues.advancedPermissions = booleanRecordFromLabels(nfsAdvancedPermissionLabels, {});
-    } else {
-      formValues.permissionType = NfsFormPermsType.Advanced;
-      formValues.advancedPermissions = booleanRecordFromLabels(
-        nfsAdvancedPermissionLabels,
-        permissions as Partial<Record<NfsAdvancedPermission, boolean>>,
-      );
-    }
-
-    const flags = this.ace().flags;
-    if (areNfsFlagsBasic(flags)) {
-      formValues.flagsType = NfsFormFlagsType.Basic;
-      formValues.basicFlag = flags.BASIC;
-      formValues.advancedFlags = booleanRecordFromLabels(nfsAdvancedFlagLabels, {});
-    } else {
-      formValues.flagsType = NfsFormFlagsType.Advanced;
-      formValues.advancedFlags = booleanRecordFromLabels(
-        nfsAdvancedFlagLabels,
-        flags as Partial<Record<NfsAdvancedFlag, boolean>>,
-      );
-    }
-
-    this.form.patchValue(formValues, { emitEvent: false });
-    // Force status recalculation and event emission after patchValue
-    // This ensures statusChanges fires when async validators complete
-    userField.updateValueAndValidity({ onlySelf: true });
-    groupField.updateValueAndValidity({ onlySelf: true });
-    this.form.markAllAsTouched();
-    this.settlePendingChecks();
-
-    this.onFormStatusUpdated();
+  constructor() {
+    connectAceEditor({
+      ace: this.ace,
+      model: this.model,
+      form: this.form,
+      toModel: nfsAceToModel,
+      toAce: nfsModelToAce,
+      whoKind: (value) => {
+        if (value.tag === NfsAclTag.User) {
+          return 'user';
+        }
+        return value.tag === NfsAclTag.UserGroup ? 'group' : null;
+      },
+    });
   }
 }

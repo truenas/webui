@@ -1,29 +1,43 @@
 import { AsyncPipe } from '@angular/common';
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, computed, inject, signal,
+} from '@angular/core';
+import { form, hidden, required } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
-  InputType, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnSelectComponent,
-  TnTestIdDirective,
+  InputType, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnSelectComponent, TnTestIdDirective,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mapToOptions } from 'app/helpers/options.helper';
-import { SomeProviderAttributes } from 'app/interfaces/cloudsync-credential.interface';
 import { DetailsItemComponent } from 'app/modules/details-table/details-item/details-item.component';
 import { DetailsTableComponent } from 'app/modules/details-table/details-table.component';
 import { EditableComponent } from 'app/modules/forms/editable/editable.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { MapValuePipe } from 'app/modules/pipes/map-value/map-value.pipe';
-import {
-  BaseProviderFormComponent,
-} from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
+import { BaseProviderFormComponent } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
+
+interface OpenstackSwiftProviderModel {
+  user: string;
+  key: string;
+  auth: string;
+  auth_version: number;
+  user_id: string;
+  domain: string;
+  tenant: string;
+  tenant_id: string;
+  tenant_domain: string;
+  auth_token: string;
+  region: string;
+  storage_url: string;
+  endpoint_type: string;
+}
 
 @Component({
   selector: 'ix-openstack-swift-provider-form',
   templateUrl: './openstack-swift-provider-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnInputComponent,
@@ -37,29 +51,38 @@ import {
     AsyncPipe,
   ],
 })
-export class OpenstackSwiftProviderFormComponent extends BaseProviderFormComponent implements AfterViewInit {
-  private formBuilder = inject(FormBuilder);
-  private cdr = inject(ChangeDetectorRef);
+export class OpenstackSwiftProviderFormComponent extends BaseProviderFormComponent<OpenstackSwiftProviderModel> {
   private translate = inject(TranslateService);
-  private destroyRef = inject(DestroyRef);
 
   protected readonly InputType = InputType;
 
-  form = this.formBuilder.group({
-    user: ['', Validators.required],
-    key: ['', Validators.required],
-    auth: ['', Validators.required],
-    auth_version: [0],
+  protected readonly model = signal<OpenstackSwiftProviderModel>({
+    user: '',
+    key: '',
+    auth: '',
+    auth_version: 0,
 
-    user_id: [''],
-    domain: [''],
-    tenant: [''],
-    tenant_id: [''],
-    tenant_domain: [''],
-    auth_token: [''],
-    region: [''],
-    storage_url: [''],
-    endpoint_type: [''],
+    user_id: '',
+    domain: '',
+    tenant: '',
+    tenant_id: '',
+    tenant_domain: '',
+    auth_token: '',
+    region: '',
+    storage_url: '',
+    endpoint_type: '',
+  });
+
+  protected readonly isVersion3 = computed(() => this.model().auth_version === 3);
+
+  /** The v3-only fields are hidden for other versions, which also leaves them out of the payload. */
+  protected readonly form = form(this.model, (path) => {
+    required(path.user);
+    required(path.key);
+    required(path.auth);
+    hidden(path.user_id, { when: () => !this.isVersion3() });
+    hidden(path.domain, { when: () => !this.isVersion3() });
+    hidden(path.tenant_domain, { when: () => !this.isVersion3() });
   });
 
   readonly authVersions = new Map([
@@ -78,27 +101,4 @@ export class OpenstackSwiftProviderFormComponent extends BaseProviderFormCompone
   ]);
 
   readonly endpointTypes$ = of(mapToOptions(this.endpointTypes, this.translate));
-
-  ngAfterViewInit(): void {
-    this.formPatcher$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((values) => {
-      this.form.patchValue(values);
-      this.cdr.detectChanges();
-    });
-  }
-
-  get isVersion3(): boolean {
-    return this.form.value.auth_version === 3;
-  }
-
-  override getSubmitAttributes(): SomeProviderAttributes {
-    const values = super.getSubmitAttributes();
-
-    if (!this.isVersion3) {
-      delete values.domain;
-      delete values.tenant_domain;
-      delete values.user_id;
-    }
-
-    return values;
-  }
 }

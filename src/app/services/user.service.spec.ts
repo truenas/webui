@@ -278,22 +278,39 @@ describe('UserService', () => {
     });
   });
 
-  describe('namePattern', () => {
+  describe('usernamePattern', () => {
     it('matches valid usernames', () => {
-      expect(UserService.namePattern.test('user1')).toBe(true);
-      expect(UserService.namePattern.test('user_name')).toBe(true);
-      expect(UserService.namePattern.test('user.name')).toBe(true);
-      expect(UserService.namePattern.test('user-name')).toBe(true);
-      expect(UserService.namePattern.test('USER123')).toBe(true);
-      expect(UserService.namePattern.test('user$')).toBe(true);
+      expect(UserService.usernamePattern.test('user1')).toBe(true);
+      expect(UserService.usernamePattern.test('user_name')).toBe(true);
+      expect(UserService.usernamePattern.test('user.name')).toBe(true);
+      expect(UserService.usernamePattern.test('user-name')).toBe(true);
+      expect(UserService.usernamePattern.test('USER123')).toBe(true);
+      expect(UserService.usernamePattern.test('_user')).toBe(true);
     });
 
     it('rejects invalid usernames', () => {
-      expect(UserService.namePattern.test('-user')).toBe(false);
-      expect(UserService.namePattern.test('.user')).toBe(false);
-      expect(UserService.namePattern.test('user name')).toBe(false);
-      expect(UserService.namePattern.test('user@name')).toBe(false);
-      expect(UserService.namePattern.test('$$user')).toBe(false);
+      expect(UserService.usernamePattern.test('-user')).toBe(false);
+      expect(UserService.usernamePattern.test('.user')).toBe(false);
+      expect(UserService.usernamePattern.test('1bob')).toBe(false);
+      expect(UserService.usernamePattern.test('bob$')).toBe(false);
+      expect(UserService.usernamePattern.test('user name')).toBe(false);
+      expect(UserService.usernamePattern.test('user@name')).toBe(false);
+    });
+  });
+
+  describe('groupNamePattern', () => {
+    it('matches valid group names', () => {
+      expect(UserService.groupNamePattern.test('staff')).toBe(true);
+      expect(UserService.groupNamePattern.test('1group')).toBe(true);
+      expect(UserService.groupNamePattern.test('.hidden')).toBe(true);
+      expect(UserService.groupNamePattern.test('my_group-1.x')).toBe(true);
+    });
+
+    it('rejects invalid group names', () => {
+      expect(UserService.groupNamePattern.test('-staff')).toBe(false);
+      expect(UserService.groupNamePattern.test('staff$')).toBe(false);
+      expect(UserService.groupNamePattern.test('my group')).toBe(false);
+      expect(UserService.groupNamePattern.test('é')).toBe(false);
     });
   });
 });

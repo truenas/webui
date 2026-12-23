@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="!isNew"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
@@ -13,7 +13,7 @@
     >
       @let pathSource = treeNodeProvider | filePickerSource;
       <tn-file-picker
-        formControlName="path"
+        [formField]="form.path"
         [source]="pathSource"
         [createActions]="[pathSource | createDatasetAction]"
         [openOnClick]="true"
@@ -27,7 +27,7 @@
       [required]="true"
     >
       <tn-input
-        formControlName="name"
+        [formField]="form.name"
         [placeholder]="helptext.webshare_name_placeholder | translate"
       ></tn-input>
     </tn-form-field>
@@ -44,7 +44,7 @@
     >
       <tn-form-field [tooltip]="helptext.webshare_is_home_base_tooltip | translate">
         <tn-checkbox
-          formControlName="is_home_base"
+          [formField]="form.is_home_base"
           [label]="helptext.webshare_is_home_base_label | translate"
         ></tn-checkbox>
       </tn-form-field>

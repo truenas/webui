@@ -8,12 +8,16 @@
   <tn-icon class="config-caret" name="menu-down" library="mdi" aria-hidden="true"></tn-icon>
 </span>
 
+@let lock = updateDockerRoles | roleLock | async;
 <tn-menu #menu>
   <tn-menu-item
     testId="choose-pool"
     [label]="'Choose Pool' | translate"
     [ixUiSearch]="searchableElements.elements.choosePool"
-    [disabled]="!(updateDockerRoles | hasRoles | async)"
+    [disabled]="lock?.disabled ?? true"
+    [suffixIcon]="lock?.suffixIcon"
+    [suffixIconLibrary]="lock?.suffixIconLibrary"
+    [tooltip]="lock?.tooltip"
     (itemClick)="onChoosePool()"
   ></tn-menu-item>
 
@@ -21,7 +25,10 @@
     <tn-menu-item
       testId="unset-pool"
       [label]="'Unset Pool' | translate"
-      [disabled]="!(updateDockerRoles | hasRoles | async)"
+      [disabled]="lock?.disabled ?? true"
+      [suffixIcon]="lock?.suffixIcon"
+      [suffixIconLibrary]="lock?.suffixIconLibrary"
+      [tooltip]="lock?.tooltip"
       (itemClick)="onUnsetPool()"
     ></tn-menu-item>
   }

@@ -1,53 +1,48 @@
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { form, required } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   InputType, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent,
 } from '@truenas/ui-components';
 import { helptextSystemCloudcredentials as helptext } from 'app/helptext/system/cloud-credentials';
-import {
-  BaseProviderFormComponent,
-} from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
+import { SomeProviderAttributes } from 'app/interfaces/cloudsync-credential.interface';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { activeValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
+import { BaseProviderFormComponent } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
+
+interface GooglePhotosProviderModel {
+  token: string;
+  client_id: string;
+  client_secret: string;
+}
 
 @Component({
   selector: 'ix-google-photos-provider-form',
   templateUrl: './google-photos-provider-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     TranslateModule,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnInputComponent,
   ],
 })
-export class GooglePhotosProviderFormComponent extends BaseProviderFormComponent implements AfterViewInit {
+export class GooglePhotosProviderFormComponent extends BaseProviderFormComponent<GooglePhotosProviderModel> {
   protected readonly InputType = InputType;
 
-  private formBuilder = inject(FormBuilder);
-  private cdr = inject(ChangeDetectorRef);
-  private destroyRef = inject(DestroyRef);
+  protected readonly model = signal<GooglePhotosProviderModel>({ token: '', client_id: '', client_secret: '' });
 
-  form = this.formBuilder.group({
-    token: ['', Validators.required],
-    client_id: ['', Validators.required],
-    client_secret: ['', Validators.required],
+  protected readonly form = form(this.model, (path) => {
+    required(path.token);
+    required(path.client_id);
+    required(path.client_secret);
   });
 
   readonly oauthTooltip = helptext.googlePhotosToken.oauth_tooltip;
   readonly tokenTooltip = helptext.googlePhotosToken.tooltip;
 
-  ngAfterViewInit(): void {
-    this.formPatcher$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((values) => {
-      this.form.patchValue(values);
-      this.cdr.detectChanges();
-    });
-  }
-
-  override getSubmitAttributes(): this['form']['value'] {
-    return {
-      ...this.form.value,
-    };
+  override getSubmitAttributes(): SomeProviderAttributes {
+    return { ...activeValue(this.form) };
   }
 }

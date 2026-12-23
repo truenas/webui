@@ -71,13 +71,15 @@ export const s3BucketLocators = {
   form: {
     /**
      * The Storage radios at the top of a new bucket's form, "New Dataset" or "Existing Dataset (Read-only)"
-     * (`s3BucketLayoutLabels`). `<tn-radio-group formControlName="layout">` scopes each option's id by its label, and
+     * (`s3BucketLayoutLabels`). `<tn-radio-group [formField]="form.layout">` scopes each option's id by its label, and
      * the id lands on the option's `<label>`, so clicking it picks the option.
      */
     layoutOption: (label: string) => `[data-test="radio-button-layout-${kebabTestSegment(label)}"]`,
     name: '[data-test="input-name"]',
-    /** Typable; a dataset name such as `tank/parent`, not a `/mnt` path. */
+    /** Typable: a dataset name such as `tank/parent`, or its `/mnt` path, which the form turns into the name. */
     parentDataset: '[data-test="input-parent-dataset"]',
+    /** `<tn-form-field testId="parent-dataset">` around it, which holds its error. */
+    parentDatasetField: '[data-test="form-field-parent-dataset"]',
     /**
      * The dataset an "Existing Dataset (Read-only)" bucket serves — a `tn-file-picker` bound to `dataset`,
      * typable like {@link parentDataset}, and rendered in its place.
@@ -124,7 +126,7 @@ export const s3BucketLocators = {
     ),
     /**
      * Shows the chosen ownership as text; a Multiprotocol bucket folds it to
-     * "Object Writer" and disables the select (`syncObjectOwnership`).
+     * "Object Writer" and disables the select (`settle` in the bucket form).
      */
     objectOwnership: '[data-test="select-object-ownership"]',
     /** "Off", "Enabled" or "Suspended". */
@@ -141,7 +143,7 @@ export const s3BucketLocators = {
      */
     forceDisableVersioning: '[data-test="button-force-disable-versioning"]',
     /**
-     * `<tn-chip-input formControlName="snapshot_versions">`: the typable field is
+     * `<tn-chip-input [formField]="form.snapshot_versions">`: the typable field is
      * `chip-input-snapshot-versions`; Enter commits the typed text as a chip
      * (`allowCustomValue`). Rendered only while versioning is not Off.
      */

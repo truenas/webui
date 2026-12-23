@@ -1,14 +1,12 @@
-import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, input } from '@angular/core';
-import { Validators, ReactiveFormsModule, FormBuilder, FormControl } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, computed, inject, input, signal,
+} from '@angular/core';
+import { form, hidden, required } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   InputType, TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent,
   TnInputComponent, TnSelectComponent, TnFilePickerComponent,
 } from '@truenas/ui-components';
-import {
-  distinctUntilChanged, map, of, startWith, Subscription,
-} from 'rxjs';
 import { InitShutdownScriptType, initShutdownScriptTypeLabels } from 'app/enums/init-shutdown-script-type.enum';
 import { InitShutdownScriptWhen, initShutdownScriptWhenLabels } from 'app/enums/init-shutdown-script-when.enum';
 import { Role } from 'app/enums/role.enum';
@@ -21,18 +19,31 @@ import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix
 import {
   FormSubmitEvent, IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { activeValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { FilesystemService } from 'app/services/filesystem.service';
+
+interface InitShutdownFormModel {
+  comment: string;
+  type: InitShutdownScriptType;
+  command: string;
+  script: string;
+  when: InitShutdownScriptWhen | null;
+  enabled: boolean;
+  timeout: number | null;
+}
 
 @Component({
   selector: 'ix-init-shutdown-form',
   templateUrl: './init-shutdown-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    signalFormImports,
     TnFilePickerComponent,
     FilePickerSourcePipe,
     CreateDatasetActionPipe,
-    ReactiveFormsModule,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -40,45 +51,55 @@ import { FilesystemService } from 'app/services/filesystem.service';
     TnSelectComponent,
     TnCheckboxComponent,
     TranslateModule,
-    AsyncPipe,
   ],
+  providers: [SignalFormErrors],
 })
-export class InitShutdownFormComponent extends IxFormHostForm implements OnInit {
+export class InitShutdownFormComponent extends IxFormHostForm<boolean, InitShutdownFormModel> {
   private api = inject(ApiService);
-  private fb = inject(FormBuilder);
   private translate = inject(TranslateService);
   private filesystemService = inject(FilesystemService);
-  private destroyRef = inject(DestroyRef);
+  private serverErrors = inject(SignalFormErrors);
 
   protected readonly requiredRoles = [Role.SystemCronWrite];
   protected readonly InputType = InputType;
 
-  get isNew(): boolean {
-    return !this.editingScript;
-  }
+  /** Row to edit, supplied by the `<tn-side-panel>` host. Absent for Add. */
+  readonly editScript = input<InitShutdownScript | undefined>(undefined);
 
-  private subscriptions: Subscription[] = [];
+  protected readonly isNew = computed(() => !this.editScript());
 
-  readonly form = this.fb.group({
-    comment: [''],
-    type: [InitShutdownScriptType.Command],
-    command: ['', [Validators.required]],
-    script: ['', [Validators.required]],
-    when: new FormControl(null as InitShutdownScriptWhen | null, [Validators.required]),
-    enabled: [true],
-    timeout: [10],
+  /** Middleware leaves the unused one of `command` / `script` null; the model keeps strings. */
+  protected readonly editData = computed(() => {
+    const script = this.editScript();
+    return script ? { ...script, command: script.command ?? '', script: script.script ?? '' } : null;
   });
 
-  readonly isCommand$ = this.form.valueChanges.pipe(
-    startWith(null),
-    map(() => this.form.controls.type.value === InitShutdownScriptType.Command),
-    distinctUntilChanged(),
-  );
+  private readonly model = signal<InitShutdownFormModel>({
+    comment: '',
+    type: InitShutdownScriptType.Command,
+    command: '',
+    script: '',
+    when: null,
+    enabled: true,
+    timeout: 10,
+  });
 
-  readonly typeOptions$ = of(mapToOptions(initShutdownScriptTypeLabels, this.translate));
-  readonly whenOptions$ = of(mapToOptions(initShutdownScriptWhenLabels, this.translate));
+  protected readonly isCommand = computed(() => this.model().type === InitShutdownScriptType.Command);
 
-  readonly tooltips = {
+  /** `command` and `script` hide each other by type, so only the one in use is validated and sent. */
+  protected readonly form = form(this.model, (path) => {
+    hidden(path.command, { when: () => !this.isCommand() });
+    required(path.command);
+    hidden(path.script, { when: () => this.isCommand() });
+    required(path.script);
+    required(path.when);
+    this.serverErrors.apply(path);
+  });
+
+  protected readonly typeOptions = mapToOptions(initShutdownScriptTypeLabels, this.translate);
+  protected readonly whenOptions = mapToOptions(initShutdownScriptWhenLabels, this.translate);
+
+  protected readonly tooltips = {
     type: helptextInitShutdown.typeTooltip,
     command: helptextInitShutdown.commandTooltip,
     script: helptextInitShutdown.scriptTooltip,
@@ -86,45 +107,11 @@ export class InitShutdownFormComponent extends IxFormHostForm implements OnInit 
     timeout: helptextInitShutdown.timeoutTooltip,
   };
 
-  readonly treeNodeProvider = this.filesystemService.getFilesystemNodeProvider();
+  protected readonly treeNodeProvider = this.filesystemService.getFilesystemNodeProvider();
 
-  private editingScript: InitShutdownScript | undefined;
-
-  /** Row to edit, supplied by the `<tn-side-panel>` host. Absent for Add. */
-  readonly editScript = input<InitShutdownScript | undefined>(undefined);
-
-  constructor() {
-    super();
-    this.destroyRef.onDestroy(() => {
-      this.subscriptions.forEach((sub) => sub.unsubscribe());
-    });
-  }
-
-  ngOnInit(): void {
-    this.editingScript = this.editScript();
-
-    // Wired before `<ix-form>` patches `editData` in its own (later) ngOnInit, so an edited
-    // script's type immediately disables whichever of command/script it doesn't use.
-    this.subscriptions.push(
-      this.isCommand$.subscribe((isCommand) => {
-        if (isCommand) {
-          this.form.controls.command.enable();
-          this.form.controls.script.disable();
-        } else {
-          this.form.controls.command.disable();
-          this.form.controls.script.enable();
-        }
-      }),
-    );
-  }
-
-  protected handleSubmit = (event: FormSubmitEvent): SubmitResult => {
-    // `command` and `script` disable each other by type, and only the enabled one belongs in the payload.
-    const { command, script, ...always } = this.form.getRawValue();
-    const values: InitShutdownScriptCreate = always.type === InitShutdownScriptType.Command
-      ? { ...always, command }
-      : { ...always, script };
-    const editingScript = this.editingScript;
+  protected handleSubmit = (event: FormSubmitEvent<InitShutdownFormModel>): SubmitResult => {
+    const values = activeValue(this.form) as InitShutdownScriptCreate;
+    const editingScript = this.editScript();
 
     return {
       request$: editingScript

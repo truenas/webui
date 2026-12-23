@@ -1,43 +1,43 @@
-<tn-form-section [heading]="'Replication Schedule' | translate" [formGroup]="form">
+<tn-form-section [heading]="'Replication Schedule' | translate">
   <tn-form-field [tooltip]="helptext.autoTooltip | translate">
     <tn-checkbox
-      formControlName="auto"
+      [formField]="form().auto"
       [label]="'Run Automatically' | translate"
     ></tn-checkbox>
   </tn-form-field>
   <tn-form-field [tooltip]="helptext.scheduleTooltip | translate">
     <tn-checkbox
-      formControlName="schedule"
+      [formField]="form().schedule"
       [label]="'Schedule' | translate"
     ></tn-checkbox>
   </tn-form-field>
-  @if (form.value.schedule) {
+  @if (form().schedule().value()) {
     <ix-scheduler
-      formControlName="schedule_picker"
+      [formField]="form().schedule_picker"
       [label]="'Frequency' | translate"
       [tooltip]="helptext.schedulePickerTooltip | translate"
     ></ix-scheduler>
-    @if (form.value.schedule_picker === CronPresetValue.Hourly) {
+    @if (form().schedule_picker().value() === CronPresetValue.Hourly) {
       <tn-form-field [label]="'Begin' | translate" [tooltip]="helptext.scheduleBeginTooltip | translate">
         <tn-select
-          formControlName="schedule_begin"
-          [options]="(timeOptions$ | async) ?? []"
+          [formField]="form().schedule_begin"
+          [options]="timeOptions"
         ></tn-select>
       </tn-form-field>
     }
-    @if (form.value.schedule_picker === CronPresetValue.Hourly) {
+    @if (form().schedule_picker().value() === CronPresetValue.Hourly) {
       <tn-form-field [label]="'End' | translate" [tooltip]="helptext.scheduleEndTooltip | translate">
         <tn-select
-          formControlName="schedule_end"
-          [options]="(timeOptions$ | async) ?? []"
+          [formField]="form().schedule_end"
+          [options]="timeOptions"
         ></tn-select>
       </tn-form-field>
     }
   }
-  @if (form.value.schedule) {
+  @if (form().schedule().value()) {
     <tn-form-field [tooltip]="helptext.onlyMatchingScheduleTooltip | translate">
       <tn-checkbox
-        formControlName="only_matching_schedule"
+        [formField]="form().only_matching_schedule"
         [label]="'Only Replicate Snapshots Matching Schedule' | translate"
       ></tn-checkbox>
     </tn-form-field>

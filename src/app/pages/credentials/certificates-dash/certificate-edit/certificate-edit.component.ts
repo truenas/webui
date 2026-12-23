@@ -1,9 +1,7 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input,
+  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal,
 } from '@angular/core';
-import {
-  FormBuilder, Validators, ReactiveFormsModule, FormGroup, FormControl,
-} from '@angular/forms';
+import { form, hidden, required } from '@angular/forms/signals';
 import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
@@ -17,6 +15,9 @@ import { helptextSystemCertificates } from 'app/helptext/system/certificates';
 import { Certificate } from 'app/interfaces/certificate.interface';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { activeValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import {
   SidePanelFooterMenu, SidePanelFooterMenuItem,
@@ -33,13 +34,19 @@ import {
   ViewCertificateDialog,
 } from 'app/pages/credentials/certificates-dash/view-certificate-dialog/view-certificate-dialog.component';
 
+interface CertificateEditModel {
+  name: string;
+  add_to_trusted_store: boolean;
+  renew_days: number | null;
+}
+
 @Component({
   selector: 'ix-certificate-edit',
   templateUrl: './certificate-edit.component.html',
   styleUrls: ['./certificate-edit.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -48,25 +55,34 @@ import {
     CertificateDetailsComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class CertificateEditComponent extends IxFormHostForm implements OnInit {
-  private formBuilder = inject(FormBuilder);
+export class CertificateEditComponent extends IxFormHostForm<boolean, CertificateEditModel> implements OnInit {
   private api = inject(ApiService);
   private tnDialog = inject(TnDialog);
   private translate = inject(TranslateService);
   private formPanel = inject(FormSidePanelService);
   private destroyRef = inject(DestroyRef);
+  private serverErrors = inject(SignalFormErrors);
 
   protected readonly requiredRoles = [Role.CertificateWrite];
 
-  protected form = this.formBuilder.nonNullable.group({
-    name: ['', Validators.required],
-    add_to_trusted_store: [false],
-  }) as FormGroup<{
-    name: FormControl<string | null>;
-    add_to_trusted_store: FormControl<boolean>;
-    renew_days?: FormControl<number | null>;
-  }>;
+  private readonly model = signal<CertificateEditModel>({
+    name: '',
+    add_to_trusted_store: false,
+    renew_days: null,
+  });
+
+  /**
+   * Renew days only exists for an ACME certificate, and a CSR is never added to the trusted store, so
+   * those fields are hidden and left out of the payload otherwise.
+   */
+  protected readonly form = form(this.model, (path) => {
+    required(path.name);
+    hidden(path.renew_days, { when: () => !this.editingCertificate()?.acme });
+    hidden(path.add_to_trusted_store, { when: () => !!this.editingCertificate()?.cert_type_CSR });
+    this.serverErrors.apply(path);
+  });
 
   certificate: Certificate | undefined;
 
@@ -117,14 +133,6 @@ export class CertificateEditComponent extends IxFormHostForm implements OnInit {
 
   ngOnInit(): void {
     this.certificate = this.editingCertificate();
-    // Added before the inner `<ix-form>` initialises, so its `editData` patch reaches the control.
-    this.setRenewDaysForEditIfAvailable();
-  }
-
-  private setRenewDaysForEditIfAvailable(): void {
-    if (this.certificate?.acme) {
-      this.form.addControl('renew_days', new FormControl(this.certificate?.renew_days || null));
-    }
   }
 
   onViewCertificatePressed(): void {
@@ -161,11 +169,7 @@ export class CertificateEditComponent extends IxFormHostForm implements OnInit {
   }
 
   protected handleSubmit = (): SubmitResult => {
-    const payload = this.form.value;
-
-    if (this.isCsr) {
-      delete payload.add_to_trusted_store;
-    }
+    const payload = activeValue(this.form);
 
     return {
       // `api.job` reports progress before it finishes; wait for the terminal Success state rather

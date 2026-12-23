@@ -1,15 +1,14 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
-import { TnInputHarness } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { DatasetQuotaType } from 'app/enums/dataset.enum';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { DatasetQuotaEditFormComponent } from 'app/pages/datasets/components/dataset-quotas/dataset-quota-edit-form/dataset-quota-edit-form.component';
@@ -19,15 +18,12 @@ describe('DatasetQuotaEditFormComponent', () => {
   let loader: HarnessLoader;
   let api: ApiService;
 
-  const getTnInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getField = (label: string | RegExp): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
   );
 
   const createComponent = createComponentFactory({
     component: DatasetQuotaEditFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockApi([
         mockCall('zfs.resource.userspace.list', [
@@ -70,13 +66,13 @@ describe('DatasetQuotaEditFormComponent', () => {
       expect(api.call).toHaveBeenCalledWith('user.get_user_obj', [{ uid: 1 }]);
       expect(api.call).not.toHaveBeenCalledWith('user.get_user_obj', [{ uid: 2 }]);
 
-      expect(await (await getTnInput('name')).getValue()).toBe('daemon');
-      expect(await (await getTnInput('data_quota')).getValue()).toBe('500 KiB');
-      expect(await (await getTnInput('obj_quota')).getValue()).toBe('0');
+      expect(await (await getField('User')).getValue()).toBe('daemon');
+      expect(await (await getField(/Data Quota/)).getValue()).toBe('500 KiB');
+      expect(await (await getField(/Object Quota/)).getValue()).toBe('0');
     });
 
     it('sends an update payload to websocket when save is pressed', async () => {
-      await (await getTnInput('data_quota')).setValue('1000 KiB');
+      await (await getField(/Data Quota/)).setValue('1000 KiB');
 
       const closed = jest.fn();
       spectator.component.closed.subscribe(closed);
@@ -112,13 +108,13 @@ describe('DatasetQuotaEditFormComponent', () => {
         [{ paths: ['Test'], types: ['group'] }],
       );
 
-      expect(await (await getTnInput('name')).getValue()).toBe('daemon');
-      expect(await (await getTnInput('data_quota')).getValue()).toBe('500 KiB');
-      expect(await (await getTnInput('obj_quota')).getValue()).toBe('0');
+      expect(await (await getField('Group')).getValue()).toBe('daemon');
+      expect(await (await getField(/Data Quota/)).getValue()).toBe('500 KiB');
+      expect(await (await getField(/Object Quota/)).getValue()).toBe('0');
     });
 
     it('sends an update payload to websocket when save is pressed', async () => {
-      await (await getTnInput('obj_quota')).setValue('1');
+      await (await getField(/Object Quota/)).setValue('1');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -150,7 +146,7 @@ describe('DatasetQuotaEditFormComponent', () => {
 
     it('asks for confirmation when both quotas are cleared', async () => {
       const confirmSpy = jest.spyOn(dialogService, 'confirm').mockReturnValue(of(true));
-      await (await getTnInput('data_quota')).setValue('0');
+      await (await getField(/Data Quota/)).setValue('0');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();
@@ -165,7 +161,7 @@ describe('DatasetQuotaEditFormComponent', () => {
       const closed = jest.fn();
       spectator.component.closed.subscribe(closed);
       jest.spyOn(dialogService, 'confirm').mockReturnValue(of(false));
-      await (await getTnInput('data_quota')).setValue('0');
+      await (await getField(/Data Quota/)).setValue('0');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();

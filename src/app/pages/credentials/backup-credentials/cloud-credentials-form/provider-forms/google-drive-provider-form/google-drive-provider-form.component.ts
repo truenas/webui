@@ -1,29 +1,34 @@
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, viewChild, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { form, required } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   InputType, TnFormSectionComponent, TnInputComponent, TnTestIdDirective,
 } from '@truenas/ui-components';
+import { SomeProviderAttributes } from 'app/interfaces/cloudsync-credential.interface';
 import { DetailsItemComponent } from 'app/modules/details-table/details-item/details-item.component';
 import { DetailsTableComponent } from 'app/modules/details-table/details-table.component';
 import { EditableComponent } from 'app/modules/forms/editable/editable.component';
-import {
-  OauthProviderComponent,
-} from 'app/pages/credentials/backup-credentials/cloud-credentials-form/oauth-provider/oauth-provider.component';
-import {
-  BaseProviderFormComponent,
-} from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { activeValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
+import { OauthProviderComponent } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/oauth-provider/oauth-provider.component';
+import { BaseProviderFormComponent } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
+
+interface GoogleDriveProviderModel {
+  client_id: string;
+  client_secret: string;
+  token: string;
+  team_drive: string;
+}
 
 @Component({
   selector: 'ix-google-drive-provider-form',
   templateUrl: './google-drive-provider-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    signalFormImports,
     TnFormSectionComponent,
     TnInputComponent,
     TnTestIdDirective,
-    ReactiveFormsModule,
     DetailsTableComponent,
     DetailsItemComponent,
     EditableComponent,
@@ -31,36 +36,26 @@ import {
     OauthProviderComponent,
   ],
 })
-export class GoogleDriveProviderFormComponent extends BaseProviderFormComponent implements AfterViewInit {
-  private formBuilder = inject(FormBuilder);
-  private cdr = inject(ChangeDetectorRef);
-  private destroyRef = inject(DestroyRef);
-
-  private readonly oauthComponent = viewChild.required(OauthProviderComponent);
-
+export class GoogleDriveProviderFormComponent extends BaseProviderFormComponent<GoogleDriveProviderModel> {
   protected readonly InputType = InputType;
 
-  form = this.formBuilder.group({
-    token: ['', Validators.required],
-    team_drive: [''],
+  protected readonly model = signal<GoogleDriveProviderModel>({
+    client_id: '',
+    client_secret: '',
+    token: '',
+    team_drive: '',
   });
 
-  ngAfterViewInit(): void {
-    this.formPatcher$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((values) => {
-      this.form.patchValue(values);
-      this.oauthComponent().form.patchValue(values);
-      this.cdr.detectChanges();
-    });
-  }
-
-  override getSubmitAttributes(): OauthProviderComponent['form']['value'] & this['form']['value'] {
-    return {
-      ...this.oauthComponent()?.form?.value,
-      ...this.form.value,
-    };
-  }
+  protected readonly form = form(this.model, (path) => {
+    required(path.token);
+  });
 
   onOauthAuthenticated(attributes: Record<string, unknown>): void {
-    this.form.patchValue(attributes);
+    this.setValues(attributes as SomeProviderAttributes);
+  }
+
+  /** Includes the OAuth client fields, and keeps `null`s: unlike the other providers, these never dropped them. */
+  override getSubmitAttributes(): SomeProviderAttributes {
+    return { ...activeValue(this.form) };
   }
 }

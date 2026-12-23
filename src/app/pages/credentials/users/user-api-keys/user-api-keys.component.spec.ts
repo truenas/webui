@@ -112,12 +112,12 @@ describe('UserApiKeysComponent', () => {
 
   it('should show table rows', async () => {
     expect(await table.getHeaderTexts()).toEqual(
-      ['Name', 'Username', 'Local', 'Revoked', 'Created Date', 'Expires On', ''],
+      ['Name', 'Username', 'Local', 'Revoked', 'Created Date', 'Expires On'],
     );
 
     expect(await table.getAllRowTexts()).toEqual([
-      ['first-api-key', 'root', 'Yes', 'No', '2002-01-03 07:36:50', 'in about 6 years', ''],
-      ['second-api-key', 'root', 'No', 'Yes', '2002-01-14 21:23:30', 'Never', ''],
+      ['first-api-key', 'root', 'Yes', 'No', '2002-01-03 07:36:50', 'in about 6 years'],
+      ['second-api-key', 'root', 'No', 'Yes', '2002-01-14 21:23:30', 'Never'],
     ]);
   });
 

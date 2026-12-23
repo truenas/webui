@@ -1,20 +1,19 @@
 import {
-  ChangeDetectionStrategy, Component, computed, inject, input,
+  ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal,
 } from '@angular/core';
-import { NonNullableFormBuilder } from '@angular/forms';
+import { apply, form } from '@angular/forms/signals';
 import { TranslateService } from '@ngx-translate/core';
 import { Role } from 'app/enums/role.enum';
 import { NvmeOfNamespace } from 'app/interfaces/nvme-of.interface';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
-import {
-  FormSubmitEvent, IxFormComponent, SubmitResult,
-} from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import {
   BaseNamespaceFormComponent,
 } from 'app/pages/sharing/nvme-of/namespaces/base-namespace-form/base-namespace-form.component';
 import {
-  createNamespaceForm, NamespaceFormValue, toNamespaceChanges,
+  emptyNamespaceModel, NamespaceFormModel, namespaceSchema, namespaceToModel, toNamespaceChanges,
 } from 'app/pages/sharing/nvme-of/namespaces/base-namespace-form/namespace-form.utils';
 
 export interface NamespaceFormParams {
@@ -30,11 +29,12 @@ export interface NamespaceFormParams {
     IxFormComponent,
     BaseNamespaceFormComponent,
   ],
+  providers: [SignalFormErrors],
 })
-export class NamespaceFormComponent extends IxFormHostForm {
+export class NamespaceFormComponent extends IxFormHostForm<boolean, NamespaceFormModel> implements OnInit {
   private api = inject(ApiService);
-  private formBuilder = inject(NonNullableFormBuilder);
   private translate = inject(TranslateService);
+  private serverErrors = inject(SignalFormErrors);
 
   /** Gates the host-rendered footer Save. */
   readonly requiredRoles = [Role.SharingNvmeTargetWrite];
@@ -45,12 +45,24 @@ export class NamespaceFormComponent extends IxFormHostForm {
   protected existingNamespace = computed(() => this.namespaceData().namespace);
   protected isEdit = computed(() => Boolean(this.existingNamespace()));
 
-  // Owned here (not by the projected base form) so `<ix-form>` can take it as a required input.
-  protected readonly form = createNamespaceForm(this.formBuilder);
+  private readonly model = signal<NamespaceFormModel>(emptyNamespaceModel());
 
-  protected handleSubmit = (event: FormSubmitEvent<NamespaceFormValue>): SubmitResult => {
+  // Owned here (not by the projected base form) so `<ix-form>` can take it as a required input.
+  protected readonly form = form(this.model, (path) => {
+    apply(path, namespaceSchema);
+    this.serverErrors.apply(path);
+  });
+
+  ngOnInit(): void {
+    const namespace = this.existingNamespace();
+    if (namespace) {
+      this.model.set(namespaceToModel(namespace));
+    }
+  }
+
+  protected handleSubmit = (): SubmitResult => {
     const payload = {
-      ...toNamespaceChanges(event.allValues),
+      ...toNamespaceChanges(this.model()),
       subsys_id: this.namespaceData().subsystemId,
     };
 

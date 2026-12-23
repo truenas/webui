@@ -163,7 +163,6 @@ describe('RsyncTaskListComponent', () => {
       'User',
       'Status',
       'Enabled',
-      'Actions',
     ];
     const expectedRows = [
       [
@@ -177,7 +176,6 @@ describe('RsyncTaskListComponent', () => {
         'bob',
         'Running',
         'Yes',
-        '',
       ],
       [
         '/mnt/Pool2',
@@ -190,7 +188,6 @@ describe('RsyncTaskListComponent', () => {
         'peter',
         'Completed',
         'No',
-        '',
       ],
     ];
 

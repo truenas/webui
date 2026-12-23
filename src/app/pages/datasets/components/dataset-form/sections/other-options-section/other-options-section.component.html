@@ -1,7 +1,7 @@
 @if (advancedMode()) {
-  <tn-form-section [heading]="'Other Options' | translate" [formGroup]="form">
+  <tn-form-section [heading]="'Other Options' | translate">
     <tn-form-field [label]="'Comments' | translate">
-      <tn-input formControlName="comments"></tn-input>
+      <tn-input [formField]="form().comments"></tn-input>
     </tn-form-field>
 
     <tn-form-field
@@ -10,8 +10,8 @@
       [required]="true"
     >
       <tn-select
-        formControlName="sync"
-        [options]="(syncOptions$ | async) ?? []"
+        [formField]="form().sync"
+        [options]="(selectOptions()?.sync | async) ?? []"
       ></tn-select>
     </tn-form-field>
 
@@ -21,8 +21,8 @@
       [required]="true"
     >
       <tn-select
-        formControlName="compression"
-        [options]="(compressionOptions$ | async) ?? []"
+        [formField]="form().compression"
+        [options]="(selectOptions()?.compression | async) ?? []"
       ></tn-select>
     </tn-form-field>
 
@@ -32,8 +32,8 @@
       [required]="true"
     >
       <tn-select
-        formControlName="atime"
-        [options]="(atimeOptions$ | async) ?? []"
+        [formField]="form().atime"
+        [options]="(selectOptions()?.atime | async) ?? []"
       ></tn-select>
     </tn-form-field>
 
@@ -44,8 +44,8 @@
         [required]="true"
       >
         <tn-select
-          formControlName="deduplication"
-          [options]="(deduplicationOptions$ | async) ?? []"
+          [formField]="form().deduplication"
+          [options]="(selectOptions()?.deduplication | async) ?? []"
         ></tn-select>
       </tn-form-field>
     }
@@ -56,8 +56,8 @@
       [required]="true"
     >
       <tn-select
-        formControlName="casesensitivity"
-        [options]="(caseSensitivityOptions$ | async) ?? []"
+        [formField]="form().casesensitivity"
+        [options]="caseSensitivityOptions"
       ></tn-select>
     </tn-form-field>
 
@@ -66,12 +66,12 @@
       [required]="true"
     >
       <tn-select
-        formControlName="checksum"
-        [options]="(checksumOptions$ | async) ?? []"
+        [formField]="form().checksum"
+        [options]="(selectOptions()?.checksum | async) ?? []"
       ></tn-select>
     </tn-form-field>
 
-    @if (hasChecksumWarning) {
+    @if (hasChecksumWarning()) {
       <ix-warning tnTestId="deduplication-checksum-warning" tnTestIdType="text" [message]="helptext.deduplicationChecksumInlineWarning"></ix-warning>
     }
 
@@ -80,8 +80,8 @@
       [required]="true"
     >
       <tn-select
-        formControlName="readonly"
-        [options]="(readonlyOptions$ | async) ?? []"
+        [formField]="form().readonly"
+        [options]="(selectOptions()?.readonly | async) ?? []"
       ></tn-select>
     </tn-form-field>
 
@@ -91,8 +91,8 @@
       [required]="true"
     >
       <tn-select
-        formControlName="exec"
-        [options]="(execOptions$ | async) ?? []"
+        [formField]="form().exec"
+        [options]="(selectOptions()?.exec | async) ?? []"
       ></tn-select>
     </tn-form-field>
 
@@ -102,8 +102,8 @@
       [required]="true"
     >
       <tn-select
-        formControlName="snapdir"
-        [options]="(snapdirOptions$ | async) ?? []"
+        [formField]="form().snapdir"
+        [options]="(selectOptions()?.snapdir | async) ?? []"
       ></tn-select>
     </tn-form-field>
 
@@ -113,8 +113,8 @@
       [required]="true"
     >
       <tn-select
-        formControlName="snapdev"
-        [options]="(snapdevOptions$ | async) ?? []"
+        [formField]="form().snapdev"
+        [options]="(selectOptions()?.snapdev | async) ?? []"
       ></tn-select>
     </tn-form-field>
 
@@ -124,8 +124,8 @@
       [required]="true"
     >
       <tn-select
-        formControlName="copies"
-        [options]="(copiesOptions$ | async) ?? []"
+        [formField]="form().copies"
+        [options]="(selectOptions()?.copies | async) ?? []"
       ></tn-select>
     </tn-form-field>
 
@@ -135,14 +135,14 @@
       [required]="true"
     >
       <tn-select
-        formControlName="recordsize"
-        [options]="(recordsizeOptions$ | async) ?? []"
+        [formField]="form().recordsize"
+        [options]="(selectOptions()?.recordsize | async) ?? []"
       ></tn-select>
     </tn-form-field>
 
-    @if (hasRecordsizeWarning) {
+    @if (hasRecordsizeWarning()) {
       <div class="recordsize-warning" tnTestIdType="text" [tnTestId]="'recordsize-warning'">
-        {{ helptext.recordsizeWarning | translate: { size: minimumRecommendedRecordsize } }}
+        {{ helptext.recordsizeWarning | translate: { size: minimumRecommendedRecordsize() } }}
       </div>
     }
 
@@ -151,8 +151,8 @@
       [required]="true"
     >
       <tn-select
-        formControlName="acltype"
-        [options]="(aclTypeOptions$ | async) ?? []"
+        [formField]="form().acltype"
+        [options]="aclTypeOptions"
       ></tn-select>
     </tn-form-field>
 
@@ -162,8 +162,8 @@
       [required]="true"
     >
       <tn-select
-        formControlName="aclmode"
-        [options]="(aclModeOptions$ | async) ?? []"
+        [formField]="form().aclmode"
+        [options]="aclModeOptions"
       ></tn-select>
     </tn-form-field>
 
@@ -174,19 +174,19 @@
         [required]="true"
       >
         <tn-select
-          formControlName="special_small_block_size"
-          [options]="(specialSmallBlockSizeOptions$ | async) ?? []"
+          [formField]="form().special_small_block_size"
+          [options]="(selectOptions()?.specialSmallBlockSize | async) ?? []"
         ></tn-select>
       </tn-form-field>
 
-      @if (form.value.special_small_block_size === OnOff.On) {
+      @if (!form().special_small_block_size_custom().hidden()) {
         <tn-form-field
           [label]="'Threshold' | translate"
           [tooltip]="helptext.specialSmallBlocksCustomTooltip | translate"
           [required]="true"
         >
           <tn-input
-            formControlName="special_small_block_size_custom"
+            [formField]="form().special_small_block_size_custom"
             [inputType]="InputType.Size"
           ></tn-input>
         </tn-form-field>

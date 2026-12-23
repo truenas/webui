@@ -153,6 +153,21 @@ describe('AllContainersHeaderComponent', () => {
       const menu = await TnMenuTesting.rootLoader(spectator.fixture).getHarness(TnMenuHarness);
       expect(await menu.isItemDisabled({ label: 'Settings' })).toBe(false);
       expect(await menu.isItemDisabled({ label: 'Map User/Group IDs' })).toBe(true);
+      expect(await menu.getItemSuffixIcon({ label: 'Map User/Group IDs' })).toBe('mdi-lock');
+      expect(await menu.getItemTooltip({ label: 'Map User/Group IDs' })).toBe('Missing permissions for this action');
+      expect(await menu.getItemSuffixIcon({ label: 'Settings' })).toBeNull();
+    });
+
+    it('shows no lock icon or tooltip on Map User/Group IDs for a user with the Container Write role', async () => {
+      spectator = createComponent();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+
+      const configButton = await loader.getHarness(TnButtonHarness.with({ label: 'Configuration' }));
+      await configButton.click();
+
+      const menu = await TnMenuTesting.rootLoader(spectator.fixture).getHarness(TnMenuHarness);
+      expect(await menu.getItemSuffixIcon({ label: 'Map User/Group IDs' })).toBeNull();
+      expect(await menu.getItemTooltip({ label: 'Map User/Group IDs' })).toBeNull();
     });
   });
 });

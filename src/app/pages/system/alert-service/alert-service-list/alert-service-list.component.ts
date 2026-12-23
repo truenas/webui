@@ -11,7 +11,6 @@ import {
   TnCardHeaderActionsDirective,
   TnCellDefDirective,
   TnEmptyComponent,
-  TnHeaderCellDefDirective,
   TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
@@ -33,7 +32,6 @@ import { YesNoPipe } from 'app/modules/pipes/yes-no/yes-no.pipe';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SidePanelForm } from 'app/modules/slide-ins/side-panel-form.directive';
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
-import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
 import { convertStringToId, mapTnSortToTableSort } from 'app/modules/tn-table/utils';
 import { TableActionsCellComponent } from 'app/modules/tn-table-cells/actions-cell/table-actions-cell.component';
@@ -57,7 +55,6 @@ import { alertServiceListElements } from 'app/pages/system/alert-service/alert-s
     TnButtonComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnRowActionsDefDirective,
     TnEmptyComponent,
@@ -85,6 +82,10 @@ export class AlertServiceListComponent implements OnInit {
   protected searchQuery = signal('');
 
   protected readonly displayedColumns = ['name', 'type', 'level', 'enabled'];
+
+  private readonly defaultSort: TnSortEvent = { column: 'name', direction: 'asc' };
+  protected readonly sortColumn = signal(this.defaultSort.column);
+  protected readonly sortDirection = signal(this.defaultSort.direction);
 
   protected readonly trackByServiceId = (_: number, row: AlertService): number => row.id;
 
@@ -143,11 +144,7 @@ export class AlertServiceListComponent implements OnInit {
   }
 
   private setDefaultSort(): void {
-    this.dataProvider.setSorting({
-      active: 0,
-      direction: SortDirection.Asc,
-      propertyName: 'name',
-    });
+    this.dataProvider.setSorting(mapTnSortToTableSort<AlertService>(this.defaultSort, this.displayedColumns));
   }
 
   // AlertServiceComponent structurally provides the host surface (closed/canSubmit/submit/

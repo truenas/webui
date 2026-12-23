@@ -29,8 +29,7 @@
       [trackBy]="trackBy"
       [loading]="!!(dataProvider.isLoading$ | async)"
     >
-      <ng-container [tnColumnDef]="'user'">
-        <ng-template tnHeaderCellDef>{{ 'Users' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'user'" [label]="'Users' | translate">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.user"
@@ -40,8 +39,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'command'">
-        <ng-template tnHeaderCellDef>{{ 'Command' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'command'" [label]="'Command' | translate" [cardTitle]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.command"
@@ -51,8 +49,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'description'">
-        <ng-template tnHeaderCellDef>{{ 'Description' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'description'" [label]="'Description' | translate">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.description"
@@ -62,8 +59,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'schedule'">
-        <ng-template tnHeaderCellDef>{{ 'Schedule' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'schedule'" [label]="'Schedule' | translate" [cardPriority]="1">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.schedule | scheduleDescription"
@@ -74,8 +70,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'enabled'">
-        <ng-template tnHeaderCellDef>{{ 'Enabled' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'enabled'" [label]="'Enabled' | translate" [cardPriority]="2">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.enabled | yesNo | translate"
@@ -86,8 +81,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'next_run'">
-        <ng-template tnHeaderCellDef>{{ 'Next Run' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'next_run'" [label]="'Next Run' | translate">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="getNextRun(row)"

@@ -46,8 +46,7 @@
     [emptyIcon]="list.empty.icon()"
     (sortChange)="list.onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'name'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().name }}</ng-template>
+    <ng-container [tnColumnDef]="'name'" [label]="titles().name" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.name"
@@ -58,8 +57,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'direction'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().direction }}</ng-template>
+    <ng-container [tnColumnDef]="'direction'" [label]="titles().direction" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.direction"
@@ -69,8 +67,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'transport'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().transport }}</ng-template>
+    <ng-container [tnColumnDef]="'transport'" [label]="titles().transport" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.transport"
@@ -80,8 +77,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'ssh_credentials'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().sshConnection }}</ng-template>
+    <ng-container [tnColumnDef]="'ssh_credentials'" [label]="titles().sshConnection" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="getSshConnection(row)"
@@ -91,8 +87,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'source_datasets'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().sourceDataset }}</ng-template>
+    <ng-container [tnColumnDef]="'source_datasets'" [label]="titles().sourceDataset" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="sourceDatasets(row)"
@@ -102,8 +97,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'target_dataset'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().targetDataset }}</ng-template>
+    <ng-container [tnColumnDef]="'target_dataset'" [label]="titles().targetDataset" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.target_dataset"
@@ -113,8 +107,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'recursive'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().recursive }}</ng-template>
+    <ng-container [tnColumnDef]="'recursive'" [label]="titles().recursive" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           testIdSuffix="row-yesno"
@@ -125,8 +118,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'auto'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().auto }}</ng-template>
+    <ng-container [tnColumnDef]="'auto'" [label]="titles().auto" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           testIdSuffix="row-yesno"
@@ -137,8 +129,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'last-run'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().lastRun }}</ng-template>
+    <ng-container [tnColumnDef]="'last-run'" [label]="titles().lastRun" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-relative-date-cell
           [value]="row.state?.datetime?.$date"
@@ -148,8 +139,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'state'" [sortable]="true" [width]="'120px'">
-      <ng-template tnHeaderCellDef>{{ titles().state }}</ng-template>
+    <ng-container [tnColumnDef]="'state'" [label]="titles().state" [sortable]="true" [width]="'120px'" [cardPriority]="3">
       <ng-template let-row tnCellDef>
         <ix-task-state-cell
           [state]="row.state.state"
@@ -160,8 +150,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'enabled'" [sortable]="true" [width]="'70px'">
-      <ng-template tnHeaderCellDef>{{ titles().enabled }}</ng-template>
+    <ng-container [tnColumnDef]="'enabled'" [label]="titles().enabled" [sortable]="true" [width]="'70px'">
       <ng-template let-row tnCellDef>
         <ix-table-toggle-cell
           #enabledToggle
@@ -175,8 +164,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'last-snapshot'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().lastSnapshot }}</ng-template>
+    <ng-container [tnColumnDef]="'last-snapshot'" [label]="titles().lastSnapshot" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="getLastSnapshot(row)"

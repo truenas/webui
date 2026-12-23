@@ -1,6 +1,5 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { TnAutocompleteHarness, TnFormListHarness, TnSelectHarness } from '@truenas/ui-components';
 import { of, throwError } from 'rxjs';
@@ -47,13 +46,21 @@ describe('SmbAclComponent', () => {
     ],
   } as SmbSharesec;
 
-  /** All `tn-select`s bound to a given control, in DOM (list-item) order. */
-  const getSelects = (controlName: string): Promise<TnSelectHarness[]> => loader.getAllHarnesses(
-    TnSelectHarness.with({ selector: `[formControlName="${controlName}"]` }),
-  );
+  /**
+   * All `tn-select`s for one field, in DOM (list-item) order. Each entry renders exactly three selects,
+   * Who, Permission and Type, and `[formField]` leaves no attribute to pick one out by.
+   */
+  const selectOffsets = { ae_who: 0, ae_perm: 1, ae_type: 2 };
+  const getSelects = async (controlName: keyof typeof selectOffsets): Promise<TnSelectHarness[]> => {
+    const selects = await loader.getAllHarnesses(TnSelectHarness);
+    return selects.filter((_, index) => index % 3 === selectOffsets[controlName]);
+  };
 
   /** The `tn-select` for `controlName` belonging to the list item at `index`. */
-  const getSelect = async (controlName: string, index: number): Promise<TnSelectHarness> => {
+  const getSelect = async (
+    controlName: keyof typeof selectOffsets,
+    index: number,
+  ): Promise<TnSelectHarness> => {
     const selects = await getSelects(controlName);
     return selects[index];
   };
@@ -75,9 +82,6 @@ describe('SmbAclComponent', () => {
 
   const createComponent = createComponentFactory({
     component: SmbAclComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockAuth(),
       mockApi([
@@ -138,7 +142,7 @@ describe('SmbAclComponent', () => {
       const userAutocomplete = await getAutocomplete('User');
       expect(userAutocomplete).toExist();
 
-      const entries = spectator.component.form.value.entries;
+      const entries = spectator.component.form.entries().value();
       expect(entries[entries.length - 1]).toEqual(
         expect.not.objectContaining({ user: 0 }),
       );
@@ -152,7 +156,7 @@ describe('SmbAclComponent', () => {
       const userAutocomplete = await getAutocomplete('User');
       await typeNameAndCommit(userAutocomplete, 'root');
 
-      const entries = spectator.component.form.value.entries;
+      const entries = spectator.component.form.entries().value();
       expect(entries[entries.length - 1]).toEqual(
         expect.objectContaining({ user: 0 }),
       );
@@ -169,7 +173,7 @@ describe('SmbAclComponent', () => {
       const groupAutocomplete = await getAutocomplete('Group');
       expect(groupAutocomplete).toExist();
 
-      const entries = spectator.component.form.value.entries;
+      const entries = spectator.component.form.entries().value();
       expect(entries[entries.length - 1]).toEqual(
         expect.not.objectContaining({ group: 1 }),
       );
@@ -183,11 +187,17 @@ describe('SmbAclComponent', () => {
       const groupAutocomplete = await getAutocomplete('Group');
       await typeNameAndCommit(groupAutocomplete, 'wheel');
 
-      const entries = spectator.component.form.value.entries;
+      const entries = spectator.component.form.entries().value();
       expect(entries[entries.length - 1]).toEqual(
         expect.objectContaining({ group: 1 }),
       );
     });
+  });
+
+  it('explains that Denied entries take precedence over Allowed ones', () => {
+    expect(spectator.query('tn-form-section')).toHaveText(
+      'Denied entries take precedence over Allowed entries, wherever they are in the list',
+    );
   });
 
   it('loads and shows current acl for a share', async () => {
@@ -215,11 +225,49 @@ describe('SmbAclComponent', () => {
     expect(await userAutocomplete.getInputValue()).toBe('myuser');
   });
 
-  it('saves updated acl when form is submitted', async () => {
-    // The <ix-form> wrapper emits a dev-mode advisory warning when the form has a nested
-    // FormArray (entries); the payload here is built from form.value, so it's benign.
-    jest.spyOn(console, 'warn').mockImplementation();
+  describe('incomplete entries', () => {
+    const addEntry = async (): Promise<number> => {
+      await entriesList.add();
+      return (await getSelects('ae_who')).length - 1;
+    };
 
+    it('blocks Save until a new entry has Who, Permission and Type', async () => {
+      expect(spectator.component.canSubmit()).toBe(true);
+
+      const index = await addEntry();
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      await (await getSelect('ae_who', index)).selectOption('everyone@');
+      await (await getSelect('ae_perm', index)).selectOption('READ');
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      await (await getSelect('ae_type', index)).selectOption('ALLOWED');
+      expect(spectator.component.canSubmit()).toBe(true);
+    });
+
+    it('blocks Save until a User entry names a user', async () => {
+      const index = await addEntry();
+      await (await getSelect('ae_who', index)).selectOption('User');
+      await (await getSelect('ae_perm', index)).selectOption('FULL');
+      await (await getSelect('ae_type', index)).selectOption('ALLOWED');
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      // The loaded entry has its own User field; the new entry's is the last one.
+      const userFields = await loader.getAllHarnesses(TnAutocompleteHarness.with({ placeholder: 'User' }));
+      await typeNameAndCommit(userFields[userFields.length - 1], 'root');
+      expect(spectator.component.canSubmit()).toBe(true);
+    });
+
+    it('lets Save through again once the empty entry is removed', async () => {
+      await addEntry();
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      spectator.component.removeAce(2);
+      expect(spectator.component.canSubmit()).toBe(true);
+    });
+  });
+
+  it('saves updated acl when form is submitted', async () => {
     await entriesList.add();
     const lastIndex = (await getSelects('ae_who')).length - 1;
 

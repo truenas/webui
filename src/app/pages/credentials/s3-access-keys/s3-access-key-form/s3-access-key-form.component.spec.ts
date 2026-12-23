@@ -1,12 +1,11 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
 import {
-  TnCheckboxHarness, TnDateInputHarness, TnDialog, TnInputHarness,
+  TnCheckboxHarness, TnDateInputHarness, TnDialog, TnFormFieldHarness, TnInputHarness,
 } from '@truenas/ui-components';
-import { parseISO } from 'date-fns';
+import { addDays, parseISO, startOfToday } from 'date-fns';
 import { of } from 'rxjs';
 import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -54,7 +53,6 @@ describe('S3AccessKeyFormComponent', () => {
 
   const createComponent = createComponentFactory({
     component: S3AccessKeyFormComponent,
-    imports: [ReactiveFormsModule],
     providers: [
       ...ixFormTestingProviders(),
       mockApi([
@@ -149,18 +147,38 @@ describe('S3AccessKeyFormComponent', () => {
       expect([expiresAt.getFullYear(), expiresAt.getMonth() + 1, expiresAt.getDate()]).toEqual([2030, 1, 15]);
     });
 
+    it('refuses a past expiry date on the field', async () => {
+      spectator = createComponent();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+      await spectator.fixture.whenStable();
+
+      await (await getInput('name')).setValue('backup-key');
+      await setUser('alice');
+      await (await loader.getHarness(TnDateInputHarness)).setValue(addDays(startOfToday(), -5));
+
+      const field = await loader.getHarness(TnFormFieldHarness.with({ label: 'Expires On' }));
+      expect(await field.getErrorMessage()).toBe('Pick a date after today.');
+      expect(spectator.component.canSubmit()).toBe(false);
+    });
+
     it('asks for an expiry date by default and requires it until Non-expiring is checked', async () => {
       spectator = createComponent();
       loader = TestbedHarnessEnvironment.loader(spectator.fixture);
       await spectator.fixture.whenStable();
 
+      await (await getInput('name')).setValue('backup-key');
+      await setUser('alice');
+      await spectator.fixture.whenStable();
+
       const nonExpiring = await loader.getHarness(TnCheckboxHarness.with({ label: 'Non-expiring' }));
       expect(await nonExpiring.isChecked()).toBe(false);
-      expect(spectator.component.form.controls.expires_at.errors).toMatchObject({ required: true });
+      expect(await loader.getHarnessOrNull(TnDateInputHarness)).not.toBeNull();
       expect(spectator.component.canSubmit()).toBe(false);
 
       await nonExpiring.check();
-      expect(spectator.component.form.controls.expires_at.errors).toBeNull();
+      await spectator.fixture.whenStable();
+      expect(await loader.getHarnessOrNull(TnDateInputHarness)).toBeNull();
+      expect(spectator.component.canSubmit()).toBe(true);
     });
   });
 

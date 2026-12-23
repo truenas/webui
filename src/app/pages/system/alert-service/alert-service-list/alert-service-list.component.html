@@ -29,10 +29,11 @@
       [displayedColumns]="displayedColumns"
       [trackBy]="trackByServiceId"
       [loading]="!!(dataProvider.isLoading$ | async)"
+      [(sortColumn)]="sortColumn"
+      [(sortDirection)]="sortDirection"
       (sortChange)="onSortChange($event)"
     >
-      <ng-container [tnColumnDef]="'name'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Service Name' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'name'" [label]="'Service Name' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.name"
@@ -42,8 +43,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'type'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Type' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'type'" [label]="'Type' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="serviceTypeLabel(row)"
@@ -53,8 +53,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'level'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Level' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'level'" [label]="'Level' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="serviceLevelLabel(row)"
@@ -64,8 +63,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'enabled'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Enabled' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'enabled'" [label]="'Enabled' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.enabled | yesNo | translate"

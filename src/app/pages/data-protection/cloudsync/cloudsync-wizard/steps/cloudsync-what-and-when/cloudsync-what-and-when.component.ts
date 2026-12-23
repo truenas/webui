@@ -1,23 +1,22 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Type,
-  input, OnChanges, OnInit, output, inject,
+  ChangeDetectionStrategy, Component, DestroyRef, Type,
+  computed, effect, input, output, inject, signal, untracked,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import {
-  Validators, FormBuilder, FormControl, ReactiveFormsModule,
-} from '@angular/forms';
+  disabled, form, hidden, min, required,
+} from '@angular/forms/signals';
 import { NavigationExtras, Router } from '@angular/router';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnDialog, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnSelectComponent,
   TnStepperPreviousDirective, TnFilePickerComponent,
 } from '@truenas/ui-components';
-import { find, findIndex, isArray } from 'lodash-es';
+import { find, omit } from 'lodash-es';
 import {
-  BehaviorSubject,
   EMPTY,
-  Observable, catchError, combineLatest, filter, map, merge, of, startWith, tap,
+  catchError, combineLatest, filter, map, merge, of, skip, switchMap, tap,
 } from 'rxjs';
 import { slashRootNode } from 'app/constants/basic-root-nodes.constant';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
@@ -34,14 +33,16 @@ import { helptextCloudSync } from 'app/helptext/data-protection/cloudsync/clouds
 import { CloudSyncListDirectoryParams, CloudSyncTaskUpdate, toCloudSyncDirectoryListing } from 'app/interfaces/cloud-sync-task.interface';
 import { CloudSyncCredential } from 'app/interfaces/cloudsync-credential.interface';
 import { CloudSyncProvider } from 'app/interfaces/cloudsync-provider.interface';
-import { newOption, Option } from 'app/interfaces/option.interface';
-import { IxSimpleChanges } from 'app/interfaces/simple-changes.interface';
+import { newOption, SelectOption } from 'app/interfaces/option.interface';
 import { ExplorerNodeData, TreeNode } from 'app/interfaces/tree-node.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { FilePickerSourcePipe } from 'app/modules/forms/file-picker/file-picker-source.pipe';
 import { TreeNodeProvider } from 'app/modules/forms/file-picker/tree-node-provider.interface';
 import { FormActionsComponent } from 'app/modules/forms/ix-forms/components/form-actions/form-actions.component';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { activeValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
+import { requiredList } from 'app/modules/forms/signal-forms/signal-validators';
 import { SchedulerComponent } from 'app/modules/scheduler/components/scheduler/scheduler.component';
 import { crontabToSchedule } from 'app/modules/scheduler/utils/crontab-to-schedule.utils';
 import { CronPresetValue } from 'app/modules/scheduler/utils/get-default-crontab-presets.utils';
@@ -52,22 +53,109 @@ import { ApiService } from 'app/modules/websocket/api.service';
 import { CloudSyncFormComponent } from 'app/pages/data-protection/cloudsync/cloudsync-form/cloudsync-form.component';
 import { CreateStorjBucketDialog } from 'app/pages/data-protection/cloudsync/create-storj-bucket-dialog/create-storj-bucket-dialog.component';
 import { TransferModeExplanationComponent } from 'app/pages/data-protection/cloudsync/transfer-mode-explanation/transfer-mode-explanation.component';
+import { validateSameParent } from 'app/pages/data-protection/cloudsync/utils/validate-same-parent';
 import { CloudCredentialService } from 'app/services/cloud-credential.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { FilesystemService } from 'app/services/filesystem.service';
 
-type FormValue = CloudSyncWhatAndWhenComponent['form']['value'];
+/**
+ * Which Bucket control the selected credential gets: none (its provider has no buckets, or they are still
+ * loading), the list of its buckets, or free text when listing them failed.
+ */
+type BucketMode = 'none' | 'select' | 'input';
+
+/** The options a provider's `task_schema` may offer, each a field of the form. */
+type TaskSchemaOption = 'task_encryption' | 'fast_list' | 'chunk_size' | 'storage_class';
+
+/**
+ * The step shows only some of these. The rest are the task's defaults, sent as they are, or provider options
+ * that are sent only while the credential's provider offers them.
+ */
+export interface CloudSyncWhatAndWhenModel {
+  description: string;
+  direction: Direction;
+  transfer_mode: TransferMode;
+  path_destination: string;
+  path_source: string[];
+
+  credentials: number | null;
+  bucket: string;
+  bucket_input: string;
+  acknowledge_abuse: boolean;
+  folder_destination: string;
+  folder_source: string[];
+  bucket_policy_only: boolean;
+
+  cloudsync_picker: string;
+  enabled: boolean;
+
+  snapshot: boolean;
+  create_empty_src_dirs: boolean;
+  follow_symlinks: boolean;
+  pre_script: string;
+  post_script: string;
+  exclude: string[];
+  task_encryption: string;
+  storage_class: string;
+  chunk_size: number | null;
+  fast_list: boolean;
+  encryption: boolean;
+  filename_encryption: boolean;
+  encryption_password: string;
+  encryption_salt: string;
+  transfers: number;
+  bwlimit: string[];
+}
+
+function createDefaultModel(): CloudSyncWhatAndWhenModel {
+  return {
+    description: '',
+    direction: Direction.Pull,
+    transfer_mode: TransferMode.Copy,
+    path_destination: mntPath,
+    path_source: [mntPath],
+
+    credentials: null,
+    bucket: '',
+    bucket_input: '',
+    acknowledge_abuse: false,
+    folder_destination: '',
+    folder_source: [],
+    bucket_policy_only: false,
+
+    cloudsync_picker: CronPresetValue.Daily,
+    enabled: true,
+
+    snapshot: false,
+    create_empty_src_dirs: false,
+    follow_symlinks: false,
+    pre_script: '',
+    post_script: '',
+    exclude: [],
+    task_encryption: '',
+    storage_class: '',
+    chunk_size: 96,
+    fast_list: false,
+    encryption: false,
+    filename_encryption: true,
+    encryption_password: '',
+    encryption_salt: '',
+    transfers: 4,
+    bwlimit: [],
+  };
+}
 
 @Component({
   selector: 'ix-cloudsync-what-and-when',
   templateUrl: './cloudsync-what-and-when.component.html',
   styleUrls: ['./cloudsync-what-and-when.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [SignalFormErrors],
   imports: [
+    signalFormImports,
     TnFilePickerComponent,
     FilePickerSourcePipe,
     AsyncPipe,
-    ReactiveFormsModule,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnSelectComponent,
@@ -81,15 +169,13 @@ type FormValue = CloudSyncWhatAndWhenComponent['form']['value'];
     TranslateModule,
   ],
 })
-export class CloudSyncWhatAndWhenComponent implements OnInit, OnChanges {
+export class CloudSyncWhatAndWhenComponent {
   private api = inject(ApiService);
-  private cdr = inject(ChangeDetectorRef);
   private formPanel = inject(FormSidePanelService);
   private dialog = inject(DialogService);
-  private formBuilder = inject(FormBuilder);
   private translate = inject(TranslateService);
   private filesystemService = inject(FilesystemService);
-  private formErrorHandler = inject(FormErrorHandlerService);
+  private serverErrors = inject(SignalFormErrors);
   private errorHandler = inject(ErrorHandlerService);
   private cloudCredentialService = inject(CloudCredentialService);
   private tnDialog = inject(TnDialog);
@@ -101,64 +187,121 @@ export class CloudSyncWhatAndWhenComponent implements OnInit, OnChanges {
 
   readonly save = output();
 
-  protected readonly slashRootNode = slashRootNode;
+  protected readonly slashRootNode = [slashRootNode];
   protected readonly Direction = Direction;
 
-  form = this.formBuilder.nonNullable.group({
-    description: ['' as string, Validators.required],
-    direction: [Direction.Pull, Validators.required],
-    transfer_mode: [TransferMode.Copy, Validators.required],
-    path_destination: [[mntPath], Validators.required],
-    path_source: [[mntPath], Validators.required],
+  private readonly credentialsList = signal<CloudSyncCredential[]>([]);
+  private readonly providersList = signal<CloudSyncProvider[]>([]);
 
-    credentials: [null as number | null],
-    bucket: [''],
-    bucket_input: ['', Validators.required],
-    acknowledge_abuse: [false],
-    folder_destination: [[] as string[]],
-    folder_source: [[] as string[]],
-    bucket_policy_only: [false],
+  /** True once the credentials and providers for the current `credentialId` have loaded. */
+  private readonly isReady = signal(false);
 
-    cloudsync_picker: [CronPresetValue.Daily, Validators.required],
-    enabled: [true],
+  private readonly model = signal<CloudSyncWhatAndWhenModel>(createDefaultModel());
 
-    snapshot: [false],
-    create_empty_src_dirs: [false],
-    follow_symlinks: [false],
-    pre_script: [''],
-    post_script: [''],
-    exclude: [[] as string[]],
-    task_encryption: [''],
-    storage_class: [''],
-    chunk_size: [96, Validators.min(5)],
-    fast_list: [false],
-    encryption: [false],
-    filename_encryption: [true],
-    encryption_password: [''],
-    encryption_salt: [''],
-    transfers: [4],
-    bwlimit: [[] as string[]],
+  private readonly credentials = computed(() => this.model().credentials);
+  private readonly bucket = computed(() => this.model().bucket);
+  private readonly isPull = computed(() => this.model().direction === Direction.Pull);
+
+  private readonly targetCredentials = computed(() => find(this.credentialsList(), { id: this.credentials() }));
+  private readonly targetProvider = computed(() => {
+    return find(this.providersList(), { name: this.targetCredentials()?.provider?.type });
   });
 
-  // Drives the stepper's linear gating (replaces mat's [stepControl]).
-  readonly completed = toSignal(
-    this.form.statusChanges.pipe(startWith(this.form.status), map(() => this.form.valid)),
-    { initialValue: this.form.valid },
-  );
+  private readonly providerHasBuckets = computed(() => {
+    return Boolean(this.targetCredentials() && this.targetProvider()?.buckets);
+  });
 
-  isCredentialInvalid$ = new BehaviorSubject(false);
-  credentials: CloudSyncCredential[] = [];
-  providers: CloudSyncProvider[] = [];
-  bucketPlaceholder: string = helptextCloudSync.bucketLabel;
-  bucketTooltip: string = helptextCloudSync.bucketTooltip;
-  bucketInputPlaceholder: string = helptextCloudSync.bucketLabel;
-  bucketInputTooltip: string = helptextCloudSync.bucketInputTooltip;
-  googleDriveProviderIds: number[] = [];
-  private providerHasBuckets = false;
-  bucketOptions$: Observable<Option[]>;
+  private readonly bucketMode = signal<BucketMode>('none');
 
-  fileNodeProvider: TreeNodeProvider;
-  bucketNodeProvider: TreeNodeProvider;
+  /**
+   * Folder browses inside a bucket, so for providers with buckets it stays disabled until one is chosen:
+   * listing without a bucket fails with `[EINVAL] cloud_sync.attributes.bucket: Field required`.
+   */
+  private readonly isBucketMissing = computed(() => {
+    if (!this.providerHasBuckets()) {
+      return false;
+    }
+
+    const { bucket, bucket_input: bucketInput } = this.model();
+    if (this.bucketMode() === 'select') {
+      return !bucket || bucket === newOption;
+    }
+    return this.bucketMode() !== 'input' || !bucketInput;
+  });
+
+  /**
+   * Fields that do not apply are hidden or disabled: they skip validation, and `activeValue()` leaves them out
+   * of the payload, as a disabled Reactive control was left out of `form.value`.
+   */
+  readonly form = form(this.model, (path) => {
+    required(path.description);
+    required(path.direction);
+    required(path.transfer_mode);
+    required(path.cloudsync_picker);
+
+    // A pull lands in one local directory; a push sends one or more of them.
+    hidden(path.path_destination, { when: () => !this.isPull() });
+    required(path.path_destination);
+    hidden(path.path_source, { when: () => this.isPull() });
+    requiredList(path.path_source);
+    validateSameParent(path.path_source);
+
+    hidden(path.bucket, { when: () => this.bucketMode() !== 'select' });
+    hidden(path.bucket_input, { when: () => this.bucketMode() !== 'input' });
+    required(path.bucket_input);
+
+    hidden(path.folder_source, { when: () => !this.credentials() || !this.isPull() });
+    disabled(path.folder_source, { when: () => this.isBucketMissing() });
+    validateSameParent(path.folder_source);
+    hidden(path.folder_destination, { when: () => !this.credentials() || this.isPull() });
+    disabled(path.folder_destination, { when: () => this.isBucketMissing() });
+
+    hidden(path.bucket_policy_only, {
+      when: () => this.targetProvider()?.name !== CloudSyncProviderName.GoogleCloudStorage,
+    });
+    hidden(path.acknowledge_abuse, {
+      when: () => this.targetCredentials()?.provider?.type !== CloudSyncProviderName.GoogleDrive,
+    });
+    hidden(path.task_encryption, { when: () => !this.hasTaskOption('task_encryption') });
+    hidden(path.fast_list, { when: () => !this.hasTaskOption('fast_list') });
+    hidden(path.chunk_size, { when: () => !this.hasTaskOption('chunk_size') });
+    min(path.chunk_size, 5);
+    hidden(path.storage_class, { when: () => !this.hasTaskOption('storage_class') });
+
+    disabled(path.snapshot, {
+      when: ({ valueOf }) => this.isPull() || valueOf(path.transfer_mode) === TransferMode.Move,
+    });
+
+    // The wizard has no Encryption field, so these are never sent.
+    hidden(path.filename_encryption, { when: ({ valueOf }) => !valueOf(path.encryption) });
+    hidden(path.encryption_password, { when: ({ valueOf }) => !valueOf(path.encryption) });
+    hidden(path.encryption_salt, { when: ({ valueOf }) => !valueOf(path.encryption) });
+
+    this.serverErrors.apply(path);
+  });
+
+  /** Drives the stepper's linear gating. */
+  readonly completed = computed(() => this.form().valid());
+
+  /** Azure and Hubic call a bucket a container. */
+  protected readonly bucketTexts = computed(() => {
+    const providerType = this.targetCredentials()?.provider?.type;
+    if (providerType === CloudSyncProviderName.MicrosoftAzure || providerType === CloudSyncProviderName.Hubic) {
+      return {
+        label: this.translate.instant('Container'),
+        tooltip: this.translate.instant('Select the pre-defined container to use.'),
+      };
+    }
+    return {
+      label: helptextCloudSync.bucketLabel,
+      tooltip: helptextCloudSync.bucketTooltip,
+    };
+  });
+
+  protected readonly bucketOptions = signal<SelectOption[]>([]);
+
+  protected readonly fileNodeProvider = this.filesystemService.getFilesystemNodeProvider({ directoriesOnly: true });
+  protected readonly bucketNodeProvider = signal<TreeNodeProvider>(this.getBucketsNodeProvider());
 
   readonly directionOptions$ = of(mapToOptions(directionNames, this.translate));
   readonly transferModeOptions$ = of(mapToOptions(transferModeNames, this.translate));
@@ -170,47 +313,51 @@ export class CloudSyncWhatAndWhenComponent implements OnInit, OnChanges {
     ${helptextCloudSync.moveModeExplanation}
   `;
 
-  get credentialsDependentControls(): FormControl[] {
-    return [
-      this.form.controls.bucket,
-      this.form.controls.bucket_input,
-      this.form.controls.bucket_policy_only,
-      this.form.controls.folder_source,
-      this.form.controls.folder_destination,
-      this.form.controls.task_encryption,
-      this.form.controls.fast_list,
-      this.form.controls.chunk_size,
-      this.form.controls.storage_class,
-    ];
-  }
+  constructor() {
+    this.serverErrors.connect(this.form);
 
-  ngOnChanges(changes: IxSimpleChanges<this>): void {
-    const newCredentialId = changes?.credentialId?.currentValue;
-    if (!newCredentialId) {
-      return;
-    }
-    combineLatest([
-      this.getProviders(),
-      this.getCloudCredentials(),
-    ]).pipe(
-      tap(() => {
-        this.form.controls.credentials.setValue(newCredentialId);
-        this.cdr.markForCheck();
-      }),
-      catchError((error: unknown) => {
-        this.formErrorHandler.handleValidationErrors(error, this.form);
-        this.cdr.markForCheck();
-        return EMPTY;
-      }),
-      takeUntilDestroyed(this.destroyRef),
+    // The credential picked on the first step. The lists are fetched again each time, since it may have just
+    // been made there through Add New.
+    toObservable(this.credentialId).pipe(
+      filter(Boolean),
+      tap(() => this.isReady.set(false)),
+      switchMap((credentialId) => combineLatest([
+        this.cloudCredentialService.getProviders(),
+        this.cloudCredentialService.getCloudSyncCredentials(),
+      ]).pipe(
+        tap(([providers, credentials]) => {
+          this.providersList.set(providers);
+          this.credentialsList.set(credentials);
+          this.form.credentials().value.set(credentialId);
+          this.isReady.set(true);
+        }),
+        catchError((error: unknown) => {
+          this.serverErrors.handleValidationErrors(error);
+          return EMPTY;
+        }),
+      )),
+      takeUntilDestroyed(),
     ).subscribe();
-  }
 
-  ngOnInit(): void {
-    this.setupForm();
-    this.setupFormListeners();
-    this.setFileNodeProvider();
-    this.setBucketNodeProvider();
+    effect(() => {
+      this.credentials();
+      if (!this.isReady()) {
+        return;
+      }
+      untracked(() => this.onCredentialsChange());
+    });
+
+    toObservable(this.bucket).pipe(skip(1), takeUntilDestroyed()).subscribe((bucket) => this.onBucketChange(bucket));
+
+    // Until the user edits the Description, it follows the path picked.
+    merge(
+      toObservable(computed(() => this.model().path_source)).pipe(skip(1)),
+      toObservable(computed(() => this.model().path_destination)).pipe(skip(1)),
+    ).pipe(
+      filter(Boolean),
+      map((values) => (Array.isArray(values) ? values.join('/') : values)),
+      takeUntilDestroyed(),
+    ).subscribe((path) => this.updateDescriptionPath(path));
   }
 
   onSave(): void {
@@ -218,89 +365,72 @@ export class CloudSyncWhatAndWhenComponent implements OnInit, OnChanges {
   }
 
   getPayload(): CloudSyncTaskUpdate {
-    const formValue: FormValue = this.form.value;
+    // `activeValue()` leaves out hidden and disabled fields, so what is read from it is only sent while it applies.
+    const active = activeValue(this.form);
+    const model = this.model();
     const attributes: CloudSyncTaskUpdate['attributes'] = {};
-
-    const value = {
-      ...formValue,
-      attributes,
-      include: undefined,
-      path: undefined,
-      bwlimit: prepareBwlimit(formValue.bwlimit),
-      schedule: formValue.cloudsync_picker ? crontabToSchedule(formValue.cloudsync_picker) : {},
-      snapshot: formValue.direction === Direction.Pull ? false : formValue.snapshot,
-    } as CloudSyncTaskUpdate;
 
     const attributesToFill = [
       'bucket', 'bucket_input', 'bucket_policy_only', 'task_encryption',
       'storage_class', 'fast_list', 'chunk_size', 'acknowledge_abuse',
     ] as const;
 
-    ([
-      'path_source', 'path_destination', 'folder_source',
-      'folder_destination', 'cloudsync_picker', ...attributesToFill,
-    ] as const).forEach((key) => {
-      delete (value as unknown as FormValue)[key];
+    const value = {
+      ...omit(active, [
+        'path_source', 'path_destination', 'folder_source', 'folder_destination', 'cloudsync_picker',
+        ...attributesToFill,
+      ]),
+      attributes,
+      include: undefined,
+      path: undefined,
+      bwlimit: prepareBwlimit(model.bwlimit),
+      schedule: model.cloudsync_picker ? crontabToSchedule(model.cloudsync_picker) : {},
+      snapshot: model.direction === Direction.Pull ? false : active.snapshot,
+    } as CloudSyncTaskUpdate;
+
+    // Several directories go as their shared parent plus an include list of their names.
+    const toParentAndInclude = (directories: string[]): { parent: string; include: string[] } => ({
+      parent: directories[directories.length - 1].split('/').slice(0, -1).join('/'),
+      include: directories.map((directory) => `/${directory.split('/').pop()}/**`),
     });
 
-    if (formValue.direction === Direction.Pull) {
-      value.path = isArray(formValue.path_destination) ? formValue.path_destination[0] : formValue.path_destination;
+    if (model.direction === Direction.Pull) {
+      value.path = active.path_destination;
 
-      if (!formValue.folder_source?.length || !isArray(formValue.folder_source)) {
+      const folderSource = active.folder_source ?? [];
+      if (!folderSource.length) {
         attributes.folder = '/';
-      } else if (formValue.folder_source.length === 1) {
-        attributes.folder = formValue.folder_source[0];
+      } else if (folderSource.length === 1) {
+        attributes.folder = folderSource[0];
       } else {
-        value.include = [];
-        for (const dir of formValue.folder_source) {
-          const directory = dir.split('/');
-          value.include.push('/' + directory[directory.length - 1] + '/**');
-        }
-        const directory = formValue.folder_source[formValue.folder_source.length - 1].split('/');
-        attributes.folder = directory.slice(0, directory.length - 1).join('/');
+        const { parent, include } = toParentAndInclude(folderSource);
+        attributes.folder = parent;
+        value.include = include;
       }
     } else {
-      const folder = isArray(formValue.folder_destination)
-        ? formValue.folder_destination[0]
-        : formValue.folder_destination;
       // An empty Folder means the bucket root. The middleware requires the field, so it must be sent.
-      attributes.folder = folder || '/';
+      attributes.folder = active.folder_destination || '/';
 
-      if (!formValue.path_source?.length || !isArray(formValue.path_source)) {
+      const pathSource = active.path_source ?? [];
+      if (!pathSource.length) {
         value.path = '/';
-      } else if (formValue.path_source.length === 1) {
-        value.path = formValue.path_source[0];
+      } else if (pathSource.length === 1) {
+        value.path = pathSource[0];
       } else {
-        value.include = [];
-        for (const dir of formValue.path_source) {
-          const directory = dir.split('/');
-          value.include.push('/' + directory[directory.length - 1] + '/**');
-        }
-        const directory = formValue.path_source[formValue.path_source.length - 1].split('/');
-        value.path = directory.slice(0, directory.length - 1).join('/');
+        const { parent, include } = toParentAndInclude(pathSource);
+        value.path = parent;
+        value.include = include;
       }
     }
 
     attributesToFill.forEach((name) => {
-      if (
-        name === 'acknowledge_abuse'
-        && !this.googleDriveProviderIds.includes(this.form.controls.credentials.value)
-      ) {
+      const attribute = active[name];
+      if (attribute === undefined || attribute === null || attribute === '') {
         return;
       }
-
-      if (formValue[name] !== undefined && formValue[name] !== null && formValue[name] !== '') {
-        if (name === 'task_encryption') {
-          attributes[name] = formValue[name] === '' ? null : formValue[name];
-        } else if (name === 'bucket_input') {
-          attributes.bucket = formValue[name];
-        } else {
-          attributes[name] = formValue[name];
-        }
-      }
+      // Bucket is one attribute, whichever of its two controls it was entered in.
+      attributes[name === 'bucket_input' ? 'bucket' : name] = attribute;
     });
-
-    value.attributes = attributes;
 
     return value;
   }
@@ -323,189 +453,49 @@ export class CloudSyncWhatAndWhenComponent implements OnInit, OnChanges {
     });
   }
 
-  getProviders(): Observable<CloudSyncProvider[]> {
-    return this.cloudCredentialService.getProviders().pipe(
-      tap((providers) => {
-        this.providers = providers;
-      }),
-    );
+  private hasTaskOption(option: TaskSchemaOption): boolean {
+    return Boolean(this.targetProvider()?.task_schema?.some((item) => item.property === option));
   }
 
-  private getCloudCredentials(): Observable<CloudSyncCredential[]> {
-    return this.cloudCredentialService.getCloudSyncCredentials().pipe(
-      tap((credentials) => {
-        this.credentials = credentials;
-        for (const credential of credentials) {
-          if (credential.provider.type === CloudSyncProviderName.GoogleDrive) {
-            this.googleDriveProviderIds.push(credential.id);
-          }
-        }
-      }),
-    );
+  private onCredentialsChange(): void {
+    this.form.folder_source().value.set([]);
+    this.bucketMode.set('none');
+
+    if (!this.credentials()) {
+      return;
+    }
+
+    this.setBucketNodeProvider();
+    if (this.providerHasBuckets()) {
+      this.loadBucketOptions();
+    }
   }
 
-  private setupForm(): void {
-    this.form.controls.path_source.disable();
-    this.form.controls.filename_encryption.disable();
-    this.form.controls.encryption_password.disable();
-    this.form.controls.encryption_salt.disable();
+  private onBucketChange(bucket: string): void {
+    if (bucket !== newOption) {
+      // The folder tree lists the bucket picked, so it starts over for a new one.
+      this.setBucketNodeProvider();
+      return;
+    }
 
-    this.credentialsDependentControls.forEach((control) => control.disable());
-  }
-
-  private setupFormListeners(): void {
-    this.form.controls.direction.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((direction) => {
-      if (direction === Direction.Pull || this.form.controls.transfer_mode.value === TransferMode.Move) {
-        this.form.controls.snapshot.disable();
+    const dialogRef = this.tnDialog.open(CreateStorjBucketDialog, {
+      width: '500px',
+      data: {
+        credentialsId: this.credentials(),
+      },
+    });
+    dialogRef.closed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((created: string | false) => {
+      if (created !== false) {
+        this.loadBucketOptions();
+        this.form.bucket().value.set(created);
       } else {
-        this.form.controls.snapshot.enable();
+        this.form.bucket().value.set('');
       }
-      this.updateFolderControls();
-      if (direction === Direction.Pull) {
-        this.form.controls.path_destination.enable();
-        this.form.controls.path_source.disable();
-      } else {
-        this.form.controls.path_destination.disable();
-        this.form.controls.path_source.enable();
-      }
-    });
-
-    this.form.controls.transfer_mode.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((transferMode) => {
-      if (transferMode === TransferMode.Move || this.form.controls.direction.value === Direction.Pull) {
-        this.form.controls.snapshot.disable();
-      } else {
-        this.form.controls.snapshot.enable();
-      }
-    });
-
-    merge(
-      this.form.controls.path_source.valueChanges,
-      this.form.controls.path_destination.valueChanges,
-    ).pipe(
-      filter(Boolean),
-      map((values) => (Array.isArray(values) ? values.join('/') : values)),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((path) => {
-      this.updateDescriptionPath(path);
-    });
-
-    this.form.controls.path_source.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((values: string | string[]) => {
-      this.handleFolderChange(this.form.controls.path_source, values);
-    });
-
-    this.form.controls.folder_source.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((values: string | string[]) => {
-      this.handleFolderChange(this.form.controls.folder_source, values);
-    });
-
-    this.form.controls.credentials.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((credential) => {
-      this.form.controls.folder_source.reset([]);
-      this.credentialsDependentControls.forEach((control) => control.disable());
-
-      this.providerHasBuckets = false;
-
-      if (credential) {
-        const targetCredentials = find(this.credentials, { id: credential });
-        const targetProvider = find(this.providers, { name: targetCredentials?.provider?.type });
-        this.providerHasBuckets = Boolean(targetCredentials && targetProvider?.buckets);
-        this.enableRemoteExplorer();
-        if (targetCredentials && targetProvider?.buckets) {
-          if (
-            [
-              CloudSyncProviderName.MicrosoftAzure,
-              CloudSyncProviderName.Hubic,
-            ].includes(targetCredentials.provider.type)
-          ) {
-            this.bucketPlaceholder = this.translate.instant('Container');
-            this.bucketTooltip = this.translate.instant('Select the pre-defined container to use.');
-            this.bucketInputPlaceholder = this.translate.instant('Container');
-            this.bucketInputTooltip = this.translate.instant('Input the pre-defined container to use.');
-          } else {
-            this.bucketPlaceholder = helptextCloudSync.bucketLabel;
-            this.bucketTooltip = helptextCloudSync.bucketTooltip;
-            this.bucketInputPlaceholder = helptextCloudSync.bucketLabel;
-            this.bucketInputTooltip = helptextCloudSync.bucketInputTooltip;
-          }
-
-          this.loadBucketOptions();
-
-          this.cdr.markForCheck();
-        } else {
-          this.form.controls.bucket.disable();
-          this.form.controls.bucket_input.disable();
-        }
-
-        if (targetProvider?.name === CloudSyncProviderName.GoogleCloudStorage) {
-          this.form.controls.bucket_policy_only.enable();
-        } else {
-          this.form.controls.bucket_policy_only.disable();
-        }
-
-        const schemaFound = find(this.providers, { name: targetCredentials?.provider?.type });
-        const taskSchema = schemaFound ? schemaFound.task_schema : [];
-
-        const taskSchemas = ['task_encryption', 'fast_list', 'chunk_size', 'storage_class'];
-        for (const i of taskSchemas) {
-          const toBeDisable = findIndex(taskSchema, { property: i }) === -1;
-          if (i === 'task_encryption' || i === 'fast_list' || i === 'chunk_size' || i === 'storage_class') {
-            if (toBeDisable) {
-              this.form.controls[i].disable();
-            } else {
-              this.form.controls[i].enable();
-            }
-          }
-        }
-      }
-    });
-
-    this.isCredentialInvalid$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
-      if (value) {
-        this.form.controls.bucket_input.enable();
-        this.form.controls.bucket.disable();
-      } else {
-        this.form.controls.bucket_input.disable();
-        this.form.controls.bucket.enable();
-      }
-      this.updateFolderControls();
-    });
-
-    merge(
-      this.form.controls.bucket.valueChanges,
-      this.form.controls.bucket_input.valueChanges,
-    ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.updateFolderControls());
-
-    this.form.controls.bucket.valueChanges.pipe(
-      filter((selectedOption) => selectedOption === newOption),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe(() => {
-      const dialogRef = this.tnDialog.open(CreateStorjBucketDialog, {
-        width: '500px',
-        data: {
-          credentialsId: this.form.controls.credentials.value,
-        },
-      });
-      dialogRef.closed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((bucket: string | false) => {
-        if (bucket !== false) {
-          this.loadBucketOptions();
-          this.form.controls.bucket.setValue(bucket);
-        } else {
-          this.form.controls.bucket.setValue('');
-        }
-      });
     });
   }
 
   private loadBucketOptions(): void {
-    const credential = find(
-      this.credentials,
-      { id: this.form.controls.credentials.value },
-    ) as CloudSyncCredential | undefined;
-
+    const credential = this.targetCredentials();
     if (!credential) {
       throw new Error('Credential not found');
     }
@@ -526,12 +516,12 @@ export class CloudSyncWhatAndWhenComponent implements OnInit, OnChanges {
               disabled: false,
             });
           }
-          this.bucketOptions$ = of(bucketOptions);
-          this.isCredentialInvalid$.next(false);
-          this.cdr.markForCheck();
+          this.bucketOptions.set(bucketOptions);
+          this.bucketMode.set('select');
         },
         error: (error: unknown) => {
-          this.isCredentialInvalid$.next(true);
+          // The buckets cannot be listed, so the bucket is typed in instead.
+          this.bucketMode.set('input');
           this.dialog.closeAllDialogs();
           const apiError = extractApiErrorDetails(error);
           if (!apiError) {
@@ -550,26 +540,23 @@ export class CloudSyncWhatAndWhenComponent implements OnInit, OnChanges {
             const extra: NavigationExtras = { state: { editCredential: 'cloudcredentials', id: credential.id } };
             this.router.navigate(['/', 'credentials', 'backup-credentials'], extra);
           });
-          this.cdr.markForCheck();
         },
       });
   }
 
   private getBucketsNodeProvider(): TreeNodeProvider {
     return (node: TreeNode<ExplorerNodeData>) => {
-      let bucket = '';
-      if (this.form.controls.bucket.enabled) {
-        bucket = this.form.controls.bucket.value;
-      } else if (this.form.controls.bucket_input.enabled) {
-        bucket = this.form.controls.bucket_input.value;
-      }
+      // Whichever Bucket control shows; neither does for a provider without buckets.
+      const active = activeValue(this.form);
+      const bucket = active.bucket ?? active.bucket_input ?? '';
+      const model = this.model();
 
       const data = {
-        credentials: this.form.controls.credentials.value,
-        encryption: !!this.form.controls.encryption.value,
-        filename_encryption: !!this.form.controls.filename_encryption.value,
-        encryption_password: this.form.controls.encryption_password.value,
-        encryption_salt: this.form.controls.encryption_salt.value,
+        credentials: model.credentials,
+        encryption: !!model.encryption,
+        filename_encryption: !!model.filename_encryption,
+        encryption_password: model.encryption_password,
+        encryption_salt: model.encryption_salt,
         attributes: {
           bucket,
           folder: node.data.path,
@@ -602,101 +589,15 @@ export class CloudSyncWhatAndWhenComponent implements OnInit, OnChanges {
     };
   }
 
-  private enableRemoteExplorer(): void {
-    this.setBucketNodeProvider();
-    this.updateFolderControls();
-  }
-
-  /**
-   * Folder browses inside a bucket, so for providers with buckets it stays disabled until one is chosen:
-   * listing without a bucket fails with `[EINVAL] cloud_sync.attributes.bucket: Field required`.
-   */
-  private updateFolderControls(): void {
-    const { folder_source: folderSource, folder_destination: folderDestination } = this.form.controls;
-    const canBrowse = Boolean(this.form.controls.credentials.value) && !this.isBucketMissing();
-    const isPull = this.form.controls.direction.value === Direction.Pull;
-
-    this.setControlEnabled(folderSource, canBrowse && isPull);
-    this.setControlEnabled(folderDestination, canBrowse && !isPull);
-    this.cdr.markForCheck();
-  }
-
-  private isBucketMissing(): boolean {
-    if (!this.providerHasBuckets) {
-      return false;
-    }
-
-    const { bucket, bucket_input: bucketInput } = this.form.controls;
-    if (bucket.enabled) {
-      return !bucket.value || bucket.value === newOption;
-    }
-    return !bucketInput.enabled || !bucketInput.value;
-  }
-
-  private setControlEnabled(control: FormControl, isEnabled: boolean): void {
-    if (isEnabled === control.enabled) {
-      return;
-    }
-    if (isEnabled) {
-      control.enable();
-    } else {
-      control.disable();
-    }
+  private setBucketNodeProvider(): void {
+    this.bucketNodeProvider.set(this.getBucketsNodeProvider());
   }
 
   private updateDescriptionPath(path: string): void {
-    if (!this.form.controls.description.touched) {
-      const [name] = this.form.controls.description.value.split(' - ');
-      this.form.controls.description.setValue(`${name} - ${path}`);
-    }
-  }
-
-  private setFileNodeProvider(): void {
-    this.fileNodeProvider = this.filesystemService.getFilesystemNodeProvider({ directoriesOnly: true });
-  }
-
-  private setBucketNodeProvider(): void {
-    this.bucketNodeProvider = this.getBucketsNodeProvider();
-  }
-
-  private handleFolderChange(formControl: FormControl, values: string | string[]): void {
-    if (!values) {
-      return;
-    }
-
-    const sources = Array.isArray(values) ? values : [values];
-
-    if (!sources.length) {
-      return;
-    }
-
-    const parentDirectories = sources.map((value: string) => {
-      const split = value.split('/');
-      const sliced = split.slice(0, split.length - 1);
-      return sliced.join('/');
-    });
-
-    const allMatch = parentDirectories.every((directory: string) => directory === parentDirectories[0]);
-
-    let prevErrors = formControl.errors;
-    if (prevErrors === null) {
-      prevErrors = {};
-    }
-
-    if (!allMatch) {
-      formControl.setErrors({
-        ...prevErrors,
-        misMatchDirectories: {
-          message: this.translate.instant('All selected directories must be at the same level, i.e., must have the same parent directory.'),
-        },
-      });
-    } else {
-      delete prevErrors.misMatchDirectories;
-      if (Object.keys(prevErrors).length) {
-        formControl.setErrors({ ...prevErrors });
-      } else {
-        formControl.setErrors(null);
-      }
+    const description = this.form.description();
+    if (!description.touched()) {
+      const [name] = description.value().split(' - ');
+      description.value.set(`${name} - ${path}`);
     }
   }
 }

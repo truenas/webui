@@ -1,197 +1,126 @@
-import { HarnessLoader } from '@angular/cdk/testing';
-import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
-import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
-import { TnCheckboxHarness, TnInputHarness } from '@truenas/ui-components';
+import { DirectoryServiceCredentialType, DirectoryServiceType, IdmapBackend } from 'app/enums/directory-services.enum';
 import { ActiveDirectoryConfig } from 'app/interfaces/active-directory-config.interface';
-import { ActiveDirectoryConfigComponent } from 'app/pages/directory-service/components/directory-services-form/active-directory-config/active-directory-config.component';
+import { DirectoryServicesConfig } from 'app/interfaces/directoryservices-config.interface';
+import {
+  activeDirectoryPayload,
+} from 'app/pages/directory-service/components/directory-services-form/active-directory-config/active-directory-config.component';
+import {
+  ActiveDirectoryModel, newDirectoryServicesFormModel, newTrustedDomainModel,
+} from 'app/pages/directory-service/components/directory-services-form/directory-services-form.model';
+import {
+  DirectoryServicesFormTestbed, setupDirectoryServicesForm,
+} from 'app/pages/directory-service/components/directory-services-form/directory-services-form.testing';
 
 describe('ActiveDirectoryConfigComponent', () => {
-  let spectator: Spectator<ActiveDirectoryConfigComponent>;
-  let loader: HarnessLoader;
+  let testbed: DirectoryServicesFormTestbed;
 
-  const mockActiveDirectoryConfig: ActiveDirectoryConfig = {
-    hostname: 'test-host',
-    domain: 'test-domain.com',
-    site: 'test-site',
-    computer_account_ou: 'OU=Computers,DC=test,DC=com',
-    use_default_domain: true,
-    enable_trusted_domains: false,
-    idmap: null,
-    trusted_domains: [],
-  };
+  const isValid = (): boolean => testbed.tree().activeDirectory().valid();
 
-  const createComponent = createComponentFactory({
-    component: ActiveDirectoryConfigComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
+  it('requires the hostname and the domain name', async () => {
+    testbed = await setupDirectoryServicesForm();
+    await testbed.fill({ 'Configuration Type': 'Active Directory' });
+    expect(isValid()).toBe(false);
+
+    await testbed.fill({ 'TrueNAS Hostname': 'truenas' });
+    expect(isValid()).toBe(false);
+
+    await testbed.fill({ 'Domain Name': 'ad.example.com' });
+    expect(isValid()).toBe(true);
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(TnInputHarness.with({ name }));
-  const getCheckbox = (label: string): Promise<TnCheckboxHarness> => (
-    loader.getHarness(TnCheckboxHarness.with({ label }))
-  );
-
-  // TnInputHarness.setValue('') throws, so clear by mutating the native input directly.
-  const clearInput = (name: string): void => {
-    const input = spectator.query(`input[name="${name}"]`) as HTMLInputElement;
-    input.value = '';
-    input.dispatchEvent(new Event('input'));
-    input.dispatchEvent(new Event('change'));
-    input.dispatchEvent(new Event('blur'));
-    spectator.detectChanges();
-  };
-
-  beforeEach(() => {
-    spectator = createComponent({
-      props: {
-        activeDirectoryConfig: mockActiveDirectoryConfig,
+  it('shows a stored configuration', async () => {
+    testbed = await setupDirectoryServicesForm({
+      service_type: DirectoryServiceType.ActiveDirectory,
+      enable: false,
+      credential: {
+        credential_type: DirectoryServiceCredentialType.KerberosPrincipal,
+        principal: 'host/test@REALM.COM',
       },
-    });
-    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+      configuration: {
+        hostname: 'truenas',
+        domain: 'ad.example.com',
+        site: 'Default-First-Site',
+        computer_account_ou: 'Computers/Servers',
+        use_default_domain: true,
+        enable_trusted_domains: false,
+        trusted_domains: [],
+        idmap: null,
+      } as ActiveDirectoryConfig,
+    } as DirectoryServicesConfig);
+
+    expect(await (await testbed.control('TrueNAS Hostname')).getValue()).toBe('truenas');
+    expect(await (await testbed.control('Domain Name')).getValue()).toBe('ad.example.com');
+    expect(await (await testbed.control('Site Name')).getValue()).toBe('Default-First-Site');
+    expect(await (await testbed.control('Computer Account OU')).getValue()).toBe('Computers/Servers');
+    expect(await (await testbed.control('Use Default Domain')).getValue()).toBe(true);
   });
 
-  it('should create', () => {
-    expect(spectator.component).toBeTruthy();
-  });
-
-  it('should initialize form with existing config values', async () => {
-    expect(await (await getInput('hostname')).getValue()).toBe('test-host');
-    expect(await (await getInput('domain')).getValue()).toBe('test-domain.com');
-    expect(await (await getInput('site')).getValue()).toBe('test-site');
-    expect(await (await getInput('computer_account_ou')).getValue()).toBe('OU=Computers,DC=test,DC=com');
-    expect(await (await getCheckbox('Use Default Domain')).isChecked()).toBe(true);
-  });
-
-  it('should emit isValid false when form is invalid', () => {
-    let emittedValue: boolean | undefined;
-    spectator.component.isValid.subscribe((value) => {
-      emittedValue = value;
-    });
-
-    clearInput('hostname');
-    clearInput('domain');
-
-    expect(emittedValue).toBe(false);
-  });
-
-  it('should emit isValid true when form is valid', async () => {
-    let emittedValue: boolean | undefined;
-    spectator.component.isValid.subscribe((value) => {
-      emittedValue = value;
+  describe('activeDirectoryPayload', () => {
+    const model = (changes: Partial<ActiveDirectoryModel> = {}): ActiveDirectoryModel => ({
+      ...newDirectoryServicesFormModel().activeDirectory,
+      hostname: 'truenas',
+      domain: 'ad.example.com',
+      ...changes,
     });
 
-    await (await getInput('hostname')).setValue('valid-host');
-    await (await getInput('domain')).setValue('valid-domain.com');
-
-    expect(emittedValue).toBe(true);
-  });
-
-  it('should emit configurationChanged when form values change', async () => {
-    let emittedConfig: ActiveDirectoryConfig | null = null;
-    spectator.component.configurationChanged.subscribe((config) => {
-      emittedConfig = config as ActiveDirectoryConfig;
+    it('leaves out an empty site and the IDMAP while the server defaults are used', () => {
+      expect(activeDirectoryPayload(model({ computer_account_ou: '' }))).toEqual({
+        hostname: 'truenas',
+        domain: 'ad.example.com',
+        use_default_domain: false,
+        enable_trusted_domains: false,
+        computer_account_ou: null,
+        trusted_domains: [],
+      });
     });
 
-    await (await getInput('hostname')).setValue('new-host');
-    await (await getInput('domain')).setValue('new-domain2.com');
-    await (await getInput('site')).setValue('new-site');
-
-    expect(emittedConfig).toEqual(expect.objectContaining({
-      hostname: 'new-host',
-      domain: 'new-domain2.com',
-      site: 'new-site',
-      computer_account_ou: 'OU=Computers,DC=test,DC=com',
-      enable_trusted_domains: false,
-      trusted_domains: [],
-      use_default_domain: true,
-    }));
-  });
-
-  it('should handle different configuration scenarios', async () => {
-    let emittedConfig: ActiveDirectoryConfig | null = null;
-    spectator.component.configurationChanged.subscribe((config) => {
-      emittedConfig = config as ActiveDirectoryConfig;
+    it('sends the site once it is filled', () => {
+      expect(activeDirectoryPayload(model({ site: 'Default-First-Site' }))).toMatchObject({
+        site: 'Default-First-Site',
+      });
     });
 
-    await (await getInput('hostname')).setValue('test-host2');
-    await (await getInput('domain')).setValue('test-domain.com');
-    await (await getCheckbox('Use Default Domain')).uncheck();
+    it('sends the IDMAP, with only the fields of its backend, once the defaults are unticked', () => {
+      const defaults = newDirectoryServicesFormModel().activeDirectory.idmap;
+      const payload = activeDirectoryPayload(model({
+        idmap: {
+          use_default_idmap: false,
+          builtin: { name: null, range_low: 90000001, range_high: 100000000 },
+          idmap_domain: {
+            ...defaults.idmap_domain,
+            idmap_backend: IdmapBackend.Rid,
+            name: 'AD',
+            sssd_compat: true,
+            ldap_url: 'ldap://left-over',
+          },
+        },
+      }));
 
-    expect(emittedConfig).toEqual(expect.objectContaining({
-      hostname: 'test-host2',
-      domain: 'test-domain.com',
-      use_default_domain: false,
-      computer_account_ou: 'OU=Computers,DC=test,DC=com',
-      enable_trusted_domains: false,
-      trusted_domains: [],
-      site: 'test-site',
-    }));
-  });
-
-  it('should build correct ActiveDirectoryConfig when form has valid values', async () => {
-    let emittedConfig: ActiveDirectoryConfig | null = null;
-    spectator.component.configurationChanged.subscribe((config) => {
-      emittedConfig = config as ActiveDirectoryConfig;
+      expect(payload.idmap).toEqual({
+        builtin: { name: null, range_low: 90000001, range_high: 100000000 },
+        idmap_domain: {
+          idmap_backend: IdmapBackend.Rid,
+          name: 'AD',
+          range_low: 100000001,
+          range_high: 200000000,
+          sssd_compat: true,
+        },
+      });
     });
 
-    await (await getInput('hostname')).setValue('build-test-host');
-    await (await getInput('domain')).setValue('build-test-domain.com');
-    await (await getInput('site')).setValue('build-test-site');
-    await (await getInput('computer_account_ou')).setValue('OU=TestComputers,DC=build,DC=test,DC=com');
-    await (await getCheckbox('Use Default Domain')).uncheck();
+    it('leaves out a trusted domain row with no backend picked', () => {
+      const payload = activeDirectoryPayload(model({
+        trusted_domains: [
+          newTrustedDomainModel(),
+          {
+            ...newTrustedDomainModel(), idmap_backend: IdmapBackend.Rid, name: 'TRUSTED', range_low: 1000, range_high: 2000,
+          },
+        ],
+      }));
 
-    expect(emittedConfig).toEqual(expect.objectContaining({
-      hostname: 'build-test-host',
-      domain: 'build-test-domain.com',
-      site: 'build-test-site',
-      computer_account_ou: 'OU=TestComputers,DC=build,DC=test,DC=com',
-      use_default_domain: false,
-    }));
-  });
-
-  it('should return null configuration when hostname or domain is missing', () => {
-    let emittedConfig: ActiveDirectoryConfig | null = null;
-    spectator.component.configurationChanged.subscribe((config) => {
-      emittedConfig = config as ActiveDirectoryConfig;
+      expect(payload.trusted_domains).toEqual([{
+        idmap_backend: IdmapBackend.Rid, name: 'TRUSTED', range_low: 1000, range_high: 2000, sssd_compat: false,
+      }]);
     });
-
-    clearInput('hostname');
-
-    expect(emittedConfig).toBeNull();
-  });
-
-  it('should handle empty site and computer_account_ou values', () => {
-    let emittedConfig: ActiveDirectoryConfig | null = null;
-    spectator.component.configurationChanged.subscribe((config) => {
-      emittedConfig = config as ActiveDirectoryConfig;
-    });
-
-    clearInput('site');
-    clearInput('computer_account_ou');
-
-    expect(emittedConfig).toEqual(expect.objectContaining({
-      computer_account_ou: null,
-    }));
-    // Site should not be included when empty
-    expect(emittedConfig).not.toHaveProperty('site');
-  });
-
-  it('should handle various form validation scenarios', async () => {
-    let isValidEmitted: boolean | undefined;
-    spectator.component.isValid.subscribe((valid) => {
-      isValidEmitted = valid;
-    });
-
-    // Test with only hostname filled
-    await (await getInput('hostname')).setValue('test-host');
-    clearInput('domain');
-    expect(isValidEmitted).toBe(false);
-
-    // Test with both required fields filled
-    await (await getInput('hostname')).setValue('valid-host');
-    await (await getInput('domain')).setValue('valid-domain.com');
-    expect(isValidEmitted).toBe(true);
   });
 });

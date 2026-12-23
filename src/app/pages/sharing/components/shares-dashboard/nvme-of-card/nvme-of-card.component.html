@@ -59,6 +59,8 @@
   } @else {
     <tn-table
       class="table"
+      mobileLayout="cards"
+      [cardEmptyPlaceholder]="true"
       [rowTestId]="uniqueRowTag"
       [dataSource]="(dataProvider().currentPage$ | async) ?? []"
       [displayedColumns]="displayedColumns"
@@ -68,8 +70,7 @@
       [(sortDirection)]="sortDirection"
       (sortChange)="onSortChange($event)"
     >
-      <ng-container [tnColumnDef]="'name'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <!-- `uniqueRowTag`, not `cellRowTag`: this cell was minted after the move to
                `[tnTestId]`, so its id has no lodash kebab to preserve. The three below do. -->
@@ -81,38 +82,32 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'namespaces'">
-        <ng-template tnHeaderCellDef>{{ 'Namespaces' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'namespaces'" [label]="'Namespaces' | translate">
         <ng-template let-row tnCellDef>
           <span tnTestIdType="text" [tnTestId]="['Namespaces', cellRowTag(row), 'row-text']">{{ row.namespaces.length }}</span>
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'ports'">
-        <ng-template tnHeaderCellDef>{{ 'Ports' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'ports'" [label]="'Ports' | translate">
         <ng-template let-row tnCellDef>
           <span tnTestIdType="text" [tnTestId]="['Ports', cellRowTag(row), 'row-text']">{{ row.ports.length }}</span>
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'hosts'">
-        <ng-template tnHeaderCellDef>{{ 'Hosts' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'hosts'" [label]="'Hosts' | translate">
         <ng-template let-row tnCellDef>
           <span tnTestIdType="text" [tnTestId]="['Hosts', cellRowTag(row), 'row-text']">{{ row.hosts.length }}</span>
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'actions'" [width]="'80px'">
-        <ng-template tnHeaderCellDef></ng-template>
-        <ng-template let-row tnCellDef>
-          <ix-table-actions-cell
-            [actions]="actions"
-            [row]="row"
-            [uniqueRowTag]="uniqueRowTag(row)"
-            [ariaLabel]="ariaLabel(row)"
-          ></ix-table-actions-cell>
-        </ng-template>
-      </ng-container>
+      <ng-template let-row tnRowActionsDef>
+        <ix-table-actions-cell
+          [actions]="actions"
+          [row]="row"
+          [uniqueRowTag]="uniqueRowTag(row)"
+          [ariaLabel]="ariaLabel(row)"
+        ></ix-table-actions-cell>
+      </ng-template>
     </tn-table>
 
     <ix-table-pager-show-more

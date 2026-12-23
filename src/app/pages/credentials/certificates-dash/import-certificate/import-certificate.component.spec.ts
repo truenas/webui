@@ -1,12 +1,12 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnCheckboxHarness, TnInputHarness } from '@truenas/ui-components';
 import { mockApi, mockJob } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { CertificateCreateType } from 'app/enums/certificate-create-type.enum';
 import { JobState } from 'app/enums/job-state.enum';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ImportCertificateComponent } from './import-certificate.component';
@@ -27,11 +27,16 @@ describe('ImportCertificateComponent', () => {
     ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    name: 'Name',
+    add_to_trusted_store: 'Add To Trusted Store',
+    certificate: 'Certificate',
+    privatekey: 'Private Key',
+    passphrase: 'Passphrase',
+    passphrase2: 'Confirm Passphrase',
+  };
+  const getInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
 
   beforeEach(() => {
@@ -41,7 +46,7 @@ describe('ImportCertificateComponent', () => {
 
   it('imports certificate with password', async () => {
     await (await getInput('name')).setValue('test-cert-with-password');
-    await (await getCheckbox('add_to_trusted_store')).check();
+    await (await getInput('add_to_trusted_store')).setValue(true);
     await (await getInput('certificate')).setValue('--BEING CERTIFICATE--');
     await (await getInput('privatekey')).setValue('--BEING PRIVATE KEY--');
     await (await getInput('passphrase')).setValue('secret123');
@@ -108,5 +113,21 @@ describe('ImportCertificateComponent', () => {
 
     expect(spectator.inject(SnackbarService).success).toHaveBeenCalled();
     expect(closeSpy).toHaveBeenCalledWith(true);
+  });
+
+  it('does not save while the passphrases differ', async () => {
+    await (await getInput('name')).setValue('mismatch');
+    await (await getInput('certificate')).setValue('--BEING CERTIFICATE--');
+    await (await getInput('passphrase')).setValue('secret123');
+    await (await getInput('passphrase2')).setValue('secret456');
+
+    expect(spectator.component.canSubmit()).toBe(false);
+  });
+
+  it('does not save a name with characters other than letters, digits, - and _', async () => {
+    await (await getInput('name')).setValue('has spaces');
+    await (await getInput('certificate')).setValue('--BEING CERTIFICATE--');
+
+    expect(spectator.component.canSubmit()).toBe(false);
   });
 });

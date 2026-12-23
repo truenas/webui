@@ -46,6 +46,12 @@ export class EmptyService {
     return new Map<EmptyType | null, EmptyStateCopy>();
   });
 
+  /** {@link copyCache} for the page titles passed to {@link titleForType}, keyed on the untranslated title. */
+  private readonly titleCache = computed(() => {
+    this.langChange();
+    return new Map<string, string>();
+  });
+
   defaultEmptyConfig(type?: EmptyType | null): EmptyConfig {
     switch (type) {
       case EmptyType.Loading:
@@ -63,8 +69,15 @@ export class EmptyService {
    * Translated title for `tn-table [emptyMessage]` / `tn-empty [title]`. It tracks the language, which
    * `instant()` alone wouldn't, so a call site binds one expression. Like {@link iconForType}, it takes
    * the empty *type*, not a resolved config.
+   *
+   * @param emptyTitle the page's own title for its no-data states, marked with `T()`, such as
+   *   "No virtual machines yet". It replaces the generic fallback only: loading, errors and
+   *   no-search-results keep their titles.
    */
-  titleForType(type?: EmptyType | null): string {
+  titleForType(type?: EmptyType | null, emptyTitle?: string): string {
+    if (emptyTitle && this.defaultEmptyConfig(type) === noItemsConfig) {
+      return this.translatedTitle(emptyTitle);
+    }
     return this.copyForType(type).title;
   }
 
@@ -110,6 +123,16 @@ export class EmptyService {
     cache.set(key, copy);
 
     return copy;
+  }
+
+  private translatedTitle(title: string): string {
+    const cache = this.titleCache();
+    let translated = cache.get(title);
+    if (translated === undefined) {
+      translated = this.translate.instant(title) as string;
+      cache.set(title, translated);
+    }
+    return translated;
   }
 
   /**

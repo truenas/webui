@@ -8,6 +8,7 @@ export const helptextSharingSmb = {
   ),
 
   shareAclDescription: T('The SMB share ACL defines access rights for users of this SMB share up to, but not beyond, the access granted by filesystem ACLs.'),
+  shareAclEvaluation: T('Denied entries take precedence over Allowed entries, wherever they are in the list: they are saved ahead of the Allowed entries and checked first. A user that no entry matches has no access to the share.'),
 
   pathLabel: T('Path'),
   pathTooltip: T('Select pool, dataset, or directory to share.'),
@@ -194,9 +195,8 @@ export const helptextSharingSmb = {
  For more details, see <a href="https://www.samba.org/samba/docs/current/man-html/smbcacls.1.html" target="_blank">smbcacls(1)</a>.',
   ),
   aeTypeTooltip: T(
-    'How permissions are applied to the share.\
- <i>Allowed</i> denies all permissions by default except those that are manually defined.\
- <i>Denied</i> allows all permissions by default except those that are manually defined.',
+    '<i>Allowed</i> grants the selected permission to the users or groups the entry names.\
+ <i>Denied</i> blocks it, even when an Allowed entry, such as one for Everyone, also matches.',
   ),
 
   formTitleAdd: T('Add SMB'),

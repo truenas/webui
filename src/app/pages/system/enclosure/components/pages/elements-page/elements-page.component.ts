@@ -7,7 +7,6 @@ import {
   TnCardHeaderDirective,
   TnCellDefDirective,
   TnEmptyComponent,
-  TnHeaderCellDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
 } from '@truenas/ui-components';
@@ -32,7 +31,6 @@ import { EnclosureStore } from 'app/pages/system/enclosure/services/enclosure.st
     TnEmptyComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TableTextCellComponent,
     TranslateModule,

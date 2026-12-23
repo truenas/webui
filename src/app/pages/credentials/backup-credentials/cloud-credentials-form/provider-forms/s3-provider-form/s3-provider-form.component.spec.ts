@@ -1,10 +1,10 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
-import { TnCheckboxHarness, TnInputHarness } from '@truenas/ui-components';
+import { TnCheckboxHarness } from '@truenas/ui-components';
 import { DetailsTableHarness } from 'app/modules/details-table/details-table.harness';
 import { EditableHarness } from 'app/modules/forms/editable/editable.harness';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
   S3ProviderFormComponent,
 } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/s3-provider-form/s3-provider-form.component';
@@ -15,22 +15,25 @@ describe('S3ProviderFormComponent', () => {
   let details: DetailsTableHarness;
   const createComponent = createComponentFactory({
     component: S3ProviderFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    access_key_id: 'Access Key ID',
+    secret_access_key: 'Secret Access Key',
+    skip_region: 'Disable Endpoint Region',
+    signatures_v2: 'Use Signature Version 2',
+    sign_accept_encoding: 'Sign Accept-Encoding',
+  };
+  const getInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
   const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+    TnCheckboxHarness.with({ label: labels[name] }),
   );
 
-  async function setEditable(label: string, controlName: string, value: string): Promise<void> {
+  async function setEditable(label: string, value: string): Promise<void> {
     const editable = await details.getHarnessForItem(label, EditableHarness);
-    await editable.open();
-    await (await getInput(controlName)).setValue(value);
+    await editable.setFirstControlValue(value);
   }
 
   beforeEach(async () => {
@@ -44,7 +47,7 @@ describe('S3ProviderFormComponent', () => {
   });
 
   it('show existing provider attributes when they are set as form values', async () => {
-    spectator.component.getFormSetter$().next({
+    spectator.component.setValues({
       access_key_id: '12345678',
       endpoint: 'https://kms-fips.us-west-2.amazonaws.com',
       max_upload_parts: 10000,
@@ -76,9 +79,9 @@ describe('S3ProviderFormComponent', () => {
     await (await getCheckbox('skip_region')).check();
     await (await getCheckbox('sign_accept_encoding')).uncheck();
 
-    await setEditable('Maximum Upload Parts', 'max_upload_parts', '9000');
-    await setEditable('Region', 'region', 'us-east-1');
-    await setEditable('Endpoint URL', 'endpoint', 'https://new.us-west-2.amazonaws.com');
+    await setEditable('Maximum Upload Parts', '9000');
+    await setEditable('Region', 'us-east-1');
+    await setEditable('Endpoint URL', 'https://new.us-west-2.amazonaws.com');
 
     const values = spectator.component.getSubmitAttributes();
     expect(values).toEqual({

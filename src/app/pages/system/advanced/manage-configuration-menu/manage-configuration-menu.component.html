@@ -8,19 +8,26 @@
   [tnMenuTriggerFor]="menu"
 ></tn-button>
 
+@let lock = requiredRoles | roleLock | async;
 <tn-menu #menu>
   <tn-menu-item
     [testId]="'download-configuration'"
     [label]="'Download File' | translate"
     [ixUiSearch]="searchableElements.elements.downloadFile"
-    [disabled]="!(requiredRoles | hasRoles | async)"
+    [disabled]="lock?.disabled ?? true"
+    [suffixIcon]="lock?.suffixIcon"
+    [suffixIconLibrary]="lock?.suffixIconLibrary"
+    [tooltip]="lock?.tooltip"
     (itemClick)="onDownloadConfig()"
   ></tn-menu-item>
   <tn-menu-item
     [testId]="'upload-configuration'"
     [label]="'Upload File' | translate"
     [ixUiSearch]="searchableElements.elements.uploadFile"
-    [disabled]="!(requiredRoles | hasRoles | async)"
+    [disabled]="lock?.disabled ?? true"
+    [suffixIcon]="lock?.suffixIcon"
+    [suffixIconLibrary]="lock?.suffixIconLibrary"
+    [tooltip]="lock?.tooltip"
     (itemClick)="onUploadConfig()"
   ></tn-menu-item>
   @if (isSysAdmin$ | async) {
@@ -28,7 +35,10 @@
       [testId]="'reset-configuration'"
       [label]="'Reset to Defaults' | translate"
       [ixUiSearch]="searchableElements.elements.resetToDefaults"
-      [disabled]="!(requiredRoles | hasRoles | async)"
+      [disabled]="lock?.disabled ?? true"
+      [suffixIcon]="lock?.suffixIcon"
+      [suffixIconLibrary]="lock?.suffixIconLibrary"
+      [tooltip]="lock?.tooltip"
       (itemClick)="onResetToDefaults()"
     ></tn-menu-item>
   }

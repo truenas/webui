@@ -99,5 +99,21 @@ describe('InstalledAppsListBulkActionsComponent', () => {
     expect(await menu.isItemDisabled({ label: 'Stop All Selected' })).toBe(true);
     expect(await menu.isItemDisabled({ label: 'Update All Selected' })).toBe(true);
     expect(await menu.isItemDisabled({ label: 'Delete All Selected' })).toBe(true);
+
+    expect(await menu.getItemSuffixIcon({ label: 'Start All Selected' })).toBe('mdi-lock');
+    expect(await menu.getItemSuffixIcon({ label: 'Stop All Selected' })).toBe('mdi-lock');
+    expect(await menu.getItemSuffixIcon({ label: 'Update All Selected' })).toBe('mdi-lock');
+    expect(await menu.getItemSuffixIcon({ label: 'Delete All Selected' })).toBe('mdi-lock');
+    expect(await menu.getItemTooltip({ label: 'Delete All Selected' })).toBe('Missing permissions for this action');
+  });
+
+  it('shows no lock icon or tooltip on the menu items for a user with the Apps Write role', async () => {
+    const menu = await openMenu();
+
+    expect(await menu.getItemSuffixIcon({ label: 'Start All Selected' })).toBeNull();
+    expect(await menu.getItemSuffixIcon({ label: 'Stop All Selected' })).toBeNull();
+    expect(await menu.getItemSuffixIcon({ label: 'Update All Selected' })).toBeNull();
+    expect(await menu.getItemSuffixIcon({ label: 'Delete All Selected' })).toBeNull();
+    expect(await menu.getItemTooltip({ label: 'Delete All Selected' })).toBeNull();
   });
 });

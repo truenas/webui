@@ -2,6 +2,7 @@ import { createServiceFactory, SpectatorService } from '@ngneat/spectator/jest';
 import { FilePickerCreateAction, FileSystemItem } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { emptyRootNode } from 'app/constants/basic-root-nodes.constant';
+import { nameValidatorInvalidMessage } from 'app/constants/name-validator.constant';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -112,7 +113,7 @@ describe('CreateDatasetActionPipe', () => {
     });
 
     it('rejects invalid dataset names', async () => {
-      await expect(action.create!('/mnt/tank', 'bad/name')).rejects.toThrow('Name is invalid.');
+      await expect(action.create!('/mnt/tank', 'my home')).rejects.toThrow(nameValidatorInvalidMessage);
     });
 
     it('rejects names that are already in use under the parent', async () => {

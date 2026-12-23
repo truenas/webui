@@ -1,36 +1,36 @@
-<form [formGroup]="form">
+<div class="ace-form">
   <tn-form-section [heading]="'Access Control Entry' | translate">
     <tn-form-field
       [label]="'Who' | translate"
       [required]="true"
     >
       <tn-select
-        formControlName="tag"
+        [formField]="form.tag"
         [ariaLabel]="'Who' | translate"
         [options]="tags"
       ></tn-select>
     </tn-form-field>
 
-    @if (isUserTag) {
+    @if (isUserTag()) {
       <tn-form-field
         [label]="'User' | translate"
         [tooltip]="tooltips.user | translate"
         [required]="true"
       >
         <ix-user-combobox
-          formControlName="user"
+          [formField]="form.user"
         ></ix-user-combobox>
       </tn-form-field>
     }
 
-    @if (isGroupTag) {
+    @if (isGroupTag()) {
       <tn-form-field
         [label]="'Group' | translate"
         [tooltip]="tooltips.group | translate"
         [required]="true"
       >
         <ix-group-combobox
-          formControlName="group"
+          [formField]="form.group"
         ></ix-group-combobox>
       </tn-form-field>
     }
@@ -39,12 +39,11 @@
       <div
         class="checkbox-list checkbox-list--thirds"
         role="group"
-        formGroupName="permissions"
         [attr.aria-label]="'Permissions' | translate"
       >
         @for (option of permissionOptions; track option.value) {
           <tn-checkbox
-            [formControlName]="option.value"
+            [formField]="form.permissions[option.value]"
             [label]="option.label"
             [testId]="['permissions', option.label]"
           ></tn-checkbox>
@@ -54,9 +53,9 @@
 
     <tn-form-field [label]="'Flags' | translate">
       <tn-checkbox
-        formControlName="default"
+        [formField]="form.default"
         [label]="'Default' | translate"
       ></tn-checkbox>
     </tn-form-field>
   </tn-form-section>
-</form>
+</div>

@@ -1,7 +1,7 @@
 import { AsyncPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy, Component, OnInit, computed,
-  inject, DestroyRef, signal,
+  inject, DestroyRef, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -14,9 +14,8 @@ import {
   TnCardFooterActionsDirective,
   TnCardHeaderActionsDirective,
   TnCardHeaderDirective,
-  TnCellDefDirective,
+  TnCellDefDirective, TnRowActionsDefDirective,
   TnEmptyComponent,
-  TnHeaderCellDefDirective,
   TnIconComponent,
   TnSlideToggleComponent,
   TnTableColumnDirective,
@@ -25,11 +24,13 @@ import {
   TnTooltipDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
-import { BehaviorSubject, map } from 'rxjs';
+import {
+  BehaviorSubject, finalize, map, switchMap,
+} from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { Role } from 'app/enums/role.enum';
 import { ServiceName, serviceNames } from 'app/enums/service-name.enum';
-import { LoadingMap, accumulateLoadingState } from 'app/helpers/operators/accumulate-loading-state.helper';
+import { LoadingMap } from 'app/helpers/operators/accumulate-loading-state.helper';
 import { NfsShare, toNfsShare } from 'app/interfaces/nfs-share.interface';
 import { CardAlertBadgeComponent } from 'app/modules/alerts/components/card-alert-badge/card-alert-badge.component';
 import { AuthService } from 'app/modules/auth/auth.service';
@@ -55,9 +56,12 @@ import {
 import { SharingTierService } from 'app/pages/sharing/components/sharing-tier.service';
 import { TierStatusComponent } from 'app/pages/sharing/components/tier-status/tier-status.component';
 import { NfsFormComponent } from 'app/pages/sharing/nfs/nfs-form/nfs-form.component';
+import { splitPath } from 'app/pages/sharing/utils/path-title.utils';
+import { createShareEnabledActions } from 'app/pages/sharing/utils/share-enabled-actions.utils';
 import { getUnavailableReason, isShareUnavailable } from 'app/pages/sharing/utils/share-exported-pool.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { poolStore } from 'app/services/global-store/stores.constant';
+import { PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 import { ServicesState } from 'app/store/services/services.reducer';
 import { selectService } from 'app/store/services/services.selectors';
 
@@ -79,8 +83,7 @@ import { selectService } from 'app/store/services/services.selectors';
     TnTooltipDirective,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TablePagerShowMoreComponent,
     TranslateModule,
     AsyncPipe,
@@ -97,6 +100,7 @@ export class NfsCardComponent implements OnInit {
   private translate = inject(TranslateService);
   private errorHandler = inject(ErrorHandlerService);
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private dialogService = inject(DialogService);
   private store$ = inject<Store<ServicesState>>(Store);
   protected emptyService = inject(EmptyService);
@@ -108,6 +112,7 @@ export class NfsCardComponent implements OnInit {
   private snackbar = inject(SnackbarService);
 
   loadingMap$ = new BehaviorSubject<LoadingMap>(new Map());
+  private loadingRows = toSignal(this.loadingMap$, { requireSync: true });
   requiredRoles = [Role.SharingNfsWrite, Role.SharingWrite];
   service$ = this.store$.select(selectService(ServiceName.Nfs));
   protected service = toSignal(this.service$);
@@ -134,32 +139,50 @@ export class NfsCardComponent implements OnInit {
     requiredRoles: this.requiredRoles,
   });
 
-  protected readonly actions: IconActionConfig<NfsShare>[] = [
-    {
-      iconName: tnIconMarker('pencil', 'mdi'),
-      tooltip: this.translate.instant('Edit'),
-      onClick: (row) => this.openForm(row),
-    },
+  private readonly table = viewChild<TnTableComponent<NfsShare>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  private readonly editAction: IconActionConfig<NfsShare> = {
+    iconName: tnIconMarker('pencil', 'mdi'),
+    tooltip: this.translate.instant('Edit'),
+    onClick: (row) => this.openForm(row),
+  };
+
+  private readonly enabledActions = createShareEnabledActions<NfsShare>({
+    translate: this.translate,
+    requiredRoles: this.requiredRoles,
+    isUnavailable: (row) => this.isToggleDisabled(row),
+    unavailableReason: (row) => this.getEnabledTooltip(row),
+    onToggle: (row) => this.onChangeEnabledState(row),
+  });
+
+  private readonly deleteAction: IconActionConfig<NfsShare> = {
+    iconName: tnIconMarker('delete', 'mdi'),
+    tooltip: this.translate.instant('Delete'),
+    onClick: (row) => this.doDelete(row),
+    requiredRoles: this.requiredRoles,
+  };
+
+  /** A card has no Enabled switch, so it offers Enable or Disable here instead. */
+  protected readonly actions = computed(() => [
+    this.editAction,
+    ...(this.isCardMode() ? this.enabledActions : []),
     this.tierAction,
-    {
-      iconName: tnIconMarker('delete', 'mdi'),
-      tooltip: this.translate.instant('Delete'),
-      onClick: (row) => this.doDelete(row),
-      requiredRoles: this.requiredRoles,
-    },
-  ];
+    this.deleteAction,
+  ]);
 
   /**
    * Column order matches the legacy ix-table columns. The `tier` column is only
    * displayed when tiering is enabled — replacing the old `hidden`/`setColumns`
    * mutation with reactive membership driven by `tierService.tierEnabled()`.
    */
+  protected readonly splitPath = splitPath;
+
   protected readonly displayedColumns = computed<string[]>(() => {
     const columns = ['path', 'comment', 'enabled'];
     if (this.tierService.tierEnabled()) {
       columns.push('tier');
     }
-    columns.push('actions');
     return columns;
   });
 
@@ -181,6 +204,10 @@ export class NfsCardComponent implements OnInit {
 
   protected isToggleDisabled(row: NfsShare): boolean {
     return isShareUnavailable(row, this.activePoolPaths());
+  }
+
+  protected isRowLoading(row: NfsShare): boolean {
+    return Boolean(this.loadingRows().get(row.id));
   }
 
   protected getEnabledTooltip(row: NfsShare): string {
@@ -246,14 +273,24 @@ export class NfsCardComponent implements OnInit {
     });
   }
 
-  protected onChangeEnabledState(row: NfsShare, toggle: TableToggleCellComponent): void {
+  /** `toggle` is the table's switch, put back if the change fails; a card's menu has none. */
+  protected onChangeEnabledState(row: NfsShare, toggle?: TableToggleCellComponent): void {
     const enabled = !row.enabled;
 
-    this.api.call('sharing.nfs.update', [row.id, { enabled }]).pipe(
-      accumulateLoadingState(row.id, this.loadingMap$),
+    let isSaved = false;
+    // The row stays busy from the conflict check, through the confirmation, until the update is done.
+    this.setRowLoading(row.id, true);
+    // Only an enabled share is a consumer of its path.
+    this.pathConflicts.confirmConflictsWhen(
+      enabled,
+      () => this.api.call('sharing.nfs.path_compatibility_checks', [[row.path]]),
+    ).pipe(
+      switchMap((options) => this.api.call('sharing.nfs.update', [row.id, { enabled }, options])),
+      finalize(() => this.setRowLoading(row.id, false)),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {
+        isSaved = true;
         this.dataProvider.load();
         this.snackbar.success(
           enabled
@@ -262,10 +299,21 @@ export class NfsCardComponent implements OnInit {
         );
       },
       error: (error: unknown) => {
-        toggle.revert();
+        toggle?.revert();
         this.errorHandler.showErrorModal(error);
       },
+      complete: () => {
+        // Declined to share the path with its other consumers.
+        if (!isSaved) {
+          toggle?.revert();
+        }
+      },
     });
+  }
+
+  private setRowLoading(id: number, isLoading: boolean): void {
+    // A new map, so that `loadingRows` changes and the toggle re-renders.
+    this.loadingMap$.next(new Map(this.loadingMap$.getValue()).set(id, isLoading));
   }
 
   protected setDefaultSort(): void {

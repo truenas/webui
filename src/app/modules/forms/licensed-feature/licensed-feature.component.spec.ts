@@ -1,9 +1,23 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { createHostFactory, SpectatorHost } from '@ngneat/spectator/jest';
-import { TnIconHarness, TnTooltipHarness } from '@truenas/ui-components';
+import { form, FormField } from '@angular/forms/signals';
+import { createComponentFactory, createHostFactory, SpectatorHost } from '@ngneat/spectator/jest';
+import { TnCheckboxComponent, TnIconHarness, TnTooltipHarness } from '@truenas/ui-components';
 import { LicensedFeatureComponent } from 'app/modules/forms/licensed-feature/licensed-feature.component';
+
+@Component({
+  selector: 'ix-signal-licensed-feature-host',
+  template: `<ix-licensed-feature tooltip="Requires a license." [locked]="true">
+    <tn-checkbox [formField]="licenseForm.rdma"></tn-checkbox>
+  </ix-licensed-feature>`,
+  imports: [LicensedFeatureComponent, TnCheckboxComponent, FormField],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class SignalLicensedFeatureHostComponent {
+  readonly licenseForm = form(signal({ rdma: false }));
+}
 
 describe('LicensedFeatureComponent', () => {
   let spectator: SpectatorHost<LicensedFeatureComponent>;
@@ -13,6 +27,7 @@ describe('LicensedFeatureComponent', () => {
     component: LicensedFeatureComponent,
     imports: [ReactiveFormsModule],
   });
+  const createSignalHost = createComponentFactory({ component: SignalLicensedFeatureHostComponent });
 
   function setup(props: Partial<{ locked: boolean; tooltip: string; lockedTooltip: string }>): void {
     spectator = createHost(
@@ -89,6 +104,12 @@ describe('LicensedFeatureComponent', () => {
       );
 
       expect(spectator.query('button')).toHaveAttribute('data-test', 'button-licensed-feature-rdma-key');
+    });
+
+    it('tags the key button after a signal form field, which has no formControlName', () => {
+      const signalSpectator = createSignalHost();
+
+      expect(signalSpectator.query('button')).toHaveAttribute('data-test', 'button-licensed-feature-rdma-key');
     });
 
     it('prefers lockedTooltip over tooltip', async () => {

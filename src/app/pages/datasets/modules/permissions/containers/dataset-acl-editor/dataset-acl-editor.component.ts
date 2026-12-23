@@ -1,8 +1,9 @@
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Injector, OnInit, effect, inject, untracked,
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Injector, OnInit, effect, inject, signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Validators, ReactiveFormsModule, NonNullableFormBuilder } from '@angular/forms';
+import { form, required } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import {
@@ -18,6 +19,8 @@ import { helptextAcl } from 'app/helptext/storage/volumes/datasets/dataset-acl';
 import { Acl, NfsAclItem, PosixAclItem } from 'app/interfaces/acl.interface';
 import { IxGroupComboboxComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-group-combobox.component';
 import { IxUserComboboxComponent } from 'app/modules/forms/ix-forms/components/user-group-pickers/ix-user-combobox.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { validatePrincipalExists } from 'app/modules/forms/signal-forms/validate-principal-exists';
 import { CastPipe } from 'app/modules/pipes/cast/cast.pipe';
 import { UnsavedChangesService } from 'app/modules/unsaved-changes/unsaved-changes.service';
 import { CanComponentDeactivate } from 'app/modules/unsaved-changes/unsaved-form.guard';
@@ -48,7 +51,7 @@ import { AclEditorSaveControlsComponent } from './acl-editor-save-controls/acl-e
   imports: [
     TnCardComponent,
     TnSpinnerComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     IxUserComboboxComponent,
     IxGroupComboboxComponent,
     TnFormFieldComponent,
@@ -71,7 +74,6 @@ export class DatasetAclEditorComponent implements OnInit, CanComponentDeactivate
   private route = inject(ActivatedRoute);
   private cdr = inject(ChangeDetectorRef);
   private tnDialog = inject(TnDialog);
-  private formBuilder = inject(NonNullableFormBuilder);
   private destroyRef = inject(DestroyRef);
   private injector = inject(Injector);
   private unsavedChangesService = inject(UnsavedChangesService);
@@ -96,11 +98,22 @@ export class DatasetAclEditorComponent implements OnInit, CanComponentDeactivate
   private initialOwnerValues: { owner: string; ownerGroup: string } | null = null;
   private skipDeactivateCheck = false;
 
-  ownerFormGroup = this.formBuilder.group({
-    owner: ['', Validators.required],
-    ownerGroup: ['', Validators.required],
-    applyOwner: [false],
-    applyGroup: [false],
+  private readonly ownerModel = signal({
+    owner: '',
+    ownerGroup: '',
+    applyOwner: false,
+    applyGroup: false,
+  });
+
+  /**
+   * The owner and group pickers. Under `[formField]` the pickers no longer check on their own that the
+   * typed name exists, so the schema does.
+   */
+  protected readonly ownerForm = form(this.ownerModel, (path) => {
+    required(path.owner);
+    validatePrincipalExists(path.owner, { kind: 'user' });
+    required(path.ownerGroup);
+    validatePrincipalExists(path.ownerGroup, { kind: 'group' });
   });
 
   get isNfsAcl(): boolean {
@@ -143,10 +156,8 @@ export class DatasetAclEditorComponent implements OnInit, CanComponentDeactivate
       return of(true);
     }
 
-    const currentOwner = {
-      owner: this.ownerFormGroup.controls.owner.value,
-      ownerGroup: this.ownerFormGroup.controls.ownerGroup.value,
-    };
+    const { owner, ownerGroup } = this.ownerModel();
+    const currentOwner = { owner, ownerGroup };
 
     const hasOwnerChanges = !isEqual(this.initialOwnerValues, currentOwner);
     const hasAclChanges = !isEqual(this.initialAcl, this.acl()?.acl);
@@ -226,10 +237,11 @@ export class DatasetAclEditorComponent implements OnInit, CanComponentDeactivate
     const stat = this.store.stat();
     this.onFirstLoad();
 
-    this.ownerFormGroup.patchValue({
+    this.ownerModel.update((value) => ({
+      ...value,
       owner: stat.user,
       ownerGroup: stat.group,
-    });
+    }));
 
     this.initialOwnerValues = {
       owner: stat.user,

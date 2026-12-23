@@ -1,43 +1,36 @@
 import { HarnessLoader } from '@angular/cdk/testing';
-import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
-import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
-import { TnCheckboxHarness, TnInputHarness, TnSelectHarness } from '@truenas/ui-components';
+import { TnCheckboxHarness } from '@truenas/ui-components';
 import { Direction } from 'app/enums/direction.enum';
 import { LoggingLevel } from 'app/enums/logging-level.enum';
 import { TransportMode } from 'app/enums/transport-mode.enum';
 import { ReplicationTask } from 'app/interfaces/replication-task.interface';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
-  GeneralSectionComponent,
+  ReplicationFormTestbed, setupReplicationForm,
+} from 'app/pages/data-protection/replication/replication-form/replication-form.testing';
+import {
+  generalPayload,
 } from 'app/pages/data-protection/replication/replication-form/sections/general-section/general-section.component';
 
 describe('GeneralSectionComponent', () => {
-  let spectator: Spectator<GeneralSectionComponent>;
+  let testbed: ReplicationFormTestbed;
   let loader: HarnessLoader;
-  const createComponent = createComponentFactory({
-    component: GeneralSectionComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
-  });
 
-  beforeEach(() => {
-    spectator = createComponent();
-    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
-  });
+  const setUp = async (replicationToEdit?: ReplicationTask): Promise<void> => {
+    testbed = await setupReplicationForm({ replicationToEdit });
+    loader = await testbed.section('general');
+  };
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getControl = (label: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
   );
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getCheckbox = (label: string): Promise<TnCheckboxHarness> => loader.getHarness(
+    TnCheckboxHarness.with({ label }),
   );
 
   it('shows existing values when editing a replication', async () => {
-    spectator.setInput('replication', {
+    await setUp({
+      id: 1,
       name: 'copy',
       direction: Direction.Pull,
       transport: TransportMode.Ssh,
@@ -46,35 +39,46 @@ describe('GeneralSectionComponent', () => {
       enabled: false,
     } as ReplicationTask);
 
-    expect(await (await getInput('name')).getValue()).toBe('copy');
-    expect(await (await getSelect('direction')).getDisplayText()).toBe('PULL');
-    expect(await (await getSelect('transport')).getDisplayText()).toBe('SSH');
-    expect(await (await getInput('retries')).getValue()).toBe('3');
-    expect(await (await getSelect('logging_level')).getDisplayText()).toBe('DEBUG');
-    expect(await (await getCheckbox('enabled')).isChecked()).toBe(false);
+    expect(await (await getControl('Name')).getValue()).toBe('copy');
+    expect(await (await getControl('Direction')).getValue()).toBe('PULL');
+    expect(await (await getControl('Transport')).getValue()).toBe('SSH');
+    expect(await (await getControl('Number of retries for failed replications')).getValue()).toBe('3');
+    expect(await (await getControl('Logging Level')).getValue()).toBe('DEBUG');
+    expect(await (await getCheckbox('Enabled')).isChecked()).toBe(false);
   });
 
   it('shows default values when creating a new replication', async () => {
-    expect(await (await getInput('name')).getValue()).toBe('');
-    expect(await (await getSelect('transport')).getDisplayText()).toBe('SSH');
-    expect(await (await getInput('retries')).getValue()).toBe('5');
-    expect(await (await getCheckbox('enabled')).isChecked()).toBe(true);
+    await setUp();
+
+    expect(await (await getControl('Name')).getValue()).toBe('');
+    expect(await (await getControl('Transport')).getValue()).toBe('SSH');
+    expect(await (await getControl('Number of retries for failed replications')).getValue()).toBe('5');
+    expect(await (await getCheckbox('Enabled')).isChecked()).toBe(true);
   });
 
   it('does not show Direction field when Transport is Local', async () => {
-    await (await getSelect('transport')).selectOption('LOCAL');
+    await setUp();
+    await (await getControl('Transport')).setValue('LOCAL');
 
-    const direction = await loader.getHarnessOrNull(TnSelectHarness.with({ selector: '[formControlName="direction"]' }));
-    expect(direction).toBeNull();
+    expect(await loader.getHarnessOrNull(TnFormControlHarness.with({ label: 'Direction' }))).toBeNull();
   });
 
-  it('returns payload with general fields when getPayload() is called', async () => {
-    await (await getInput('name')).setValue('replication');
-    await (await getSelect('direction')).selectOption('PUSH');
-    await (await getSelect('logging_level')).selectOption('INFO');
-    await (await getCheckbox('sudo')).check();
+  it('requires a name', async () => {
+    await setUp();
 
-    expect(spectator.component.getPayload()).toEqual({
+    expect(testbed.tree().general.name().invalid()).toBe(true);
+    await (await getControl('Name')).setValue('replication');
+    expect(testbed.tree().general.name().invalid()).toBe(false);
+  });
+
+  it('builds the general fields of the payload', async () => {
+    await setUp();
+    await (await getControl('Name')).setValue('replication');
+    await (await getControl('Direction')).setValue('PUSH');
+    await (await getControl('Logging Level')).setValue('INFO');
+    await (await getCheckbox('Use Sudo For ZFS Commands')).check();
+
+    expect(generalPayload(testbed.model().general)).toEqual({
       name: 'replication',
       direction: Direction.Push,
       transport: TransportMode.Ssh,
@@ -83,5 +87,11 @@ describe('GeneralSectionComponent', () => {
       sudo: true,
       enabled: true,
     });
+  });
+
+  it('sends the default logging level as null', async () => {
+    await setUp();
+
+    expect(generalPayload(testbed.model().general)).toMatchObject({ logging_level: null });
   });
 });

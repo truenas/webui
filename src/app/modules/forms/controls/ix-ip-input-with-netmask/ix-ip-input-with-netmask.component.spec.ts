@@ -15,13 +15,16 @@ import { NetworkService } from 'app/services/network.service';
 
 @Component({
   selector: 'ix-test-ip-input-host',
-  template: '<ix-ip-input-with-netmask [formControl]="control" [testId]="testId()"></ix-ip-input-with-netmask>',
+  template: `<ix-ip-input-with-netmask
+    [formControl]="control" [testId]="testId()" [netmaskTestId]="netmaskTestId()"
+  ></ix-ip-input-with-netmask>`,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, IxIpInputWithNetmaskComponent],
 })
 class TestHostComponent {
   readonly control = new FormControl<string | null>(null);
   readonly testId = signal<(string | number)[] | undefined>(undefined);
+  readonly netmaskTestId = signal<string | undefined>(undefined);
 }
 
 describe('IxIpInputWithNetmaskComponent', () => {
@@ -62,6 +65,15 @@ describe('IxIpInputWithNetmaskComponent', () => {
 
     expect(renderedTestIds()).toEqual(expect.arrayContaining(['input-network-0', 'select-network-0-netmask']));
     expect(renderedTestIds()).not.toContain('select-netmasks');
+  });
+
+  it('keeps the netmask select on the id it is given while the address follows the test id', () => {
+    // A row that has to keep the ids `[formControlName]="i"` gave: `input-<i>` and `select-netmasks`.
+    spectator.component.testId.set([1]);
+    spectator.component.netmaskTestId.set('netmasks');
+    spectator.detectChanges();
+
+    expect(renderedTestIds()).toEqual(expect.arrayContaining(['input-1', 'select-netmasks']));
   });
 
   it('shows the address and netmask of the value the control starts with', async () => {

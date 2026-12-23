@@ -1,20 +1,54 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, output, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import {
-  AbstractControl, FormBuilder, ReactiveFormsModule, Validators,
-} from '@angular/forms';
+  disabled, FieldTree, max, min, required, SchemaPathTree,
+} from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   InputType, TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent,
 } from '@truenas/ui-components';
-import { pickBy } from 'lodash-es';
-import { startWith } from 'rxjs';
 import { helptextDatasetForm } from 'app/helptext/storage/volumes/datasets/dataset-form';
 import { DatasetCreate } from 'app/interfaces/dataset.interface';
-import { datasetQuotaValidator } from 'app/pages/datasets/utils/dataset-quota.validator';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { QuotasModel } from 'app/pages/datasets/components/dataset-form/dataset-form.model';
+import { validateDatasetQuota } from 'app/pages/datasets/utils/dataset-quota.validator';
 
-const warning = 80;
-const critical = 95;
+type ThresholdKey = 'refquota_warning' | 'refquota_critical' | 'quota_warning' | 'quota_critical';
+
+const thresholds: ThresholdKey[] = ['refquota_warning', 'refquota_critical', 'quota_warning', 'quota_critical'];
+
+/** Each alert threshold is a percentage, locked while its Inherit box is ticked. */
+export function quotasSchema(path: SchemaPathTree<QuotasModel>): void {
+  const translate = inject(TranslateService);
+  const quotaTooSmall = translate.instant(helptextDatasetForm.quotaTooSmall);
+
+  validateDatasetQuota(path.refquota, quotaTooSmall);
+  validateDatasetQuota(path.quota, quotaTooSmall);
+
+  for (const key of thresholds) {
+    const inheritKey = `${key}_inherit` as const;
+    disabled(path[key], { when: ({ valueOf }) => valueOf(path[inheritKey]) });
+    required(path[key]);
+    min(path[key], 0);
+    max(path[key], 100);
+  }
+}
+
+/** The sizes that are set, and each threshold that isn't inherited. */
+export function quotasPayload(value: QuotasModel): Partial<DatasetCreate> {
+  const payload: Partial<DatasetCreate> = {};
+  for (const key of ['refquota', 'refreservation', 'quota', 'reservation'] as const) {
+    if (value[key] !== null) {
+      payload[key] = value[key];
+    }
+  }
+
+  for (const key of thresholds) {
+    if (!value[`${key}_inherit` as const]) {
+      payload[key] = value[key];
+    }
+  }
+  return payload;
+}
 
 @Component({
   selector: 'ix-quotas-section',
@@ -22,118 +56,17 @@ const critical = 95;
   templateUrl: './quotas-section.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    signalFormImports,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnInputComponent,
     TranslateModule,
     TnCheckboxComponent,
-    ReactiveFormsModule,
   ],
 })
-export class QuotasSectionComponent implements OnInit {
-  private formBuilder = inject(FormBuilder);
-  private translate = inject(TranslateService);
-  private destroyRef = inject(DestroyRef);
-
-  readonly formValidityChange = output<boolean>();
+export class QuotasSectionComponent {
+  readonly form = input.required<FieldTree<QuotasModel>>();
 
   protected readonly InputType = InputType;
-
-  private readonly quotaValidator = datasetQuotaValidator(this.translate.instant(helptextDatasetForm.quotaTooSmall));
-
-  readonly form = this.formBuilder.nonNullable.group({
-    refquota: [null as number | null, this.quotaValidator],
-    refquota_warning: [warning, [Validators.required, Validators.min(0), Validators.max(100)]],
-    refquota_warning_inherit: [true],
-    refquota_critical: [critical, [Validators.required, Validators.min(0), Validators.max(100)]],
-    refquota_critical_inherit: [true],
-    refreservation: [null as number | null],
-    quota: [null as number | null, this.quotaValidator],
-    quota_warning: [warning, [Validators.required, Validators.min(0), Validators.max(100)]],
-    quota_warning_inherit: [true],
-    quota_critical: [critical, [Validators.required, Validators.min(0), Validators.max(100)]],
-    quota_critical_inherit: [true],
-    reservation: [null as number | null],
-  });
-
   readonly helptext = helptextDatasetForm;
-
-  ngOnInit(): void {
-    this.setFormRelations();
-
-    // `startWith` makes the contract "always reports its current validity" rather than "reports
-    // changes": this section mounts and unmounts with the Advanced toggle, so a host that only
-    // hears about changes would be left guessing at a fresh instance's state.
-    this.form.statusChanges.pipe(
-      startWith(this.form.status),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((status) => {
-      this.formValidityChange.emit(status === 'VALID');
-    });
-  }
-
-  getPayload(): Partial<DatasetCreate> {
-    const values = this.form.value;
-    const payload: Partial<DatasetCreate> = pickBy(values, (value, key) => {
-      return [
-        'refquota',
-        'refreservation',
-        'quota',
-        'reservation',
-      ].includes(key) && value !== null;
-    });
-
-    if (!values.refquota_warning_inherit) {
-      payload.refquota_warning = values.refquota_warning;
-    }
-    if (!values.refquota_critical_inherit) {
-      payload.refquota_critical = values.refquota_critical;
-    }
-    if (!values.quota_warning_inherit) {
-      payload.quota_warning = values.quota_warning;
-    }
-    if (!values.quota_critical_inherit) {
-      payload.quota_critical = values.quota_critical;
-    }
-    return payload;
-  }
-
-  private setFormRelations(): void {
-    this.form.controls.refquota_warning_inherit.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((isInherit) => {
-      this.setDisabledForControl(this.form.controls.refquota_warning, isInherit);
-    });
-
-    this.form.controls.refquota_critical_inherit.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((isInherit) => {
-      this.setDisabledForControl(this.form.controls.refquota_critical, isInherit);
-    });
-
-    this.form.controls.quota_warning_inherit.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((isInherit) => {
-      this.setDisabledForControl(this.form.controls.quota_warning, isInherit);
-    });
-
-    this.form.controls.quota_critical_inherit.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((isInherit) => {
-      this.setDisabledForControl(this.form.controls.quota_critical, isInherit);
-    });
-
-    this.form.controls.refquota_warning_inherit.updateValueAndValidity();
-    this.form.controls.refquota_critical_inherit.updateValueAndValidity();
-    this.form.controls.quota_warning_inherit.updateValueAndValidity();
-    this.form.controls.quota_critical_inherit.updateValueAndValidity();
-  }
-
-  private setDisabledForControl(control: AbstractControl, isDisabled: boolean): void {
-    if (isDisabled) {
-      control.disable();
-    } else {
-      control.enable();
-    }
-  }
 }

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, OnInit, signal, inject } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { form, FormRoot } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   InputType,
@@ -18,12 +18,38 @@ import { helptextSystemKmip } from 'app/helptext/system/kmip';
 import { Option } from 'app/interfaces/option.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { WithManageCertificatesLinkComponent } from 'app/modules/forms/controls/with-manage-certificates-link/with-manage-certificates-link.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { patchModelValue, toFormModel } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { kmipElements } from 'app/pages/credentials/kmip/kmip.elements';
 import { EntitlementsService } from 'app/services/entitlements.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { SystemGeneralService } from 'app/services/system-general.service';
+
+interface KmipFormModel {
+  server: string;
+  port: number | null;
+  certificate: number | null;
+  manage_sed_disks: boolean;
+  manage_zfs_keys: boolean;
+  enabled: boolean;
+  change_server: boolean;
+  validate: boolean;
+  force_clear: boolean;
+}
+
+const defaultModel: KmipFormModel = {
+  server: '',
+  port: null,
+  certificate: null,
+  manage_sed_disks: false,
+  manage_zfs_keys: false,
+  enabled: false,
+  change_server: false,
+  validate: false,
+  force_clear: false,
+};
 
 @Component({
   selector: 'ix-kmip',
@@ -38,7 +64,8 @@ import { SystemGeneralService } from 'app/services/system-general.service';
     TnIconComponent,
     RequiresRolesDirective,
     TnButtonComponent,
-    ReactiveFormsModule,
+    signalFormImports,
+    FormRoot,
     TnFormFieldComponent,
     TnInputComponent,
     TnSelectComponent,
@@ -51,7 +78,6 @@ import { SystemGeneralService } from 'app/services/system-general.service';
 export class KmipComponent implements OnInit {
   private api = inject(ApiService);
   private entitlements = inject(EntitlementsService);
-  private formBuilder = inject(FormBuilder);
   private errorHandler = inject(ErrorHandlerService);
   private translate = inject(TranslateService);
   private dialogService = inject(DialogService);
@@ -64,17 +90,8 @@ export class KmipComponent implements OnInit {
   protected isLoading = signal(false);
   protected readonly searchableElements = kmipElements;
 
-  protected readonly form = this.formBuilder.group({
-    server: [''],
-    port: [null as number | null],
-    certificate: [null as number | null],
-    manage_sed_disks: [false],
-    manage_zfs_keys: [false],
-    enabled: [false],
-    change_server: [false],
-    validate: [false],
-    force_clear: [false],
-  });
+  private readonly model = signal<KmipFormModel>({ ...defaultModel });
+  protected readonly form = form(this.model);
 
   protected readonly requiredRoles = [Role.KmipWrite];
   protected readonly InputType = InputType;
@@ -129,7 +146,7 @@ export class KmipComponent implements OnInit {
 
   protected onSubmit(): void {
     this.dialogService.jobDialog(
-      this.api.job('kmip.update', [this.form.value]),
+      this.api.job('kmip.update', [this.model()]),
       { title: this.translate.instant(helptextSystemKmip.jobDialog.title) },
     )
       .afterClosed()
@@ -151,7 +168,8 @@ export class KmipComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ([config, isSyncPending]) => {
-          this.form.patchValue(config);
+          this.model.set(patchModelValue({ ...defaultModel }, toFormModel(config)));
+          this.form().reset();
           this.isKmipEnabled.set(config.enabled);
           this.isSyncPending.set(isSyncPending);
           this.isLoading.set(false);

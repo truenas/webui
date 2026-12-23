@@ -1,32 +1,35 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal,
+  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   tnIconMarker, TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective,
-  TnCellDefDirective, TnEmptyComponent, TnHeaderCellDefDirective,
+  TnCellDefDirective, TnRowActionsDefDirective, TnEmptyComponent,
   TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective, TnTooltipDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
-import { map, tap } from 'rxjs';
+import { map, switchMap, tap } from 'rxjs';
+import { emptyListTitles } from 'app/constants/empty-configs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
 import { EntitlementFeature } from 'app/enums/entitlement-feature.enum';
 import { Role } from 'app/enums/role.enum';
+import { BusyRows } from 'app/helpers/busy-rows.helper';
 import { shared } from 'app/helptext/sharing';
 import { NfsShare, toNfsShare } from 'app/interfaces/nfs-share.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { EmptyService } from 'app/modules/empty/empty.service';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
+import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { YesNoPipe } from 'app/modules/pipes/yes-no/yes-no.pipe';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
-import { actionsColumn, column } from 'app/modules/tn-table/column-configs';
+import { column } from 'app/modules/tn-table/column-configs';
 import { TableColumnPickerComponent } from 'app/modules/tn-table/components/table-column-picker/table-column-picker.component';
-import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
 import {
   createTable, dataProviderLoading, dataProviderRows, mapTnSortToTableSort, toDisplayedColumns, toUniqueRowTag,
@@ -38,10 +41,13 @@ import { SharingTierService } from 'app/pages/sharing/components/sharing-tier.se
 import { TierStatusComponent } from 'app/pages/sharing/components/tier-status/tier-status.component';
 import { NfsFormComponent } from 'app/pages/sharing/nfs/nfs-form/nfs-form.component';
 import { nfsListElements } from 'app/pages/sharing/nfs/nfs-list/nfs-list.elements';
+import { splitPath } from 'app/pages/sharing/utils/path-title.utils';
+import { createShareEnabledActions } from 'app/pages/sharing/utils/share-enabled-actions.utils';
 import { getUnavailableReason, isShareUnavailable } from 'app/pages/sharing/utils/share-exported-pool.utils';
 import { EntitlementsService } from 'app/services/entitlements.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { poolStore } from 'app/services/global-store/stores.constant';
+import { PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 
 @Component({
   selector: 'ix-nfs-list',
@@ -49,6 +55,8 @@ import { poolStore } from 'app/services/global-store/stores.constant';
   styleUrls: ['./nfs-list.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NgTemplateOutlet,
+    PageHeaderComponent,
     TnCardComponent,
     TnCardHeaderActionsDirective,
     BasicSearchComponent,
@@ -61,8 +69,7 @@ import { poolStore } from 'app/services/global-store/stores.constant';
     TnEmptyComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TableToggleCellComponent,
     TableActionsCellComponent,
     TierStatusComponent,
@@ -74,12 +81,14 @@ import { poolStore } from 'app/services/global-store/stores.constant';
 })
 export class NfsListComponent implements OnInit {
   private api = inject(ApiService);
+  private pathConflicts = inject(PathConflictsService);
   private entitlements = inject(EntitlementsService);
   private translate = inject(TranslateService);
   private dialog = inject(DialogService);
   private errorHandler = inject(ErrorHandlerService);
   private formPanel = inject(FormSidePanelService);
   protected emptyService = inject(EmptyService);
+  protected readonly emptyTitle = emptyListTitles.nfsShares;
   private destroyRef = inject(DestroyRef);
   private poolStoreService = inject(poolStore);
   private tierService = inject(SharingTierService);
@@ -89,6 +98,13 @@ export class NfsListComponent implements OnInit {
   protected readonly EmptyType = EmptyType;
 
   protected readonly searchQuery = signal('');
+
+  private readonly table = viewChild<TnTableComponent<NfsShare>>(TnTableComponent);
+  /** In card mode the column picker hides and the NFS Sessions link moves over the sort bar. */
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+  protected readonly splitPath = splitPath;
+  protected readonly hasNoNetworks = (share: NfsShare): boolean => !share.networks?.length;
+  protected readonly hasNoHosts = (share: NfsShare): boolean => !share.hosts?.length;
 
   private readonly shares$ = this.api.query('sharing.nfs.query').pipe(
     map((shares) => shares.map(toNfsShare)),
@@ -100,6 +116,8 @@ export class NfsListComponent implements OnInit {
   protected readonly rows = dataProviderRows(this.dataProvider);
   protected readonly isLoading = dataProviderLoading(this.dataProvider);
   protected readonly emptyType = toSignal(this.dataProvider.emptyType$);
+  /** Rows whose toggle is between the path conflict check and the end of the save. */
+  protected readonly busyRows = new BusyRows<number>();
   protected readonly currentPageCount = toSignal(this.dataProvider.currentPageCount$);
   /** Tri-state: the column picker is only mounted once this is known (see the template). */
   protected readonly hasNfsSnapshots = this.entitlements.entitled(EntitlementFeature.NfsSnapshot);
@@ -114,26 +132,40 @@ export class NfsListComponent implements OnInit {
     requiredRoles: this.requiredRoles,
   });
 
-  protected readonly actions: IconActionConfig<NfsShare>[] = [
-    {
-      iconName: tnIconMarker('pencil', 'mdi'),
-      tooltip: this.translate.instant('Edit'),
-      onClick: (row) => this.doEdit(row),
+  private readonly editAction: IconActionConfig<NfsShare> = {
+    iconName: tnIconMarker('pencil', 'mdi'),
+    tooltip: this.translate.instant('Edit'),
+    onClick: (row) => this.doEdit(row),
+  };
+
+  private readonly enabledActions = createShareEnabledActions<NfsShare>({
+    translate: this.translate,
+    requiredRoles: this.requiredRoles,
+    isUnavailable: (row) => this.isToggleDisabled(row),
+    unavailableReason: (row) => this.getEnabledTooltip(row),
+    onToggle: (row) => this.onChangeEnabledState(row),
+  });
+
+  private readonly deleteAction: IconActionConfig<NfsShare> = {
+    iconName: tnIconMarker('delete', 'mdi'),
+    tooltip: this.translate.instant('Delete'),
+    onClick: (row) => {
+      this.dialog.confirmDelete({
+        title: this.translate.instant('Delete {name}', { name: row.path }),
+        message: this.translate.instant(shared.deleteShareMessage),
+        call: () => this.api.call('sharing.nfs.delete', [row.id]),
+      }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.refresh());
     },
+    requiredRoles: this.requiredRoles,
+  };
+
+  /** A card has no Enabled switch, so it offers Enable or Disable here instead. */
+  protected readonly actions = computed(() => [
+    this.editAction,
+    ...(this.isCardMode() ? this.enabledActions : []),
     this.tierAction,
-    {
-      iconName: tnIconMarker('delete', 'mdi'),
-      tooltip: this.translate.instant('Delete'),
-      onClick: (row) => {
-        this.dialog.confirmDelete({
-          title: this.translate.instant('Delete {name}', { name: row.path }),
-          message: this.translate.instant(shared.deleteShareMessage),
-          call: () => this.api.call('sharing.nfs.delete', [row.id]),
-        }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.refresh());
-      },
-      requiredRoles: this.requiredRoles,
-    },
-  ];
+    this.deleteAction,
+  ]);
 
   // Column model retained purely to drive <ix-table-column-picker>
   // (visibility + saved prefs); tn-table renders cells from the template and
@@ -164,7 +196,6 @@ export class NfsListComponent implements OnInit {
       title: this.translate.instant('Expose Snapshots'),
       propertyName: 'expose_snapshots',
     }),
-    actionsColumn(),
   ]));
 
   /**
@@ -184,12 +215,14 @@ export class NfsListComponent implements OnInit {
   protected readonly displayedColumns = computed<string[]>(() => {
     const columns = toDisplayedColumns(this.visibleColumns());
     if (this.tierService.tierEnabled()) {
-      const actionsIndex = columns.indexOf('actions');
-      const insertAt = actionsIndex >= 0 ? actionsIndex : columns.length;
-      columns.splice(insertAt, 0, 'tier');
+      columns.push('tier');
     }
     return columns;
   });
+
+  private readonly defaultSort: TnSortEvent = { column: 'path', direction: 'asc' };
+  protected readonly sortColumn = signal(this.defaultSort.column);
+  protected readonly sortDirection = signal(this.defaultSort.direction);
 
   protected readonly trackByNfsId = (_index: number, row: NfsShare): number => row.id;
 
@@ -245,11 +278,7 @@ export class NfsListComponent implements OnInit {
   }
 
   private setDefaultSort(): void {
-    this.dataProvider.setSorting({
-      active: 0,
-      direction: SortDirection.Asc,
-      propertyName: 'path',
-    });
+    this.dataProvider.setSorting(mapTnSortToTableSort<NfsShare>(this.defaultSort, this.displayedColumns()));
   }
 
   protected doAdd(): void {
@@ -292,16 +321,33 @@ export class NfsListComponent implements OnInit {
     this.dataProvider.load();
   }
 
-  protected onChangeEnabledState(row: NfsShare): void {
-    this.api.call('sharing.nfs.update', [row.id, { enabled: !row.enabled }]).pipe(
+  /** `toggle` is the table's switch, put back if the change fails; a card's menu has none. */
+  protected onChangeEnabledState(row: NfsShare, toggle?: TableToggleCellComponent): void {
+    const enabled = !row.enabled;
+    let isSaved = false;
+    // Only an enabled share is a consumer of its path.
+    this.pathConflicts.confirmConflictsWhen(
+      enabled,
+      () => this.api.call('sharing.nfs.path_compatibility_checks', [[row.path]]),
+    ).pipe(
+      switchMap((options) => this.api.call('sharing.nfs.update', [row.id, { enabled }, options])),
+      this.busyRows.track(row.id),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {
+        isSaved = true;
         this.dataProvider.load();
       },
       error: (error: unknown) => {
-        this.dataProvider.load();
+        // A reload re-emits the unchanged row, so the optimistic flip has to be undone on the cell itself.
+        toggle?.revert();
         this.errorHandler.showErrorModal(error);
+      },
+      complete: () => {
+        // Declined to share the path with its other consumers.
+        if (!isSaved) {
+          toggle?.revert();
+        }
       },
     });
   }

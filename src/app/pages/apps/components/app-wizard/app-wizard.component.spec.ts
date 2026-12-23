@@ -13,6 +13,7 @@ import {
 import { MockComponent } from 'ng-mocks';
 import { firstValueFrom, of, throwError } from 'rxjs';
 import { provideTnFormFieldErrors } from 'app/core/providers/tn-form-field-errors.provider';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall, mockJob, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ApiErrorName } from 'app/enums/api.enum';
@@ -34,6 +35,7 @@ import { ApplicationsService } from 'app/pages/apps/services/applications.servic
 import { DockerStore } from 'app/pages/apps/store/docker.store';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { FailedJobError } from 'app/services/errors/error.classes';
+import { PathConsumer } from 'app/services/path-conflicts/path-conflicts.service';
 
 const appVersion121 = {
   healthy: true,
@@ -319,6 +321,7 @@ describe('AppWizardComponent', () => {
         getAllApps: jest.fn(() => of([existingAppEdit])),
       }),
       mockApi([
+        mockCall('app.path_compatibility_checks', {}),
         mockJob('app.create', { state: JobState.Success }),
         mockJob('app.update', { state: JobState.Success }),
         mockCall(
@@ -394,7 +397,7 @@ describe('AppWizardComponent', () => {
           values: {
             timezone: 'Europe/Paris',
           },
-        }],
+        }, { force_path_conflicts: false }],
       );
     });
 
@@ -482,6 +485,22 @@ describe('AppWizardComponent', () => {
       jest.useRealTimers();
     });
 
+    /**
+     * Install first asks the API for path conflicts. Its answer holds the app unstable until a timer releases
+     * the pending task, so the click is only stable again once the fake clock moves on.
+     */
+    async function clickInstall(): Promise<void> {
+      const saveButton = await loader.getHarness(TnButtonHarness.with({ label: 'Install' }));
+      let isDone = false;
+      const click = saveButton.click().finally(() => {
+        isDone = true;
+      });
+      while (!isDone) {
+        await jest.advanceTimersByTimeAsync(10);
+      }
+      await click;
+    }
+
     it('navigates to app detail page if pool is not set', () => {
       const router = spectator.inject(Router);
       jest.spyOn(router, 'navigate').mockImplementation();
@@ -553,8 +572,7 @@ describe('AppWizardComponent', () => {
       expect(await updateStrategy.getInputValue()).toBe('Kill existing containers before creating new ones');
 
       await jest.runAllTimersAsync();
-      const saveButton = await loader.getHarness(TnButtonHarness.with({ label: 'Install' }));
-      await saveButton.click();
+      await clickInstall();
 
       expect(spectator.inject(DialogService).jobDialog).toHaveBeenCalled();
       expect(spectator.inject(ApiService).job).toHaveBeenCalledWith(
@@ -575,7 +593,7 @@ describe('AppWizardComponent', () => {
             workloadType: 'Deployment',
           },
           version: '1.2.1',
-        }],
+        }, { force_path_conflicts: false }],
       );
     });
 
@@ -599,8 +617,7 @@ describe('AppWizardComponent', () => {
       const version = await loader.getHarness(TnSelectHarness.with({ displayText: /Version:/ }));
       await version.selectOption('Version: 0.9.0 / Revision: 1.2.0');
 
-      const saveButton = await loader.getHarness(TnButtonHarness.with({ label: 'Install' }));
-      await saveButton.click();
+      await clickInstall();
 
       expect(spectator.inject(DialogService).jobDialog).toHaveBeenCalled();
       expect(spectator.inject(ApiService).job).toHaveBeenCalledWith(
@@ -615,7 +632,25 @@ describe('AppWizardComponent', () => {
             release_name: 'ipfs',
           },
           version: '1.2.0',
-        }],
+        }, { force_path_conflicts: false }],
+      );
+    });
+
+    it('installs with force_path_conflicts once the user accepts a host path conflict', async () => {
+      spectator.inject(MockApiService).mockCall('app.path_compatibility_checks', {
+        '/mnt/pool/ds': [{
+          service: 'sharing.smb', id: 1, name: 'smb1', path: '/mnt/pool/ds',
+        } as PathConsumer],
+      });
+      const dialog = spectator.inject(DialogService);
+      jest.mocked(dialog.confirm).mockReturnValueOnce(of(true));
+
+      await clickInstall();
+
+      expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Path Used Elsewhere' }));
+      expect(spectator.inject(ApiService).job).toHaveBeenCalledWith(
+        'app.create',
+        [expect.objectContaining({ app_name: 'ipfs' }), { force_path_conflicts: true }],
       );
     });
 

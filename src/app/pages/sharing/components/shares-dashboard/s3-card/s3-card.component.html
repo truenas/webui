@@ -61,6 +61,8 @@
   } @else {
     <tn-table
       class="table"
+      mobileLayout="cards"
+      [cardEmptyPlaceholder]="true"
       [rowTestId]="uniqueRowTag"
       [dataSource]="(dataProvider.currentPage$ | async) ?? []"
       [displayedColumns]="displayedColumns()"
@@ -70,19 +72,24 @@
       [(sortDirection)]="sortDirection"
       (sortChange)="onSortChange($event)"
     >
-      <ng-container [tnColumnDef]="'name'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
             [tnTestId]="['Name', uniqueRowTag(row), 'row-text']"
             [tnTooltip]="row.name || ''"
           >{{ row.name }}</span>
+          @if (isCardMode() && !row.enabled) {
+            <span
+              class="share-disabled-badge"
+              tnTestIdType="text"
+              [tnTestId]="['Disabled', uniqueRowTag(row)]"
+            >{{ 'Disabled' | translate }}</span>
+          }
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'dataset'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Dataset' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'dataset'" [label]="'Dataset' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -92,8 +99,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'owner'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Owner' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'owner'" [label]="'Owner' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -102,8 +108,15 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'enabled'" [sortable]="true" [width]="'70px'">
-        <ng-template tnHeaderCellDef>{{ 'Enabled' | translate }}</ng-template>
+      <!-- Turning a bucket off is rare, so a card has no switch: Enable and Disable are in ⋮ (see
+        `actions`), and a disabled bucket shows a badge beside its name. -->
+      <ng-container
+        [tnColumnDef]="'enabled'"
+        [label]="'Enabled' | translate"
+        [sortable]="true"
+        [width]="'70px'"
+        [cardHidden]="true"
+      >
         <ng-template let-row tnCellDef>
           <ix-table-toggle-cell
             #enabledToggle
@@ -111,7 +124,7 @@
             [uniqueRowTag]="uniqueRowTag(row)"
             [ariaLabel]="ariaLabel(row)"
             [checked]="!!row.enabled"
-            [disabled]="isToggleDisabled(row)"
+            [disabled]="isToggleDisabled(row) || busyRows.isBusy(row.id)"
             [tooltip]="getEnabledTooltip(row)"
             [requiredRoles]="requiredRoles"
             (toggled)="onChangeEnabledState(row, enabledToggle)"
@@ -119,24 +132,20 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'tier'">
-        <ng-template tnHeaderCellDef>{{ 'Storage Tier' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'tier'" [label]="'Storage Tier' | translate">
         <ng-template let-row tnCellDef>
           <ix-tier-status [tier]="row.tier" [uniqueRowTag]="uniqueRowTag(row)" />
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'actions'" [width]="'80px'">
-        <ng-template tnHeaderCellDef></ng-template>
-        <ng-template let-row tnCellDef>
-          <ix-table-actions-cell
-            [actions]="actions"
-            [row]="row"
-            [uniqueRowTag]="uniqueRowTag(row)"
-            [ariaLabel]="ariaLabel(row)"
-          ></ix-table-actions-cell>
-        </ng-template>
-      </ng-container>
+      <ng-template let-row tnRowActionsDef>
+        <ix-table-actions-cell
+          [actions]="actions()"
+          [row]="row"
+          [uniqueRowTag]="uniqueRowTag(row)"
+          [ariaLabel]="ariaLabel(row)"
+        ></ix-table-actions-cell>
+      </ng-template>
     </tn-table>
   }
 

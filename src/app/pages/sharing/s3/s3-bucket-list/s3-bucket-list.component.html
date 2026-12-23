@@ -1,9 +1,36 @@
-<tn-card [padContent]="false">
-  <div tnCardHeader class="header-title">
-    <h3 class="tn-card__title">{{ 'S3 Buckets' | translate }}</h3>
-    <span class="experimental-badge early-access">{{ 'Early Access' | translate }}</span>
-  </div>
+<ix-page-header>
+  <span title-badge class="experimental-badge early-access">{{ 'Early Access' | translate }}</span>
 
+  <tn-button
+    *ixRequiresRoles="requiredRoles"
+    variant="outline"
+    [testId]="'recover-s3-buckets'"
+    [ixUiSearch]="searchableElements.elements.recoverS3Buckets"
+    [label]="'Recover' | translate"
+    (onClick)="doRecover()"
+  ></tn-button>
+
+  <tn-button
+    *ixRequiresRoles="requiredRoles"
+    color="primary"
+    [testId]="'add-s3-bucket'"
+    [ixUiSearch]="searchableElements.elements.createS3Bucket"
+    [label]="'Add' | translate"
+    (onClick)="doAdd()"
+  ></tn-button>
+</ix-page-header>
+
+<!-- A real anchor keeps link semantics (middle-click, screen-reader role). -->
+<ng-template #accessKeysLink>
+  <a
+    class="access-keys-link"
+    tnTestIdType="link"
+    [tnTestId]="'s3-access-keys'"
+    [routerLink]="['/credentials', 's3-access-keys']"
+  >{{ 'Access Keys' | translate }}</a>
+</ng-template>
+
+<tn-card [padContent]="false">
   <ng-template tnCardHeaderActions>
     <div class="actions">
       <ix-basic-search
@@ -11,37 +38,15 @@
         (queryChange)="onListFiltered($event)"
       ></ix-basic-search>
 
-      <!-- A real anchor keeps link semantics (middle-click, screen-reader role). -->
-      <a
-        class="access-keys-link"
-        tnTestIdType="link"
-        [tnTestId]="'s3-access-keys'"
-        [routerLink]="['/credentials', 's3-access-keys']"
-      >{{ 'Access Keys' | translate }}</a>
+      @if (!isCardMode()) {
+        <ng-container [ngTemplateOutlet]="accessKeysLink"></ng-container>
+      }
 
       <ix-table-column-picker
         [columns]="columns()"
         [columnPreferencesKey]="'s3BucketList'"
         (columnsChange)="onColumnsChange($event)"
       ></ix-table-column-picker>
-
-      <tn-button
-        *ixRequiresRoles="requiredRoles"
-        variant="outline"
-        [testId]="'recover-s3-buckets'"
-        [ixUiSearch]="searchableElements.elements.recoverS3Buckets"
-        [label]="'Recover' | translate"
-        (onClick)="doRecover()"
-      ></tn-button>
-
-      <tn-button
-        *ixRequiresRoles="requiredRoles"
-        color="primary"
-        [testId]="'add-s3-bucket'"
-        [ixUiSearch]="searchableElements.elements.createS3Bucket"
-        [label]="'Add' | translate"
-        (onClick)="doAdd()"
-      ></tn-button>
     </div>
   </ng-template>
 
@@ -53,8 +58,17 @@
       [title]="'Object storage served over the S3 protocol, with each bucket backed by its own dataset. Choose S3 for backup targets, applications and tools that speak the S3 API.' | translate"
     ></tn-empty>
   } @else {
+    <!-- tn-table's card sort bar has no slot, so the link is laid over its right end. -->
+    @if (isCardMode()) {
+      <div class="sort-bar-link">
+        <ng-container [ngTemplateOutlet]="accessKeysLink"></ng-container>
+      </div>
+    }
+
     <tn-table
       class="table"
+      mobileLayout="cards"
+      [cardEmptyPlaceholder]="true"
       [testId]="'table-table'"
       [ixUiSearch]="searchableElements.elements.s3"
       [rowTestId]="uniqueRowTag"
@@ -65,21 +79,28 @@
       [emptyMessage]="emptyService.titleForType(emptyType())"
       [emptyDescription]="emptyService.descriptionForType(emptyType())"
       [emptyIcon]="emptyService.iconForType(emptyType())"
+      [(sortColumn)]="sortColumn"
+      [(sortDirection)]="sortDirection"
       (sortChange)="onSortChange($event)"
     >
-      <ng-container [tnColumnDef]="'name'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
             [tnTestId]="['Name', uniqueRowTag(row), 'row-text']"
             [tnTooltip]="row.name || ''"
           >{{ row.name }}</span>
+          @if (isCardMode() && !row.enabled) {
+            <span
+              class="share-disabled-badge"
+              tnTestIdType="text"
+              [tnTestId]="['Disabled', uniqueRowTag(row)]"
+            >{{ 'Disabled' | translate }}</span>
+          }
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'dataset'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Dataset' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'dataset'" [label]="'Dataset' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -89,8 +110,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'owner'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Owner' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'owner'" [label]="'Owner' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -99,8 +119,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'permissions_model'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Permissions Model' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'permissions_model'" [label]="'Permissions Model' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -109,8 +128,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'object_ownership'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Object Ownership' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'object_ownership'" [label]="'Object Ownership' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -119,8 +137,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'versioning'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Versioning' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'versioning'" [label]="'Versioning' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -129,8 +146,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'object_lock'" [sortable]="true">
-        <ng-template tnHeaderCellDef>{{ 'Object Lock' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'object_lock'" [label]="'Object Lock' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
           <span
             tnTestIdType="text"
@@ -139,8 +155,15 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'enabled'" [sortable]="true" [width]="'70px'">
-        <ng-template tnHeaderCellDef>{{ 'Enabled' | translate }}</ng-template>
+      <!-- Turning a bucket off is rare, so a card has no switch: Enable and Disable are in ⋮ (see
+        `actions`), and a disabled bucket shows a badge beside its name. -->
+      <ng-container
+        [tnColumnDef]="'enabled'"
+        [label]="'Enabled' | translate"
+        [sortable]="true"
+        [width]="'70px'"
+        [cardHidden]="true"
+      >
         <ng-template let-row tnCellDef>
           <ix-table-toggle-cell
             #enabledToggle
@@ -148,7 +171,7 @@
             [uniqueRowTag]="uniqueRowTag(row)"
             [ariaLabel]="ariaLabel(row)"
             [checked]="!!row.enabled"
-            [disabled]="isToggleDisabled(row)"
+            [disabled]="isToggleDisabled(row) || busyRows.isBusy(row.id)"
             [tooltip]="getEnabledTooltip(row)"
             [requiredRoles]="requiredRoles"
             (toggled)="onChangeEnabledState(row, enabledToggle)"
@@ -156,24 +179,20 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'tier'" [width]="'160px'">
-        <ng-template tnHeaderCellDef>{{ 'Storage Tier' | translate }}</ng-template>
+      <ng-container [tnColumnDef]="'tier'" [label]="'Storage Tier' | translate" [width]="'160px'">
         <ng-template let-row tnCellDef>
           <ix-tier-status [tier]="row.tier" [uniqueRowTag]="uniqueRowTag(row)" />
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'actions'" [width]="'80px'">
-        <ng-template tnHeaderCellDef></ng-template>
-        <ng-template let-row tnCellDef>
-          <ix-table-actions-cell
-            [actions]="actions"
-            [row]="row"
-            [uniqueRowTag]="uniqueRowTag(row)"
-            [ariaLabel]="ariaLabel(row)"
-          ></ix-table-actions-cell>
-        </ng-template>
-      </ng-container>
+      <ng-template let-row tnRowActionsDef>
+        <ix-table-actions-cell
+          [actions]="actions()"
+          [row]="row"
+          [uniqueRowTag]="uniqueRowTag(row)"
+          [ariaLabel]="ariaLabel(row)"
+        ></ix-table-actions-cell>
+      </ng-template>
     </tn-table>
 
     <tn-table-pager [dataProvider]="dataProvider"></tn-table-pager>

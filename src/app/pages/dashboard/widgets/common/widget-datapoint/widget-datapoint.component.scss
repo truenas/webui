@@ -60,9 +60,9 @@
 
       .sub-text {
         display: block;
-        font-size: smaller;
+        // Scales with the fitted value text, at the size `smaller` and scale(0.75) used to give, never below 12px.
+        font-size: max(var(--font-size-small), 0.625em);
         opacity: 0.5;
-        transform: scale(0.75);
       }
     }
   }

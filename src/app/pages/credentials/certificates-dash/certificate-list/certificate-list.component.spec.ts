@@ -95,11 +95,10 @@ describe('CertificateListComponent', () => {
     expect(spectator.query('h3')).toHaveText('Certificates');
   });
 
-  it('makes the data columns sortable and the actions column not', async () => {
+  it('makes the data columns sortable', async () => {
     expect(await table.isSortable('name')).toBe(true);
     expect(await table.isSortable('from')).toBe(true);
     expect(await table.isSortable('common')).toBe(true);
-    expect(await table.isSortable('actions')).toBe(false);
   });
 
   it('sorts when a column header is clicked', async () => {
@@ -146,12 +145,12 @@ describe('CertificateListComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Name', 'Date', 'CN', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Name', 'Date', 'CN']);
 
     const rows = await table.getAllRowTexts();
     expect(rows).toHaveLength(4);
     expect(rows[0]).toEqual([
-      'cert_default_0', 'From:2023-06-20 06:55:04Until:2024-06-20 06:55:04', 'CN:localhostSAN:DNS:localhost', '',
+      'cert_default_0', 'From:2023-06-20 06:55:04Until:2024-06-20 06:55:04', 'CN:localhostSAN:DNS:localhost',
     ]);
   });
 

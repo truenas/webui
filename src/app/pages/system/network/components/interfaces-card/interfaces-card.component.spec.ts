@@ -126,7 +126,8 @@ describe('InterfacesCardComponent', () => {
 
   it('shows table with network interfaces', async () => {
     const table = await loader.getHarness(TnTableHarness);
-    expect(await table.getHeaderTexts()).toEqual(['', 'Name', 'IP Addresses', 'MAC Address']);
+    // The link-state column's header is still blank on screen; its label is visually hidden, which the harness skips.
+    expect(await table.getHeaderTexts()).toEqual(['Name', 'IP Addresses', 'MAC Address']);
     expect(await table.getAllRowTexts()).toEqual([
       ['', 'eno1', '84.23.23.1/24', ''],
       ['', 'eno2 (Main NIC)', '', 'ac:1f:6b:ca:32:24'],

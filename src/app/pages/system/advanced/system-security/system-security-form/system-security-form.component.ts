@@ -1,15 +1,11 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, OnInit, signal, inject, DestroyRef, DOCUMENT,
+  ChangeDetectionStrategy, Component, OnInit, computed, signal, inject, DestroyRef, DOCUMENT,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  AbstractControl,
-  FormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+  form, max, min, SchemaPath, validate,
+} from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
@@ -41,6 +37,8 @@ import { AuthService } from 'app/modules/auth/auth.service';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { UserFormComponent } from 'app/pages/credentials/users/user-form/user-form.component';
@@ -53,6 +51,17 @@ import { refreshRebootInfo } from 'app/store/reboot-info/reboot-info.actions';
 
 /** time to wait in milliseconds between opening a slidein and highlighting an element on it */
 const slideInAnimationDuration = 600;
+
+interface SystemSecurityFormModel {
+  enable_fips: boolean;
+  enable_gpos_stig: boolean;
+  require_nts: boolean;
+  min_password_age: number | null;
+  max_password_age: number | null;
+  password_complexity_ruleset: PasswordComplexityRuleset[] | null;
+  min_password_length: number | null;
+  password_history_length: number | null;
+}
 
 /**
  * helper type representing all requirements for enabling STIG mode
@@ -113,7 +122,7 @@ interface MissingStigRequirement {
   styleUrls: ['./system-security-form.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -125,10 +134,10 @@ interface MissingStigRequirement {
     AsyncPipe,
     TnTestIdDirective,
   ],
+  providers: [SignalFormErrors],
 })
-export class SystemSecurityFormComponent extends IxFormHostForm implements OnInit {
+export class SystemSecurityFormComponent extends IxFormHostForm<boolean, SystemSecurityFormModel> implements OnInit {
   private destroyRef = inject(DestroyRef);
-  private formBuilder = inject(FormBuilder);
   private translate = inject(TranslateService);
   private dialogService = inject(DialogService);
   private store$ = inject(Store);
@@ -140,37 +149,107 @@ export class SystemSecurityFormComponent extends IxFormHostForm implements OnIni
   private document = inject(DOCUMENT);
   private router = inject(Router);
   private rebootInfoSuppression = inject(RebootInfoDialogSuppressionService);
+  private serverErrors = inject(SignalFormErrors);
 
   protected readonly InputType = InputType;
   protected readonly requiredRoles = [Role.SystemSecurityWrite];
 
-  private readonly stigValidatorFn = this.stigValidator.bind(this);
+  private readonly model = signal<SystemSecurityFormModel>({
+    enable_fips: false,
+    enable_gpos_stig: false,
+    require_nts: false,
+    min_password_age: null,
+    max_password_age: null,
+    password_complexity_ruleset: null,
+    min_password_length: null,
+    password_history_length: null,
+  });
 
-  form = this.formBuilder.group({
+  /** While STIG is on (saved or just switched on), the password policy may not go below its minimums. */
+  protected readonly isStigEnabled = computed(() => this.model().enable_gpos_stig);
+
+  protected readonly form = form(this.model, (path) => {
     // if STIG is enabled, then FIPS mode *must* also be enabled since FIPS is part of STIG
-    enable_fips: [false, this.stigValidatorFn],
-    enable_gpos_stig: [false],
-    require_nts: [false],
-    min_password_age: [
-      null as number | null,
-      [Validators.min(1), Validators.max(365), this.stigValidatorFn],
-    ],
-    max_password_age: [
-      null as number | null,
-      [Validators.min(7), Validators.max(365), this.stigValidatorFn],
-    ],
-    password_complexity_ruleset: [
-      null as PasswordComplexityRuleset[] | null,
-      [this.stigValidatorFn],
-    ],
-    min_password_length: [
-      null as number | null,
-      [Validators.min(8), Validators.max(128), this.stigValidatorFn],
-    ],
-    password_history_length: [
-      null as number | null,
-      [Validators.min(1), Validators.max(10), this.stigValidatorFn],
-    ],
+    this.validateUnderStig(path.enable_fips, (value) => (value
+      ? null
+      : {
+          kind: 'stigRequiresFips',
+          message: this.translate.instant('STIG requires FIPS to be enabled.'),
+        }));
+    validate(path.enable_gpos_stig, ({ value }) => (value() && this.missingStigRequirements().length > 0
+      ? {
+          kind: 'stigRequirementsNotMet',
+          message: this.translate.instant('STIG mode cannot be enabled until the requirements below are met.'),
+        }
+      : null));
+
+    min(path.min_password_age, 1);
+    max(path.min_password_age, 365);
+    this.validateUnderStig(path.min_password_age, (value) => (
+      value !== null && value < stigPasswordRequirements.minPasswordAge
+        ? {
+            kind: 'stigMinPasswordAge',
+            message: this.translate.instant(
+              'STIG requires minimum password age of {days} days.',
+              { days: stigPasswordRequirements.minPasswordAge },
+            ),
+          }
+        : null
+    ));
+
+    min(path.max_password_age, 7);
+    max(path.max_password_age, 365);
+    this.validateUnderStig(path.max_password_age, (value) => (
+      value !== null && value > stigPasswordRequirements.maxPasswordAge
+        ? {
+            kind: 'stigMaxPasswordAge',
+            message: this.translate.instant(
+              'STIG requires maximum password age of {days} days.',
+              { days: stigPasswordRequirements.maxPasswordAge },
+            ),
+          }
+        : null
+    ));
+
+    this.validateUnderStig(path.password_complexity_ruleset, (value) => {
+      const hasAllRequired = stigPasswordRequirements.passwordComplexity.every((req) => value?.includes(req));
+      return !value || hasAllRequired
+        ? null
+        : {
+            kind: 'stigPasswordComplexity',
+            message: this.translate.instant('STIG requires Upper, Lower, Number, and Special complexity rules.'),
+          };
+    });
+
+    min(path.min_password_length, 8);
+    max(path.min_password_length, 128);
+    this.validateUnderStig(path.min_password_length, (value) => (
+      value !== null && value < stigPasswordRequirements.minPasswordLength
+        ? {
+            kind: 'stigMinPasswordLength',
+            message: this.translate.instant(
+              'STIG requires minimum password length of {length} characters.',
+              { length: stigPasswordRequirements.minPasswordLength },
+            ),
+          }
+        : null
+    ));
+
+    min(path.password_history_length, 1);
+    max(path.password_history_length, 10);
+    this.validateUnderStig(path.password_history_length, (value) => (
+      value !== null && value < stigPasswordRequirements.passwordHistoryLength
+        ? {
+            kind: 'stigPasswordHistoryLength',
+            message: this.translate.instant(
+              'STIG requires password history length of {length} passwords.',
+              { length: stigPasswordRequirements.passwordHistoryLength },
+            ),
+          }
+        : null
+    ));
+
+    this.serverErrors.apply(path);
   });
 
   complexityRulesetLabels$ = of(passwordComplexityRulesetLabels).pipe(
@@ -178,7 +257,6 @@ export class SystemSecurityFormComponent extends IxFormHostForm implements OnIni
   );
 
   private systemSecurityConfig = signal<SystemSecurityConfig | null>(null);
-  protected isStigEnabled = signal<boolean>(false);
   loadingStigRequirements = signal<boolean>(false);
   protected missingStigRequirements = signal<MissingStigRequirement[]>([]);
   protected missingStigWarnings = signal<MissingStigRequirement[]>([]);
@@ -195,9 +273,6 @@ export class SystemSecurityFormComponent extends IxFormHostForm implements OnIni
   }
 
   ngOnInit(): void {
-    // Wired before the load, so a retried `loadFormConfig` can't register a second listener.
-    this.watchStigToggle();
-
     this.loadFormConfig(this.api.call('system.security.config').pipe(map(toSystemSecurityConfig)), (config) => {
       this.systemSecurityConfig.set(config);
       this.initSystemSecurityForm();
@@ -393,142 +468,31 @@ export class SystemSecurityFormComponent extends IxFormHostForm implements OnIni
 
       // ensure that the user hasn't quickly unchecked the button, since if they have,
       // then we need to *not* apply any of the errors.
-      if (!this.form.controls.enable_gpos_stig.value) {
-        this.clearStigRequirementsError();
+      if (!this.model().enable_gpos_stig) {
         return;
       }
 
+      // Unmet requirements keep the STIG toggle invalid (see the schema), which prevents saving the form.
       this.missingStigRequirements.set(requirements);
       this.missingStigWarnings.set(warnings);
-
-      // prevent saving the form if we have any STIG requirements unmet
-      if (requirements.length > 0) {
-        this.form.controls.enable_gpos_stig.setErrors({
-          stigRequirementsNotMet: {
-            message: this.translate.instant('STIG mode cannot be enabled until the requirements below are met.'),
-          },
-        });
-      } else {
-        this.clearStigRequirementsError();
-      }
     });
   }
 
-  private clearStigRequirementsError(): void {
-    // and remove that validation error if there aren't any
-    const errors = this.form.controls.enable_gpos_stig.errors;
-    if (errors?.['stigRequirementsNotMet']) {
-      delete errors['stigRequirementsNotMet'];
-      const hasErrors = Object.keys(errors).length > 0;
-      this.form.controls.enable_gpos_stig.setErrors(hasErrors ? errors : null);
-    }
+  /** Adds a STIG minimum to a field; it applies only while STIG is on. */
+  private validateUnderStig<T>(
+    path: SchemaPath<T>,
+    check: (value: T) => { kind: string; message: string } | null,
+  ): void {
+    validate(path, ({ value }) => (this.isStigEnabled() ? check(value()) : null));
   }
 
-  private stigValidator(control: AbstractControl): ValidationErrors | null {
-    if (!this.isStigEnabled?.() && !this.form?.controls.enable_gpos_stig.value) {
-      return null;
-    }
-
-    const controlName = Object.keys(this.form?.controls || {}).find(
-      (key) => this.form?.controls[key as keyof typeof this.form.controls] === control,
-    );
-
-    if (!controlName) {
-      return null;
-    }
-
-    const value = control.value as unknown;
-
-    switch (controlName) {
-      case 'enable_fips':
-        if (!value) return {
-          stigRequiresFips: {
-            message: this.translate.instant(
-              'STIG requires FIPS to be enabled.',
-            ),
-          },
-        };
-        break;
-      case 'min_password_age':
-        if (value !== null && (value as number) < stigPasswordRequirements.minPasswordAge) {
-          return {
-            stigMinPasswordAge: {
-              required: stigPasswordRequirements.minPasswordAge,
-              actual: value as number,
-              message: this.translate.instant(
-                'STIG requires minimum password age of {days} days.',
-                { days: stigPasswordRequirements.minPasswordAge },
-              ),
-            },
-          };
-        }
-        break;
-      case 'max_password_age':
-        if (value !== null && (value as number) > stigPasswordRequirements.maxPasswordAge) {
-          return {
-            stigMaxPasswordAge: {
-              required: stigPasswordRequirements.maxPasswordAge,
-              actual: value as number,
-              message: this.translate.instant(
-                'STIG requires maximum password age of {days} days.',
-                { days: stigPasswordRequirements.maxPasswordAge },
-              ),
-            },
-          };
-        }
-        break;
-      case 'min_password_length':
-        if (value !== null && (value as number) < stigPasswordRequirements.minPasswordLength) {
-          return {
-            stigMinPasswordLength: {
-              required: stigPasswordRequirements.minPasswordLength,
-              actual: value as number,
-              message: this.translate.instant(
-                'STIG requires minimum password length of {length} characters.',
-                { length: stigPasswordRequirements.minPasswordLength },
-              ),
-            },
-          };
-        }
-        break;
-      case 'password_history_length':
-        if (value !== null && (value as number) < stigPasswordRequirements.passwordHistoryLength) {
-          return {
-            stigPasswordHistoryLength: {
-              required: stigPasswordRequirements.passwordHistoryLength,
-              actual: value as number,
-              message: this.translate.instant(
-                'STIG requires password history length of {length} passwords.',
-                { length: stigPasswordRequirements.passwordHistoryLength },
-              ),
-            },
-          };
-        }
-        break;
-      case 'password_complexity_ruleset':
-        if (value && Array.isArray(value)) {
-          const requiredComplexity = [...stigPasswordRequirements.passwordComplexity];
-          const hasAllRequired = requiredComplexity.every((req) => (value as unknown[]).includes(req));
-          if (!hasAllRequired) {
-            return {
-              stigPasswordComplexity: {
-                required: requiredComplexity,
-                actual: value,
-                message: this.translate.instant(
-                  'STIG requires Upper, Lower, Number, and Special complexity rules.',
-                ),
-              },
-            };
-          }
-        }
-        break;
-    }
-
-    return null;
+  /** Whether `field` currently fails the rule of this `kind`; the template points `aria-describedby` at it. */
+  protected hasError(field: () => { errors: () => { kind: string }[] }, kind: string): boolean {
+    return field().errors().some((error) => error.kind === kind);
   }
 
   protected handleSubmit = (): SubmitResult => {
-    const values = this.form.value as unknown as SystemSecurityConfig;
+    const values = this.model() as unknown as SystemSecurityConfig;
     const isEnablingStig = values.enable_gpos_stig && !this.systemSecurityConfig()?.enable_gpos_stig;
 
     // Declining the lock-out warning completes the request without emitting, which `<ix-form>`
@@ -591,6 +555,9 @@ export class SystemSecurityFormComponent extends IxFormHostForm implements OnIni
       valuesToSave.password_complexity_ruleset = {
         $set: valuesToSave.password_complexity_ruleset as unknown as PasswordComplexityRuleset[],
       };
+    } else if (valuesToSave.password_complexity_ruleset === null) {
+      // A config with no ruleset leaves it out of the update, as the Reactive form's `undefined` did.
+      delete valuesToSave.password_complexity_ruleset;
     }
 
     this.rebootInfoSuppression.suppress();
@@ -613,94 +580,78 @@ export class SystemSecurityFormComponent extends IxFormHostForm implements OnIni
     if (!config) {
       return;
     }
-    this.isStigEnabled.set(config.enable_gpos_stig);
 
-    this.form.patchValue({
-      ...config,
-      password_complexity_ruleset: config.password_complexity_ruleset?.$set,
+    this.model.set({
+      enable_fips: config.enable_fips,
+      enable_gpos_stig: config.enable_gpos_stig,
+      require_nts: Boolean(config.require_nts),
+      min_password_age: config.min_password_age ?? null,
+      max_password_age: config.max_password_age ?? null,
+      password_complexity_ruleset: config.password_complexity_ruleset?.$set ?? null,
+      min_password_length: config.min_password_length ?? null,
+      password_history_length: config.password_history_length ?? null,
     });
   }
 
-  private watchStigToggle(): void {
-    this.form.controls.enable_gpos_stig.valueChanges
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((stigEnabled) => {
-        this.isStigEnabled.set(stigEnabled);
+  /**
+   * The user switched STIG on or off. Bound to the toggle rather than watching the model, so loading a saved
+   * config with STIG on neither re-checks the requirements nor raises the password policy.
+   */
+  protected onStigToggled(stigEnabled: boolean): void {
+    if (!stigEnabled) {
+      this.missingStigRequirements.set([]);
+      this.missingStigWarnings.set([]);
+      return;
+    }
 
-        // Skip while `loadFormConfig` is patching the saved config in: those values ARE the saved
-        // state, so there is nothing to coerce up to the STIG minimums and nothing to re-validate.
-        if (this.dataLoading()) {
-          return;
-        }
+    this.setupStigRequirements();
 
-        if (stigEnabled) {
-          this.setupStigRequirements();
+    const currentValues = this.model();
+    const updates: Partial<SystemSecurityFormModel> = {
+      enable_fips: true,
+    };
 
-          const currentValues = this.form.value;
-          const updates: Partial<typeof currentValues> = {
-            enable_fips: true,
-          };
+    if (
+      !currentValues.min_password_age
+      || currentValues.min_password_age < stigPasswordRequirements.minPasswordAge
+    ) {
+      updates.min_password_age = stigPasswordRequirements.minPasswordAge;
+    }
 
-          if (
-            !currentValues.min_password_age
-            || currentValues.min_password_age < stigPasswordRequirements.minPasswordAge
-          ) {
-            updates.min_password_age = stigPasswordRequirements.minPasswordAge;
-          }
+    if (
+      !currentValues.max_password_age
+      || currentValues.max_password_age > stigPasswordRequirements.maxPasswordAge
+    ) {
+      updates.max_password_age = stigPasswordRequirements.maxPasswordAge;
+    }
 
-          if (
-            !currentValues.max_password_age
-            || currentValues.max_password_age > stigPasswordRequirements.maxPasswordAge
-          ) {
-            updates.max_password_age = stigPasswordRequirements.maxPasswordAge;
-          }
+    if (
+      !currentValues.min_password_length
+      || currentValues.min_password_length < stigPasswordRequirements.minPasswordLength
+    ) {
+      updates.min_password_length = stigPasswordRequirements.minPasswordLength;
+    }
 
-          if (
-            !currentValues.min_password_length
-            || currentValues.min_password_length < stigPasswordRequirements.minPasswordLength
-          ) {
-            updates.min_password_length = stigPasswordRequirements.minPasswordLength;
-          }
+    if (
+      !currentValues.password_history_length
+      || currentValues.password_history_length < stigPasswordRequirements.passwordHistoryLength
+    ) {
+      updates.password_history_length = stigPasswordRequirements.passwordHistoryLength;
+    }
 
-          if (
-            !currentValues.password_history_length
-            || currentValues.password_history_length < stigPasswordRequirements.passwordHistoryLength
-          ) {
-            updates.password_history_length = stigPasswordRequirements.passwordHistoryLength;
-          }
+    const currentComplexity = currentValues.password_complexity_ruleset || [];
+    const requiredComplexity = [...stigPasswordRequirements.passwordComplexity];
+    const hasAllRequired = requiredComplexity.every((req) => currentComplexity.includes(req));
+    if (!hasAllRequired) {
+      updates.password_complexity_ruleset = [...new Set([...currentComplexity, ...requiredComplexity])];
+    }
 
-          const currentComplexity = currentValues.password_complexity_ruleset || [];
-          const requiredComplexity = [...stigPasswordRequirements.passwordComplexity];
-          const hasAllRequired = requiredComplexity.every((req) => currentComplexity.includes(req));
-          if (!hasAllRequired) {
-            const mergedComplexity = [...new Set([...currentComplexity, ...requiredComplexity])];
-            updates.password_complexity_ruleset = mergedComplexity;
-          }
-
-          this.form.patchValue(updates);
-        } else {
-          this.missingStigRequirements.set([]);
-          this.missingStigWarnings.set([]);
-        }
-
-        // Everything but the toggle itself — re-running that from inside its own `valueChanges`
-        // would re-emit. `enable_fips` is included: it carries a `stigRequiresFips` error while
-        // STIG is on, and skipping it left that error latched after STIG was switched back off,
-        // which now keeps the panel's Save disabled over an otherwise valid form.
-        Object.keys(this.form.controls).forEach((key) => {
-          if (key !== 'enable_gpos_stig') {
-            const control = this.form.controls[key as keyof typeof this.form.controls];
-            control.updateValueAndValidity();
-          }
-        });
-      });
+    this.model.update((model) => ({ ...model, ...updates }));
   }
 
   protected handleRequirementAction(requirement: MissingStigRequirement): void {
     // Mark form as pristine to avoid unsaved changes dialog
-    this.form.markAsPristine();
+    this.form().reset();
 
     if (requirement.navigateTo) {
       this.navigateAndHighlightService.navigateAndHighlight(

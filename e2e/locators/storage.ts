@@ -180,6 +180,8 @@ export const poolWizardLocators = {
    * preview. Rendered only for a category that has vdevs.
    */
   reviewCategory: (type: VdevCategory) => `[data-test="text-review-${type}"]`,
+  /** Disk names of a manually built vdev, 0-based. Rendered only for categories with Manual Disk Selection. */
+  reviewVdevDisks: (type: VdevCategory, index: number) => `[data-test="text-review-${type}-vdev-${index}-disks"]`,
   reviewEstUsableRawCapacity: '[data-test="text-review-est-usable-raw-capacity"]',
 
   /** Rendered only while the topology has at least one vdev. */
@@ -227,7 +229,7 @@ export const manualDiskSelectionLocators = {
   vdevMixedSizes: (layout: string, position: number) => (
     `[data-test="text-vdev-mixed-sizes-${kebabTestSegment(layout)}-${position}"]`
   ),
-  /** "<size> Est. Usable Raw Capacity". Rendered only once the vdev has enough disks. */
+  /** "<size> Est. Usable Capacity". Rendered only once the vdev has enough disks. */
   vdevCapacityEstimate: (layout: string, position: number) => (
     `[data-test="text-vdev-capacity-estimate-${kebabTestSegment(layout)}-${position}"]`
   ),

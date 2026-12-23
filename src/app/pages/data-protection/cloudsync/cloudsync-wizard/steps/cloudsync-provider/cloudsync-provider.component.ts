@@ -1,11 +1,11 @@
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, Type, output, inject, signal,
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, Type, computed, output, inject, signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { form, required } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { TnButtonComponent, TnFormSectionComponent, TnStepperComponent } from '@truenas/ui-components';
-import { catchError, EMPTY } from 'rxjs';
+import { catchError, EMPTY, filter } from 'rxjs';
 import { helptextSystemCloudcredentials as helptext } from 'app/helptext/system/cloud-credentials';
 import { CloudSyncCredential } from 'app/interfaces/cloudsync-credential.interface';
 import { newOption } from 'app/interfaces/option.interface';
@@ -13,7 +13,8 @@ import { DialogService } from 'app/modules/dialog/dialog.service';
 import { CloudCredentialsSelectComponent } from 'app/modules/forms/custom-selects/cloud-credentials-select/cloud-credentials-select.component';
 import { addNewSelectOptionValueType } from 'app/modules/forms/custom-selects/ix-select-with-new-option.directive';
 import { FormActionsComponent } from 'app/modules/forms/ix-forms/components/form-actions/form-actions.component';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SidePanelForm } from 'app/modules/slide-ins/side-panel-form.directive';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
@@ -25,8 +26,9 @@ import { CloudCredentialProviderPayload, CloudCredentialService } from 'app/serv
   templateUrl: './cloudsync-provider.component.html',
   styleUrls: ['./cloudsync-provider.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [SignalFormErrors],
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormSectionComponent,
     CloudCredentialsSelectComponent,
     FormActionsComponent,
@@ -35,11 +37,10 @@ import { CloudCredentialProviderPayload, CloudCredentialService } from 'app/serv
   ],
 })
 export class CloudSyncProviderComponent implements OnInit {
-  private formBuilder = inject(FormBuilder);
   private formPanel = inject(FormSidePanelService);
   private cdr = inject(ChangeDetectorRef);
   private dialogService = inject(DialogService);
-  private formErrorHandler = inject(FormErrorHandlerService);
+  private serverErrors = inject(SignalFormErrors);
   private translate = inject(TranslateService);
   private cloudCredentialService = inject(CloudCredentialService);
   private snackbarService = inject(SnackbarService);
@@ -49,9 +50,14 @@ export class CloudSyncProviderComponent implements OnInit {
   readonly save = output<CloudSyncCredential>();
   readonly loading = output<boolean>();
 
-  protected form = this.formBuilder.group({
-    exist_credential: [null as number | typeof newOption | null],
+  private readonly model = signal<{ exist_credential: number | typeof newOption | null }>({ exist_credential: null });
+
+  readonly form = form(this.model, (path) => {
+    required(path.exist_credential);
+    this.serverErrors.apply(path);
   });
+
+  private readonly existCredential = computed(() => this.model().exist_credential);
 
   private isLoading = signal(false);
 
@@ -61,15 +67,19 @@ export class CloudSyncProviderComponent implements OnInit {
   readonly helptext = helptext;
 
   get areActionsDisabled(): boolean {
-    return this.isLoading() || this.form.invalid || !this.form.controls.exist_credential.value;
+    return this.isLoading() || this.form().invalid() || !this.existCredential();
   }
 
   isDirty(): boolean {
-    return this.form.dirty;
+    return this.form().dirty();
+  }
+
+  constructor() {
+    this.serverErrors.connect(this.form);
+    this.setFormEvents();
   }
 
   ngOnInit(): void {
-    this.setFormEvents();
     this.subToLoading();
     this.getExistingCredentials();
   }
@@ -80,7 +90,7 @@ export class CloudSyncProviderComponent implements OnInit {
       .pipe(
         catchError((error: unknown) => {
           this.loading.emit(false);
-          this.formErrorHandler.handleValidationErrors(error, this.form);
+          this.serverErrors.handleValidationErrors(error);
           this.cdr.markForCheck();
           return EMPTY;
         }),
@@ -136,7 +146,7 @@ export class CloudSyncProviderComponent implements OnInit {
       },
       error: (error: unknown) => {
         this.loading.emit(false);
-        this.formErrorHandler.handleValidationErrors(error, this.form);
+        this.serverErrors.handleValidationErrors(error);
         this.cdr.markForCheck();
       },
     });
@@ -152,20 +162,14 @@ export class CloudSyncProviderComponent implements OnInit {
   }
 
   private setFormEvents(): void {
-    this.form.controls.exist_credential.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((currentCreds) => {
-        const isCurrentValueExists = currentCreds != null;
-        const isCurrentValueAddNew = isCurrentValueExists && currentCreds.toString() === addNewSelectOptionValueType;
-
-        if (!isCurrentValueExists || isCurrentValueAddNew) {
-          return;
-        }
-
-        // A freshly created credential (via the select's "Add New") isn't in the cached list yet;
-        // emitSelectedCredential re-fetches on a cache miss, so both cases funnel through it.
-        this.emitSelectedCredential(currentCreds as number);
-      });
+    toObservable(this.existCredential).pipe(
+      filter((currentCreds) => currentCreds != null && currentCreds.toString() !== addNewSelectOptionValueType),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((currentCreds) => {
+      // A freshly created credential (via the select's "Add New") isn't in the cached list yet;
+      // emitSelectedCredential re-fetches on a cache miss, so both cases funnel through it.
+      this.emitSelectedCredential(currentCreds as number);
+    });
   }
 
   private emitSelectedCredential(credsId: number): void {
@@ -190,7 +194,7 @@ export class CloudSyncProviderComponent implements OnInit {
       },
       error: (error: unknown) => {
         this.loading.emit(false);
-        this.formErrorHandler.handleValidationErrors(error, this.form);
+        this.serverErrors.handleValidationErrors(error);
         this.cdr.markForCheck();
       },
       complete: () => {

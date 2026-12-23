@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="!isNew"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
@@ -7,41 +7,41 @@
 >
   <div class="fieldsets">
     <ix-replication-general-section
-      [replication]="existingReplication"
+      [form]="form.general"
     ></ix-replication-general-section>
 
     <ix-replication-transport-section
-      [replication]="existingReplication"
-      [transport]="generalSection().form.value.transport"
+      [form]="form.transport"
+      [transport]="transport()"
     ></ix-replication-transport-section>
 
     <ix-replication-source-section
-      [replication]="existingReplication"
-      [direction]="generalSection().form.value.direction"
-      [nodeProvider]="sourceNodeProvider"
-      [isLocal]="isSourceLocal"
+      [form]="form.source"
+      [direction]="direction()"
+      [nodeProvider]="sourceNodeProvider()"
+      [isLocal]="isSourceLocal()"
     ></ix-replication-source-section>
 
     <ix-replication-target-section
-      [replication]="existingReplication"
-      [nodeProvider]="targetNodeProvider"
-      [allowsCustomRetentionPolicy]="!usesNameRegex"
-      [isLocal]="isTargetLocal"
+      [form]="form.target"
+      [nodeProvider]="targetNodeProvider()"
+      [allowsCustomRetentionPolicy]="!usesNameRegex()"
+      [isLocal]="isTargetLocal()"
     ></ix-replication-target-section>
 
     <ix-replication-schedule-section
-      [replication]="existingReplication"
+      [form]="form.schedule"
     ></ix-replication-schedule-section>
   </div>
 
-  @if (eligibleSnapshotsMessage) {
+  @if (eligibleSnapshotsMessage()) {
     <div
       class="eligible-snapshots"
       tnTestId="eligible-snapshots"
       tnTestIdType="text"
-      [class.danger]="isEligibleSnapshotsMessageRed"
+      [class.danger]="isEligibleSnapshotsMessageRed()"
     >
-      {{ eligibleSnapshotsMessage | translate }}
+      {{ eligibleSnapshotsMessage() | translate }}
     </div>
   }
 </ix-form>

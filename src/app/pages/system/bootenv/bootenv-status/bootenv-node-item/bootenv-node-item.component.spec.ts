@@ -97,6 +97,9 @@ describe('BootenvNodeItemComponent', () => {
     const menu = await openActionsMenu();
     expect(await menu.isItemDisabled({ label: 'Replace' })).toBe(false);
     expect(await menu.isItemDisabled({ label: 'Attach' })).toBe(false);
+    expect(await menu.getItemSuffixIcon({ label: 'Replace' })).toBeNull();
+    expect(await menu.getItemSuffixIcon({ label: 'Attach' })).toBeNull();
+    expect(await menu.getItemTooltip({ label: 'Replace' })).toBeNull();
   });
 
   it('disables Replace and Attach for a user without the BootEnvWrite role', async () => {
@@ -105,6 +108,9 @@ describe('BootenvNodeItemComponent', () => {
     const menu = await openActionsMenu();
     expect(await menu.isItemDisabled({ label: 'Replace' })).toBe(true);
     expect(await menu.isItemDisabled({ label: 'Attach' })).toBe(true);
+    expect(await menu.getItemSuffixIcon({ label: 'Replace' })).toBe('mdi-lock');
+    expect(await menu.getItemSuffixIcon({ label: 'Attach' })).toBe('mdi-lock');
+    expect(await menu.getItemTooltip({ label: 'Replace' })).toBe('Missing permissions for this action');
   });
 
   describe('mirrored boot pool', () => {
@@ -135,6 +141,7 @@ describe('BootenvNodeItemComponent', () => {
       const menu = await openActionsMenu();
       expect(await menu.isItemDisabled({ label: 'Replace' })).toBe(true);
       expect(await menu.isItemDisabled({ label: 'Detach' })).toBe(true);
+      expect(await menu.getItemSuffixIcon({ label: 'Detach' })).toBe('mdi-lock');
     });
 
     it('offers Detach on a member disk of the mirror, and emits it for that disk', async () => {

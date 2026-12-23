@@ -1,4 +1,4 @@
-<tn-form-section [heading]="'Source' | translate" [formGroup]="form">
+<tn-form-section [heading]="'Source' | translate">
   <tn-form-field
     [label]="'Source' | translate"
     [tooltip]="helptext.sourceDatasetsTooltip | translate"
@@ -6,7 +6,7 @@
   >
     @let sourceDatasetsSource = nodeProvider() | filePickerSource : emptyRootNode;
     <tn-file-picker
-      formControlName="source_datasets"
+      [formField]="form().source_datasets"
       [source]="sourceDatasetsSource"
       [createActions]="isLocal() ? [sourceDatasetsSource | createDatasetAction] : []"
       [multiSelect]="true"
@@ -14,52 +14,52 @@
       [allowFreeText]="true"
     ></tn-file-picker>
   </tn-form-field>
-  @if (!form.value.replicate) {
+  @if (!form().replicate().value()) {
     <tn-form-field [tooltip]="helptext.recursiveTooltip | translate">
       <tn-checkbox
-        formControlName="recursive"
+        [formField]="form().recursive"
         [label]="'Recursive' | translate"
       ></tn-checkbox>
     </tn-form-field>
-    @if (form.value.recursive) {
+    @if (form().recursive().value()) {
       <tn-form-field [label]="'Exclude Child Datasets' | translate" [tooltip]="helptext.excludeTooltip | translate">
         <tn-chip-input
-          formControlName="exclude"
+          [formField]="form().exclude"
           [allowCustomValue]="true"
         ></tn-chip-input>
       </tn-form-field>
     }
     <tn-form-field [tooltip]="helptext.propertiesTooltip | translate">
       <tn-checkbox
-        formControlName="properties"
+        [formField]="form().properties"
         [label]="'Include Dataset Properties' | translate"
       ></tn-checkbox>
     </tn-form-field>
   }
   <tn-form-field [tooltip]="helptext.replicateTooltip | translate">
     <tn-checkbox
-      formControlName="replicate"
+      [formField]="form().replicate"
       [label]="'Full Filesystem Replication' | translate"
     ></tn-checkbox>
   </tn-form-field>
-  @if (form.value.replicate || form.value.properties) {
+  @if (form().replicate().value() || form().properties().value()) {
     <tn-form-field
       [label]="'Properties Override' | translate"
       [tooltip]="helptext.propertiesOverrideTooltip | translate"
     >
       <tn-chip-input
-        formControlName="properties_override"
+        [formField]="form().properties_override"
         [allowCustomValue]="true"
       ></tn-chip-input>
     </tn-form-field>
   }
-  @if (form.value.replicate || form.value.properties) {
+  @if (form().replicate().value() || form().properties().value()) {
     <tn-form-field
       [label]="'Properties Exclude' | translate"
       [tooltip]="helptext.propertiesExcludeTooltip | translate"
     >
       <tn-chip-input
-        formControlName="properties_exclude"
+        [formField]="form().properties_exclude"
         [allowCustomValue]="true"
       ></tn-chip-input>
     </tn-form-field>
@@ -70,46 +70,46 @@
       [tooltip]="helptext.periodicSnapshotTasksTooltip | translate"
     >
       <tn-select
-        formControlName="periodic_snapshot_tasks"
-        [options]="(periodicSnapshotTasks$ | async) ?? []"
+        [formField]="form().periodic_snapshot_tasks"
+        [options]="periodicSnapshotTasks()"
         [multiple]="true"
       ></tn-select>
     </tn-form-field>
   }
   <tn-form-field [tooltip]="helptext.restrictScheduleTooltip | translate">
     <tn-checkbox
-      formControlName="restrict_schedule"
+      [formField]="form().restrict_schedule"
       [label]="'Replicate Specific Snapshots' | translate"
     ></tn-checkbox>
   </tn-form-field>
-  @if (form.value.restrict_schedule) {
+  @if (form().restrict_schedule().value()) {
     <ix-scheduler
-      formControlName="restrict_schedule_picker"
+      [formField]="form().restrict_schedule_picker"
       [label]="'By snapshot creation time' | translate"
-      [startTime]="form.value.restrict_schedule_begin"
-      [endTime]="form.value.restrict_schedule_end"
+      [startTime]="form().restrict_schedule_begin().value()"
+      [endTime]="form().restrict_schedule_end().value()"
       [tooltip]="helptext.restrictSchedulePickerTooltip | translate"
     ></ix-scheduler>
-    @if (form.value.restrict_schedule_picker === CronPresetValue.Hourly) {
+    @if (form().restrict_schedule_picker().value() === CronPresetValue.Hourly) {
       <tn-form-field [label]="'Begin' | translate" [tooltip]="helptext.restrictScheduleBeginTooltip | translate">
         <tn-select
-          formControlName="restrict_schedule_begin"
-          [options]="(timeOptions$ | async) ?? []"
+          [formField]="form().restrict_schedule_begin"
+          [options]="timeOptions"
         ></tn-select>
       </tn-form-field>
     }
-    @if (form.value.restrict_schedule_picker === CronPresetValue.Hourly) {
+    @if (form().restrict_schedule_picker().value() === CronPresetValue.Hourly) {
       <tn-form-field [label]="'End' | translate" [tooltip]="helptext.restrictScheduleEndTooltip | translate">
         <tn-select
-          formControlName="restrict_schedule_end"
-          [options]="(timeOptions$ | async) ?? []"
+          [formField]="form().restrict_schedule_end"
+          [options]="timeOptions"
         ></tn-select>
       </tn-form-field>
     }
   }
   <tn-form-field [label]="nameOrRegexLabel()">
-    <tn-radio-group formControlName="schema_or_regex">
-      @for (option of (snapshotNamingOptions$ | async) ?? []; track option.value) {
+    <tn-radio-group [formField]="form().schema_or_regex">
+      @for (option of snapshotNamingOptions; track option.value) {
         <!-- `radio-button` in the base is absorbed by composeTestId's idempotent guard, keeping the
              legacy `radio-button-*` option ids that the legacy radio group produced. -->
         <tn-radio
@@ -120,36 +120,35 @@
       }
     </tn-radio-group>
   </tn-form-field>
-  @if (usesNamingSchema && !isPush()) {
+  @if (usesNamingSchema() && !isPush()) {
     <tn-form-field [label]="'Matching naming schema' | translate" [tooltip]="helptext.namingSchemaTooltip | translate">
       <tn-chip-input
-        formControlName="naming_schema"
+        [formField]="form().naming_schema"
         [allowCustomValue]="true"
       ></tn-chip-input>
     </tn-form-field>
   }
-  @if (usesNamingSchema && isPush()) {
+  @if (usesNamingSchema() && isPush()) {
     <tn-form-field
       [label]="'Also Include Naming Schema' | translate"
       [tooltip]="helptext.alsoIncludeNamingSchemaTooltip | translate"
     >
       <tn-chip-input
-        formControlName="also_include_naming_schema"
+        [formField]="form().also_include_naming_schema"
         [allowCustomValue]="true"
       ></tn-chip-input>
     </tn-form-field>
   }
-  @if (!usesNamingSchema) {
+  @if (!usesNamingSchema()) {
     <tn-form-field [label]="'Matching regular expression' | translate" [tooltip]="helptext.nameRegexTooltip | translate">
       <tn-input
-        name="name_regex"
-        formControlName="name_regex"
+        [formField]="form().name_regex"
       ></tn-input>
     </tn-form-field>
   }
   <tn-form-field [tooltip]="helptext.holdPendingSnapshotsTooltip | translate">
     <tn-checkbox
-      formControlName="hold_pending_snapshots"
+      [formField]="form().hold_pending_snapshots"
       [label]="'Save Pending Snapshots' | translate"
     ></tn-checkbox>
   </tn-form-field>

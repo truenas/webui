@@ -18,7 +18,7 @@ export const helptextTopbar = {
     alerts: T('Alerts'),
     alertsCritical: T('Alerts - Critical alerts present'),
     alertsWarning: T('Alerts - Warnings present'),
-    settings: T('Settings'),
+    userMenu: T('User Menu'),
     power: T('Power'),
   },
 

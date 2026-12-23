@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, OnInit, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, computed, DestroyRef, OnInit, inject, signal,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnCardComponent, TnCardFooterActionsDirective, TnCardHeaderDirective,
-  TnCellDefDirective, TnDialog, TnHeaderCellDefDirective, TnRowActionsDefDirective,
+  TnCellDefDirective, TnDialog, TnRowActionsDefDirective,
   TnTableColumnDirective, TnTableComponent, tnIconMarker, type TnSortEvent,
 } from '@truenas/ui-components';
 import { filter, map } from 'rxjs';
@@ -17,7 +19,6 @@ import { EmptyService } from 'app/modules/empty/empty.service';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
 import { TablePagerShowMoreComponent } from 'app/modules/tn-table/components/table-pager-show-more/table-pager-show-more.component';
-import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
 import {
   convertStringToId, dataProviderLoading, dataProviderRows, mapTnSortToTableSort,
@@ -47,7 +48,6 @@ import { staticRoutesCardElements } from 'app/pages/system/network/components/st
     TnButtonComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnRowActionsDefDirective,
     TableActionsCellComponent,
@@ -78,6 +78,10 @@ export class StaticRoutesCardComponent implements OnInit {
   protected readonly rows = dataProviderRows(this.dataProvider);
   protected readonly isLoading = dataProviderLoading(this.dataProvider);
   protected readonly displayedColumns = ['destination', 'gateway'];
+
+  private readonly defaultSort: TnSortEvent = { column: 'destination', direction: 'asc' };
+  protected readonly sortColumn = signal(this.defaultSort.column);
+  protected readonly sortDirection = signal(this.defaultSort.direction);
 
   private readonly emptyType = toSignal(this.dataProvider.emptyType$);
 
@@ -129,11 +133,7 @@ export class StaticRoutesCardComponent implements OnInit {
   }
 
   private setDefaultSort(): void {
-    this.dataProvider.setSorting({
-      active: 1,
-      direction: SortDirection.Asc,
-      propertyName: 'destination',
-    });
+    this.dataProvider.setSorting(mapTnSortToTableSort<StaticRoute>(this.defaultSort, this.displayedColumns));
   }
 
   protected doAdd(): void {

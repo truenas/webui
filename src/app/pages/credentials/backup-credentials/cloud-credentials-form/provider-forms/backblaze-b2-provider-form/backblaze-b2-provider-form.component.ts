@@ -1,42 +1,34 @@
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { form, required } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-  InputType, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent,
-} from '@truenas/ui-components';
-import {
-  BaseProviderFormComponent,
-} from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
+import { InputType, TnFormSectionComponent, TnFormFieldComponent, TnInputComponent } from '@truenas/ui-components';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { BaseProviderFormComponent } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
+
+interface BackblazeB2ProviderModel {
+  account: string;
+  key: string;
+}
 
 @Component({
   selector: 'ix-backblaze-b2-provider-form',
   templateUrl: './backblaze-b2-provider-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     TranslateModule,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnInputComponent,
   ],
 })
-export class BackblazeB2ProviderFormComponent extends BaseProviderFormComponent implements AfterViewInit {
+export class BackblazeB2ProviderFormComponent extends BaseProviderFormComponent<BackblazeB2ProviderModel> {
   protected readonly InputType = InputType;
 
-  private formBuilder = inject(FormBuilder);
-  private cdr = inject(ChangeDetectorRef);
-  private destroyRef = inject(DestroyRef);
+  protected readonly model = signal<BackblazeB2ProviderModel>({ account: '', key: '' });
 
-  form = this.formBuilder.group({
-    account: ['', Validators.required],
-    key: ['', Validators.required],
+  protected readonly form = form(this.model, (path) => {
+    required(path.account);
+    required(path.key);
   });
-
-  ngAfterViewInit(): void {
-    this.formPatcher$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((values) => {
-      this.form.patchValue(values);
-      this.cdr.detectChanges();
-    });
-  }
 }

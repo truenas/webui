@@ -1,93 +1,45 @@
 import { HarnessLoader } from '@angular/cdk/testing';
-import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
-import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { provideMockStore } from '@ngrx/store/testing';
 import {
-  TnCheckboxHarness,
-  TnChipInputHarness,
-  TnInputHarness,
-  TnRadioHarness,
-  TnSelectHarness,
-  TnFilePickerHarness,
-  TnFilePickerComponent,
+  TnCheckboxHarness, TnChipInputHarness, TnFilePickerComponent, TnFilePickerHarness, TnRadioHarness,
 } from '@truenas/ui-components';
-import { of } from 'rxjs';
-import { mockApi, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { Direction } from 'app/enums/direction.enum';
-import { LifetimeUnit } from 'app/enums/lifetime-unit.enum';
-import { PeriodicSnapshotTask } from 'app/interfaces/periodic-snapshot-task.interface';
 import { ReplicationTask } from 'app/interfaces/replication-task.interface';
-import { LanguageService } from 'app/modules/language/language.service';
-import { LocaleService } from 'app/modules/language/locale.service';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { SchedulerHarness } from 'app/modules/scheduler/components/scheduler/scheduler.harness';
 import {
-  SourceSectionComponent,
+  ChipFieldHarness,
+  localNodeProvider,
+  ReplicationFormTestbed,
+  remoteNodeProvider,
+  setReplicationValue,
+  setupReplicationForm,
+} from 'app/pages/data-protection/replication/replication-form/replication-form.testing';
+import {
+  sourcePayload,
 } from 'app/pages/data-protection/replication/replication-form/sections/source-section/source-section.component';
-import { selectTimezone } from 'app/store/system-config/system-config.selectors';
 
 describe('SourceSectionComponent', () => {
-  let spectator: Spectator<SourceSectionComponent>;
+  let testbed: ReplicationFormTestbed;
   let loader: HarnessLoader;
-  const createComponent = createComponentFactory({
-    component: SourceSectionComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
-    providers: [
-      mockProvider(LanguageService),
-      mockProvider(LocaleService),
-      mockApi([
-        mockQuery('pool.snapshottask.query', [
-          {
-            id: 1,
-            dataset: 'files',
-            naming_schema: 'auto-%Y-%m',
-            lifetime_value: 2,
-            lifetime_unit: LifetimeUnit.Week,
-            enabled: true,
-          },
-          {
-            id: 2,
-            dataset: 'system',
-            naming_schema: '%Y-%m-%d',
-            lifetime_value: 1,
-            lifetime_unit: LifetimeUnit.Day,
-            enabled: false,
-          },
-        ] as PeriodicSnapshotTask[]),
-      ]),
-      provideMockStore({
-        selectors: [
-          {
-            selector: selectTimezone,
-            value: 'America/New_York',
-          },
-        ],
-      }),
-    ],
-  });
 
-  beforeEach(() => {
-    spectator = createComponent({
-      props: {
-        direction: Direction.Push,
-      },
+  const setUp = async (replicationToEdit?: ReplicationTask): Promise<void> => {
+    testbed = await setupReplicationForm({
+      replicationToEdit: replicationToEdit ? { id: 1, direction: Direction.Push, ...replicationToEdit } : undefined,
     });
-    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
-  });
+    loader = await testbed.section('source');
+  };
 
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getCheckbox = (label: string): Promise<TnCheckboxHarness> => loader.getHarness(
+    TnCheckboxHarness.with({ label }),
   );
-  const getChips = (name: string): Promise<TnChipInputHarness> => loader.getHarness(
-    TnChipInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const hasCheckbox = async (label: string): Promise<boolean> => {
+    return Boolean(await loader.getHarnessOrNull(TnCheckboxHarness.with({ label })));
+  };
+  const getChips = async (label: string): Promise<TnChipInputHarness> => {
+    return (await loader.getHarness(ChipFieldHarness.with({ label }))).chipInput();
+  };
+  const getControl = (label: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
   );
   const getCheckedRadioLabel = async (): Promise<string | null> => {
     const radios = await loader.getAllHarnesses(TnRadioHarness);
@@ -104,22 +56,27 @@ describe('SourceSectionComponent', () => {
   const getScheduler = (label: string): Promise<SchedulerHarness> => loader.getHarness(
     SchedulerHarness.with({ label }),
   );
+  const payload = (): ReturnType<typeof sourcePayload> => {
+    return sourcePayload(testbed.model().source, testbed.model().general.direction === Direction.Push);
+  };
 
   it('shows default values when creating a replication tasks', async () => {
-    expect(await (await getCheckbox('recursive')).isChecked()).toBe(false);
-    expect(await (await getCheckbox('properties')).isChecked()).toBe(true);
-    expect(await (await getCheckbox('replicate')).isChecked()).toBe(false);
-    expect(await (await getChips('properties_override')).getChips()).toEqual([]);
-    expect(await (await getChips('properties_exclude')).getChips()).toEqual([]);
-    expect(await (await getSelect('periodic_snapshot_tasks')).getDisplayText()).toBe('Select an option');
-    expect(await (await getCheckbox('restrict_schedule')).isChecked()).toBe(false);
+    await setUp();
+
+    expect(await (await getCheckbox('Recursive')).isChecked()).toBe(false);
+    expect(await (await getCheckbox('Include Dataset Properties')).isChecked()).toBe(true);
+    expect(await (await getCheckbox('Full Filesystem Replication')).isChecked()).toBe(false);
+    expect(await (await getChips('Properties Override')).getChips()).toEqual([]);
+    expect(await (await getChips('Properties Exclude')).getChips()).toEqual([]);
+    expect(await (await getControl('Periodic Snapshot Tasks')).getValue()).toBe('');
+    expect(await (await getCheckbox('Replicate Specific Snapshots')).isChecked()).toBe(false);
     expect(await getCheckedRadioLabel()).toBe('Matching naming schema');
-    expect(await (await getChips('also_include_naming_schema')).getChips()).toEqual([]);
-    expect(await (await getCheckbox('hold_pending_snapshots')).isChecked()).toBe(false);
+    expect(await (await getChips('Also Include Naming Schema')).getChips()).toEqual([]);
+    expect(await (await getCheckbox('Save Pending Snapshots')).isChecked()).toBe(false);
   });
 
   it('shows values when editing a replication task', async () => {
-    spectator.setInput('replication', {
+    await setUp({
       source_datasets: ['tank/files'],
       replicate: true,
       properties_override: {
@@ -142,32 +99,32 @@ describe('SourceSectionComponent', () => {
       hold_pending_snapshots: true,
     } as ReplicationTask);
 
-    expect(await (await getCheckbox('replicate')).isChecked()).toBe(true);
-    expect(await (await getChips('properties_override')).getChips()).toEqual(['property1=value1', 'property2=value2']);
-    expect(await (await getChips('properties_exclude')).getChips()).toEqual(['exclude1', 'exclude2']);
-    expect(await (await getSelect('periodic_snapshot_tasks')).getDisplayText()).toBe(
+    expect(await (await getCheckbox('Full Filesystem Replication')).isChecked()).toBe(true);
+    expect(await (await getChips('Properties Override')).getChips()).toEqual(['property1=value1', 'property2=value2']);
+    expect(await (await getChips('Properties Exclude')).getChips()).toEqual(['exclude1', 'exclude2']);
+    expect(await (await getControl('Periodic Snapshot Tasks')).getValue()).toBe(
       'files - auto-%Y-%m - 2 WEEK (S) - Enabled, system - %Y-%m-%d - 1 DAY (S) - Disabled',
     );
-    expect(await (await getCheckbox('restrict_schedule')).isChecked()).toBe(true);
+    expect(await (await getCheckbox('Replicate Specific Snapshots')).isChecked()).toBe(true);
     expect(await (await getScheduler('By snapshot creation time')).getValue()).toBe(
       'Custom Every minute, every hour, every day, every 2 months',
     );
     expect(await getCheckedRadioLabel()).toBe('Matching naming schema');
-    expect(await (await getChips('also_include_naming_schema')).getChips()).toEqual(['%Y-%m-%d']);
-    expect(await (await getCheckbox('hold_pending_snapshots')).isChecked()).toBe(true);
+    expect(await (await getChips('Also Include Naming Schema')).getChips()).toEqual(['%Y-%m-%d']);
+    expect(await (await getCheckbox('Save Pending Snapshots')).isChecked()).toBe(true);
   });
 
-  it('returns payload when getPayload is called', async () => {
-    spectator.setInput('nodeProvider', jest.fn());
-    spectator.component.form.controls.source_datasets.setValue(['tank/files']);
-    await (await getCheckbox('replicate')).check();
-    await (await getSelect('periodic_snapshot_tasks')).selectOption('files - auto-%Y-%m - 2 WEEK (S) - Enabled');
+  it('builds the source part of the payload', async () => {
+    await setUp();
+    await setReplicationValue(testbed, 'source', 'source_datasets', ['tank/files']);
+    await (await getCheckbox('Full Filesystem Replication')).check();
+    await (await getControl('Periodic Snapshot Tasks')).setValue('files - auto-%Y-%m - 2 WEEK (S) - Enabled');
     await setNameOrRegexRadio('Matching regular expression');
-    await (await getChips('properties_exclude')).addChip('exclude1');
-    await (await getCheckbox('hold_pending_snapshots')).check();
-    await (await getInput('name_regex')).setValue('test-.*');
+    await (await getChips('Properties Exclude')).addChip('exclude1');
+    await (await getCheckbox('Save Pending Snapshots')).check();
+    await (await getControl('Matching regular expression')).setValue('test-.*');
 
-    expect(spectator.component.getPayload()).toEqual({
+    expect(payload()).toEqual({
       also_include_naming_schema: [],
       source_datasets: ['tank/files'],
       replicate: true,
@@ -183,43 +140,55 @@ describe('SourceSectionComponent', () => {
     });
   });
 
-  describe('explorer', () => {
-    it('lists through the tree node provider from input', async () => {
-      const sourceNodeProvider = jest.fn(() => of([]));
-      spectator.setInput('nodeProvider', sourceNodeProvider);
+  it('requires a source', async () => {
+    await setUp();
 
-      const picker = spectator.query(TnFilePickerComponent)!;
-      await picker.source()!.callbacks!.getChildren!('/');
-      expect(sourceNodeProvider).toHaveBeenCalled();
+    expect(testbed.tree().source.source_datasets().invalid()).toBe(true);
+    await setReplicationValue(testbed, 'source', 'source_datasets', ['tank/files']);
+    expect(testbed.tree().source.source_datasets().invalid()).toBe(false);
+  });
+
+  describe('explorer', () => {
+    it('lists through the local tree for a push', async () => {
+      await setUp();
+      localNodeProvider.mockClear();
+
+      await testbed.spectator.queryAll(TnFilePickerComponent)[0].source()!.callbacks!.getChildren!('/');
+      expect(localNodeProvider).toHaveBeenCalled();
     });
 
-    it('disables explorer when nodeProvider is not provided', async () => {
-      const explorer = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="source_datasets"]' }));
-      spectator.setInput('nodeProvider', null);
+    it('disables the explorer for a pull until an SSH connection is picked, then lists through it', async () => {
+      await setUp();
+      await setReplicationValue(testbed, 'general', 'direction', Direction.Pull);
+      const explorer = await loader.getHarness(TnFilePickerHarness);
       expect(await explorer.isDisabled()).toBe(true);
+      expect(testbed.tree().source.source_datasets().invalid()).toBe(false);
 
-      const sourceNodeProvider = jest.fn();
-      spectator.setInput('nodeProvider', sourceNodeProvider);
+      remoteNodeProvider.mockClear();
+      await setReplicationValue(testbed, 'transport', 'ssh_credentials', 1);
       expect(await explorer.isDisabled()).toBe(false);
+
+      await testbed.spectator.queryAll(TnFilePickerComponent)[0].source()!.callbacks!.getChildren!('/');
+      expect(remoteNodeProvider).toHaveBeenCalled();
     });
   });
 
   describe('field conditions', () => {
     it('does not show Periodic Snapshot Tasks for pull replications', async () => {
-      spectator.setInput('direction', Direction.Pull);
+      await setUp();
+      await setReplicationValue(testbed, 'general', 'direction', Direction.Pull);
 
-      const periodicSnapshotTasks = await loader.getHarnessOrNull(
-        TnSelectHarness.with({ selector: '[formControlName="periodic_snapshot_tasks"]' }),
-      );
-      expect(periodicSnapshotTasks).toBeNull();
+      expect(await loader.getHarnessOrNull(TnFormControlHarness.with({ label: 'Periodic Snapshot Tasks' }))).toBeNull();
+      expect(payload()).toMatchObject({ periodic_snapshot_tasks: [] });
     });
 
     it('shows Exclude Child Datasets when Recursive is ticked', async () => {
-      await (await getCheckbox('recursive')).check();
-      await (await getChips('exclude')).addChip('pool1/files');
-      await (await getChips('exclude')).addChip('pool1/storage');
+      await setUp();
+      await (await getCheckbox('Recursive')).check();
+      await (await getChips('Exclude Child Datasets')).addChip('pool1/files');
+      await (await getChips('Exclude Child Datasets')).addChip('pool1/storage');
 
-      expect(spectator.component.getPayload()).toMatchObject({
+      expect(payload()).toMatchObject({
         recursive: true,
         exclude: [
           'pool1/files',
@@ -229,11 +198,12 @@ describe('SourceSectionComponent', () => {
     });
 
     it('shows property fields when Include Dataset Properties is ticked', async () => {
-      await (await getChips('properties_override')).addChip('property1=value');
-      await (await getChips('properties_override')).addChip('property2=value');
-      await (await getChips('properties_exclude')).addChip('excluded');
+      await setUp();
+      await (await getChips('Properties Override')).addChip('property1=value');
+      await (await getChips('Properties Override')).addChip('property2=value');
+      await (await getChips('Properties Exclude')).addChip('excluded');
 
-      expect(spectator.component.getPayload()).toMatchObject({
+      expect(payload()).toMatchObject({
         properties: true,
         properties_exclude: ['excluded'],
         properties_override: {
@@ -244,21 +214,16 @@ describe('SourceSectionComponent', () => {
     });
 
     it('shows property fields and hides other fields when Full Filesystem Replication is ticked', async () => {
-      await (await getCheckbox('replicate')).check();
-      await (await getChips('properties_override')).addChip('property1=value');
-      await (await getChips('properties_override')).addChip('property2=value');
-      await (await getChips('properties_exclude')).addChip('excluded');
+      await setUp();
+      await (await getCheckbox('Full Filesystem Replication')).check();
+      await (await getChips('Properties Override')).addChip('property1=value');
+      await (await getChips('Properties Override')).addChip('property2=value');
+      await (await getChips('Properties Exclude')).addChip('excluded');
 
-      const recursive = await loader.getHarnessOrNull(
-        TnCheckboxHarness.with({ selector: '[formControlName="recursive"]' }),
-      );
-      const properties = await loader.getHarnessOrNull(
-        TnCheckboxHarness.with({ selector: '[formControlName="properties"]' }),
-      );
-      expect(recursive).toBeNull();
-      expect(properties).toBeNull();
+      expect(await hasCheckbox('Recursive')).toBe(false);
+      expect(await hasCheckbox('Include Dataset Properties')).toBe(false);
 
-      expect(spectator.component.getPayload()).toMatchObject({
+      expect(payload()).toMatchObject({
         replicate: true,
         exclude: [],
         properties: true,
@@ -270,29 +235,43 @@ describe('SourceSectionComponent', () => {
         recursive: true,
       });
     });
+
+    it('flags a property override that is not <property>=<value>, only while the field is shown', async () => {
+      await setUp();
+      await (await getChips('Properties Override')).addChip('broken');
+
+      const overrides = testbed.tree().source.properties_override;
+      expect(overrides().errors()).toEqual([
+        expect.objectContaining({ message: 'Invalid format. Expected format: <property>=<value>' }),
+      ]);
+
+      await (await getCheckbox('Include Dataset Properties')).uncheck();
+      expect(overrides().invalid()).toBe(false);
+    });
   });
 
   describe('naming schema or regex', () => {
     it('shows naming schema specific fields when `Matching naming schema` is selected for Push replications', async () => {
+      await setUp();
       await setNameOrRegexRadio('Matching naming schema');
-      await (await getChips('also_include_naming_schema')).addChip('%Y%m%d%H%M');
-      await (await getChips('also_include_naming_schema')).addChip('%Y%m%d%H%M-2');
+      await (await getChips('Also Include Naming Schema')).addChip('%Y%m%d%H%M');
+      await (await getChips('Also Include Naming Schema')).addChip('%Y%m%d%H%M-2');
 
-      expect(spectator.component.getPayload()).toMatchObject({
+      expect(payload()).toMatchObject({
         naming_schema: [],
         also_include_naming_schema: ['%Y%m%d%H%M', '%Y%m%d%H%M-2'],
       });
     });
 
     it('shows naming schema specific fields when `Matching naming schema` is selected for Pull replications', async () => {
-      spectator.setInput('direction', Direction.Pull);
+      await setUp();
+      await setReplicationValue(testbed, 'general', 'direction', Direction.Pull);
 
       await setNameOrRegexRadio('Matching naming schema');
-      await (await getChips('naming_schema')).addChip('%Y%m%d%H%M');
-      await (await getChips('naming_schema')).addChip('%Y%m%d%H%M-2');
+      await (await getChips('Matching naming schema')).addChip('%Y%m%d%H%M');
+      await (await getChips('Matching naming schema')).addChip('%Y%m%d%H%M-2');
 
-      const payload = spectator.component.getPayload();
-      expect(payload).toMatchObject({
+      expect(payload()).toMatchObject({
         naming_schema: ['%Y%m%d%H%M', '%Y%m%d%H%M-2'],
         also_include_naming_schema: [],
         name_regex: null,
@@ -300,19 +279,21 @@ describe('SourceSectionComponent', () => {
     });
 
     it('shows regex specific fields when `Matching regular expression` is selected', async () => {
+      await setUp();
       await setNameOrRegexRadio('Matching regular expression');
-      await (await getInput('name_regex')).setValue('test-.*');
+      await (await getControl('Matching regular expression')).setValue('test-.*');
 
-      const payload = spectator.component.getPayload();
-      expect(payload).toMatchObject({
+      const result = payload();
+      expect(result).toMatchObject({
         name_regex: 'test-.*',
         also_include_naming_schema: [],
       });
-      expect(Object.keys(payload)).not.toContain('naming_schema');
+      expect(Object.keys(result)).not.toContain('naming_schema');
     });
 
-    it('keeps the legacy radio-group test ids', () => {
-      const group = spectator.query('tn-radio-group[formControlName="schema_or_regex"]')!;
+    it('keeps the legacy radio-group test ids', async () => {
+      await setUp();
+      const group = testbed.spectator.query('ix-replication-source-section tn-radio-group')!;
       const testIds = Array.from(group.querySelectorAll('[data-test]'))
         .map((element) => element.getAttribute('data-test'));
 
@@ -326,13 +307,14 @@ describe('SourceSectionComponent', () => {
 
   describe('Replicate Specific Snapshots', () => {
     beforeEach(async () => {
-      await (await getCheckbox('restrict_schedule')).check();
+      await setUp();
+      await (await getCheckbox('Replicate Specific Snapshots')).check();
     });
 
     it('shows schedule fields when Replicate Specific Snapshots is checked', async () => {
       await (await getScheduler('By snapshot creation time')).setValue('0 0 * * 0');
 
-      expect(spectator.component.getPayload()).toMatchObject({
+      expect(payload()).toMatchObject({
         restrict_schedule: {
           month: '*',
           dom: '*',
@@ -348,10 +330,10 @@ describe('SourceSectionComponent', () => {
 
     it('shows Begin and End fields when Replicate Specific Snapshot is set and schedule is hourly', async () => {
       await (await getScheduler('By snapshot creation time')).setValue('0 * * * *');
-      await (await getSelect('restrict_schedule_begin')).selectOption('10:00:00');
-      await (await getSelect('restrict_schedule_end')).selectOption('23:15:00');
+      await (await getControl('Begin')).setValue('10:00:00');
+      await (await getControl('End')).setValue('23:15:00');
 
-      expect(spectator.component.getPayload()).toMatchObject({
+      expect(payload()).toMatchObject({
         restrict_schedule: {
           month: '*',
           dow: '*',

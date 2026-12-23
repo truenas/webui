@@ -1,17 +1,16 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, signal, inject, input, output, viewChild,
+  ChangeDetectionStrategy, Component, DestroyRef, Injector, OnInit, computed, signal, inject, input, output, viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Validators, ReactiveFormsModule, NonNullableFormBuilder } from '@angular/forms';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { form, pattern, required } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   InputType, TnCheckboxComponent, TnChipInputComponent, TnFormFieldComponent, TnFormSectionComponent,
   TnInputComponent, TnSelectComponent, TnTestIdDirective,
 } from '@truenas/ui-components';
-import {
-  Observable, of, switchMap, debounceTime, combineLatest, startWith,
-} from 'rxjs';
+import { omit } from 'lodash-es';
+import { Observable, switchMap, debounceTime } from 'rxjs';
 import { LifetimeUnit } from 'app/enums/lifetime-unit.enum';
 import { Role } from 'app/enums/role.enum';
 import { helptextSnapshotForm } from 'app/helptext/data-protection/snapshot/snapshot-form';
@@ -22,6 +21,9 @@ import {
 import {
   IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { patchModelValue, toFormModel } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { SplitTagPipe } from 'app/modules/pipes/split-tag/split-tag.pipe';
 import { SchedulerComponent } from 'app/modules/scheduler/components/scheduler/scheduler.component';
 import { crontabToSchedule } from 'app/modules/scheduler/utils/crontab-to-schedule.utils';
@@ -32,6 +34,36 @@ import { SnapshotTaskService } from 'app/services/snapshot-task.service';
 import { StorageService } from 'app/services/storage.service';
 import { TaskService } from 'app/services/task.service';
 
+interface SnapshotTaskFormModel {
+  dataset: string;
+  exclude: string[];
+  recursive: boolean;
+  lifetime_value: number | null;
+  lifetime_unit: LifetimeUnit;
+  naming_schema: string;
+  schedule: string;
+  begin: string;
+  end: string;
+  allow_empty: boolean;
+  enabled: boolean;
+  fixate_removal_date: boolean;
+}
+
+const defaultModel: SnapshotTaskFormModel = {
+  dataset: '',
+  exclude: [],
+  recursive: false,
+  lifetime_value: 2,
+  lifetime_unit: LifetimeUnit.Week,
+  naming_schema: 'auto-%Y-%m-%d_%H-%M',
+  schedule: CronPresetValue.Daily,
+  begin: '00:00',
+  end: '23:59',
+  allow_empty: true,
+  enabled: true,
+  fixate_removal_date: false,
+};
+
 @Component({
   selector: 'ix-snapshot-task-form',
   templateUrl: './snapshot-task-form.component.html',
@@ -39,7 +71,7 @@ import { TaskService } from 'app/services/task.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -52,10 +84,12 @@ import { TaskService } from 'app/services/task.service';
     TranslateModule,
     SplitTagPipe,
   ],
+  providers: [SignalFormErrors],
 })
 export class SnapshotTaskFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
-  private fb = inject(NonNullableFormBuilder);
+  private injector = inject(Injector);
+  private serverErrors = inject(SignalFormErrors);
   private api = inject(ApiService);
   private snapshotTaskService = inject(SnapshotTaskService);
   private translate = inject(TranslateService);
@@ -80,19 +114,19 @@ export class SnapshotTaskFormComponent implements OnInit {
     return !this.editingTask;
   }
 
-  form = this.fb.group({
-    dataset: ['', Validators.required],
-    exclude: [[] as string[]],
-    recursive: [false],
-    lifetime_value: [2, Validators.required],
-    lifetime_unit: [LifetimeUnit.Week, Validators.required],
-    naming_schema: ['auto-%Y-%m-%d_%H-%M', [Validators.required, Validators.pattern('[^/]+')]],
-    schedule: [CronPresetValue.Daily as string, Validators.required],
-    begin: ['00:00', Validators.required],
-    end: ['23:59', Validators.required],
-    allow_empty: [true],
-    enabled: [true],
-    fixate_removal_date: [false],
+  private readonly model = signal<SnapshotTaskFormModel>({ ...defaultModel });
+
+  protected readonly form = form(this.model, (path) => {
+    required(path.dataset);
+    required(path.lifetime_value);
+    required(path.lifetime_unit);
+    required(path.naming_schema);
+    // `Validators.pattern('[^/]+')` anchored the string pattern at both ends.
+    pattern(path.naming_schema, /^[^/]+$/);
+    required(path.schedule);
+    required(path.begin);
+    required(path.end);
+    this.serverErrors.apply(path);
   });
 
   protected isLoading = signal(false);
@@ -128,10 +162,11 @@ export class SnapshotTaskFormComponent implements OnInit {
   };
 
   readonly datasetOptions$ = this.storageService.getDatasetNameOptions();
-  readonly timeOptions$ = of(this.taskService.getTimeOptions());
-  readonly lifetimeOptions$ = of(
-    Object.values(LifetimeUnit).map((lifetime) => ({ label: lifetime, value: lifetime })),
-  );
+  protected readonly timeOptions = this.taskService.getTimeOptions();
+  protected readonly lifetimeOptions = Object.values(LifetimeUnit).map((lifetime) => ({
+    label: lifetime,
+    value: lifetime,
+  }));
 
   /** Host entry point (`<tn-side-panel>` footer Save) to trigger submission. */
   submit(): void {
@@ -150,7 +185,7 @@ export class SnapshotTaskFormComponent implements OnInit {
 
   /** Host hook (`<tn-side-panel>` closeGuard) to confirm before discarding unsaved edits. */
   hasUnsavedChanges(): boolean {
-    return this.form.dirty;
+    return this.form().dirty();
   }
 
   ngOnInit(): void {
@@ -162,46 +197,26 @@ export class SnapshotTaskFormComponent implements OnInit {
     }
   }
 
+  /** The fields that decide which snapshots the task keeps. */
+  private readonly retentionFields = computed(() => {
+    const {
+      naming_schema: namingSchema, schedule, lifetime_value: lifetimeValue, lifetime_unit: lifetimeUnit, begin, end,
+    } = this.model();
+    return [namingSchema, schedule, lifetimeValue, lifetimeUnit, begin, end];
+  }, { equal: (previous, next) => previous.every((value, index) => value === next[index]) });
+
+  /** Checks once for the loaded task, then again after each change to a field that affects retention. */
   private setupRetentionChangeDetection(): void {
     if (!this.editingTask) {
       return;
     }
 
-    // Watch for changes in fields that affect retention
-    const relevantFields$ = combineLatest([
-      this.form.controls.naming_schema.valueChanges.pipe(startWith(this.form.controls.naming_schema.value)),
-      this.form.controls.schedule.valueChanges.pipe(startWith(this.form.controls.schedule.value)),
-      this.form.controls.lifetime_value.valueChanges.pipe(startWith(this.form.controls.lifetime_value.value)),
-      this.form.controls.lifetime_unit.valueChanges.pipe(startWith(this.form.controls.lifetime_unit.value)),
-      this.form.controls.begin.valueChanges.pipe(startWith(this.form.controls.begin.value)),
-      this.form.controls.end.valueChanges.pipe(startWith(this.form.controls.end.value)),
-    ]);
-
-    relevantFields$.pipe(
+    toObservable(this.retentionFields, { injector: this.injector }).pipe(
       debounceTime(250),
       switchMap(() => {
-        const values = this.form.value;
-        const {
-          begin,
-          end,
-          // eslint-disable-next-line @typescript-eslint/naming-convention
-          fixate_removal_date,
-          ...restValues
-        } = values;
-        const params = {
-          ...restValues,
-          schedule: this.isTimeMode
-            ? {
-                begin,
-                end,
-                ...crontabToSchedule(this.form.getRawValue().schedule),
-              }
-            : crontabToSchedule(this.form.getRawValue().schedule),
-        };
-
         return this.snapshotTaskService.checkUpdateWillChangeRetention(
           this.editingTask.id,
-          params,
+          omit(this.buildParams(), 'fixate_removal_date'),
         );
       }),
       takeUntilDestroyed(this.destroyRef),
@@ -220,34 +235,35 @@ export class SnapshotTaskFormComponent implements OnInit {
     });
   }
 
-  protected get isTimeMode(): boolean {
-    return this.form.value.schedule === CronPresetValue.Hourly as string;
-  }
+  protected readonly isTimeMode = computed(() => this.model().schedule === CronPresetValue.Hourly as string);
 
   protected setTaskForEdit(task: PeriodicSnapshotTask): void {
-    this.form.patchValue({
+    this.model.set(patchModelValue({ ...defaultModel }, toFormModel({
       ...task,
       begin: task.schedule.begin,
       end: task.schedule.end,
       schedule: scheduleToCrontab(task.schedule),
-    });
+    })));
+  }
+
+  /** The task as the API takes it: Begin and End go inside the schedule, and only for an hourly one. */
+  private buildParams(): Omit<SnapshotTaskFormModel, 'begin' | 'end' | 'schedule'> & {
+    schedule: PeriodicSnapshotTaskCreate['schedule'];
+  } {
+    const { begin, end, ...values } = this.model();
+    return {
+      ...values,
+      schedule: this.isTimeMode()
+        ? { begin, end, ...crontabToSchedule(values.schedule) }
+        : crontabToSchedule(values.schedule),
+    };
   }
 
   protected handleSubmit = (): SubmitResult => {
-    const values = this.form.value;
-    const {
-      begin, end, fixate_removal_date: fixateRemovalDate, ...restValues
-    } = values;
+    const { fixate_removal_date: fixateRemovalDate, ...restValues } = this.buildParams();
 
     const params = {
       ...restValues,
-      schedule: this.isTimeMode
-        ? {
-            begin,
-            end,
-            ...crontabToSchedule(this.form.getRawValue().schedule),
-          }
-        : crontabToSchedule(this.form.getRawValue().schedule),
       // Only include fixate_removal_date when updating (not creating)
       ...(!this.isNew && { fixate_removal_date: fixateRemovalDate }),
     };

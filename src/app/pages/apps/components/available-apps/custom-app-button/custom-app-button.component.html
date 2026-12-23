@@ -21,12 +21,16 @@
       [tooltip]="'More Options' | translate"
       [tnMenuTriggerFor]="customAppMenu"
     ></tn-icon-button>
+    @let lock = requiredRoles | roleLock | async;
     <tn-menu #customAppMenu>
       <tn-menu-item
         testId="custom-app-yaml"
         [label]="'Install via YAML' | translate"
         [ixUiSearch]="searchableElements.elements.customAppYaml"
-        [disabled]="customAppDisabled() || !(requiredRoles | hasRoles | async)"
+        [disabled]="customAppDisabled() || (lock?.disabled ?? true)"
+        [suffixIcon]="lock?.suffixIcon"
+        [suffixIconLibrary]="lock?.suffixIconLibrary"
+        [tooltip]="lock?.tooltip"
         (itemClick)="openCustomAppYamlCreation()"
       ></tn-menu-item>
     </tn-menu>

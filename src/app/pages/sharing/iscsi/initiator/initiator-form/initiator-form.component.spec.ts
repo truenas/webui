@@ -1,16 +1,16 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { createRoutingFactory, mockProvider, SpectatorRouting } from '@ngneat/spectator/jest';
 import {
-  TnButtonHarness, TnCheckboxHarness, TnIconButtonHarness, TnInputHarness,
+  TnButtonHarness, TnCheckboxHarness, TnIconButtonHarness,
 } from '@truenas/ui-components';
 import { firstValueFrom, of } from 'rxjs';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { mockWindow } from 'app/core/testing/utils/mock-window.utils';
 import { DialogService } from 'app/modules/dialog/dialog.service';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { DualListBoxComponent } from 'app/modules/lists/dual-listbox/dual-listbox.component';
 import { UnsavedChangesService } from 'app/modules/unsaved-changes/unsaved-changes.service';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -24,7 +24,6 @@ describe('InitiatorFormComponent', () => {
   const createComponent = createRoutingFactory({
     component: InitiatorFormComponent,
     imports: [
-      ReactiveFormsModule,
       DualListBoxComponent,
     ],
     providers: [
@@ -50,11 +49,15 @@ describe('InitiatorFormComponent', () => {
     ],
   });
 
-  const getTnInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const inputLabels = {
+    new_initiator: 'Add Allowed Initiators (IQN)',
+    comment: 'Description',
+  };
+  const getTnInput = (name: keyof typeof inputLabels): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: inputLabels[name] }),
   );
-  const getTnCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getAllowAll = (): Promise<TnCheckboxHarness> => loader.getHarness(
+    TnCheckboxHarness.with({ label: 'Allow All Initiators' }),
   );
 
   beforeEach(() => {
@@ -75,7 +78,7 @@ describe('InitiatorFormComponent', () => {
     expect(api.query).toHaveBeenCalledWith('iscsi.global.sessions');
     expect(api.query).toHaveBeenCalledWith('iscsi.initiator.query', [['id', '=', 1]]);
 
-    expect(await (await getTnCheckbox('all')).isChecked()).toBe(false);
+    expect(await (await getAllowAll()).isChecked()).toBe(false);
     expect(await (await getTnInput('new_initiator')).getValue()).toBe('');
     expect(await (await getTnInput('comment')).getValue()).toBe('comment1');
   });
@@ -115,7 +118,7 @@ describe('InitiatorFormComponent', () => {
   it('sends empty initiators when allow all is secected', async () => {
     spectator.setRouteParam('pk', '1');
 
-    await (await getTnCheckbox('all')).check();
+    await (await getAllowAll()).check();
     await (await getTnInput('comment')).setValue('new_comment');
 
     const saveButton = await loader.getHarness(TnButtonHarness.with({ label: 'Save' }));
@@ -171,7 +174,7 @@ describe('InitiatorFormComponent', () => {
 
     // What pressing Enter in a text field does: with "Allow All" on there is one text field left
     // and no submit button, which is exactly the shape the HTML spec submits implicitly.
-    await (await getTnCheckbox('all')).check();
+    await (await getAllowAll()).check();
     spectator.query('form')!.dispatchEvent(new Event('submit'));
 
     expect(api.call).not.toHaveBeenCalledWith('iscsi.initiator.update', expect.anything());

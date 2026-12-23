@@ -74,8 +74,10 @@ export class SignalFormErrors {
    *
    * @param fieldsMap Renames backend fields to model fields, by leaf name (`{ ntpserver: 'address' }`)
    * or by full path without the method prefix.
+   * @returns Whether any error was pinned on a field. A caller whose fields cannot show their errors (a bare
+   * input inside `ix-editable`) uses it to show the message some other way.
    */
-  handleValidationErrors(error: unknown, fieldsMap: Record<string, string> = {}): void {
+  handleValidationErrors(error: unknown, fieldsMap: Record<string, string> = {}): boolean {
     const extra = this.validationExtra(error);
     const root = this.root();
     if (!extra || !root) {
@@ -84,7 +86,7 @@ export class SignalFormErrors {
           + 'Bind the form with <ix-form [fieldTree]> or call connect().');
       }
       this.errorHandler.showErrorModal(error);
-      return;
+      return false;
     }
 
     const pins: PinnedError[] = [];
@@ -109,6 +111,7 @@ export class SignalFormErrors {
     if (unhandled.length) {
       this.errorHandler.showErrorModal(new Error(`Validation errors:\n${unhandled.join('\n')}`));
     }
+    return pins.length > 0;
   }
 
   /**

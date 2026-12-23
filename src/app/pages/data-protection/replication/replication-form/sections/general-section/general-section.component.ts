@@ -1,25 +1,39 @@
-import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input, OnChanges, inject } from '@angular/core';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, computed, inject, input,
+} from '@angular/core';
+import { FieldTree, required, SchemaPathTree } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   InputType, TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnSelectComponent,
 } from '@truenas/ui-components';
-import { of } from 'rxjs';
-import { Direction, directionNames } from 'app/enums/direction.enum';
+import { directionNames } from 'app/enums/direction.enum';
 import { LoggingLevel, loggingLevelNames } from 'app/enums/logging-level.enum';
 import { TransportMode } from 'app/enums/transport-mode.enum';
 import { mapToOptions } from 'app/helpers/options.helper';
 import { helptextReplication } from 'app/helptext/data-protection/replication/replication';
-import { ReplicationCreate, ReplicationTask } from 'app/interfaces/replication-task.interface';
+import { ReplicationCreate } from 'app/interfaces/replication-task.interface';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { ReplicationGeneralModel } from 'app/pages/data-protection/replication/replication-form/replication-form.model';
+
+/** The General section's rules, applied by the form to its `general` group. */
+export function generalSchema(path: SchemaPathTree<ReplicationGeneralModel>): void {
+  required(path.name);
+}
+
+/** The General section's part of the payload. Direction goes out even for a local task, which hides it. */
+export function generalPayload(general: ReplicationGeneralModel): Partial<ReplicationCreate> {
+  return {
+    ...general,
+    logging_level: general.logging_level === LoggingLevel.Default ? null : general.logging_level,
+  };
+}
 
 @Component({
   selector: 'ix-replication-general-section',
   templateUrl: './general-section.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnInputComponent,
@@ -28,27 +42,17 @@ import { ReplicationCreate, ReplicationTask } from 'app/interfaces/replication-t
     TranslateModule,
   ],
 })
-export class GeneralSectionComponent implements OnChanges {
-  private formBuilder = inject(FormBuilder);
+export class GeneralSectionComponent {
   private translate = inject(TranslateService);
 
   protected readonly InputType = InputType;
 
-  readonly replication = input<ReplicationTask>();
+  /** The form's `general` group. */
+  readonly form = input.required<FieldTree<ReplicationGeneralModel>>();
 
-  form = this.formBuilder.nonNullable.group({
-    name: ['', Validators.required],
-    direction: [Direction.Push],
-    transport: [TransportMode.Ssh],
-    retries: [5],
-    logging_level: [LoggingLevel.Default],
-    sudo: [false],
-    enabled: [true],
-  });
-
-  readonly directions$ = of(mapToOptions(directionNames, this.translate));
-  readonly loggingLevels$ = of(mapToOptions(loggingLevelNames, this.translate));
-  readonly transports$ = of([
+  protected readonly directions = mapToOptions(directionNames, this.translate);
+  protected readonly loggingLevels = mapToOptions(loggingLevelNames, this.translate);
+  protected readonly transports = [
     {
       label: 'SSH',
       value: TransportMode.Ssh,
@@ -61,28 +65,9 @@ export class GeneralSectionComponent implements OnChanges {
       label: 'LOCAL',
       value: TransportMode.Local,
     },
-  ]);
+  ];
 
   readonly helptext = helptextReplication;
 
-  get isLocal(): boolean {
-    return this.form.controls.transport.value === TransportMode.Local;
-  }
-
-  ngOnChanges(): void {
-    const replication = this.replication();
-    if (replication) {
-      this.form.patchValue({
-        ...replication,
-        logging_level: replication.logging_level || LoggingLevel.Default,
-      });
-    }
-  }
-
-  getPayload(): Partial<ReplicationCreate> {
-    return {
-      ...this.form.value,
-      logging_level: this.form.value.logging_level === LoggingLevel.Default ? null : this.form.value.logging_level,
-    };
-  }
+  protected readonly isLocal = computed(() => this.form().transport().value() === TransportMode.Local);
 }

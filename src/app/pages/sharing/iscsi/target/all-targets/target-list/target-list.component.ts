@@ -4,8 +4,8 @@ import {
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
-  TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective, TnCellDefDirective,
-  TnHeaderCellDefDirective, TnIconButtonComponent, TnTableColumnDirective, TnTableComponent,
+  TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective, TnCellDefDirective, TnRowActionsDefDirective,
+  TnIconButtonComponent, TnTableColumnDirective, TnTableComponent,
   TnTablePagerComponent, TnTestIdDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
@@ -19,7 +19,6 @@ import { EmptyService } from 'app/modules/empty/empty.service';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
-import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
 import {
   dataProviderLoading, dataProviderRows, mapTnSortToTableSort, toUniqueRowTag,
 } from 'app/modules/tn-table/utils';
@@ -41,8 +40,7 @@ import { TargetFormComponent } from 'app/pages/sharing/iscsi/target/target-form/
     UiSearchDirective,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TnIconButtonComponent,
     TnTablePagerComponent,
     TranslateModule,
@@ -81,9 +79,12 @@ export class TargetListComponent implements OnInit {
     if (this.targets()?.some((target) => target.mode !== IscsiTargetMode.Iscsi)) {
       columns.push('mode');
     }
-    columns.push('actions');
     return columns;
   });
+
+  private readonly defaultSort: TnSortEvent = { column: 'name', direction: 'asc' };
+  protected readonly sortColumn = signal(this.defaultSort.column);
+  protected readonly sortDirection = signal(this.defaultSort.direction);
 
   protected readonly trackByTargetId = (_index: number, row: IscsiTarget): number => row.id;
 
@@ -120,11 +121,7 @@ export class TargetListComponent implements OnInit {
   }
 
   private setDefaultSort(): void {
-    this.dataProvider().setSorting({
-      active: 0,
-      direction: SortDirection.Asc,
-      propertyName: 'name',
-    });
+    this.dataProvider().setSorting(mapTnSortToTableSort<IscsiTarget>(this.defaultSort, this.displayedColumns()));
   }
 
   protected onSortChange(event: TnSortEvent): void {

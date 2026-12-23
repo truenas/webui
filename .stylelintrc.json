@@ -10,7 +10,19 @@
     "selector-max-id": null,
     "max-nesting-depth": 4,
     "selector-class-pattern": null,
-    "declaration-property-value-disallowed-list": null,
+    "declaration-property-value-disallowed-list": [
+      {
+        "font-size": [
+          "/^(xx-|x-)?small$/",
+          "smaller",
+          "/^0?\\.([0-7]\\d*|8|8[0-5]\\d*)rem$/",
+          "/^([0-9]|1[01])(\\.\\d+)?px$/"
+        ]
+      },
+      {
+        "message": "Text below 12px. The root is 14px, so any rem below 0.857 is under 12px. Use var(--font-size-small)."
+      }
+    ],
     "property-no-unknown": null,
     "selector-pseudo-element-no-unknown": [true, {
       "ignorePseudoElements": ["ng-deep"]

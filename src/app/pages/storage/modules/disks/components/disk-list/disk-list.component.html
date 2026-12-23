@@ -93,8 +93,7 @@
     (selectionChange)="onSelectionChange($event)"
     (sortChange)="onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'name'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.name"
@@ -104,8 +103,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'serial'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Serial' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'serial'" [label]="'Serial' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.serial"
@@ -115,8 +113,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'size'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Disk Size' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'size'" [label]="'Disk Size' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.sizeText"
@@ -126,8 +123,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'pool'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Pool' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'pool'" [label]="'Pool' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.pool"
@@ -137,8 +133,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'type'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Disk Type' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'type'" [label]="'Disk Type' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.type"
@@ -148,8 +143,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'description'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Description' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'description'" [label]="'Description' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.description"
@@ -159,8 +153,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'model'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Model' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'model'" [label]="'Model' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.model"
@@ -170,8 +163,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'transfermode'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Transfer Mode' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'transfermode'" [label]="'Transfer Mode' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.transfermode"
@@ -181,8 +173,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'rotationrate'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Rotation Rate (RPM)' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'rotationrate'" [label]="'Rotation Rate (RPM)' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.rotationrate"
@@ -192,8 +183,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'hddstandby'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'HDD Standby' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'hddstandby'" [label]="'HDD Standby' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.hddStandbyText"
@@ -203,8 +193,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'advpowermgmt'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Adv. Power Management' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'advpowermgmt'" [label]="'Adv. Power Management' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.advPowerManagementText"
@@ -214,8 +203,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'sed_status'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Self-Encrypting Drive (SED)' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'sed_status'" [label]="'Self-Encrypting Drive (SED)' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.sedStatusText"

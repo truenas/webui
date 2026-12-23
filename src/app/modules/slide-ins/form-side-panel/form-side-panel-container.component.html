@@ -98,11 +98,15 @@
       ></tn-icon-button>
       <tn-menu #footerActionsMenu>
         @for (item of footerMenu.items; track item.testId) {
+          @let lock = item.requiredRoles | roleLock | async;
           <tn-menu-item
             [testId]="item.testId"
             [icon]="item.icon"
             [iconLibrary]="item.iconLibrary"
-            [disabled]="(item.disabled?.() ?? false) || !(item.requiredRoles | hasRoles | async)"
+            [disabled]="(item.disabled?.() ?? false) || (lock?.disabled ?? true)"
+            [suffixIcon]="lock?.suffixIcon"
+            [suffixIconLibrary]="lock?.suffixIconLibrary"
+            [tooltip]="lock?.tooltip"
             (itemClick)="item.onClick()"
           >{{ item.label | translate }}</tn-menu-item>
         }

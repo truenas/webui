@@ -6,7 +6,7 @@ import {
   tnIconMarker,
   TnButtonComponent,
   TnCellDefDirective,
-  TnHeaderCellDefDirective,
+  TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTablePagerComponent,
@@ -53,8 +53,8 @@ import { privilegesListElements } from 'app/pages/credentials/privileges/privile
     UiSearchDirective,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnTablePagerComponent,
     TableActionsCellComponent,
     TnTestIdDirective,
@@ -80,7 +80,7 @@ export class PrivilegeListComponent implements OnInit {
   protected searchProperties: SearchProperty<Privilege>[] = [];
   protected readonly searchableElements = privilegesListElements;
 
-  protected readonly displayedColumns = ['name', 'roles', 'local_groups', 'ds_groups', 'web_shell', 'actions'];
+  protected readonly displayedColumns = ['name', 'roles', 'local_groups', 'ds_groups', 'web_shell'];
 
   protected readonly trackByPrivilegeId = (_index: number, row: Privilege): number => row.id;
 

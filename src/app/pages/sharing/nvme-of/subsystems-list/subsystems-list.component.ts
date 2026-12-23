@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, input, output, inject, signal } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import {
-  TnCardComponent, TnCardHeaderActionsDirective, TnCardHeaderDirective, TnCellDefDirective, TnEmptyComponent,
-  TnHeaderCellDefDirective, TnIconButtonComponent, TnTableColumnDirective, TnTableComponent, TnTablePagerComponent,
+  TnCardComponent, TnCardHeaderActionsDirective, TnCellDefDirective, TnEmptyComponent,
+  TnRowActionsDefDirective,
+  TnIconButtonComponent, TnTableColumnDirective, TnTableComponent, TnTablePagerComponent,
   TnTestIdDirective,
 } from '@truenas/ui-components';
 import { noSearchResultsConfig } from 'app/constants/empty-configs';
@@ -21,14 +22,12 @@ import { SubSystemNameCellComponent } from 'app/pages/sharing/nvme-of/subsystems
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TnCardComponent,
-    TnCardHeaderDirective,
     TnCardHeaderActionsDirective,
     BasicSearchComponent,
     TranslateModule,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TnIconButtonComponent,
     TnEmptyComponent,
     TnTablePagerComponent,
@@ -54,7 +53,7 @@ export class SubsystemsListComponent {
 
   protected readonly noSearchResults = noSearchResultsConfig;
 
-  protected readonly displayedColumns = ['name', 'namespaces', 'ports', 'hosts', 'actions'];
+  protected readonly displayedColumns = ['name', 'namespaces', 'ports', 'hosts'];
 
   protected readonly trackBySubsystemId = (_: number, row: NvmeOfSubsystemDetails): number => row.id;
 

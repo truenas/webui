@@ -97,7 +97,7 @@ describe('SignalFormErrors', () => {
 
   describe('where an error lands', () => {
     it('pins a top-level error after the method prefix', () => {
-      host.errors.handleValidationErrors(validationError(['user_update.name', 'Taken.']));
+      expect(host.errors.handleValidationErrors(validationError(['user_update.name', 'Taken.']))).toBe(true);
 
       expect(messagesOn(host.fields.name)).toEqual(['Taken.']);
       expect(host.fields().invalid()).toBe(true);
@@ -161,7 +161,7 @@ describe('SignalFormErrors', () => {
 
     it('sends anything that is not a validation error to the modal unchanged', () => {
       const error = new Error('Socket closed');
-      host.errors.handleValidationErrors(error);
+      expect(host.errors.handleValidationErrors(error)).toBe(false);
 
       expect(spectator.inject(ErrorHandlerService).showErrorModal).toHaveBeenCalledWith(error);
       expect(host.fields().invalid()).toBe(false);

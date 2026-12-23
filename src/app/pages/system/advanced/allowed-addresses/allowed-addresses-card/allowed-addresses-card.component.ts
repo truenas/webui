@@ -7,7 +7,7 @@ import { Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnCardComponent, TnCardFooterActionsDirective,
-  TnCellDefDirective, TnEmptyComponent, TnHeaderCellDefDirective,
+  TnCellDefDirective, TnEmptyComponent,
   TnRowActionsDefDirective, TnTableColumnDirective, TnTableComponent, tnIconMarker,
 } from '@truenas/ui-components';
 import {
@@ -54,7 +54,6 @@ interface AllowedAddressRow {
     TnButtonComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnRowActionsDefDirective,
     TnEmptyComponent,

@@ -1,8 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnButtonHarness, TnInputHarness, TnSelectHarness } from '@truenas/ui-components';
+import { TnButtonHarness } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -10,6 +9,7 @@ import { DatasetType } from 'app/enums/dataset.enum';
 import { MatchDatastoresWithDatasets, VmwareSnapshot } from 'app/interfaces/vmware.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { VmwareSnapshotFormComponent } from './vmware-snapshot-form.component';
 
@@ -29,9 +29,6 @@ describe('VmwareSnapshotFormComponent', () => {
 
   const createComponent = createComponentFactory({
     component: VmwareSnapshotFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockAuth(),
       mockApi([
@@ -71,11 +68,15 @@ describe('VmwareSnapshotFormComponent', () => {
     ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
-  const getSelect = (name: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    hostname: 'Hostname',
+    username: 'Username',
+    password: 'Password',
+    filesystem: 'ZFS Filesystem',
+    datastore: 'Datastore',
+  };
+  const getControl = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
 
   describe('creates a new vm snapshot', () => {
@@ -86,9 +87,9 @@ describe('VmwareSnapshotFormComponent', () => {
     });
 
     it('creates a new vm snapshot task when new form is saved', async () => {
-      await (await getInput('hostname')).setValue('192.168.30.4');
-      await (await getInput('username')).setValue('root');
-      await (await getInput('password')).setValue('pleasechange');
+      await (await getControl('hostname')).setValue('192.168.30.4');
+      await (await getControl('username')).setValue('root');
+      await (await getControl('password')).setValue('pleasechange');
 
       const fetchDatastoresButton = await loader.getHarness(TnButtonHarness.with({ label: 'Fetch DataStores' }));
       await fetchDatastoresButton.click();
@@ -99,8 +100,8 @@ describe('VmwareSnapshotFormComponent', () => {
         password: 'pleasechange',
       }]);
 
-      await (await getSelect('datastore')).selectOption('ds01');
-      expect(await (await getSelect('filesystem')).getDisplayText()).toBe('fs01');
+      await (await getControl('datastore')).setValue('ds01');
+      expect(await (await getControl('filesystem')).getValue()).toBe('fs01');
 
       // Panel-hosted form: the `<tn-side-panel>` footer owns Save and calls `submit()`.
 
@@ -128,16 +129,16 @@ describe('VmwareSnapshotFormComponent', () => {
     });
 
     it('shows values for an existing vm snapshot task when it is open for edit', async () => {
-      expect(await (await getInput('hostname')).getValue()).toBe('192.168.30.4');
-      expect(await (await getInput('username')).getValue()).toBe('root');
-      expect(await (await getInput('password')).getValue()).toBe('pleasechange');
-      expect(await (await getSelect('filesystem')).getDisplayText()).toBe('fs01');
-      expect(await (await getSelect('datastore')).getDisplayText()).toBe('ds01');
+      expect(await (await getControl('hostname')).getValue()).toBe('192.168.30.4');
+      expect(await (await getControl('username')).getValue()).toBe('root');
+      expect(await (await getControl('password')).getValue()).toBe('pleasechange');
+      expect(await (await getControl('filesystem')).getValue()).toBe('fs01');
+      expect(await (await getControl('datastore')).getValue()).toBe('ds01');
     });
 
     it('saves updated vm snapshot task when form opened for edit is saved', async () => {
-      await (await getSelect('datastore')).selectOption('ds01');
-      await (await getSelect('filesystem')).selectOption('fs02');
+      await (await getControl('datastore')).setValue('ds01');
+      await (await getControl('filesystem')).setValue('fs02');
 
       // Panel-hosted form: the `<tn-side-panel>` footer owns Save and calls `submit()`.
 
@@ -166,6 +167,22 @@ describe('VmwareSnapshotFormComponent', () => {
     });
   });
 
+  describe('edits a snapshot saved with a filesystem other than its datastore\'s first', () => {
+    beforeEach(() => {
+      spectator = createComponent({ props: { snapshotToEdit: { ...existingSnapshot, filesystem: 'fs02' } } });
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    });
+
+    it('keeps the saved filesystem, and picks the first one of a datastore the user picks', async () => {
+      expect(await (await getControl('filesystem')).getValue()).toBe('fs02');
+
+      await (await getControl('datastore')).setValue('ds02');
+      expect(await (await getControl('filesystem')).getValue()).toBe('fs02');
+      await (await getControl('datastore')).setValue('ds01');
+      expect(await (await getControl('filesystem')).getValue()).toBe('fs01');
+    });
+  });
+
   describe('host-driven submit', () => {
     beforeEach(() => {
       spectator = createComponent({
@@ -181,8 +198,8 @@ describe('VmwareSnapshotFormComponent', () => {
       closedSpy = jest.spyOn(spectator.component.closed, 'emit');
 
       // Select matching datastore/filesystem so no mismatch confirm is needed.
-      await (await getSelect('datastore')).selectOption('ds01');
-      await (await getSelect('filesystem')).selectOption('fs01');
+      await (await getControl('datastore')).setValue('ds01');
+      await (await getControl('filesystem')).setValue('fs01');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();

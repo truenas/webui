@@ -9,7 +9,7 @@
   .link {
     color: var(--primary);
     cursor: pointer;
-    font-size: x-small;
+    font-size: var(--font-size-small);
     position: absolute;
     text-decoration: underline;
     top: 0;

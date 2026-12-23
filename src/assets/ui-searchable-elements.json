@@ -382,9 +382,7 @@
       "Support",
       "File Ticket"
     ],
-    "synonyms": [
-      "Rate this page"
-    ],
+    "synonyms": [],
     "requiredRoles": [],
     "visibleTokens": [],
     "anchorRouterLink": [
@@ -6326,7 +6324,6 @@
       "Feature Request",
       "Suggestion",
       "Improvement",
-      "Review",
       "Report Bug",
       "Jira",
       "Ticket",
@@ -6359,9 +6356,12 @@
   {
     "hierarchy": [
       "Toolbar",
-      "Settings Menu"
+      "User Menu"
     ],
-    "synonyms": [],
+    "synonyms": [
+      "Settings Menu",
+      "Account"
+    ],
     "requiredRoles": [],
     "visibleTokens": [],
     "routerLink": null,
@@ -6372,10 +6372,12 @@
   {
     "hierarchy": [
       "Toolbar",
-      "Settings Menu",
+      "User Menu",
       "Change Password"
     ],
     "synonyms": [
+      "Settings Menu",
+      "Account",
       "Update Password",
       "Set new password",
       "Reset password",
@@ -6392,10 +6394,12 @@
   {
     "hierarchy": [
       "Toolbar",
-      "Settings Menu",
+      "User Menu",
       "Preferences"
     ],
     "synonyms": [
+      "Settings Menu",
+      "Account",
       "Session Timeout",
       "Token Lifetime",
       "Theme",
@@ -6413,10 +6417,12 @@
   {
     "hierarchy": [
       "Toolbar",
-      "Settings Menu",
+      "User Menu",
       "My API Keys"
     ],
     "synonyms": [
+      "Settings Menu",
+      "Account",
       "API Keys"
     ],
     "requiredRoles": [],
@@ -6429,10 +6435,13 @@
   {
     "hierarchy": [
       "Toolbar",
-      "Settings Menu",
+      "User Menu",
       "Guide"
     ],
-    "synonyms": [],
+    "synonyms": [
+      "Settings Menu",
+      "Account"
+    ],
     "requiredRoles": [],
     "visibleTokens": [],
     "routerLink": null,
@@ -6443,10 +6452,12 @@
   {
     "hierarchy": [
       "Toolbar",
-      "Settings Menu",
+      "User Menu",
       "Log Out"
     ],
     "synonyms": [
+      "Settings Menu",
+      "Account",
       "Sign Out",
       "Logout",
       "Logoff",

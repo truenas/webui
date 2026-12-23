@@ -294,6 +294,27 @@ describe('AppInfoCardComponent', () => {
     expect(spectator.inject(DialogService).confirm).not.toHaveBeenCalled();
   });
 
+  it('shows the lock icon and missing-permissions tooltip on Update and Convert without the Apps Write role', async () => {
+    setupTest(fakeApp, false);
+
+    const menu = await openMenu();
+
+    expect(await menu.getItemSuffixIcon({ label: 'Update' })).toBe('mdi-lock');
+    expect(await menu.getItemSuffixIcon({ label: 'Convert to custom app' })).toBe('mdi-lock');
+    expect(await menu.getItemTooltip({ label: 'Update' })).toBe('Missing permissions for this action');
+  });
+
+  it('shows no lock icon on Update and Convert with the Apps Write role, even when Convert is disabled', async () => {
+    setupTest({ ...fakeApp, custom_app: true });
+
+    const menu = await openMenu();
+
+    expect(await menu.isItemDisabled({ label: 'Convert to custom app' })).toBe(true);
+    expect(await menu.getItemSuffixIcon({ label: 'Convert to custom app' })).toBeNull();
+    expect(await menu.getItemSuffixIcon({ label: 'Update' })).toBeNull();
+    expect(await menu.getItemTooltip({ label: 'Update' })).toBeNull();
+  });
+
   it('converts app to custom when Convert button is pressed', async () => {
     setupTest(fakeApp);
 

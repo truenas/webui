@@ -5,13 +5,25 @@
   (closed)="closed.emit($event)"
 >
   <tn-form-section [heading]="'Listeners' | translate">
+    <tn-form-field [tooltip]="helptext.requireTlsTooltip | translate">
+      <tn-checkbox [formField]="form.require_tls" [label]="'Require TLS' | translate"></tn-checkbox>
+    </tn-form-field>
+
+    <tn-form-field
+      [label]="'Minimum TLS Version' | translate"
+      [tooltip]="helptext.tlsMinVersionTooltip | translate"
+      [required]="true"
+    >
+      <tn-select [formField]="form.tls_min_version" [options]="tlsVersionOptions"></tn-select>
+    </tn-form-field>
+
     <tn-form-list
       [control]="form.listeners"
       [empty]="form.listeners().value().length === 0"
       [label]="'Listen Addresses' | translate"
       [tooltip]="helptext.listenersTooltip | translate"
       [addLabel]="'Add' | translate"
-      [emptyMessage]="'No items have been added yet.' | translate"
+      [emptyMessage]="'No items to show' | translate"
       (add)="addListener()"
     >
       @for (listener of form.listeners; track listener; let i = $index) {

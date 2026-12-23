@@ -99,14 +99,14 @@ tn-drawer.sidebar-panel {
 }
 
 .sidenav-copyright-txt {
-  font-size: 0.6rem;
+  font-size: var(--font-size-small);
   margin: 1rem auto;
   opacity: 0.5;
   text-align: center;
   width: 100%;
 
   .copyright-line {
-    font-size: 10px;
+    font-size: var(--font-size-small);
     margin: 0 35px;
   }
 }

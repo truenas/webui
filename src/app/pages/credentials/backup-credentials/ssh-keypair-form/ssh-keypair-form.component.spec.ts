@@ -1,10 +1,9 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import {
   createComponentFactory, mockProvider, Spectator,
 } from '@ngneat/spectator/jest';
-import { TnButtonHarness, TnInputHarness } from '@truenas/ui-components';
+import { TnButtonHarness } from '@truenas/ui-components';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { KeychainCredentialType } from 'app/enums/keychain-credential-type.enum';
@@ -14,6 +13,7 @@ import {
 } from 'app/modules/dialog/dialog.service';
 import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
   SidePanelFooterMenuItem,
 } from 'app/modules/slide-ins/form-side-panel/side-panel-footer-actions';
@@ -34,15 +34,13 @@ describe('SshKeypairFormComponent', () => {
     },
   } as KeychainSshKeyPair;
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = { name: 'Name', private_key: 'Private Key', public_key: 'Public Key' };
+  const getInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: labels[name] }),
   );
 
   const createComponent = createComponentFactory({
     component: SshKeypairFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       ...ixFormTestingProviders(),
       mockApi([
@@ -87,6 +85,21 @@ describe('SshKeypairFormComponent', () => {
         },
       }]);
       expect(closedSpy).toHaveBeenCalledWith(true);
+    });
+
+    it('asks for at least one of the two keys', async () => {
+      await (await getInput('name')).setValue('new');
+      await spectator.fixture.whenStable();
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      await (await getInput('private_key')).setValue('New private key');
+      await spectator.fixture.whenStable();
+      expect(spectator.component.canSubmit()).toBe(true);
+
+      await (await getInput('private_key')).setValue('');
+      await (await getInput('public_key')).setValue('New public key');
+      await spectator.fixture.whenStable();
+      expect(spectator.component.canSubmit()).toBe(true);
     });
 
     describe('other', () => {

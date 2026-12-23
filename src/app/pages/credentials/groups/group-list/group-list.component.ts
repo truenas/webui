@@ -6,12 +6,13 @@ import { select, Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnSlideToggleComponent, TnTableComponent, TnTableColumnDirective,
-  TnHeaderCellDefDirective, TnCellDefDirective, TnDetailRowDefDirective, TnTablePagerComponent, TnSortEvent,
+  TnCellDefDirective, TnDetailRowDefDirective, TnTablePagerComponent, TnSortEvent,
 } from '@truenas/ui-components';
 import {
   Observable, combineLatest, of,
 } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
+import { emptyListTitles } from 'app/constants/empty-configs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
@@ -19,6 +20,7 @@ import { formatRoleNames, Role } from 'app/enums/role.enum';
 import { Group } from 'app/interfaces/group.interface';
 import { AuthService } from 'app/modules/auth/auth.service';
 import { EmptyService } from 'app/modules/empty/empty.service';
+import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
@@ -47,7 +49,6 @@ import { waitForPreferences } from 'app/store/preferences/preferences.selectors'
     TnButtonComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnDetailRowDefDirective,
     TableTextCellComponent,
@@ -62,6 +63,7 @@ export class GroupListComponent implements OnInit {
   private cdr = inject(ChangeDetectorRef);
   private store$ = inject<Store<AppState>>(Store);
   private translate = inject(TranslateService);
+  private validators = inject(IxValidatorsService);
   private destroyRef = inject(DestroyRef);
   private formPanel = inject(FormSidePanelService);
   private api = inject(ApiService);
@@ -137,7 +139,9 @@ export class GroupListComponent implements OnInit {
 
   private readonly emptyType = toSignal(this.emptyType$, { initialValue: EmptyType.Loading });
 
-  protected readonly emptyMessage = computed(() => this.emptyService.titleForType(this.emptyType()));
+  protected readonly emptyMessage = computed(
+    () => this.emptyService.titleForType(this.emptyType(), emptyListTitles.groups),
+  );
 
   protected readonly emptyDescription = computed(() => this.emptyService.descriptionForType(this.emptyType()));
 
@@ -173,7 +177,7 @@ export class GroupListComponent implements OnInit {
   private openGroupForm(group: Group | undefined): void {
     // Self-contained config — the form renders immediately and loads its async bits (privilege
     // options/selection, name check, next GID) on the fly into their own fields, no panel block.
-    this.formPanel.openForm(getGroupFormConfig(this.api, this.translate, this.store$, group), {
+    this.formPanel.openForm(getGroupFormConfig(this.api, this.translate, this.validators, this.store$, group), {
       title: group ? this.translate.instant('Edit Group') : this.translate.instant('Add Group'),
     });
   }

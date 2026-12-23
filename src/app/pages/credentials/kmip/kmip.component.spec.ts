@@ -1,6 +1,5 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { CallResponse } from '@truenas/api-client';
@@ -32,7 +31,6 @@ describe('KmipComponent', () => {
   const createComponent = createComponentFactory({
     component: KmipComponent,
     imports: [
-      ReactiveFormsModule,
       WithManageCertificatesLinkComponent,
     ],
     providers: [

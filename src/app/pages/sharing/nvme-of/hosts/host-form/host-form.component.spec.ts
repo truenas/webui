@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { createComponentFactory } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
 import {
-  TnButtonHarness, TnCheckboxHarness, TnInputHarness, TnSelectHarness,
+  TnButtonHarness, TnCheckboxHarness, TnSelectHarness,
 } from '@truenas/ui-components';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -11,6 +11,7 @@ import { NvmeOfGlobalConfig, NvmeOfHost } from 'app/interfaces/nvme-of.interface
 import { DetailsTableHarness } from 'app/modules/details-table/details-table.harness';
 import { EditableHarness } from 'app/modules/forms/editable/editable.harness';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { HostFormComponent } from 'app/pages/sharing/nvme-of/hosts/host-form/host-form.component';
@@ -40,12 +41,25 @@ describe('HostFormComponent', () => {
   let loader: HarnessLoader;
   let api: ApiService;
 
-  const getTnInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const inputLabels: Record<string, string> = {
+    hostnqn: 'Host NQN',
+    description: 'Description',
+    dhchap_key: 'Key For Host To Present',
+    dhchap_ctrl_key: 'Key For TrueNAS To Present (Optional)',
+  };
+  const checkboxLabels: Record<string, string> = {
+    requireHostAuthentication: 'Require Host Authentication',
+    addDhKeyExchange: 'Also use Diffie–Hellman key exchange for additional security',
+  };
+  const getTnInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: inputLabels[name] }),
   );
   const getTnCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
+    TnCheckboxHarness.with({ label: checkboxLabels[name] }),
   );
+  // eslint-disable-next-line @typescript-eslint/dot-notation
+  const nqnErrors = (): unknown[] => component['form'].hostnqn().errors()
+    .map(({ kind, message }) => ({ kind, message }));
   const setEditableSelect = async (editableIndex: number, controlName: string, option: string): Promise<void> => {
     const editable = (await loader.getAllHarnesses(EditableHarness))[editableIndex];
     await editable.open();
@@ -183,60 +197,56 @@ describe('HostFormComponent', () => {
     it('shows error when NQN does not start with nqn.', async () => {
       await (await getTnInput('hostnqn')).setValue('invalid.2014-08.org.example');
 
-      expect(component.form.controls.hostnqn.errors).toEqual({
-        nqnFormat: {
-          message: 'Host NQN must start with "nqn." followed by a date and domain (e.g., nqn.2014-08.org.nvmexpress)',
-        },
-      });
+      expect(nqnErrors()).toEqual([{
+        kind: 'nqnFormat',
+        message: 'Host NQN must start with "nqn." followed by a date and domain (e.g., nqn.2014-08.org.nvmexpress)',
+      }]);
     });
 
     it('shows error when NQN is too short', async () => {
       await (await getTnInput('hostnqn')).setValue('nqn.2014');
 
-      expect(component.form.controls.hostnqn.errors).toEqual({
-        nqnMinLength: {
-          message: 'Host NQN must be at least 11 characters long',
-        },
-      });
+      expect(nqnErrors()).toEqual([{
+        kind: 'nqnMinLength',
+        message: 'Host NQN must be at least 11 characters long',
+      }]);
     });
 
     it('shows error when NQN is too long', async () => {
       const longNqn = 'nqn.2014-08.' + 'a'.repeat(212);
       await (await getTnInput('hostnqn')).setValue(longNqn);
 
-      expect(component.form.controls.hostnqn.errors).toEqual({
-        nqnMaxLength: {
-          message: 'Host NQN cannot exceed 223 characters',
-        },
-      });
+      expect(nqnErrors()).toEqual([{
+        kind: 'nqnMaxLength',
+        message: 'Host NQN cannot exceed 223 characters',
+      }]);
     });
 
     it('shows error when NQN format is invalid', async () => {
       await (await getTnInput('hostnqn')).setValue('nqn.invalid-date.org');
 
-      expect(component.form.controls.hostnqn.errors).toEqual({
-        nqnInvalid: {
-          message: 'Invalid NQN format. Must be: nqn.YYYY-MM.reverse-domain-name (e.g., nqn.2014-08.com.example or nqn.2014-08.org.nvmexpress:host1)',
-        },
-      });
+      expect(nqnErrors()).toEqual([{
+        kind: 'nqnInvalid',
+        message: 'Invalid NQN format. Must be: nqn.YYYY-MM.reverse-domain-name (e.g., nqn.2014-08.com.example or nqn.2014-08.org.nvmexpress:host1)',
+      }]);
     });
 
     it('accepts valid NQN with date and domain', async () => {
       await (await getTnInput('hostnqn')).setValue('nqn.2014-08.org.nvmexpress');
 
-      expect(component.form.controls.hostnqn.errors).toBeNull();
+      expect(nqnErrors()).toEqual([]);
     });
 
     it('accepts valid NQN with optional identifier', async () => {
       await (await getTnInput('hostnqn')).setValue('nqn.2014-08.com.example:host1');
 
-      expect(component.form.controls.hostnqn.errors).toBeNull();
+      expect(nqnErrors()).toEqual([]);
     });
 
     it('accepts valid NQN with multiple domain parts', async () => {
       await (await getTnInput('hostnqn')).setValue('nqn.2014-08.com.example.storage');
 
-      expect(component.form.controls.hostnqn.errors).toBeNull();
+      expect(nqnErrors()).toEqual([]);
     });
   });
 

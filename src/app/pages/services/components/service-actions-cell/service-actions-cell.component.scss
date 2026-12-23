@@ -5,10 +5,13 @@
   width: 100%;
 }
 
+// tn-table's row-actions cell shrinks to its content's narrowest width, so a wrapping row
+// would stack its links on every screen. Keep them on one line except on narrow screens,
+// where stacking keeps the pinned cell from covering most of the table.
 .actions {
   align-items: center;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0;
   justify-content: flex-end;
 

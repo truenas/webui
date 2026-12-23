@@ -10,7 +10,7 @@ import {
   TnTooltipDirective,
   tnIconMarker, TnTestIdDirective,
 } from '@truenas/ui-components';
-import { HasRolesPipe } from 'app/directives/requires-roles/has-roles.pipe';
+import { RoleLockPipe } from 'app/directives/requires-roles/role-lock.pipe';
 import { PoolStatus } from 'app/enums/pool-status.enum';
 import { Role } from 'app/enums/role.enum';
 import { TopologyItemType } from 'app/enums/v-dev-type.enum';
@@ -33,7 +33,7 @@ import { BootPoolActionEvent, BootPoolActionType } from 'app/pages/system/booten
     TnMenuComponent,
     TnMenuItemComponent,
     TnMenuTriggerDirective,
-    HasRolesPipe,
+    RoleLockPipe,
     TranslateModule,
     TitleCasePipe,
     AsyncPipe,

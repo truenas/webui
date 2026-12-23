@@ -51,9 +51,9 @@ describe('KerberosRealmsListComponent', () => {
   });
 
   it('should show table rows', async () => {
-    expect(await table.getHeaderTexts()).toEqual(['Realm', 'KDC', 'Admin Server', 'Password Server', '']);
+    expect(await table.getHeaderTexts()).toEqual(['Realm', 'KDC', 'Admin Server', 'Password Server']);
     expect(await table.getAllRowTexts()).toEqual([
-      ['EXAMPLE.COM', 'kdc1.example.com, kdc2.example.com', 'admin.example.com', 'passwd.example.com', ''],
+      ['EXAMPLE.COM', 'kdc1.example.com, kdc2.example.com', 'admin.example.com', 'passwd.example.com'],
     ]);
   });
 

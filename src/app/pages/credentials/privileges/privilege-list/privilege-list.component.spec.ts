@@ -69,11 +69,11 @@ describe('PrivilegeListComponent', () => {
 
   it('should show table rows', async () => {
     expect(await table.getHeaderTexts()).toEqual(
-      ['Name', 'Roles', 'Local Groups', 'DS Groups', 'Web Shell Access', ''],
+      ['Name', 'Roles', 'Local Groups', 'DS Groups', 'Web Shell Access'],
     );
     expect(await table.getAllRowTexts()).toEqual([
-      ['privilege1', 'Sharing Admin', '1', '2', 'Yes', ''],
-      ['privilege2', 'Full Admin, Readonly Admin', '0', '1', 'No', ''],
+      ['privilege1', 'Sharing Admin', '1', '2', 'Yes'],
+      ['privilege2', 'Full Admin, Readonly Admin', '0', '1', 'No'],
     ]);
   });
 

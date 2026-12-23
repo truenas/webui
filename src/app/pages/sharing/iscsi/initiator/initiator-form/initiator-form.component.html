@@ -13,25 +13,26 @@
     No `(submit)`: Save lives in the card footer, which is outside this form, so nothing here
     submits it deliberately. Keeping the handler would leave implicit submission (Enter in a
     text field) as a second, unguarded path into `onSubmit()` — one that ignores the role,
-    loading and validity checks `primaryAction()` applies.
+    loading and validity checks `primaryAction()` applies. `[formRoot]` cancels the browser's
+    native submit, which would otherwise reload the page, and the form has no submit action.
   -->
-  <form class="ix-form-container" [formGroup]="form">
+  <form class="ix-form-container" [formRoot]="form">
     <div class="card-content">
       <div class="header-container">
         <tn-form-field>
           <tn-checkbox
-            formControlName="all"
+            [formField]="form.all"
             [label]="helptext.initiator.allowAllLabel | translate"
           ></tn-checkbox>
         </tn-form-field>
-        @if (!isAllowAll) {
+        @if (!isAllowAll()) {
           <div class="add-container">
             <tn-form-field
               [label]="helptext.initiator.addIqnLabel | translate"
               [tooltip]="helptext.initiator.initiatorsTooltip | translate"
             >
               <tn-input
-                formControlName="new_initiator"
+                [formField]="form.new_initiator"
                 (keydown.enter)="$event.preventDefault(); onAddInitiator()"
               ></tn-input>
             </tn-form-field>
@@ -47,7 +48,7 @@
         }
       </div>
 
-      @if (!isAllowAll) {
+      @if (!isAllowAll()) {
         <ix-dual-listbox
           display="name"
           key="id"
@@ -72,7 +73,7 @@
 
       <tn-form-field [label]="helptext.initiator.descriptionLabel | translate">
         <tn-input
-          formControlName="comment"
+          [formField]="form.comment"
         ></tn-input>
       </tn-form-field>
     </div>

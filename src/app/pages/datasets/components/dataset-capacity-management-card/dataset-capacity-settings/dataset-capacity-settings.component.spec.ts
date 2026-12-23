@@ -1,9 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
-import { TnCheckboxHarness, TnInputHarness } from '@truenas/ui-components';
 import { GiB } from 'app/constants/bytes.constant';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -12,6 +10,7 @@ import { DatasetDetails } from 'app/interfaces/dataset.interface';
 import { ZfsProperty } from 'app/interfaces/zfs-property.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
@@ -60,9 +59,6 @@ describe('DatasetCapacitySettingsComponent', () => {
 
   const createComponent = createComponentFactory({
     component: DatasetCapacitySettingsComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockApi([
         mockCall('zfs.resource.set', {} as CallResponse<WebUiApiDirectory, 'zfs.resource.set'>),
@@ -73,12 +69,28 @@ describe('DatasetCapacitySettingsComponent', () => {
     ],
   });
 
-  const getInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const labels: Record<string, string> = {
+    refquota: 'Quota for this dataset',
+    quota: 'Quota for this dataset and all children',
+    refreservation: 'Reserved space for this dataset',
+    reservation: 'Reserved space for this dataset and all children',
+  };
+  // The thresholds share their labels across both columns, so their wrapper tells them apart.
+  const thresholds: Record<string, { ancestor: string; label: string }> = {
+    refquota_warning: { ancestor: '.refquota-warning-fields', label: 'Quota warning alert at, %' },
+    refquota_critical: { ancestor: '.refquota-critical-fields', label: 'Quota critical alert at, %' },
+    quota_warning: { ancestor: '.quota-warning-fields', label: 'Quota warning alert at, %' },
+    quota_critical: { ancestor: '.quota-critical-fields', label: 'Quota critical alert at, %' },
+  };
+
+  const getInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with(thresholds[name] ?? { label: labels[name] }),
   );
-  const getCheckbox = (name: string): Promise<TnCheckboxHarness> => loader.getHarness(
-    TnCheckboxHarness.with({ selector: `[formControlName="${name}"]` }),
-  );
+  const getCheckbox = (name: string): Promise<TnFormControlHarness> => {
+    const { ancestor } = thresholds[name.replace(/_inherit$/, '')];
+    return loader.getHarness(TnFormControlHarness.with({ ancestor, label: 'Inherit' }));
+  };
+  const isChecked = async (name: string): Promise<unknown> => (await getCheckbox(name)).getValue();
   // The `<tn-side-panel>` host owns the Save button and drives submission through `submit()`.
   const save = (): void => spectator.component.submit();
 
@@ -97,10 +109,10 @@ describe('DatasetCapacitySettingsComponent', () => {
       refquotaCritical: await (await getInput('refquota_critical')).getValue(),
       quotaWarning: await (await getInput('quota_warning')).getValue(),
       quotaCritical: await (await getInput('quota_critical')).getValue(),
-      refquotaWarningInherit: await (await getCheckbox('refquota_warning_inherit')).isChecked(),
-      refquotaCriticalInherit: await (await getCheckbox('refquota_critical_inherit')).isChecked(),
-      quotaWarningInherit: await (await getCheckbox('quota_warning_inherit')).isChecked(),
-      quotaCriticalInherit: await (await getCheckbox('quota_critical_inherit')).isChecked(),
+      refquotaWarningInherit: await isChecked('refquota_warning_inherit'),
+      refquotaCriticalInherit: await isChecked('refquota_critical_inherit'),
+      quotaWarningInherit: await isChecked('quota_warning_inherit'),
+      quotaCriticalInherit: await isChecked('quota_critical_inherit'),
     };
 
     expect(values).toEqual({
@@ -120,22 +132,55 @@ describe('DatasetCapacitySettingsComponent', () => {
   });
 
   it('disables quota fields when inherit is checked', async () => {
-    await (await getCheckbox('quota_warning_inherit')).check();
+    await (await getCheckbox('quota_warning_inherit')).setValue(true);
     expect(await (await getInput('quota_warning')).isDisabled()).toBe(true);
+
+    await (await getCheckbox('quota_warning_inherit')).setValue(false);
+    expect(await (await getInput('quota_warning')).isDisabled()).toBe(false);
+  });
+
+  it('requires a threshold that is not inherited and keeps it between 0 and 100', async () => {
+    const quotaWarning = await getInput('quota_warning');
+
+    await quotaWarning.setValue('');
+    expect(spectator.component.canSubmit()).toBe(false);
+
+    await quotaWarning.setValue('101');
+    expect(spectator.component.canSubmit()).toBe(false);
+
+    await quotaWarning.setValue('100');
+    expect(spectator.component.canSubmit()).toBe(true);
+  });
+
+  it('sends a threshold value changed under a checkbox that ends where it started', async () => {
+    await (await getCheckbox('quota_critical_inherit')).setValue(false);
+    await (await getInput('quota_critical')).setValue('90');
+    await (await getCheckbox('quota_critical_inherit')).setValue(true);
+
+    save();
+
+    expect(spectator.inject(ApiService).call).toHaveBeenLastCalledWith('zfs.resource.set', [{
+      path: 'root/path',
+      properties: {},
+      user_properties: {
+        'org.freenas:quota_critical': '90',
+      },
+      inherit: [],
+      force_size: false,
+    }]);
   });
 
   it('saves updated capacity settings when form is submitted', async () => {
-    await (await getCheckbox('quota_critical_inherit')).uncheck();
-    await (await getCheckbox('refquota_critical_inherit')).check();
-    await (await getCheckbox('refquota_warning_inherit')).check();
+    await (await getCheckbox('quota_critical_inherit')).setValue(false);
+    await (await getCheckbox('refquota_critical_inherit')).setValue(true);
+    await (await getCheckbox('refquota_warning_inherit')).setValue(true);
 
     await (await getInput('quota')).setValue('110 GiB');
     await (await getInput('quota_warning')).setValue('50');
     await (await getInput('quota_critical')).setValue('90');
     await (await getInput('refreservation')).setValue('15 GiB');
     await (await getInput('reservation')).setValue('25 GiB');
-    // Harness rejects an empty setValue, so clear the control directly.
-    spectator.component.form.controls.refquota.setValue(null);
+    await (await getInput('refquota')).setValue('');
 
     const closed = jest.fn();
     spectator.component.closed.subscribe(closed);
@@ -165,8 +210,7 @@ describe('DatasetCapacitySettingsComponent', () => {
     await (await getInput('refquota')).setValue('0');
     await (await getInput('quota')).setValue('0');
 
-    expect(spectator.component.form.controls.refquota.errors).toBeNull();
-    expect(spectator.component.form.controls.quota.errors).toBeNull();
+    expect(spectator.component.canSubmit()).toBe(true);
 
     save();
     await spectator.fixture.whenStable();
@@ -186,13 +230,12 @@ describe('DatasetCapacitySettingsComponent', () => {
   it('rejects a quota between 0 and 1 GiB', async () => {
     await (await getInput('quota')).setValue('512 MiB');
 
-    expect(spectator.component.form.controls.quota.errors).toEqual({
-      min: { message: 'Enter 0 to remove the quota, or a value of 1 GiB or larger.' },
-    });
+    expect(spectator.component.canSubmit()).toBe(false);
+    expect(await (await getInput('quota')).getErrorMessage()).toBe('Enter 0 to remove the quota, or a value of 1 GiB or larger.');
   });
 
   it('only sends updated properties on form submit', async () => {
-    await (await getCheckbox('quota_critical_inherit')).uncheck();
+    await (await getCheckbox('quota_critical_inherit')).setValue(false);
     await (await getInput('quota')).setValue('105 GiB');
     await (await getInput('quota_critical')).setValue('93');
 

@@ -1,6 +1,5 @@
 <tn-card
   [padContent]="false"
-  [title]="'Initiator Groups' | translate"
   [ixUiSearch]="searchableElements.elements.list"
 >
   <ng-template tnCardHeaderActions>
@@ -25,6 +24,8 @@
 
   <tn-table
     class="table"
+    mobileLayout="cards"
+    [cardEmptyPlaceholder]="true"
     [testId]="'table-table'"
     [rowTestId]="uniqueRowTag"
     [dataSource]="rows()"
@@ -36,8 +37,7 @@
     [emptyIcon]="emptyService.iconForType(emptyType())"
     (sortChange)="onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'id'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Group ID' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'id'" [label]="'Group ID' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -46,8 +46,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'initiators'">
-      <ng-template tnHeaderCellDef>{{ 'Initiators' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'initiators'" [label]="'Initiators' | translate">
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
@@ -56,28 +55,30 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'comment'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Description' | translate }}</ng-template>
+    <!-- A card is titled by its description; a group without one is named by its ID there instead. -->
+    <ng-container
+      [tnColumnDef]="'comment'"
+      [label]="'Description' | translate"
+      [sortable]="true"
+      [cardTitle]="true"
+    >
       <ng-template let-row tnCellDef>
         <span
           tnTestIdType="text"
           [tnTestId]="['Description', uniqueRowTag(row), 'row-text']"
           [tnTooltip]="row.comment || ''"
-        >{{ row.comment }}</span>
+        >{{ row.comment || (isCardMode() ? ('Group {id}' | translate: { id: row.id }) : '') }}</span>
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'actions'" [width]="'80px'">
-      <ng-template tnHeaderCellDef></ng-template>
-      <ng-template let-row tnCellDef>
-        <ix-table-actions-cell
-          [actions]="actions"
-          [row]="row"
-          [uniqueRowTag]="uniqueRowTag(row)"
-          [ariaLabel]="ariaLabel(row)"
-        ></ix-table-actions-cell>
-      </ng-template>
-    </ng-container>
+    <ng-template let-row tnRowActionsDef>
+      <ix-table-actions-cell
+        [actions]="actions"
+        [row]="row"
+        [uniqueRowTag]="uniqueRowTag(row)"
+        [ariaLabel]="ariaLabel(row)"
+      ></ix-table-actions-cell>
+    </ng-template>
   </tn-table>
 
   <tn-table-pager [dataProvider]="dataProvider"></tn-table-pager>

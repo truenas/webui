@@ -1,11 +1,9 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { AbstractControl, ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import {
-  TnChipInputHarness, TnInputHarness, TnSelectHarness, TnStepperComponent,
-} from '@truenas/ui-components';
+import { TnChipInputHarness, TnStepperComponent } from '@truenas/ui-components';
 import { of } from 'rxjs';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import {
   CsrSubjectComponent,
 } from 'app/pages/credentials/certificates-dash/csr-add/steps/csr-subject/csr-subject.component';
@@ -17,9 +15,6 @@ describe('CsrSubjectComponent', () => {
 
   const createComponent = createComponentFactory({
     component: CsrSubjectComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockProvider(TnStepperComponent),
       mockProvider(SystemGeneralService, {
@@ -31,29 +26,28 @@ describe('CsrSubjectComponent', () => {
     ],
   });
 
+  const labels: Record<string, string> = {
+    country: 'Country',
+    state: 'State',
+    city: 'Locality',
+    organization: 'Organization',
+    organizational_unit: 'Organizational Unit',
+    email: 'Email',
+    common: 'Common Name',
+  };
+
   async function setText(values: Record<string, string>): Promise<void> {
     for (const [name, value] of Object.entries(values)) {
-      if (value === '') {
-        (spectator.component.form.controls as Record<string, AbstractControl>)[name].setValue('');
-      } else {
-        await (await loader.getHarness(
-          TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
-        )).setValue(value);
-      }
+      await (await loader.getHarness(TnFormControlHarness.with({ label: labels[name] }))).setValue(value);
     }
   }
 
   beforeEach(async () => {
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
-    const countrySelect = await loader.getHarness(
-      TnSelectHarness.with({ selector: '[formControlName="country"]' }),
-    );
-    await countrySelect.selectOption('United States');
+    await setText({ country: 'United States' });
 
-    const sanChips = await loader.getHarness(
-      TnChipInputHarness.with({ selector: '[formControlName="san"]' }),
-    );
+    const sanChips = await loader.getHarness(TnChipInputHarness);
     await sanChips.addChip('jobs.umbrella.com');
     await sanChips.addChip('security.umbrella.com');
 
@@ -68,7 +62,7 @@ describe('CsrSubjectComponent', () => {
   });
 
   it('returns subject fields when getPayload() is called', () => {
-    expect(spectator.component.form.value).toEqual({
+    expect(spectator.component.getPayload()).toEqual({
       country: 'US',
       state: 'Pennsylvania',
       city: 'Racoon City',
@@ -78,6 +72,19 @@ describe('CsrSubjectComponent', () => {
       common: 'virus.umbrella.com',
       san: ['jobs.umbrella.com', 'security.umbrella.com'],
     });
+  });
+
+  it('is complete only with a valid email and at least one SAN', async () => {
+    expect(spectator.component.completed()).toBe(true);
+
+    await setText({ email: 'not-an-email' });
+    expect(spectator.component.completed()).toBe(false);
+
+    await setText({ email: 'no-reply@umbrella.com' });
+    const sanChips = await loader.getHarness(TnChipInputHarness);
+    await sanChips.removeChip('jobs.umbrella.com');
+    await sanChips.removeChip('security.umbrella.com');
+    expect(spectator.component.completed()).toBe(false);
   });
 
   describe('getSummary', () => {

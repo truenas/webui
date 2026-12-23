@@ -9,7 +9,7 @@ import {
   TnButtonComponent,
   TnCellDefDirective,
   TnEmptyComponent,
-  TnHeaderCellDefDirective,
+  TnRowActionsDefDirective,
   TnSlideToggleComponent,
   TnTableColumnDirective,
   TnTableComponent,
@@ -37,7 +37,6 @@ import { LoaderService } from 'app/modules/loader/loader.service';
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { ArrayDataProvider } from 'app/modules/tn-table/classes/array-data-provider/array-data-provider';
-import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
 import { convertStringToId, mapTnSortToTableSort } from 'app/modules/tn-table/utils';
 import { TableActionsCellComponent } from 'app/modules/tn-table-cells/actions-cell/table-actions-cell.component';
@@ -72,8 +71,8 @@ interface QuotaData {
     TranslateModule,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
+    TnRowActionsDefDirective,
     TnEmptyComponent,
     TableActionsCellComponent,
     TnTablePagerComponent,
@@ -100,8 +99,12 @@ export class DatasetQuotasListComponent implements OnInit {
   protected dataProvider = new ArrayDataProvider<DatasetQuota>();
 
   protected readonly displayedColumns = [
-    'name', 'id', 'quota', 'used_bytes', 'used_percent', 'obj_quota', 'obj_used', 'obj_used_percent', 'actions',
+    'name', 'id', 'quota', 'used_bytes', 'used_percent', 'obj_quota', 'obj_used', 'obj_used_percent',
   ];
+
+  private readonly defaultSort: TnSortEvent = { column: 'id', direction: 'asc' };
+  protected readonly sortColumn = signal(this.defaultSort.column);
+  protected readonly sortDirection = signal(this.defaultSort.direction);
 
   protected readonly trackByQuotaId = (_: number, row: DatasetQuota): number => row.id;
 
@@ -349,11 +352,7 @@ export class DatasetQuotasListComponent implements OnInit {
   }
 
   private setDefaultSort(): void {
-    this.dataProvider.setSorting({
-      active: 1,
-      direction: SortDirection.Asc,
-      propertyName: 'id',
-    });
+    this.dataProvider.setSorting(mapTnSortToTableSort<DatasetQuota>(this.defaultSort, this.displayedColumns));
   }
 
   private getRemovalConfirmation(): Observable<boolean> {

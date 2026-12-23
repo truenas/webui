@@ -1,10 +1,9 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
-  TnButtonHarness, TnFormListHarness, TnInputHarness, TnSelectHarness,
+  TnButtonHarness, TnFormListHarness, TnSelectHarness,
 } from '@truenas/ui-components';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -12,6 +11,7 @@ import { IscsiAuthMethod } from 'app/enums/iscsi.enum';
 import { IscsiPortal } from 'app/interfaces/iscsi.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { PortalFormComponent } from './portal-form.component';
 
@@ -27,15 +27,13 @@ describe('PortalFormComponent', () => {
     tag: 1,
   } as IscsiPortal;
 
-  const getTnInput = (name: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${name}"]` }),
+  const getDescription = (): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: 'Description' }),
   );
+  const ipRows = (): number => spectator.component.form.ip().value().length;
 
   const createComponent = createComponentFactory({
     component: PortalFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockAuth(),
       mockApi([
@@ -76,7 +74,7 @@ describe('PortalFormComponent', () => {
       const list = await loader.getHarness(TnFormListHarness);
       expect(await list.getItems()).toHaveLength(1);
 
-      await (await getTnInput('comment')).setValue('work');
+      await (await getDescription()).setValue('work');
 
       const ipSelect = await loader.getHarness(TnSelectHarness);
       await ipSelect.selectOption('192.168.1.3');
@@ -108,14 +106,14 @@ describe('PortalFormComponent', () => {
     });
 
     it('shows iscsi portal group values when form is being edited', async () => {
-      expect(await (await getTnInput('comment')).getValue()).toBe('test');
+      expect(await (await getDescription()).getValue()).toBe('test');
 
       const ipSelect = await loader.getHarness(TnSelectHarness);
       expect(await ipSelect.getDisplayText()).toBe('0.0.0.0');
     });
 
     it('sends an update payload to websocket and closes when the host submits the form', async () => {
-      await (await getTnInput('comment')).setValue('good');
+      await (await getDescription()).setValue('good');
 
       const ipSelect = await loader.getHarness(TnSelectHarness);
       await ipSelect.selectOption('0.0.0.0');
@@ -146,23 +144,23 @@ describe('PortalFormComponent', () => {
       const addButton = await loader.getHarness(TnButtonHarness.with({ label: 'Add' }));
       const list = await loader.getHarness(TnFormListHarness);
       expect(await list.getItems()).toHaveLength(0);
-      expect(spectator.component.form.value.ip).toHaveLength(0);
+      expect(ipRows()).toBe(0);
 
       await addButton.click();
       expect(await list.getItems()).toHaveLength(1);
-      expect(spectator.component.form.value.ip).toHaveLength(1);
+      expect(ipRows()).toBe(1);
 
       await addButton.click();
       expect(await list.getItems()).toHaveLength(2);
-      expect(spectator.component.form.value.ip).toHaveLength(2);
+      expect(ipRows()).toBe(2);
 
       await (await list.getItems())[0].remove();
       expect(await list.getItems()).toHaveLength(1);
-      expect(spectator.component.form.value.ip).toHaveLength(1);
+      expect(ipRows()).toBe(1);
 
       await (await list.getItems())[0].remove();
       expect(await list.getItems()).toHaveLength(0);
-      expect(spectator.component.form.value.ip).toHaveLength(0);
+      expect(ipRows()).toBe(0);
     });
   });
 });

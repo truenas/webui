@@ -25,11 +25,10 @@ export async function selectNamespaceType(loader: HarnessLoader, label: string):
 
 /**
  * The namespace form's device path picker, whichever device type is selected — all three branches
- * bind it to `device_path`. Located by control rather than label: the label belongs to the wrapping
- * `tn-form-field`, which `IxFormHarness` indexes as a tn-* control it cannot drive.
+ * bind it to `device_path`, and it is the only file picker each branch renders.
  */
 export function getNamespacePathPicker(loader: HarnessLoader): Promise<TnFilePickerHarness> {
-  return loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="device_path"]' }));
+  return loader.getHarness(TnFilePickerHarness);
 }
 
 /** One entry of a spectator factory's `overrideComponents`. */

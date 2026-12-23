@@ -1,150 +1,137 @@
-<form [formGroup]="form">
-  <tn-form-section>
-    <div class="direction-mode">
-      @if (form.controls.direction.enabled) {
-        <tn-form-field
-          [label]="helptext.directionLabel | translate"
-          [tooltip]="helptext.directionTooltip | translate"
-          [required]="true"
-        >
-          <tn-select
-            formControlName="direction"
-            [options]="(directionOptions$ | async) ?? []"
-          ></tn-select>
-        </tn-form-field>
-      }
-      @if (form.controls.transfer_mode.enabled) {
-        <tn-form-field
-          [label]="helptext.transferModeLabel | translate"
-          [tooltip]="transferModeTooltip | translate"
-          [required]="true"
-        >
-          <tn-select
-            formControlName="transfer_mode"
-            [options]="(transferModeOptions$ | async) ?? []"
-          ></tn-select>
-        </tn-form-field>
-      }
-      <ix-transfer-mode-explanation
-        [mode]="form.controls.transfer_mode.value"
-      ></ix-transfer-mode-explanation>
-    </div>
-    @if (form.controls.bucket.enabled) {
+<tn-form-section>
+  <div class="direction-mode">
+    <tn-form-field
+      [label]="helptext.directionLabel | translate"
+      [tooltip]="helptext.directionTooltip | translate"
+      [required]="true"
+    >
+      <tn-select
+        [formField]="form.direction"
+        [options]="(directionOptions$ | async) ?? []"
+      ></tn-select>
+    </tn-form-field>
+    <tn-form-field
+      [label]="helptext.transferModeLabel | translate"
+      [tooltip]="transferModeTooltip | translate"
+      [required]="true"
+    >
+      <tn-select
+        [formField]="form.transfer_mode"
+        [options]="(transferModeOptions$ | async) ?? []"
+      ></tn-select>
+    </tn-form-field>
+    <ix-transfer-mode-explanation
+      [mode]="form.transfer_mode().value()"
+    ></ix-transfer-mode-explanation>
+  </div>
+  @if (!form.bucket().hidden()) {
+    <tn-form-field
+      [label]="bucketTexts().label | translate"
+      [tooltip]="bucketTexts().tooltip | translate"
+    >
+      <tn-select
+        [formField]="form.bucket"
+        [options]="bucketOptions()"
+      ></tn-select>
+    </tn-form-field>
+  }
+  @if (!form.bucket_input().hidden()) {
+    <tn-form-field
+      [label]="helptext.bucketLabel | translate"
+      [tooltip]="helptext.bucketInputTooltip | translate"
+      [required]="true"
+    >
+      <tn-input
+        [formField]="form.bucket_input"
+      ></tn-input>
+    </tn-form-field>
+  }
+  <div class="cloudsync">
+    @if (!form.path_destination().hidden()) {
       <tn-form-field
-        [label]="bucketPlaceholder | translate"
-        [tooltip]="bucketTooltip | translate"
-      >
-        <tn-select
-          formControlName="bucket"
-          [options]="(bucketOptions$ | async) ?? []"
-        ></tn-select>
-      </tn-form-field>
-    }
-    @if (form.controls.bucket_input.enabled) {
-      <tn-form-field
-        [label]="helptext.bucketLabel | translate"
-        [tooltip]="helptext.bucketInputTooltip | translate"
+        [label]="helptext.pathLabel | translate"
+        [tooltip]="helptext.pathTooltip | translate"
         [required]="true"
       >
-        <tn-input
-          name="bucket_input"
-          formControlName="bucket_input"
-          [required]="true"
-        ></tn-input>
+        <tn-file-picker
+          [formField]="form.path_destination"
+          [source]="fileNodeProvider | filePickerSource"
+          [openOnClick]="true"
+          [allowFreeText]="true"
+        ></tn-file-picker>
       </tn-form-field>
     }
-    <div class="cloudsync">
-      @if (form.controls.path_destination.enabled) {
-        <tn-form-field
-          [label]="helptext.pathLabel | translate"
-          [tooltip]="helptext.pathTooltip | translate"
-          [required]="true"
-        >
-          <tn-file-picker
-            formControlName="path_destination"
-            [source]="fileNodeProvider | filePickerSource"
-            [openOnClick]="true"
-            [allowFreeText]="true"
-          ></tn-file-picker>
-        </tn-form-field>
-      }
-      @if (form.controls.path_source.enabled) {
-        <tn-form-field
-          [label]="helptext.pathLabel | translate"
-          [tooltip]="helptext.pathTooltip | translate"
-          [required]="true"
-        >
-          <tn-file-picker
-            formControlName="path_source"
-            [source]="fileNodeProvider | filePickerSource"
-            [multiSelect]="true"
-            [openOnClick]="true"
-            [allowFreeText]="true"
-          ></tn-file-picker>
-        </tn-form-field>
-      }
-      @if (form.controls.credentials.value && form.controls.direction.value === Direction.Push) {
-        <tn-form-field
-          [label]="helptext.folderLabel | translate"
-          [tooltip]="helptext.folderTooltip | translate"
-        >
-          <tn-file-picker
-            formControlName="folder_destination"
-            [source]="bucketNodeProvider | filePickerSource : [slashRootNode]"
-            [openOnClick]="true"
-            [allowFreeText]="true"
-          ></tn-file-picker>
-        </tn-form-field>
-      }
-      @if (form.controls.credentials.value && form.controls.direction.value === Direction.Pull) {
-        <tn-form-field
-          [label]="helptext.folderLabel | translate"
-          [tooltip]="helptext.folderTooltip | translate"
-        >
-          <tn-file-picker
-            formControlName="folder_source"
-            [source]="bucketNodeProvider | filePickerSource : [slashRootNode]"
-            [multiSelect]="true"
-            [openOnClick]="true"
-            [allowFreeText]="true"
-          ></tn-file-picker>
-        </tn-form-field>
-      }
-    </div>
-    @if (form.controls.description.enabled) {
-      <tn-form-field [label]="helptext.descriptionLabel | translate" [required]="true">
-        <tn-input
-          name="description"
-          formControlName="description"
-          [required]="true"
-        ></tn-input>
+    @if (!form.path_source().hidden()) {
+      <tn-form-field
+        [label]="helptext.pathLabel | translate"
+        [tooltip]="helptext.pathTooltip | translate"
+        [required]="true"
+      >
+        <tn-file-picker
+          [formField]="form.path_source"
+          [source]="fileNodeProvider | filePickerSource"
+          [multiSelect]="true"
+          [openOnClick]="true"
+          [allowFreeText]="true"
+        ></tn-file-picker>
       </tn-form-field>
     }
-    <ix-scheduler
-      formControlName="cloudsync_picker"
-      [label]="helptext.scheduleLabel | translate"
-      [required]="true"
-    ></ix-scheduler>
-  </tn-form-section>
+    @if (!form.folder_destination().hidden()) {
+      <tn-form-field
+        [label]="helptext.folderLabel | translate"
+        [tooltip]="helptext.folderTooltip | translate"
+      >
+        <tn-file-picker
+          [formField]="form.folder_destination"
+          [source]="bucketNodeProvider() | filePickerSource : slashRootNode"
+          [openOnClick]="true"
+          [allowFreeText]="true"
+        ></tn-file-picker>
+      </tn-form-field>
+    }
+    @if (!form.folder_source().hidden()) {
+      <tn-form-field
+        [label]="helptext.folderLabel | translate"
+        [tooltip]="helptext.folderTooltip | translate"
+      >
+        <tn-file-picker
+          [formField]="form.folder_source"
+          [source]="bucketNodeProvider() | filePickerSource : slashRootNode"
+          [multiSelect]="true"
+          [openOnClick]="true"
+          [allowFreeText]="true"
+        ></tn-file-picker>
+      </tn-form-field>
+    }
+  </div>
+  <tn-form-field [label]="helptext.descriptionLabel | translate" [required]="true">
+    <tn-input
+      [formField]="form.description"
+    ></tn-input>
+  </tn-form-field>
+  <ix-scheduler
+    [formField]="form.cloudsync_picker"
+    [label]="helptext.scheduleLabel | translate"
+  ></ix-scheduler>
+</tn-form-section>
 
-  <ix-form-actions>
-    <tn-button
-      tnStepperPrevious
-      [testId]="'back'"
-      [label]="'Back' | translate"
-    ></tn-button>
-    <tn-button
-      *ixRequiresRoles="requiredRoles"
-      color="primary"
-      [testId]="'save'"
-      [label]="'Save' | translate"
-      [disabled]="form.invalid || loading()"
-      (onClick)="onSave()"
-    ></tn-button>
-    <tn-button
-      [testId]="'advanced'"
-      [label]="'Advanced Options' | translate"
-      (onClick)="openAdvanced()"
-    ></tn-button>
-  </ix-form-actions>
-</form>
+<ix-form-actions>
+  <tn-button
+    tnStepperPrevious
+    [testId]="'back'"
+    [label]="'Back' | translate"
+  ></tn-button>
+  <tn-button
+    *ixRequiresRoles="requiredRoles"
+    color="primary"
+    [testId]="'save'"
+    [label]="'Save' | translate"
+    [disabled]="form().invalid() || loading()"
+    (onClick)="onSave()"
+  ></tn-button>
+  <tn-button
+    [testId]="'advanced'"
+    [label]="'Advanced Options' | translate"
+    (onClick)="openAdvanced()"
+  ></tn-button>
+</ix-form-actions>

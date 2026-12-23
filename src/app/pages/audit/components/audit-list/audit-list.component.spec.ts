@@ -11,6 +11,7 @@ import { EmptyType } from 'app/enums/empty-type.enum';
 import { AuditEntry } from 'app/interfaces/audit/audit.interface';
 import { LocaleService } from 'app/modules/language/locale.service';
 import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
+import { ApiService } from 'app/modules/websocket/api.service';
 import { AuditSearchComponent } from 'app/pages/audit/components/audit-search/audit-search.component';
 import { auditEntries, mockAuditApiDataProvider } from 'app/pages/audit/testing/mock-audit-api-data-provider';
 import { AuditApiDataProvider } from 'app/pages/audit/utils/audit-api-data-provider';
@@ -169,6 +170,36 @@ describe('AuditListComponent', () => {
       });
     });
 
+    it('shows the provider\'s default sort on the Timestamp header', async () => {
+      expect(await table.getSortDirection('message_timestamp')).toBe('descending');
+      expect(await table.getSortDirection('service')).toBeNull();
+      expect(await table.getSortDirection('username')).toBeNull();
+      expect(await table.getSortDirection('event')).toBeNull();
+    });
+
+    it('moves the arrow when a sort is set on the provider, as when one is restored from the URL', async () => {
+      const dataProvider = new AuditApiDataProvider({} as ApiService);
+      dataProvider.setSorting({ propertyName: 'message_timestamp', direction: SortDirection.Desc, active: 2 }, true);
+      spectator.setInput('dataProvider', dataProvider);
+      spectator.detectChanges();
+
+      dataProvider.setSorting({ propertyName: 'username', direction: SortDirection.Asc, active: 1 }, true);
+
+      expect(await table.getSortDirection('username')).toBe('ascending');
+      expect(await table.getSortDirection('message_timestamp')).toBeNull();
+    });
+
+    it('continues from the default sort when Timestamp is clicked, clearing it', async () => {
+      await table.clickSortHeader('message_timestamp');
+
+      expect(await table.getSortDirection('message_timestamp')).toBeNull();
+      expect(mockAuditApiDataProvider.setSorting).toHaveBeenLastCalledWith({
+        propertyName: null,
+        direction: null,
+        active: null,
+      });
+    });
+
     it('clears propertyName and active when sort is cycled back to none', async () => {
       await table.clickSortHeader('service');
       await table.clickSortHeader('service');
@@ -187,8 +218,8 @@ describe('AuditListComponent', () => {
       { emptyType: EmptyType.Loading, title: 'Loading...', icon: 'mdi-loading' },
       { emptyType: EmptyType.Errors, title: 'Cannot retrieve response', icon: 'mdi-alert-octagon' },
       { emptyType: EmptyType.NoSearchResults, title: 'No Search Results.', icon: 'mdi-magnify-scan' },
-      { emptyType: EmptyType.FirstUse, title: 'No records have been added yet', icon: 'mdi-format-list-text' },
-      { emptyType: EmptyType.NoPageData, title: 'No records have been added yet', icon: 'mdi-format-list-text' },
+      { emptyType: EmptyType.FirstUse, title: 'No audit entries match', icon: 'mdi-format-list-text' },
+      { emptyType: EmptyType.NoPageData, title: 'No audit entries match', icon: 'mdi-format-list-text' },
     ];
 
     it.each(emptyTypeCases)(
@@ -211,7 +242,7 @@ describe('AuditListComponent', () => {
       expect(tableComponent.loadingMessage()).toBe('Loading...');
     });
 
-    it('falls back to the default empty title and icon when emptyType is null', () => {
+    it('falls back to the audit empty title and default icon when emptyType is null', () => {
       spectator.setInput('dataProvider', {
         ...mockAuditApiDataProvider,
         emptyType$: of(null),
@@ -219,7 +250,7 @@ describe('AuditListComponent', () => {
       spectator.detectChanges();
 
       const tableComponent = spectator.query(TnTableComponent)!;
-      expect(tableComponent.emptyMessage()).toBe('No records have been added yet');
+      expect(tableComponent.emptyMessage()).toBe('No audit entries match');
       expect(tableComponent.emptyIcon()).toBe('mdi-format-list-text');
     });
   });

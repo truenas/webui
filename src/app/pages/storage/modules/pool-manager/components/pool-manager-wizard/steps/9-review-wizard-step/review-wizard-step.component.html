@@ -32,8 +32,15 @@
         <div class="label" tnTestIdType="text" [tnTestId]="['review', category[0], 'label']">
           {{ category[0] | mapValue: vdevTypeLabels | translate }}
         </div>
-        <div class="value" tnTestIdType="text" [tnTestId]="['review', category[0]]">
-          {{ category[1] | ixTopologyCategoryDescription: !isLimitedToOneLayout(category[0]) : category[0] === vDevType.Spare }}
+        <div class="value">
+          <div tnTestIdType="text" [tnTestId]="['review', category[0]]">
+            {{ category[1] | ixTopologyCategoryDescription: !isLimitedToOneLayout(category[0]) }}
+          </div>
+          @for (disks of manualVdevDisks().get(category[0]); track $index) {
+            <div class="vdev-disks" tnTestIdType="text" [tnTestId]="['review', category[0], 'vdev', $index, 'disks']">
+              {{ disks }}
+            </div>
+          }
         </div>
       </div>
     } @empty {
@@ -45,7 +52,7 @@
     <h4>{{ 'Details' | translate }}</h4>
 
     <div class="summary-item">
-      <div class="label">{{ 'Est. Usable Raw Capacity' | translate }}</div>
+      <div class="label">{{ 'Est. Usable Capacity' | translate }}</div>
       <div class="value" tnTestId="review-est-usable-raw-capacity" tnTestIdType="text">{{ totalCapacity() | ixFileSize }}</div>
     </div>
 

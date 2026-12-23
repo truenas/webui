@@ -8,7 +8,6 @@ import {
 } from '@truenas/ui-components';
 import { merge } from 'lodash-es';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
-import { CertificateCreateType } from 'app/enums/certificate-create-type.enum';
 import { Role } from 'app/enums/role.enum';
 import { CertificateCreate, CertificateProfile, toCertificateCreateArgs } from 'app/interfaces/certificate.interface';
 import { FormActionsComponent } from 'app/modules/forms/ix-forms/components/form-actions/form-actions.component';
@@ -87,7 +86,7 @@ export class CsrAddComponent implements SidePanelHostCloseable {
   protected summary: SummarySection[] = [];
 
   hasUnsavedChanges(): boolean {
-    return Boolean(this.identifierAndType()?.form?.dirty);
+    return Boolean(this.identifierAndType()?.form().dirty());
   }
 
   /** Whether a create job is in flight — the `<tn-side-panel>` host reads this for its progress bar. */
@@ -96,7 +95,7 @@ export class CsrAddComponent implements SidePanelHostCloseable {
   }
 
   get isImport(): boolean {
-    return this.identifierAndType()?.form?.value.create_type === CertificateCreateType.ImportCsr;
+    return Boolean(this.identifierAndType()?.isImport());
   }
 
   private getNewCsrSteps(): [
@@ -123,12 +122,8 @@ export class CsrAddComponent implements SidePanelHostCloseable {
 
     const { cert_extensions: extensions, ...otherFields } = profile;
 
-    this.getNewCsrSteps()
-      .filter((step) => !!step)
-      .forEach((step) => {
-        step.form.patchValue(otherFields);
-      });
-
+    // A profile only sets key options and extensions; the other steps have none of its fields.
+    this.options()?.patchFromProfile(otherFields);
     this.constraints()?.setFromProfile(extensions);
   }
 

@@ -1,11 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import {
-  AbstractControl, ValidationErrors,
-} from '@angular/forms';
+import { ValidationErrors } from '@angular/forms';
 import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { TranslateService } from '@ngx-translate/core';
 import {
-  Observable, catchError, debounceTime, distinctUntilChanged, of, switchMap, take,
+  Observable, catchError, of, switchMap, take,
 } from 'rxjs';
 import { extractApiErrorDetails } from 'app/helpers/api.helper';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -20,25 +18,13 @@ export class SmbValidationService {
   private nameExistsError = T('Share with this name already exists');
   private invalidCharactersError = T('Share name contains the following invalid characters');
 
-  validate = (originalName?: string): (control: AbstractControl<string>) => Observable<ValidationErrors | null> => {
-    return (control: AbstractControl<string>): Observable<ValidationErrors | null> => {
-      return control.valueChanges.pipe(
-        debounceTime(300),
-        distinctUntilChanged(),
-        take(1),
-        switchMap((value: string) => {
-          if (originalName === value) {
-            return of(null);
-          }
-
-          return this.runPreCheck(value).pipe(
-            switchMap((response) => this.handleError(response)),
-            catchError((error: unknown) => this.handleError(error)),
-          );
-        }),
-      );
-    };
-  };
+  /** The share-name check for a signal form's `validateAsync`: the error the name gets, or `null` when it is free. */
+  checkName(name: string): Observable<ValidationErrors | null> {
+    return this.runPreCheck(name).pipe(
+      switchMap((response) => this.handleError(response)),
+      catchError((error: unknown) => this.handleError(error)),
+    );
+  }
 
   checkForSmbUsersWarning(): Observable<boolean> {
     return this.runPreCheck().pipe(

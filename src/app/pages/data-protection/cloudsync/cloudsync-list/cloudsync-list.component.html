@@ -46,8 +46,7 @@
     [emptyIcon]="list.empty.icon()"
     (sortChange)="list.onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'description'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().description }}</ng-template>
+    <ng-container [tnColumnDef]="'description'" [label]="titles().description" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.description"
@@ -58,8 +57,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'credential'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().credential }}</ng-template>
+    <ng-container [tnColumnDef]="'credential'" [label]="titles().credential" [sortable]="true" [cardPriority]="2">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.credentials.name"
@@ -69,8 +67,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'direction'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().direction }}</ng-template>
+    <ng-container [tnColumnDef]="'direction'" [label]="titles().direction" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.direction"
@@ -80,8 +77,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'transfer_mode'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().transferMode }}</ng-template>
+    <ng-container [tnColumnDef]="'transfer_mode'" [label]="titles().transferMode" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.transfer_mode"
@@ -91,8 +87,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'path'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().path }}</ng-template>
+    <ng-container [tnColumnDef]="'path'" [label]="titles().path" [sortable]="true" [cardPriority]="1">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.path"
@@ -102,8 +97,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'schedule'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().schedule }}</ng-template>
+    <ng-container [tnColumnDef]="'schedule'" [label]="titles().schedule" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="getSchedule(row)"
@@ -113,8 +107,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'frequency_sort_key'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().frequency }}</ng-template>
+    <ng-container [tnColumnDef]="'frequency_sort_key'" [label]="titles().frequency" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           testIdSuffix="row-schedule"
@@ -126,8 +119,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'next_run_sort_key'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().nextRun }}</ng-template>
+    <ng-container [tnColumnDef]="'next_run_sort_key'" [label]="titles().nextRun" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="getNextRun(row)"
@@ -137,8 +129,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'last_run_sort_key'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ titles().lastRun }}</ng-template>
+    <ng-container [tnColumnDef]="'last_run_sort_key'" [label]="titles().lastRun" [sortable]="true">
       <ng-template let-row tnCellDef>
         <ix-table-relative-date-cell
           [value]="row.job?.time_finished?.$date"
@@ -148,8 +139,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'state'" [sortable]="true" [width]="'120px'">
-      <ng-template tnHeaderCellDef>{{ titles().state }}</ng-template>
+    <ng-container [tnColumnDef]="'state'" [label]="titles().state" [sortable]="true" [width]="'120px'" [cardPriority]="3">
       <ng-template let-row tnCellDef>
         <ix-task-state-cell
           [state]="row.state.state"
@@ -160,8 +150,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'enabled'" [sortable]="true" [width]="'70px'">
-      <ng-template tnHeaderCellDef>{{ titles().enabled }}</ng-template>
+    <ng-container [tnColumnDef]="'enabled'" [label]="titles().enabled" [sortable]="true" [width]="'70px'">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           testIdSuffix="row-yesno"

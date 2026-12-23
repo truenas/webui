@@ -4,8 +4,8 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
-  TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective, TnCardHeaderDirective, TnCellDefDirective,
-  TnDetailRowDefDirective, TnHeaderCellDefDirective, TnTableColumnDirective, TnTableComponent, TnTablePagerComponent,
+  TnCardComponent, TnCardHeaderActionsDirective, TnCellDefDirective,
+  TnDetailRowDefDirective, TnTableColumnDirective, TnTableComponent, TnTablePagerComponent,
   TnTestIdDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
@@ -23,6 +23,7 @@ import {
 } from 'app/modules/tn-table/utils';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { SmbOpenFilesComponent } from 'app/pages/sharing/smb/smb-status/components/smb-open-files/smb-open-files.component';
+import { splitPath } from 'app/pages/sharing/utils/path-title.utils';
 
 @Component({
   selector: 'ix-smb-lock-list',
@@ -31,15 +32,12 @@ import { SmbOpenFilesComponent } from 'app/pages/sharing/smb/smb-status/componen
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TnCardComponent,
-    TnCardHeaderDirective,
     TnCardHeaderActionsDirective,
     BasicSearchComponent,
     TableColumnPickerComponent,
-    TnButtonComponent,
     TnTestIdDirective,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnDetailRowDefDirective,
     SmbOpenFilesComponent,
@@ -67,6 +65,7 @@ export class SmbLockListComponent implements OnInit {
   );
 
   dataProvider = new AsyncDataProvider<SmbLockInfo>(this.smbStatus$);
+  protected readonly splitPath = splitPath;
   protected readonly rows = dataProviderRows(this.dataProvider);
   protected readonly isLoading = dataProviderLoading(this.dataProvider);
   protected readonly emptyType = toSignal(this.dataProvider.emptyType$);
@@ -117,7 +116,8 @@ export class SmbLockListComponent implements OnInit {
     });
   }
 
-  protected loadData(): void {
+  /** Also called by the SMB Status page's Refresh, which sits above the tabs. */
+  loadData(): void {
     this.dataProvider.load();
   }
 

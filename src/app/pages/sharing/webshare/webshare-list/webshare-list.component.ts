@@ -7,7 +7,8 @@ import { Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   tnIconMarker, TnBannerComponent, TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective,
-  TnCardHeaderDirective, TnCellDefDirective, TnEmptyComponent, TnHeaderCellDefDirective, TnIconComponent,
+  TnCellDefDirective, TnEmptyComponent, TnIconComponent,
+  TnRowActionsDefDirective,
   TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective, TnTooltipDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
@@ -23,11 +24,11 @@ import { helptextSharingWebshare } from 'app/helptext/sharing/webshare/webshare'
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { EmptyService } from 'app/modules/empty/empty.service';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
+import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
-import { actionsColumn, column } from 'app/modules/tn-table/column-configs';
+import { column } from 'app/modules/tn-table/column-configs';
 import { TableColumnPickerComponent } from 'app/modules/tn-table/components/table-column-picker/table-column-picker.component';
-import { SortDirection } from 'app/modules/tn-table/enums/sort-direction.enum';
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
 import {
   createTable, dataProviderLoading, dataProviderRows, mapTnSortToTableSort, toDisplayedColumns, toUniqueRowTag,
@@ -55,9 +56,9 @@ import { selectService } from 'app/store/services/services.selectors';
   standalone: true,
   imports: [
     TnCardComponent,
-    TnCardHeaderDirective,
     TnCardHeaderActionsDirective,
     ServiceStateButtonComponent,
+    PageHeaderComponent,
     BasicSearchComponent,
     TableColumnPickerComponent,
     RequiresRolesDirective,
@@ -68,8 +69,7 @@ import { selectService } from 'app/store/services/services.selectors';
     TnEmptyComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TableActionsCellComponent,
     TnTablePagerComponent,
     TnIconComponent,
@@ -161,17 +161,21 @@ export class WebShareListComponent implements OnInit {
       title: this.translate.instant('Path'),
       propertyName: 'path',
     }),
-    actionsColumn(),
   ]));
 
   protected readonly displayedColumns = computed(() => {
     const columns = toDisplayedColumns(this.columns());
     if (this.hasTruesearchIndexes()) {
-      const actionsIndex = columns.indexOf('actions');
-      columns.splice(actionsIndex >= 0 ? actionsIndex : columns.length, 0, 'truesearch');
+      columns.push('truesearch');
     }
     return columns;
   });
+
+  // Seeds both the data provider and the table's sort bindings, so the header arrow and the
+  // card sort menu show the sort the list opens with.
+  private readonly defaultSort: TnSortEvent = { column: 'name', direction: 'asc' };
+  protected readonly sortColumn = signal(this.defaultSort.column);
+  protected readonly sortDirection = signal(this.defaultSort.direction);
 
   protected readonly trackByWebShareId = (_index: number, row: WebShareTableRow): number => row.id;
 
@@ -199,11 +203,9 @@ export class WebShareListComponent implements OnInit {
   }
 
   private setDefaultSort(): void {
-    this.dataProvider.setSorting({
-      active: 0,
-      direction: SortDirection.Asc,
-      propertyName: 'name',
-    });
+    this.dataProvider.setSorting(
+      mapTnSortToTableSort<WebShareTableRow>(this.defaultSort, this.displayedColumns(), { columns: this.columns() }),
+    );
   }
 
   onColumnsChange(columns: ReturnType<typeof this.columns>): void {

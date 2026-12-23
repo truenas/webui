@@ -1,12 +1,11 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { CallResponse } from '@truenas/api-client';
 import {
-  TnCheckboxHarness, TnFormFieldHarness, TnInputHarness, TnRadioHarness, TnSelectHarness,
+  TnCheckboxHarness, TnFormFieldHarness, TnRadioHarness, TnSelectHarness,
 } from '@truenas/ui-components';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -15,6 +14,7 @@ import { NetworkConfiguration, NetworkConfigurationActivity } from 'app/interfac
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { LanguageService } from 'app/modules/language/language.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
@@ -30,9 +30,6 @@ describe('NetworkConfigurationComponent', () => {
 
   const createComponent = createComponentFactory({
     component: NetworkConfigurationComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       ...ixFormTestingProviders(),
       mockApi([
@@ -92,6 +89,10 @@ describe('NetworkConfigurationComponent', () => {
     ],
   });
 
+  const getField = (label: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
+  );
+
   beforeEach(() => {
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
@@ -99,9 +100,9 @@ describe('NetworkConfigurationComponent', () => {
   });
 
   it('loads and shows current network global configuration when form is opened', async () => {
-    const hostname = await loader.getHarness(TnInputHarness.with({ name: 'hostname' }));
-    const domain = await loader.getHarness(TnInputHarness.with({ name: 'domain' }));
-    const ipv4gateway = await loader.getHarness(TnInputHarness.with({ name: 'ipv4gateway' }));
+    const hostname = await getField('Hostname');
+    const domain = await getField('Domain');
+    const ipv4gateway = await getField('IPv4 Default Gateway');
     const netbios = await loader.getHarness(TnCheckboxHarness.with({ label: 'NetBIOS-NS' }));
     const mdns = await loader.getHarness(TnCheckboxHarness.with({ label: 'mDNS' }));
     const wsd = await loader.getHarness(TnCheckboxHarness.with({ label: 'WS-Discovery' }));
@@ -130,14 +131,12 @@ describe('NetworkConfigurationComponent', () => {
   });
 
   it('saves network global configuration when saved is pressed', async () => {
-    const hostname = await loader.getHarness(TnInputHarness.with({ name: 'hostname' }));
-    await hostname.setValue('truenas01');
+    await (await getField('Hostname')).setValue('truenas01');
 
     const netbios = await loader.getHarness(TnCheckboxHarness.with({ label: 'NetBIOS-NS' }));
     await netbios.check();
 
-    // TnInputHarness.setValue('') throws on an empty value, so clear the gateway via the control.
-    spectator.component.form.controls.ipv4gateway.setValue('');
+    await (await getField('IPv4 Default Gateway')).setValue('');
 
     const allowSpecificOption = await loader.getHarness(TnRadioHarness.with({ label: 'Allow Specific' }));
     await allowSpecificOption.check();
@@ -158,8 +157,6 @@ describe('NetworkConfigurationComponent', () => {
         domain: 'local',
         domains: [],
         hostname: 'truenas01',
-        hostname_b: undefined,
-        hostname_virtual: undefined,
         hosts: [],
         httpproxy: '',
         ipv4gateway: '',
@@ -196,6 +193,30 @@ describe('NetworkConfigurationComponent', () => {
     );
   });
 
+  it('disables Domain and saves it empty when it is inherited from DHCP', async () => {
+    await (await loader.getHarness(TnCheckboxHarness.with({ label: 'Inherit domain from DHCP' }))).check();
+
+    expect(await (await getField('Domain')).isDisabled()).toBe(true);
+
+    spectator.component.submit();
+    await spectator.fixture.whenStable();
+
+    expect(api.call).toHaveBeenCalledWith(
+      'network.configuration.update',
+      [expect.objectContaining({ domain: '' })],
+    );
+    expect(api.call).not.toHaveBeenCalledWith(
+      'network.configuration.update',
+      [expect.objectContaining({ inherit_dhcp: expect.anything() })],
+    );
+  });
+
+  it('blocks Save on a gateway of the wrong IP family', async () => {
+    await (await getField('IPv4 Default Gateway')).setValue('fe80::1');
+
+    expect(spectator.component.canSubmit()).toBe(false);
+  });
+
   describe('HA hostname fields', () => {
     /**
      * These are gated on `failover.licensed` alone. Product type used to wrap that check, so
@@ -214,6 +235,26 @@ describe('NetworkConfigurationComponent', () => {
 
       expect(await loader.getHarnessOrNull(TnFormFieldHarness.with({ label: 'Hostname (TrueNAS Controller 2)' })))
         .not.toBeNull();
+    });
+
+    it('sends the HA hostnames on an HA-licensed system', async () => {
+      const store$ = spectator.inject(MockStore);
+      store$.overrideSelector(selectIsHaLicensed, true);
+      store$.refreshState();
+
+      spectator = createComponent();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+      api = spectator.inject(ApiService);
+      await spectator.fixture.whenStable();
+
+      await (await getField('Hostname (TrueNAS Controller 2)')).setValue('truenas-b');
+      spectator.component.submit();
+      await spectator.fixture.whenStable();
+
+      expect(api.call).toHaveBeenCalledWith(
+        'network.configuration.update',
+        [expect.objectContaining({ hostname_b: 'truenas-b', hostname_virtual: null })],
+      );
     });
 
     it('hides the HA hostname fields when the system is not HA licensed', async () => {

@@ -1,15 +1,13 @@
-<!--
-  The [formGroup] lives here rather than on the host: it binds the group this component was handed,
-  so the controls below can't drift from the group it branches on, and no host has to arrange a
-  ControlContainer for projected content. Not a <form> — the host owns submission.
--->
-<tn-form-section [formGroup]="group()">
+<!-- Not a <form>: the host owns the form and its submission. -->
+@let namespace = field();
+<tn-form-section>
   <div class="device-type-toggle">
     <span class="device-type-toggle__label" [id]="typeToggleLabelId">{{ 'Type' | translate }}</span>
     <tn-button-toggle-group
-      formControlName="device_type"
+      [formField]="namespace.device_type"
       [testId]="'device-type'"
       [ariaLabelledby]="typeToggleLabelId"
+      (change)="onDeviceTypeChange($event.value)"
     >
       @for (option of typeOptions; track option.value) {
         <tn-button-toggle
@@ -20,7 +18,7 @@
     </tn-button-toggle-group>
   </div>
 
-  @switch (group().value.device_type) {
+  @switch (namespace.device_type().value()) {
     @case (FormNamespaceType.Zvol) {
       <tn-form-field
         [label]="'Path To Zvol' | translate"
@@ -28,7 +26,7 @@
       >
         @let devicePathSource = zvolProvider | filePickerSource : zvolsRootNode;
         <tn-file-picker
-          formControlName="device_path"
+          [formField]="namespace.device_path"
           [source]="devicePathSource"
           [createActions]="[devicePathSource | createZvolAction]"
           [openOnClick]="true"
@@ -43,7 +41,7 @@
         [required]="true"
       >
         <tn-file-picker
-          formControlName="device_path"
+          [formField]="namespace.device_path"
           [source]="fileProvider | filePickerSource : datasetsRootNode"
           [openOnClick]="true"
           [allowFreeText]="true"
@@ -58,7 +56,7 @@
       >
         @let devicePathSource = directoryProvider | filePickerSource : datasetsRootNode;
         <tn-file-picker
-          formControlName="device_path"
+          [formField]="namespace.device_path"
           [source]="devicePathSource"
           [createActions]="[devicePathSource | createDatasetAction]"
           [openOnClick]="true"
@@ -67,7 +65,7 @@
       </tn-form-field>
 
       <tn-form-field [label]="'Filename' | translate">
-        <tn-input formControlName="filename"></tn-input>
+        <tn-input [formField]="namespace.filename"></tn-input>
       </tn-form-field>
 
       <tn-form-field
@@ -75,8 +73,8 @@
         [errorMessages]="filesizeErrorMessages"
       >
         <tn-input
-          formControlName="filesize"
           sizeDefaultUnit="MiB"
+          [formField]="namespace.filesize"
           [inputType]="InputType.Size"
         ></tn-input>
       </tn-form-field>

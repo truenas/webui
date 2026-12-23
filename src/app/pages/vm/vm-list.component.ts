@@ -10,7 +10,6 @@ import {
   TnCellDefDirective,
   TnDetailRowDefDirective,
   TnEmptyComponent,
-  TnHeaderCellDefDirective,
   TnIconComponent,
   TnTableColumnDirective,
   TnTableComponent,
@@ -21,6 +20,7 @@ import {
 } from '@truenas/ui-components';
 import { map, take, tap } from 'rxjs';
 import { MiB } from 'app/constants/bytes.constant';
+import { emptyListTitles } from 'app/constants/empty-configs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { Role } from 'app/enums/role.enum';
@@ -83,7 +83,6 @@ const displayPortColumn = 'display_port';
     UiSearchDirective,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
     TnCellDefDirective,
     TnDetailRowDefDirective,
     TnTestIdDirective,
@@ -106,6 +105,8 @@ export class VmListComponent implements OnInit {
   private fileSizePipe = inject(FileSizePipe);
   protected emptyService = inject(EmptyService);
   private destroyRef = inject(DestroyRef);
+
+  protected readonly emptyTitle = emptyListTitles.virtualMachines;
 
   protected readonly requiredRoles = [Role.VmWrite];
   protected readonly searchableElements = vmListElements;

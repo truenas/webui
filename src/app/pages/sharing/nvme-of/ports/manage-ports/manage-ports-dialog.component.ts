@@ -1,10 +1,11 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, computed, inject,
+  ChangeDetectionStrategy, Component, DestroyRef, computed, inject, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
-  TnButtonComponent, TnCellDefDirective, TnDialog, TnDialogShellComponent, TnHeaderCellDefDirective,
+  TnButtonComponent, TnCellDefDirective, TnDialog, TnDialogShellComponent,
+  TnRowActionsDefDirective,
   TnTableColumnDirective, TnTableComponent, TnTestIdDirective, tnIconMarker,
 } from '@truenas/ui-components';
 import { filter, switchMap } from 'rxjs/operators';
@@ -20,6 +21,7 @@ import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-co
 import { toUniqueRowTag } from 'app/modules/tn-table/utils';
 import { TableActionsCellComponent } from 'app/modules/tn-table-cells/actions-cell/table-actions-cell.component';
 import { ApiService } from 'app/modules/websocket/api.service';
+import { PortDescriptionComponent } from 'app/pages/sharing/nvme-of/ports/port-description/port-description.component';
 import { PortFormComponent } from 'app/pages/sharing/nvme-of/ports/port-form/port-form.component';
 import { NvmeOfStore } from 'app/pages/sharing/nvme-of/services/nvme-of.store';
 import { SubsystemPortOrHostDeleteDialogComponent } from 'app/pages/sharing/nvme-of/subsystem-details/subsystem-port-ot-host-delete-dialog/subsystem-port-ot-host-delete-dialog.component';
@@ -40,10 +42,10 @@ interface NvmeOfPortAndUsage extends NvmeOfPort {
     TranslateModule,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TnTestIdDirective,
     TableActionsCellComponent,
+    PortDescriptionComponent,
   ],
 })
 export class ManagePortsDialog {
@@ -60,7 +62,10 @@ export class ManagePortsDialog {
 
   protected readonly requiredRoles = [Role.SharingNvmeTargetWrite];
 
-  protected readonly displayedColumns = ['addr_trtype', 'addr_traddr', 'addr_trsvcid', 'usedInSubsystems', 'actions'];
+  protected readonly displayedColumns = ['addr_trtype', 'addr_traddr', 'addr_trsvcid', 'usedInSubsystems'];
+
+  private readonly table = viewChild<TnTableComponent<NvmeOfPortAndUsage>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
 
   protected readonly trackByPortId = (_: number, row: NvmeOfPortAndUsage): number => row.id;
 

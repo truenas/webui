@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="true"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
@@ -8,9 +8,10 @@
   <tn-form-section>
     <tn-form-field [label]="'GPUs' | translate">
       <tn-select
-        formControlName="isolated_gpu_pci_ids"
+        [formField]="form.isolated_gpu_pci_ids"
         [multiple]="true"
         [options]="(options$ | async) ?? []"
+        (multiSelectionChange)="onSelectionChange($event)"
       ></tn-select>
     </tn-form-field>
   </tn-form-section>

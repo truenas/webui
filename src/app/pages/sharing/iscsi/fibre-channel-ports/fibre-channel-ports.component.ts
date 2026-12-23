@@ -1,12 +1,12 @@
 import {
-  ChangeDetectionStrategy, Component, signal, OnInit, computed, inject, DestroyRef,
+  ChangeDetectionStrategy, Component, signal, OnInit, computed, inject, viewChild, DestroyRef,
 } from '@angular/core';
 import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
-  tnIconMarker, TnCardComponent, TnCardHeaderActionsDirective, TnCellDefDirective, TnDialog,
-  TnHeaderCellDefDirective, TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective,
+  tnIconMarker, TnCardComponent, TnCardHeaderActionsDirective, TnCellDefDirective, TnRowActionsDefDirective, TnDialog,
+  TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
 import {
@@ -48,8 +48,7 @@ import { selectIsHaLicensed } from 'app/store/ha-info/ha-info.selectors';
     BasicSearchComponent,
     TnTableComponent,
     TnTableColumnDirective,
-    TnHeaderCellDefDirective,
-    TnCellDefDirective,
+    TnCellDefDirective, TnRowActionsDefDirective,
     TableActionsCellComponent,
     TnTablePagerComponent,
     TnTestIdDirective,
@@ -86,12 +85,16 @@ export class FibreChannelPortsComponent implements OnInit {
   ];
 
   // The WWPN (B) and State columns only apply to HA systems.
+  private readonly table = viewChild<TnTableComponent<FibreChannelPortRow>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+  /** A card judges a field empty by the row's property, and no row has `state`: the cell composes it. */
+  protected readonly isNeverEmpty = (): boolean => false;
+
   protected readonly displayedColumns = computed<string[]>(() => {
     const columns = ['name', 'target', 'wwpn'];
     if (this.isHa()) {
       columns.push('wwpn_b', 'state');
     }
-    columns.push('actions');
     return columns;
   });
 
@@ -110,7 +113,9 @@ export class FibreChannelPortsComponent implements OnInit {
       return row.name;
     }
 
-    return ` – ${this.translate.instant('{port} (virtual)', { port: row.name })}`;
+    const label = this.translate.instant('{port} (virtual)', { port: row.name });
+    // The dash nests a virtual port under its host's row; each card stands alone, so it would read as a stray mark.
+    return this.isCardMode() ? label : ` – ${label}`;
   }
 
   protected stateLabel(row: FibreChannelPortRow): string {

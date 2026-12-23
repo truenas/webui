@@ -1,18 +1,21 @@
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, viewChild, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { form, required } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   InputType, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent,
 } from '@truenas/ui-components';
 import { CloudSyncProviderName } from 'app/enums/cloudsync-provider.enum';
 import { helptextSystemCloudcredentials as helptext } from 'app/helptext/system/cloud-credentials';
-import {
-  OauthProviderComponent,
-} from 'app/pages/credentials/backup-credentials/cloud-credentials-form/oauth-provider/oauth-provider.component';
-import {
-  BaseProviderFormComponent,
-} from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
+import { SomeProviderAttributes } from 'app/interfaces/cloudsync-credential.interface';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { OauthProviderComponent } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/oauth-provider/oauth-provider.component';
+import { BaseProviderFormComponent } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
+
+interface TokenProviderModel {
+  client_id: string;
+  client_secret: string;
+  token: string;
+}
 
 @Component({
   selector: 'ix-token-provider-form',
@@ -20,24 +23,20 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     OauthProviderComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     TranslateModule,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnInputComponent,
   ],
 })
-export class TokenProviderFormComponent extends BaseProviderFormComponent implements AfterViewInit {
+export class TokenProviderFormComponent extends BaseProviderFormComponent<TokenProviderModel> {
   protected readonly InputType = InputType;
 
-  private formBuilder = inject(FormBuilder);
-  private cdr = inject(ChangeDetectorRef);
-  private destroyRef = inject(DestroyRef);
+  protected readonly model = signal<TokenProviderModel>({ client_id: '', client_secret: '', token: '' });
 
-  private readonly oauthComponent = viewChild(OauthProviderComponent);
-
-  form = this.formBuilder.nonNullable.group({
-    token: ['', Validators.required],
+  protected readonly form = form(this.model, (path) => {
+    required(path.token);
   });
 
   get hasOAuth(): boolean {
@@ -59,29 +58,13 @@ export class TokenProviderFormComponent extends BaseProviderFormComponent implem
     }
   }
 
-  ngAfterViewInit(): void {
-    this.formPatcher$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((values) => {
-      this.form.patchValue(values);
-      const oauthComponent = this.oauthComponent();
-      if (this.hasOAuth && oauthComponent) {
-        oauthComponent.form.patchValue(values);
-      }
-      this.cdr.detectChanges();
-    });
-  }
-
   onOauthAuthenticated(attributes: Record<string, unknown>): void {
-    this.form.patchValue(attributes);
+    this.setValues(attributes as SomeProviderAttributes);
   }
 
-  override getSubmitAttributes(): OauthProviderComponent['form']['value'] & this['form']['value'] {
-    if (!this.hasOAuth) {
-      return this.form.value;
-    }
-
-    return {
-      ...this.oauthComponent()?.form?.value,
-      ...this.form.value,
-    };
+  /** The OAuth client fields are only on screen, and only sent, for a provider that has an OAuth login. */
+  override getSubmitAttributes(): SomeProviderAttributes {
+    const { client_id: clientId, client_secret: clientSecret, token } = this.model();
+    return this.hasOAuth ? { client_id: clientId, client_secret: clientSecret, token } : { token };
   }
 }

@@ -81,6 +81,12 @@ describe('PowerMenuComponent', () => {
         queryParams: { reason: 'reason' },
       });
     });
+
+    it('shows no lock icon or tooltip on Restart and Shut Down', async () => {
+      expect(await menu.getItemSuffixIcon({ label: 'Restart' })).toBeNull();
+      expect(await menu.getItemSuffixIcon({ label: 'Shut Down' })).toBeNull();
+      expect(await menu.getItemTooltip({ label: 'Restart' })).toBeNull();
+    });
   });
 
   describe('without the Full Admin role', () => {
@@ -97,6 +103,12 @@ describe('PowerMenuComponent', () => {
       await menu.clickItem({ label: 'Shut Down' });
 
       expect(spectator.inject(TnDialog).open).not.toHaveBeenCalled();
+    });
+
+    it('shows the lock icon and the missing-permissions tooltip on Restart and Shut Down', async () => {
+      expect(await menu.getItemSuffixIcon({ label: 'Restart' })).toBe('mdi-lock');
+      expect(await menu.getItemSuffixIcon({ label: 'Shut Down' })).toBe('mdi-lock');
+      expect(await menu.getItemTooltip({ label: 'Restart' })).toBe('Missing permissions for this action');
     });
   });
 });

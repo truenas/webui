@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, OnInit, signal, inject, DestroyRef } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  FormBuilder, FormControl, Validators, ReactiveFormsModule, FormGroup,
-} from '@angular/forms';
+  ChangeDetectionStrategy, Component, OnInit, signal, inject, DestroyRef,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import {
+  disabled, form, hidden, required, validate,
+} from '@angular/forms/signals';
 import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
@@ -18,19 +20,32 @@ import { RdmaProtocolName, ServiceName } from 'app/enums/service-name.enum';
 import { helptextIscsi } from 'app/helptext/sharing';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
 import { LicensedFeatureComponent } from 'app/modules/forms/licensed-feature/licensed-feature.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { activeValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { AppState } from 'app/store';
 import { selectIsHaLicensed } from 'app/store/ha-info/ha-info.selectors';
 import { checkIfServiceIsEnabled } from 'app/store/services/services.actions';
+
+interface GlobalTargetConfigurationModel {
+  basename: string;
+  isns_servers: string[];
+  pool_avail_threshold: number | null;
+  listen_port: number | null;
+  alua: boolean;
+  iser: boolean;
+}
+
+const basenamePattern = /^[a-z0-9.:-]+$/;
 
 @Component({
   selector: 'ix-global-target-configuration',
   templateUrl: './global-target-configuration.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -40,40 +55,57 @@ import { checkIfServiceIsEnabled } from 'app/store/services/services.actions';
     LicensedFeatureComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class GlobalTargetConfigurationComponent extends IxFormHostForm implements OnInit {
+export class GlobalTargetConfigurationComponent
+  extends IxFormHostForm<boolean, GlobalTargetConfigurationModel> implements OnInit {
   private api = inject(ApiService);
-  private fb = inject(FormBuilder);
   private store$ = inject<Store<AppState>>(Store);
   private translate = inject(TranslateService);
-  private validatorsService = inject(IxValidatorsService);
+  private serverErrors = inject(SignalFormErrors);
   private destroyRef = inject(DestroyRef);
 
   protected readonly InputType = InputType;
-  protected readonly isHaSystem = signal(false);
-  private originalBasename: string | null = null;
+
+  /** ALUA only exists on an HA system: hidden, and so left out of the payload, everywhere else. */
+  protected readonly isHaSystem = toSignal(this.store$.select(selectIsHaLicensed), { initialValue: false });
 
   /**
-   * Last known ALUA value, surviving the control being removed on a non-HA system. The control
-   * itself only exists while HA is licensed — it must stay out of the update payload otherwise.
+   * `rdma.capable_protocols` already accounts for the RDMA entitlement, so it decides this alone. `null` until
+   * it answers: iSER stays editable meanwhile, as it did before the check came back.
    */
-  private aluaValue = false;
+  private readonly hasRdmaSupport = signal<boolean | null>(null);
 
-  protected readonly form = this.fb.nonNullable.group({
-    basename: ['', Validators.required],
-    isns_servers: [[] as string[]],
-    pool_avail_threshold: [null as number | null],
-    listen_port: [null as number | null, Validators.required],
-    alua: [false],
-    iser: [false],
-  }) as FormGroup<{
-    basename: FormControl<string>;
-    isns_servers: FormControl<string[]>;
-    pool_avail_threshold: FormControl<number | null>;
-    listen_port: FormControl<number | null>;
-    alua?: FormControl<boolean>;
-    iser: FormControl<boolean>;
-  }>;
+  /** The saved base name: only a changed one has to match the pattern, so a legacy name can be kept. */
+  private readonly originalBasename = signal<string | null>(null);
+
+  private readonly model = signal<GlobalTargetConfigurationModel>({
+    basename: '',
+    isns_servers: [],
+    pool_avail_threshold: null,
+    listen_port: null,
+    alua: false,
+    iser: false,
+  });
+
+  protected readonly form = form(this.model, (path) => {
+    required(path.basename);
+    validate(path.basename, ({ value }) => {
+      const basename = value();
+      if (!basename || basename === this.originalBasename() || basenamePattern.test(basename)) {
+        return null;
+      }
+      return {
+        kind: 'pattern',
+        message: this.translate.instant('Only lowercase alphanumeric characters and . : - are allowed.'),
+      };
+    });
+    required(path.listen_port);
+    hidden(path.alua, { when: () => !this.isHaSystem() });
+    // The update payload must not carry `iser` on systems without RDMA support.
+    disabled(path.iser, { when: () => this.hasRdmaSupport() === false });
+    this.serverErrors.apply(path);
+  });
 
   readonly tooltips = {
     basename: helptextIscsi.config.basenameTooltip,
@@ -86,85 +118,30 @@ export class GlobalTargetConfigurationComponent extends IxFormHostForm implement
   readonly requiredRoles = [Role.SharingIscsiGlobalWrite];
 
   ngOnInit(): void {
-    // Wired before the load: `loadFormConfig`'s patch callback is replayed by `retryLoad`, so a
-    // subscription registered inside it would be re-registered on every retry.
-    this.listenForHaStatus();
-    this.checkForRdmaSupport();
-    this.setupBasenameValidation();
-
-    this.loadFormConfig(this.api.call('iscsi.global.config'), (config) => {
-      this.originalBasename = config.basename;
-      this.aluaValue = config.alua;
-      this.form.patchValue(config);
-    });
-  }
-
-  protected handleSubmit = (): SubmitResult => {
-    // `form.value` rather than the event's `allValues` (a raw value): `iser` is disabled on
-    // systems without RDMA support, and the update payload must not carry it there.
-    const values = { ...this.form.value };
-
-    return {
-      request$: this.api.call('iscsi.global.update', [values]),
-      successMessage: this.translate.instant('Settings saved.'),
-      onSuccess: () => {
-        this.store$.dispatch(checkIfServiceIsEnabled({ serviceName: ServiceName.Iscsi }));
-      },
-    };
-  };
-
-  private listenForHaStatus(): void {
-    this.store$.select(selectIsHaLicensed).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((isHa) => {
-      this.isHaSystem.set(isHa);
-
-      if (!isHa) {
-        // Remembered rather than dropped: the selector can emit after the config load (or after
-        // the user has toggled ALUA), and a later re-add would otherwise silently reset it.
-        this.aluaValue = this.form.controls.alua?.value ?? this.aluaValue;
-        this.form.removeControl('alua');
-        return;
-      }
-
-      if (!this.form.controls.alua) {
-        this.form.addControl('alua', new FormControl(this.aluaValue, { nonNullable: true }));
-      }
-    });
-  }
-
-  private checkForRdmaSupport(): void {
-    // `rdma.capable_protocols` already accounts for the RDMA entitlement, so it decides this
-    // alone. It used to be qualified by product type, which is not a licensing signal.
     this.api.call('rdma.capable_protocols').pipe(
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((capableProtocols) => {
-      const hasRdmaSupport = capableProtocols.includes(RdmaProtocolName.Iser);
-      if (hasRdmaSupport) {
-        this.form.controls.iser.enable();
-      } else {
-        this.form.controls.iser.disable();
-      }
+      this.hasRdmaSupport.set(capableProtocols.includes(RdmaProtocolName.Iser));
+    });
+
+    this.loadFormConfig(this.api.call('iscsi.global.config'), (config) => {
+      this.originalBasename.set(config.basename);
+      this.model.set({
+        basename: config.basename ?? '',
+        isns_servers: [...(config.isns_servers ?? [])],
+        pool_avail_threshold: config.pool_avail_threshold ?? null,
+        listen_port: config.listen_port ?? null,
+        alua: Boolean(config.alua),
+        iser: Boolean(config.iser),
+      });
     });
   }
 
-  private setupBasenameValidation(): void {
-    this.form.controls.basename.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
-      const basenameControl = this.form.controls.basename;
-
-      // Only apply pattern validation if the basename value has been changed from the original
-      if (value !== this.originalBasename) {
-        basenameControl.setValidators([
-          Validators.required,
-          this.validatorsService.withMessage(
-            Validators.pattern(/^[a-z0-9.:-]+$/),
-            this.translate.instant('Only lowercase alphanumeric characters and . : - are allowed.'),
-          ),
-        ]);
-      } else {
-        // If value matches original, only require it to be non-empty
-        basenameControl.setValidators([Validators.required]);
-      }
-
-      basenameControl.updateValueAndValidity({ emitEvent: false });
-    });
-  }
+  protected handleSubmit = (): SubmitResult => ({
+    request$: this.api.call('iscsi.global.update', [activeValue(this.form)]),
+    successMessage: this.translate.instant('Settings saved.'),
+    onSuccess: () => {
+      this.store$.dispatch(checkIfServiceIsEnabled({ serviceName: ServiceName.Iscsi }));
+    },
+  });
 }

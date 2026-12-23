@@ -706,4 +706,23 @@ describe('EditableComponent with a signal forms [formField] control', () => {
     await editable.tryToClose();
     expect(await editable.isOpen()).toBe(false);
   });
+
+  // A server verdict pinned after the editable closed and saved would otherwise sit unseen behind the trigger.
+  it('opens itself when a touched field gets an error', async () => {
+    expect(await editable.isOpen()).toBe(false);
+
+    const name = spectator.component.nameForm.name();
+    name.value.set('');
+    name.markAsTouched();
+    spectator.detectChanges();
+
+    expect(await editable.isOpen()).toBe(true);
+  });
+
+  it('stays closed for an error on a field the user has not touched', async () => {
+    spectator.component.nameForm.name().value.set('');
+    spectator.detectChanges();
+
+    expect(await editable.isOpen()).toBe(false);
+  });
 });

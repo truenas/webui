@@ -1,16 +1,19 @@
 // cspell:ignore zvol zvols volsize volblocksize snapdev Snapdev Vdev helptext ngneat rawvalue pbkdf
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, DestroyRef, OnInit, signal, inject, input,
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, DestroyRef, effect, OnInit, signal, inject, input,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  disabled, form, hidden, max, min, minLength, required, SchemaPath, validate,
+} from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   InputType, TnButtonToggleComponent, TnButtonToggleGroupComponent, TnCheckboxComponent, TnFormFieldComponent,
   TnFormSectionComponent, TnInputComponent, TnSelectComponent, TnTestIdDirective,
 } from '@truenas/ui-components';
 import {
-  finalize, forkJoin, map, Observable, switchMap, tap, throwError,
+  finalize, forkJoin, map, Observable, switchMap, throwError,
 } from 'rxjs';
 import {
   minimumPbkdf2Iterations,
@@ -47,18 +50,17 @@ import { EditableComponent } from 'app/modules/forms/editable/editable.component
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { FormSubmitEvent, IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
 import { IxFormatterService } from 'app/modules/forms/ix-forms/services/ix-formatter.service';
-import {
-  forbiddenValues,
-} from 'app/modules/forms/ix-forms/validators/forbidden-values-validation/forbidden-values-validation';
-import { matchOthersFgValidator } from 'app/modules/forms/ix-forms/validators/password-validation/password-validation';
-import { exactLength } from 'app/modules/forms/ix-forms/validators/validators';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { toFormModel } from 'app/modules/forms/signal-forms/signal-forms.utils';
+import { validateNotIn } from 'app/modules/forms/signal-forms/signal-validators';
 import { FileSizePipe } from 'app/modules/pipes/file-size/file-size.pipe';
 import { ApiService } from 'app/modules/websocket/api.service';
-import { datasetNameTooLong } from 'app/pages/datasets/components/dataset-form/utils/name-length-validation';
+import { validateDatasetNameLength } from 'app/pages/datasets/components/dataset-form/utils/name-length-validation';
 import {
   VolsizeValidationError,
 } from 'app/pages/datasets/components/zvol-form/volsize-validation-error';
-import { ZvolFormData } from 'app/pages/datasets/components/zvol-form/zvol-form.interface';
+import { ZvolFormData, ZvolFormModel } from 'app/pages/datasets/components/zvol-form/zvol-form.interface';
 import {
   getDatasetLabel, getUserProperty, transformSpecialSmallBlockSizeForPayload,
 } from 'app/pages/datasets/utils/dataset.utils';
@@ -72,12 +74,39 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 // as unchanged to avoid spurious payload churn.
 const volsizeUnchangedRelativeTolerance = 0.001;
 
+function defaultZvolModel(): ZvolFormModel {
+  return {
+    name: '',
+    comments: '',
+    volsize: null,
+    force_size: false,
+    sync: null,
+    compression: null,
+    deduplication: null,
+    sparse: false,
+    readonly: null,
+    volblocksize: null,
+    snapdev: DatasetSnapdev.Hidden,
+    special_small_block_size: inherit,
+    special_small_block_size_custom: null,
+    inherit_encryption: true,
+    encryption: true,
+    encryption_type: 'key',
+    generate_key: true,
+    key: '',
+    passphrase: '',
+    confirm_passphrase: '',
+    pbkdf2iters: minimumPbkdf2Iterations,
+  };
+}
+
 @Component({
   selector: 'ix-zvol-form',
   templateUrl: './zvol-form.component.html',
   styleUrls: ['./zvol-form.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -86,7 +115,6 @@ const volsizeUnchangedRelativeTolerance = 0.001;
     TnSelectComponent,
     TnButtonToggleGroupComponent,
     TnButtonToggleComponent,
-    ReactiveFormsModule,
     TranslateModule,
     EditableComponent,
     DetailsTableComponent,
@@ -94,17 +122,18 @@ const volsizeUnchangedRelativeTolerance = 0.001;
     FileSizePipe,
     TnTestIdDirective,
   ],
+  providers: [SignalFormErrors],
 })
-export class ZvolFormComponent extends IxFormHostForm<Dataset> implements OnInit {
+export class ZvolFormComponent extends IxFormHostForm<Dataset, ZvolFormModel> implements OnInit {
   private formatter = inject(IxFormatterService);
   private translate = inject(TranslateService);
-  private formBuilder = inject(NonNullableFormBuilder);
   private api = inject(ApiService);
   private datasetApi = inject(DatasetApiService);
   private dialogService = inject(DialogService);
   private cdr = inject(ChangeDetectorRef);
   private errorHandler = inject(ErrorHandlerService);
   private entitlements = inject(EntitlementsService);
+  private serverErrors = inject(SignalFormErrors);
 
   private destroyRef = inject(DestroyRef);
 
@@ -120,53 +149,134 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset> implements OnInit
   readonly OnOff = OnOff;
   protected readonly InputType = InputType;
   inheritEncryptPlaceholder: string = helptextZvol.encryption.inheritLabel;
-  volBlockSizeWarning: string | null;
 
   protected setupLoading = signal(false);
-  protected formSnapshot = signal<Record<string, unknown> | null>(null);
+  protected formSnapshot = signal<ZvolFormModel | null>(null);
 
-  protected encryptedParent = false;
-  protected passphraseParent = false;
-  protected encryptionType: 'key' | 'passphrase' = 'key';
-  protected inheritEncryption = true;
-  protected generateKey = true;
-  protected minimumRecommendedBlockSize: DatasetRecordSize;
-  private originalReadonlyValue: string;
-  private inheritedReadonlyValue: string;
-  protected volsizeReadonlyWarning: string | null = null;
+  /** The parent (or, on edit, the zvol itself) is encrypted: Encryption is on and can't be turned off. */
+  private readonly encryptedParent = signal(false);
+  /** The parent is encrypted with a passphrase, so a new zvol can't switch to a key. */
+  private readonly passphraseParent = signal(false);
+  /** Set once the parent loads; a new zvol's name must fit under it and not repeat a sibling's. */
+  private readonly nameRules = signal({ parentPath: '', namesInUse: [] as string[], caseInsensitive: false });
+  /**
+   * The zvol's own Read-only on edit and what Inherit resolves to. Size is locked while the effective
+   * value is on or differs from the loaded one. `null` until loaded, and always on create.
+   */
+  private readonly originalReadonlyValue = signal<string | null>(null);
+  private readonly inheritedReadonlyValue = signal<string | null>(null);
   private originalVolsize: number | null = null;
-  protected hasDeduplication = false;
+  protected readonly hasDeduplication = signal(false);
 
-  form = this.formBuilder.group({
-    name: ['', [Validators.required]],
-    comments: [''],
-    volsize: ['', [Validators.required, Validators.min(1)]],
-    force_size: [false],
-    sync: [null as string | null, Validators.required],
-    compression: [null as string | null, Validators.required],
-    deduplication: [null as string | null, Validators.required],
-    sparse: [false],
-    readonly: [null as string | null, Validators.required],
-    volblocksize: [null as string | null, Validators.required],
-    snapdev: [DatasetSnapdev.Hidden as string],
-    special_small_block_size: [inherit as WithInherit<OnOff>],
-    special_small_block_size_custom: [null as number | null],
-    inherit_encryption: [true],
-    encryption: [true],
-    encryption_type: ['key', Validators.required],
-    generate_key: [true],
-    key: ['', [Validators.required, exactLength(64)]],
-    passphrase: ['', [Validators.required, Validators.minLength(8)]],
-    confirm_passphrase: ['', [Validators.required]],
-    pbkdf2iters: [minimumPbkdf2Iterations, [Validators.required, Validators.min(minimumPbkdf2Iterations)]],
-  }, {
-    validators: [
-      matchOthersFgValidator(
-        'confirm_passphrase',
-        ['passphrase'],
-        this.translate.instant('Confirm Passphrase value must match Passphrase'),
-      ),
-    ],
+  private readonly model = signal<ZvolFormModel>(defaultZvolModel());
+
+  // The rules are the Reactive form's enable/disable handlers as a function of the values: the encryption
+  // controls only follow Inherit, Encryption, Encryption Type and Generate Key, and only on create.
+  readonly form = form(this.model, (path) => {
+    const isEditing = (): boolean => !this.isNew();
+
+    required(path.name);
+    disabled(path.name, { when: isEditing });
+    validateDatasetNameLength(path.name, () => this.nameRules().parentPath);
+    validateNotIn(path.name, () => this.nameRules().namesInUse, {
+      caseInsensitive: () => this.nameRules().caseInsensitive,
+    });
+
+    required(path.volsize);
+    validate(path.volsize, ({ value }) => {
+      const volsize = value();
+      if (volsize === null || volsize === '' || Number.isNaN(Number(volsize)) || Number(volsize) >= 1) {
+        return null;
+      }
+      return { kind: 'min', message: this.translate.instant('Minimum value is {min}', { min: 1 }) };
+    });
+    disabled(path.volsize, { when: ({ valueOf }) => this.isVolsizeLocked(valueOf(path.readonly)) });
+
+    required(path.sync);
+    required(path.compression);
+    // Hidden on Enterprise without a dedup license; the payload builders drop it then.
+    hidden(path.deduplication, { when: () => !this.hasDeduplication() });
+    required(path.deduplication);
+    required(path.readonly);
+    required(path.volblocksize);
+    // An existing zvol's block size and sparseness are fixed.
+    disabled(path.volblocksize, { when: isEditing });
+    disabled(path.sparse, { when: isEditing });
+
+    hidden(path.special_small_block_size_custom, {
+      when: ({ valueOf }) => valueOf(path.special_small_block_size) !== OnOff.On,
+    });
+    min(path.special_small_block_size_custom, specialVdevMinThreshold);
+    max(path.special_small_block_size_custom, specialVdevMaxThreshold);
+
+    // Edit never touches encryption, so there every encryption control is off, as if inherited.
+    const inherits = (inheritEncryption: boolean): boolean => isEditing() || inheritEncryption;
+    disabled(path.inherit_encryption, { when: isEditing });
+    disabled(path.encryption, {
+      when: ({ valueOf }) => inherits(valueOf(path.inherit_encryption)) || this.encryptedParent(),
+    });
+    disabled(path.encryption_type, {
+      when: ({ valueOf }) => inherits(valueOf(path.inherit_encryption)) || !valueOf(path.encryption)
+        || this.passphraseParent(),
+    });
+    required(path.encryption_type);
+    disabled(path.generate_key, {
+      when: ({ valueOf }) => inherits(valueOf(path.inherit_encryption)) || !valueOf(path.encryption)
+        || valueOf(path.encryption_type) !== 'key',
+    });
+    disabled(path.key, {
+      when: ({ valueOf }) => inherits(valueOf(path.inherit_encryption)) || !valueOf(path.encryption)
+        || valueOf(path.encryption_type) !== 'key' || valueOf(path.generate_key),
+    });
+    required(path.key);
+    validate(path.key, ({ value }) => {
+      const key = value();
+      if (!key || key.length === 64) {
+        return null;
+      }
+      return {
+        kind: 'exactLength',
+        message: this.translate.instant(
+          'The length must be exactly {requiredLength} (current length: {actualLength})',
+          { requiredLength: 64, actualLength: key.length },
+        ),
+      };
+    });
+
+    const usesPassphrase = ({ valueOf }: { valueOf: <V>(field: SchemaPath<V>) => V }): boolean => {
+      return !inherits(valueOf(path.inherit_encryption)) && valueOf(path.encryption)
+        && valueOf(path.encryption_type) === 'passphrase';
+    };
+    disabled(path.passphrase, { when: (ctx) => !usesPassphrase(ctx) });
+    disabled(path.confirm_passphrase, { when: (ctx) => !usesPassphrase(ctx) });
+    disabled(path.pbkdf2iters, { when: (ctx) => !usesPassphrase(ctx) });
+    required(path.passphrase);
+    required(path.confirm_passphrase);
+    required(path.pbkdf2iters);
+    minLength(path.passphrase, 8);
+    validate(path.confirm_passphrase, ({ value, valueOf }) => {
+      if (value() === valueOf(path.passphrase)) {
+        return null;
+      }
+      return {
+        kind: 'matchOther',
+        message: this.translate.instant('Confirm Passphrase value must match Passphrase'),
+      };
+    });
+    min(path.pbkdf2iters, minimumPbkdf2Iterations);
+
+    this.serverErrors.apply(path);
+  });
+
+  /** Shown on edit while Read-only differs from what the zvol had, which locks Size. */
+  protected readonly volsizeReadonlyWarning = computed(() => {
+    const original = this.originalReadonlyValue();
+    if (original === null) {
+      return null;
+    }
+    const hasEffectivelyChanged = this.getEffectiveReadonlyValue(this.form.readonly().value())
+      !== this.getEffectiveReadonlyValue(original);
+    return hasEffectivelyChanged ? this.translate.instant(helptextZvol.readonlyVolsizeWarning) : null;
   });
 
   syncOptions: Option[] = mapToOptions(datasetSyncLabels, this.translate);
@@ -195,39 +305,27 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset> implements OnInit
 
   constructor() {
     super();
-    this.form.controls.key.disable();
-    this.form.controls.passphrase.disable();
-    this.form.controls.confirm_passphrase.disable();
-    this.form.controls.pbkdf2iters.disable();
+
+    // Turning special small blocks on starts the threshold at the default, unless one is already there.
+    effect(() => {
+      if (this.form.special_small_block_size().value() !== OnOff.On) {
+        return;
+      }
+      untracked(() => {
+        const threshold = this.form.special_small_block_size_custom().value;
+        if (!threshold()) {
+          threshold.set(specialVdevDefaultThreshold);
+        }
+      });
+    });
   }
 
   ngOnInit(): void {
     this.checkIfDedupIsSupported();
-
-    // Set up conditional validation for special_small_block_size_custom
-    this.form.controls.special_small_block_size.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((value) => {
-      const customControl = this.form.controls.special_small_block_size_custom;
-      if (value === OnOff.On) {
-        customControl.setValidators([
-          Validators.min(specialVdevMinThreshold),
-          Validators.max(specialVdevMaxThreshold),
-        ]);
-        // Set default threshold if not already set
-        if (!customControl.value) {
-          customControl.setValue(specialVdevDefaultThreshold);
-        }
-      } else {
-        customControl.clearValidators();
-      }
-      customControl.updateValueAndValidity();
-    });
-
     this.setupForm();
   }
 
-  protected handleSubmit = (event: FormSubmitEvent<ZvolFormData>): SubmitResult<Dataset, Dataset> => {
+  protected handleSubmit = (event: FormSubmitEvent<ZvolFormModel>): SubmitResult<Dataset, Dataset> => {
     if (this.isNew()) {
       return this.buildCreateResult(event);
     }
@@ -241,29 +339,10 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset> implements OnInit
   private checkIfDedupIsSupported(): void {
     this.entitlements.entitled$(EntitlementFeature.Dedup).pipe(
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe((hasDedup) => {
-      this.hasDeduplication = hasDedup;
-      this.updateDeduplicationControl();
-      this.cdr.markForCheck();
-    });
+    ).subscribe((hasDedup) => this.hasDeduplication.set(hasDedup));
   }
 
-  // When deduplication is hidden (Enterprise without a dedup license), the
-  // control still carries `Validators.required`, which would silently block
-  // submission. Drop the validator while hidden; the value is left untouched
-  // and the payload builders omit `deduplication` entirely based on
-  // `hasDeduplication`.
-  private updateDeduplicationControl(): void {
-    const control = this.form.controls.deduplication;
-    if (this.hasDeduplication) {
-      control.setValidators([Validators.required]);
-    } else {
-      control.clearValidators();
-    }
-    control.updateValueAndValidity({ emitEvent: false });
-  }
-
-  private buildCreateResult(event: FormSubmitEvent<ZvolFormData>): SubmitResult<Dataset, Dataset> {
+  private buildCreateResult(event: FormSubmitEvent<ZvolFormModel>): SubmitResult<Dataset, Dataset> {
     const data = this.buildCreatePayload(event.allValues);
     return {
       request$: this.datasetApi.createDataset(data as DatasetCreate),
@@ -277,7 +356,7 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset> implements OnInit
     };
   }
 
-  private buildEditResult(event: FormSubmitEvent<ZvolFormData>): SubmitResult<Dataset, Dataset> {
+  private buildEditResult(event: FormSubmitEvent<ZvolFormModel>): SubmitResult<Dataset, Dataset> {
     return {
       request$: this.datasetApi.loadDatasets([this.parentOrZvolId()]).pipe(
         switchMap((datasets) => {
@@ -306,7 +385,11 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset> implements OnInit
     };
   }
 
-  private buildCreatePayload(allValues: ZvolFormData): ZvolFormData {
+  /**
+   * Built from `allValues`, hidden and disabled fields included, as the Reactive form built it from
+   * `getRawValue()`: an encrypted parent's Encryption is disabled but still decides `encryption_options`.
+   */
+  private buildCreatePayload(allValues: ZvolFormModel): ZvolFormData {
     const data: ZvolFormData = { ...allValues };
     data.type = DatasetType.Volume;
     data.name = this.parentOrZvolId() + '/' + (data.name || '');
@@ -329,7 +412,7 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset> implements OnInit
     if (data.compression === inherit) {
       delete data.compression;
     }
-    if (data.deduplication === inherit || !this.hasDeduplication) {
+    if (data.deduplication === inherit || !this.hasDeduplication()) {
       delete data.deduplication;
     }
     if (data.readonly === inherit) {
@@ -375,7 +458,7 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset> implements OnInit
   }
 
   private buildEditPayload(
-    event: FormSubmitEvent<ZvolFormData>,
+    event: FormSubmitEvent<ZvolFormModel>,
     datasets: Dataset[],
   ): { payload: DatasetUpdate; canSubmit: boolean } {
     // Most keys come from `changedValues`, so untouched fields aren't sent. Readonly and volsize must read
@@ -399,17 +482,12 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset> implements OnInit
 
     // Never send deduplication when the field is hidden (Enterprise without a
     // dedup license) — it isn't user-editable in that state.
-    if (!this.hasDeduplication) {
+    if (!this.hasDeduplication()) {
       delete data.deduplication;
     }
 
     // Handle readonly/volsize interaction
-    const readonlyValue = this.form.controls.readonly.value;
-    const effectiveCurrentValue = this.getEffectiveReadonlyValue(readonlyValue);
-    const effectiveOriginalValue = this.getEffectiveReadonlyValue(this.originalReadonlyValue);
-    const isEffectivelyReadonlyOn = effectiveCurrentValue === OnOff.On as string;
-    const hasEffectivelyChanged = effectiveCurrentValue !== effectiveOriginalValue;
-    if (isEffectivelyReadonlyOn || hasEffectivelyChanged) {
+    if (this.isVolsizeLocked(this.model().readonly)) {
       delete data.volsize;
     }
 
@@ -466,11 +544,6 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset> implements OnInit
   }
 
   private setupForm(): void {
-    if (!this.isNew()) {
-      this.disableEncryptionFields();
-      this.form.controls.name.disable();
-    }
-
     this.setupLoading.set(true);
     forkJoin([
       // A new zvol's name must not repeat a sibling's, so read the parent's children too.
@@ -483,25 +556,23 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset> implements OnInit
         this.errorHandler.withErrorHandler(),
         takeUntilDestroyed(this.destroyRef),
       ).subscribe({
-        next: ([parents, , compressionOptions]) => {
+        next: ([parents, recommendedBlocksize, compressionOptions]) => {
           this.compressionOptions = compressionOptions;
           const parentOrZvol = parents[0];
+          this.patchModel({ volblocksize: recommendedBlocksize });
           if (parentOrZvol.encrypted) {
-            this.form.controls.encryption.setValue(true);
-            this.form.controls.encryption.disable();
+            this.patchModel({ encryption: true });
           }
 
-          this.addNameValidator(parentOrZvol);
+          this.setNameRules(parentOrZvol);
 
           this.inheritEncryptionProperties(parentOrZvol);
-
-          this.addMinimumBlocksizeWarning();
 
           if (parentOrZvol?.type === DatasetType.Filesystem) {
             this.setReadonlyField(parentOrZvol, parentOrZvol);
             this.inheritFileSystemProperties(parentOrZvol);
             if (!this.isNew()) {
-              this.formSnapshot.set(this.form.getRawValue());
+              this.formSnapshot.set(toFormModel(this.model()));
             }
           } else {
             let parentDatasetId: string | string[] = parentOrZvol.name.split('/');
@@ -513,9 +584,6 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset> implements OnInit
               takeUntilDestroyed(this.destroyRef),
             ).subscribe({
               next: (parentDataset) => {
-                this.form.controls.sparse.disable();
-                this.form.controls.volblocksize.disable();
-
                 this.setReadonlyField(parentOrZvol, parentDataset[0]);
                 this.copyParentProperties(parentOrZvol);
                 this.inheritSyncSource(parentOrZvol, parentDataset);
@@ -525,7 +593,7 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset> implements OnInit
                 this.inheritSpecialSmallBlockSize(parentDataset);
 
                 if (!this.isNew()) {
-                  this.formSnapshot.set(this.form.getRawValue());
+                  this.formSnapshot.set(toFormModel(this.model()));
                 }
 
                 this.cdr.markForCheck();
@@ -537,26 +605,32 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset> implements OnInit
       });
   }
 
-  private addNameValidator(parent: Dataset): void {
-    const isCaseInsensitive = parent.casesensitivity?.value !== DatasetCaseSensitivity.Sensitive;
+  /** `patchValue` for the model. Values set here are loaded, not typed, so they don't dirty the form. */
+  private patchModel(patch: Partial<ZvolFormModel>): void {
+    this.model.update((model) => ({ ...model, ...patch }));
+  }
+
+  private setNameRules(parent: Dataset): void {
     const namesInUse = (parent.children?.map((child) => {
       return /[^/]*$/.exec(child.name)?.[0];
     }) || []).filter((name): name is string => name !== undefined);
 
-    this.form.controls.name.addValidators([
-      datasetNameTooLong(parent.name, this.translate),
-      forbiddenValues(namesInUse, isCaseInsensitive),
-    ]);
+    this.nameRules.set({
+      parentPath: parent.name,
+      namesInUse,
+      caseInsensitive: parent.casesensitivity?.value !== DatasetCaseSensitivity.Sensitive,
+    });
   }
 
   private copyParentProperties(parent: Dataset): void {
-    this.form.controls.name.setValue(parent.name);
     const comments = getUserProperty<string>(parent, 'comments');
-    this.form.controls.comments.setValue(comments?.value || '');
-
     // Store original volsize to avoid precision loss from formatting/parsing
     this.originalVolsize = parent.volsize.parsed;
-    this.form.controls.volsize.setValue(parent.volsize.rawvalue);
+    this.patchModel({
+      name: parent.name,
+      comments: comments?.value || '',
+      volsize: parent.volsize.rawvalue,
+    });
 
     // Handle special_small_block_size
     // Check if special_small_block_size is inherited or locally set
@@ -569,296 +643,142 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset> implements OnInit
 
       if (specialSmallBlockSize === 0) {
         // 0 means OFF (disabled)
-        this.form.controls.special_small_block_size.setValue(OnOff.Off);
+        this.patchModel({ special_small_block_size: OnOff.Off });
       } else if (specialSmallBlockSize > 0) {
         // Any value > 0 means ON
-        this.form.controls.special_small_block_size.setValue(OnOff.On);
-        this.form.controls.special_small_block_size_custom.setValue(specialSmallBlockSize);
+        this.patchModel({
+          special_small_block_size: OnOff.On,
+          special_small_block_size_custom: specialSmallBlockSize,
+        });
       }
     }
   }
 
-  private disableEncryptionFields(): void {
-    this.setEncryptionFieldsDisabled(true);
-    this.form.controls.encryption.disable();
-    this.form.controls.inherit_encryption.disable();
-  }
-
   private inheritEncryptionProperties(parent: Dataset): void {
-    this.encryptedParent = parent.encrypted;
+    this.encryptedParent.set(parent.encrypted);
 
     this.inheritEncryptPlaceholder = helptextZvol.encryption.inheritNotEncrypted;
-    if (this.encryptedParent) {
+    if (parent.encrypted) {
       if (parent.key_format.value === EncryptionKeyFormat.Passphrase) {
-        this.passphraseParent = true;
         // if parent is passphrase this dataset cannot be a key type
-        this.encryptionType = 'passphrase';
-        this.form.controls.encryption_type.disable();
+        this.passphraseParent.set(true);
       }
       this.inheritEncryptPlaceholder = helptextZvol.encryption.inheritEncrypted;
     }
 
-    if (this.isNew()) {
-      this.form.controls.encryption.disable();
-      if (this.passphraseParent) {
-        this.form.controls.encryption_type.setValue('passphrase');
-      }
-      this.setEncryptionFieldsDisabled(true);
-      this.setupEncryptionFieldEvents();
+    if (this.isNew() && this.passphraseParent()) {
+      this.patchModel({ encryption_type: 'passphrase' });
     }
   }
 
   private inheritSyncSource(parent: Dataset, parentDataset: Dataset[]): void {
     const inheritTr = this.translate.instant('Inherit');
-    if (
-      parent.sync.source === ZfsPropertySource.Inherited
+    const inheritValue = parent.sync.source === ZfsPropertySource.Inherited
       || parent.sync.source === ZfsPropertySource.Default
-    ) {
-      this.syncOptions.unshift({ label: `${inheritTr} (${parentDataset[0].sync.rawvalue})`, value: parentDataset[0].sync.value });
-    } else {
-      this.syncOptions.unshift({ label: `${inheritTr} (${parentDataset[0].sync.rawvalue})`, value: inherit });
-      this.form.controls.sync.setValue(parent.sync.value);
-    }
-    this.form.controls.sync.setValue(parent.sync.value);
+      ? parentDataset[0].sync.value
+      : inherit;
+    this.syncOptions = [{ label: `${inheritTr} (${parentDataset[0].sync.rawvalue})`, value: inheritValue }, ...this.syncOptions];
+    this.patchModel({ sync: parent.sync.value });
   }
 
   private inheritFileSystemProperties(parent: Dataset): void {
     const inheritLabel = this.translate.instant('Inherit');
-    this.syncOptions.unshift({ label: `${inheritLabel} (${parent.sync.rawvalue})`, value: inherit });
-    this.compressionOptions.unshift({ label: `${inheritLabel} (${parent.compression.rawvalue})`, value: inherit });
-    this.deduplicationOptions.unshift({ label: `${inheritLabel} (${parent.deduplication.rawvalue})`, value: inherit });
-    this.volblocksizeOptions.unshift({ label: inheritLabel, value: inherit });
-    this.snapdevOptions.unshift({ label: `${inheritLabel} (${parent.snapdev.rawvalue})`, value: inherit });
+    this.syncOptions = [{ label: `${inheritLabel} (${parent.sync.rawvalue})`, value: inherit }, ...this.syncOptions];
+    this.compressionOptions = [
+      { label: `${inheritLabel} (${parent.compression.rawvalue})`, value: inherit },
+      ...this.compressionOptions,
+    ];
+    this.deduplicationOptions = [
+      { label: `${inheritLabel} (${parent.deduplication.rawvalue})`, value: inherit },
+      ...this.deduplicationOptions,
+    ];
+    this.volblocksizeOptions = [{ label: inheritLabel, value: inherit }, ...this.volblocksizeOptions];
+    this.snapdevOptions = [{ label: `${inheritLabel} (${parent.snapdev.rawvalue})`, value: inherit }, ...this.snapdevOptions];
+    this.addSpecialSmallBlockSizeInheritOption(parent);
 
-    // Add inherit option for special_small_block_size
-    if (parent.special_small_block_size) {
-      const sizeInBytes = this.formatter.convertHumanStringToNum(parent.special_small_block_size.value);
-      let inheritLabelValue: string;
-      if (sizeInBytes === 0) {
-        inheritLabelValue = `${inheritLabel} (off)`;
-      } else {
-        const formattedSize = buildNormalizedFileSize(sizeInBytes);
-        inheritLabelValue = `${inheritLabel} (${formattedSize})`;
-      }
-      this.specialSmallBlockSizeOptions.unshift({ label: inheritLabelValue, value: inherit });
-    } else {
-      this.specialSmallBlockSizeOptions.unshift({ label: inheritLabel, value: inherit });
-    }
-
-    this.form.controls.sync.setValue(inherit);
-    this.form.controls.compression.setValue(inherit);
-    this.form.controls.deduplication.setValue(inherit);
-    this.form.controls.readonly.setValue(inherit);
-    this.form.controls.snapdev.setValue(inherit);
+    this.patchModel({
+      sync: inherit,
+      compression: inherit,
+      deduplication: inherit,
+      readonly: inherit,
+      snapdev: inherit,
+    });
   }
 
   private inheritCompression(parent: Dataset, parentDataset: Dataset[]): void {
     const inheritLabel = this.translate.instant('Inherit');
-    if (parent.compression.source === ZfsPropertySource.Default) {
-      this.compressionOptions.unshift({
-        label: `${inheritLabel} (${parentDataset[0].compression.rawvalue})`,
-        value: parentDataset[0].compression.value,
-      });
-    } else {
-      this.compressionOptions.unshift({ label: `${inheritLabel} (${parentDataset[0].compression.rawvalue})`, value: inherit });
-    }
+    const inheritValue = parent.compression.source === ZfsPropertySource.Default
+      ? parentDataset[0].compression.value
+      : inherit;
+    this.compressionOptions = [
+      { label: `${inheritLabel} (${parentDataset[0].compression.rawvalue})`, value: inheritValue },
+      ...this.compressionOptions,
+    ];
 
-    if (parent.compression.source === ZfsPropertySource.Inherited) {
-      this.form.controls.compression.setValue(inherit);
-    } else {
-      this.form.controls.compression.setValue(parent.compression.value);
-    }
+    this.patchModel({
+      compression: parent.compression.source === ZfsPropertySource.Inherited ? inherit : parent.compression.value,
+    });
   }
 
   private inheritDeduplication(parent: Dataset, parentDataset: Dataset[]): void {
     const inheritTr = this.translate.instant('Inherit');
-    if (
-      parent.deduplication.source === ZfsPropertySource.Inherited
+    const inheritValue = parent.deduplication.source === ZfsPropertySource.Inherited
       || parent.deduplication.source === ZfsPropertySource.Default
-    ) {
-      this.deduplicationOptions.unshift({ label: `${inheritTr} (${parentDataset[0].deduplication.rawvalue})`, value: parentDataset[0].deduplication.value });
-    } else {
-      this.deduplicationOptions.unshift({ label: `${inheritTr} (${parentDataset[0].deduplication.rawvalue})`, value: inherit });
-      this.form.controls.deduplication.setValue(parent.deduplication.value);
-    }
-
-    this.form.controls.deduplication.setValue(parent.deduplication.value);
+      ? parentDataset[0].deduplication.value
+      : inherit;
+    this.deduplicationOptions = [
+      { label: `${inheritTr} (${parentDataset[0].deduplication.rawvalue})`, value: inheritValue },
+      ...this.deduplicationOptions,
+    ];
+    this.patchModel({ deduplication: parent.deduplication.value });
   }
 
   private inheritSnapdev(parent: Dataset, parentDataset: Dataset[]): void {
     const inheritTr = this.translate.instant('Inherit');
-    this.snapdevOptions.unshift({ label: `${inheritTr} (${parentDataset[0].snapdev.rawvalue})`, value: inherit });
-    if (
-      parent.snapdev.source === ZfsPropertySource.Inherited
-      || parent.snapdev.source === ZfsPropertySource.Default
-    ) {
-      this.form.controls.snapdev.setValue(inherit);
-    } else {
-      this.form.controls.snapdev.setValue(parent.snapdev.value);
-    }
+    this.snapdevOptions = [
+      { label: `${inheritTr} (${parentDataset[0].snapdev.rawvalue})`, value: inherit },
+      ...this.snapdevOptions,
+    ];
+    const isInherited = parent.snapdev.source === ZfsPropertySource.Inherited
+      || parent.snapdev.source === ZfsPropertySource.Default;
+    this.patchModel({ snapdev: isInherited ? inherit : parent.snapdev.value });
   }
 
   private inheritSpecialSmallBlockSize(parentDataset: Dataset[]): void {
+    this.addSpecialSmallBlockSizeInheritOption(parentDataset[0]);
+  }
+
+  private addSpecialSmallBlockSizeInheritOption(parent: Dataset): void {
     const inheritLabel = this.translate.instant('Inherit');
-    if (parentDataset[0].special_small_block_size) {
-      const sizeInBytes = this.formatter.convertHumanStringToNum(parentDataset[0].special_small_block_size.value);
-      let inheritLabelValue: string;
-      if (sizeInBytes === 0) {
-        inheritLabelValue = `${inheritLabel} (off)`;
-      } else {
-        const formattedSize = buildNormalizedFileSize(sizeInBytes);
-        inheritLabelValue = `${inheritLabel} (${formattedSize})`;
-      }
-      this.specialSmallBlockSizeOptions.unshift({ label: inheritLabelValue, value: inherit });
-    } else {
-      this.specialSmallBlockSizeOptions.unshift({ label: inheritLabel, value: inherit });
+    let inheritLabelValue: string = inheritLabel;
+    if (parent.special_small_block_size) {
+      const sizeInBytes = this.formatter.convertHumanStringToNum(parent.special_small_block_size.value);
+      inheritLabelValue = sizeInBytes === 0
+        ? `${inheritLabel} (off)`
+        : `${inheritLabel} (${buildNormalizedFileSize(sizeInBytes)})`;
     }
+    this.specialSmallBlockSizeOptions = [
+      { label: inheritLabelValue, value: inherit },
+      ...this.specialSmallBlockSizeOptions,
+    ];
   }
 
-  private setupEncryptionFieldEvents(): void {
-    this.form.controls.inherit_encryption.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe((inheritEncryption) => {
-        this.inheritEncryption = inheritEncryption;
-        if (inheritEncryption) {
-          this.setEncryptionFieldsDisabled(true);
-          this.setPassphraseFieldsDisabled(true);
-          this.setKeyFieldsDisabled(true);
-          this.form.controls.encryption.disable();
-        }
-        if (!inheritEncryption) {
-          this.form.controls.encryption_type.enable();
-          if (this.passphraseParent) { // keep it hidden if it passphrase
-            this.form.controls.encryption_type.disable();
-          }
-          if (this.encryptionType === 'key') {
-            this.form.controls.passphrase.disable();
-            this.form.controls.confirm_passphrase.disable();
-            this.form.controls.pbkdf2iters.disable();
-            this.form.controls.generate_key.disable();
-          } else {
-            this.form.controls.passphrase.enable();
-            this.form.controls.confirm_passphrase.enable();
-            this.form.controls.pbkdf2iters.enable();
-            this.form.controls.generate_key.enable();
-          }
-          if (this.encryptedParent) {
-            this.form.controls.encryption.disable();
-          } else {
-            this.form.controls.encryption.enable();
-          }
-        }
-      });
-
-    this.form.controls.encryption.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe((encryption: boolean) => {
-        if (this.form.controls.inherit_encryption.value) {
-          return;
-        }
-        if (this.encryptionType === 'key') {
-          this.setEncryptionFieldsDisabled(!encryption);
-        } else if (encryption) {
-          this.form.controls.encryption_type.enable();
-        } else {
-          this.form.controls.encryption_type.disable();
-        }
-        if (this.encryptionType === 'key' && !this.generateKey) {
-          this.setKeyFieldsDisabled(!encryption);
-        }
-        if (this.encryptionType === 'passphrase') {
-          this.setPassphraseFieldsDisabled(!encryption);
-        }
-        if (this.passphraseParent) { // keep this field hidden if parent has a passphrase
-          this.form.controls.encryption_type.disable();
-        }
-      });
-    this.form.controls.encryption_type.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe((type: 'key' | 'passphrase') => {
-        this.encryptionType = type;
-        const key = type === 'key';
-        this.setPassphraseFieldsDisabled(key);
-        if (key) {
-          this.form.controls.generate_key.enable();
-          this.setKeyFieldsDisabled(this.generateKey);
-        } else {
-          this.form.controls.generate_key.disable();
-          this.setKeyFieldsDisabled(true);
-        }
-      });
-    this.form.controls.generate_key.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe((generateKey: boolean) => {
-        this.generateKey = generateKey;
-        this.setKeyFieldsDisabled(generateKey);
-      });
-  }
-
-  private setEncryptionFieldsDisabled(disabled: boolean): void {
-    if (disabled) {
-      this.form.controls.encryption_type.disable();
-      this.form.controls.generate_key.disable();
-    } else {
-      this.form.controls.encryption_type.enable();
-      this.form.controls.generate_key.enable();
-    }
-  }
-
-  private setPassphraseFieldsDisabled(disabled: boolean): void {
-    if (disabled) {
-      this.form.controls.passphrase.disable();
-      this.form.controls.confirm_passphrase.disable();
-      this.form.controls.pbkdf2iters.disable();
-    } else {
-      this.form.controls.passphrase.enable();
-      this.form.controls.confirm_passphrase.enable();
-      this.form.controls.pbkdf2iters.enable();
-    }
-  }
-
-  private setKeyFieldsDisabled(disabled: boolean): void {
-    if (disabled) {
-      this.form.controls.key.disable();
-    } else {
-      this.form.controls.key.enable();
-    }
-  }
-
-  private loadRecommendedBlocksize(): Observable<unknown> {
+  private loadRecommendedBlocksize(): Observable<DatasetRecordSize> {
     const root = this.parentOrZvolId().split('/')[0];
 
     return this.api.call('zfs.resource.recommended_zvol_blocksize', [root]).pipe(
       map((recommendedSize) => recommendedSize as DatasetRecordSize),
-      tap((recommendedSize) => {
-        this.form.controls.volblocksize.setValue(recommendedSize);
-        this.minimumRecommendedBlockSize = recommendedSize;
-      }),
       this.errorHandler.withErrorHandler(),
-      takeUntilDestroyed(this.destroyRef),
     );
   }
 
-  private addMinimumBlocksizeWarning(): void {
-    this.form.controls.volblocksize.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe((recordSize: DatasetRecordSize) => {
-        const currentSize = this.formatter.convertHumanStringToNum(recordSize);
-        const minimumRecommendedSize = this.formatter.convertHumanStringToNum(this.minimumRecommendedBlockSize);
-        if (!currentSize || !minimumRecommendedSize || currentSize >= minimumRecommendedSize) {
-          this.volBlockSizeWarning = null;
-          return;
-        }
-
-        this.volBlockSizeWarning = `${this.translate.instant(helptextZvol.blocksizeWarning.a)} ${this.minimumRecommendedBlockSize}. ${this.translate.instant(helptextZvol.blocksizeWarning.b)}`;
-      });
-  }
-
   private setReadonlyField(zvol: Dataset, parentDataset: Dataset): void {
-    // Store the effective readonly value when inherit is selected (from parent)
-    this.inheritedReadonlyValue = parentDataset.readonly.value;
+    this.readonlyOptions = [
+      { label: `${this.translate.instant('Inherit')} (${parentDataset.readonly.rawvalue})`, value: inherit },
+      ...this.readonlyOptions,
+    ];
 
-    this.readonlyOptions.unshift({
-      label: `${this.translate.instant('Inherit')} (${parentDataset.readonly.rawvalue})`,
-      value: inherit,
-    });
-
-    let readonlyValue;
+    let readonlyValue: string;
     if (this.isNew()) {
       readonlyValue = inherit;
     } else {
@@ -869,39 +789,25 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset> implements OnInit
       ) {
         readonlyValue = inherit;
       }
+      this.inheritedReadonlyValue.set(parentDataset.readonly.value);
+      this.originalReadonlyValue.set(readonlyValue);
     }
-    this.form.controls.readonly.setValue(readonlyValue);
-
-    if (!this.isNew()) {
-      this.originalReadonlyValue = readonlyValue;
-      this.updateVolsizeStateBasedOnReadonly(readonlyValue);
-
-      this.form.controls.readonly.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
-        this.updateVolsizeStateBasedOnReadonly(value);
-      });
-    }
+    this.patchModel({ readonly: readonlyValue });
   }
 
-  private updateVolsizeStateBasedOnReadonly(readonlyValue: string): void {
+  /** On edit, Size can't change while Read-only is effectively on, or while it is being toggled. */
+  private isVolsizeLocked(readonlyValue: string | null): boolean {
+    const original = this.originalReadonlyValue();
+    if (original === null) {
+      return false;
+    }
     const effectiveCurrentValue = this.getEffectiveReadonlyValue(readonlyValue);
-    const effectiveOriginalValue = this.getEffectiveReadonlyValue(this.originalReadonlyValue);
-
     const isEffectivelyReadonlyOn = effectiveCurrentValue === OnOff.On as string;
-    const hasEffectivelyChanged = effectiveCurrentValue !== effectiveOriginalValue;
-
-    if (isEffectivelyReadonlyOn || hasEffectivelyChanged) {
-      this.form.controls.volsize.disable();
-    } else {
-      this.form.controls.volsize.enable();
-    }
-
-    this.volsizeReadonlyWarning = hasEffectivelyChanged
-      ? this.translate.instant(helptextZvol.readonlyVolsizeWarning)
-      : null;
+    return isEffectivelyReadonlyOn || effectiveCurrentValue !== this.getEffectiveReadonlyValue(original);
   }
 
-  private getEffectiveReadonlyValue(readonlyValue: string): string {
-    return readonlyValue === inherit ? this.inheritedReadonlyValue : readonlyValue;
+  private getEffectiveReadonlyValue(readonlyValue: string | null): string | null {
+    return readonlyValue === inherit ? this.inheritedReadonlyValue() : readonlyValue;
   }
 
   private alignVolsizeToBlocksize(volsize: number, blocksize: number): number {

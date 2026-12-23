@@ -31,8 +31,7 @@
   [emptyIcon]="emptyService.iconForType(emptyType)"
   (sortChange)="onSortChange($event)"
 >
-  <ng-container [tnColumnDef]="'name'" [sortable]="true">
-    <ng-template tnHeaderCellDef>{{ 'Name' | translate }}</ng-template>
+  <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate" [sortable]="true">
     <ng-template let-row tnCellDef>
       <ix-table-text-cell
         [value]="row.name"
@@ -42,8 +41,7 @@
     </ng-template>
   </ng-container>
 
-  <ng-container [tnColumnDef]="'username'" [sortable]="true">
-    <ng-template tnHeaderCellDef>{{ 'Username' | translate }}</ng-template>
+  <ng-container [tnColumnDef]="'username'" [label]="'Username' | translate" [sortable]="true">
     <ng-template let-row tnCellDef>
       <ix-table-text-cell
         [value]="row.username"
@@ -53,8 +51,7 @@
     </ng-template>
   </ng-container>
 
-  <ng-container [tnColumnDef]="'uri'" [sortable]="true">
-    <ng-template tnHeaderCellDef>{{ 'URI' | translate }}</ng-template>
+  <ng-container [tnColumnDef]="'uri'" [label]="'URI' | translate" [sortable]="true">
     <ng-template let-row tnCellDef>
       <ix-table-text-cell
         [value]="row.uri"
@@ -64,32 +61,29 @@
     </ng-template>
   </ng-container>
 
-  <ng-container [tnColumnDef]="'actions'" [width]="'120px'">
-    <ng-template tnHeaderCellDef></ng-template>
-    <ng-template let-row tnCellDef>
-      <tn-icon-button
-        name="pencil"
-        library="mdi"
-        tooltipPosition="above"
-        [dense]="true"
-        [testId]="[row.name, 'edit']"
-        [ariaLabel]="'Edit' | translate"
-        [tooltip]="'Edit' | translate"
-        (onClick)="onEdit(row)"
-      ></tn-icon-button>
-      <tn-icon-button
-        *ixRequiresRoles="requiredRoles"
-        name="delete"
-        library="mdi"
-        tooltipPosition="above"
-        [dense]="true"
-        [testId]="[row.name, 'delete']"
-        [ariaLabel]="'Delete' | translate"
-        [tooltip]="'Delete' | translate"
-        (onClick)="onDelete(row)"
-      ></tn-icon-button>
-    </ng-template>
-  </ng-container>
+  <ng-template let-row tnRowActionsDef>
+    <tn-icon-button
+      name="pencil"
+      library="mdi"
+      tooltipPosition="above"
+      [dense]="true"
+      [testId]="[row.name, 'edit']"
+      [ariaLabel]="'Edit' | translate"
+      [tooltip]="'Edit' | translate"
+      (onClick)="onEdit(row)"
+    ></tn-icon-button>
+    <tn-icon-button
+      *ixRequiresRoles="requiredRoles"
+      name="delete"
+      library="mdi"
+      tooltipPosition="above"
+      [dense]="true"
+      [testId]="[row.name, 'delete']"
+      [ariaLabel]="'Delete' | translate"
+      [tooltip]="'Delete' | translate"
+      (onClick)="onDelete(row)"
+    ></tn-icon-button>
+  </ng-template>
 </tn-table>
 
 <tn-table-pager [dataProvider]="dataProvider"></tn-table-pager>

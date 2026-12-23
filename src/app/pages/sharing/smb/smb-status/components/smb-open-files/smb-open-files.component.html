@@ -3,36 +3,40 @@
 
   <tn-table
     class="table"
+    mobileLayout="cards"
+    [cardEmptyPlaceholder]="true"
     [testId]="'table-table'"
     [rowTestId]="uniqueRowTag"
     [dataSource]="rows()"
     [displayedColumns]="displayedColumns()"
     [trackBy]="trackByOpenFile"
     [loading]="isLoading()"
-    [emptyMessage]="emptyService.titleForType(emptyType())"
+    [emptyMessage]="emptyService.titleForType(emptyType(), emptyTitle)"
     [emptyDescription]="emptyService.descriptionForType(emptyType())"
     [emptyIcon]="emptyService.iconForType(emptyType())"
   >
-    <ng-container [tnColumnDef]="'server_id'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Server' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'server_id'" [label]="'Server' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span tnTestIdType="text" [tnTestId]="['Server', uniqueRowTag(row), 'row-text']">{{ formatServer(row) }}</span>
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'uid'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Username' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'uid'" [label]="'Username' | translate" [sortable]="true" [cardTitle]="true">
       <ng-template let-row tnCellDef>
         <span tnTestIdType="text" [tnTestId]="['Username', uniqueRowTag(row), 'row-text']">{{ formatUsername(row) }}</span>
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'opened_at'" [sortable]="true">
-      <ng-template tnHeaderCellDef>{{ 'Opened at' | translate }}</ng-template>
+    <ng-container [tnColumnDef]="'opened_at'" [label]="'Opened at' | translate" [sortable]="true">
       <ng-template let-row tnCellDef>
         <span tnTestIdType="text" [tnTestId]="['Opened at', uniqueRowTag(row), 'row-text']">{{ row.opened_at }}</span>
       </ng-template>
     </ng-container>
   </tn-table>
-  <tn-table-pager [dataProvider]="dataProvider()"></tn-table-pager>
+  <!-- The plain list in a Locks card hides the pager only when every file fits on one page. -->
+  <tn-table-pager
+    [class.fits-one-page]="files().length <= pageSize()"
+    [dataProvider]="dataProvider()"
+    [(pageSize)]="pageSize"
+  ></tn-table-pager>
 </tn-card>

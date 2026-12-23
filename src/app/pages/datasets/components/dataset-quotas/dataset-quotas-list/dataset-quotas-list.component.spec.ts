@@ -108,14 +108,14 @@ describe('DatasetQuotasListComponent', () => {
     expect(quotaService.getQuotas).toHaveBeenCalledWith('Test', DatasetQuotaType.User, { includeUsageOnly: false });
 
     expect(await table.getHeaderTexts()).toEqual(
-      ['Name', 'ID', 'Data Quota', 'DQ Used', 'DQ % Used', 'Object Quota', 'OQ Used', 'OQ % Used', ''],
+      ['Name', 'ID', 'Data Quota', 'DQ Used', 'DQ % Used', 'Object Quota', 'OQ Used', 'OQ % Used'],
     );
     expect(await table.getRowCount()).toBe(3);
     expect(await table.getRowTexts(0)).toEqual(
-      ['daemon', '1', '500 KiB', '—', '25%', '5', '55', '11%', ''],
+      ['daemon', '1', '500 KiB', '—', '25%', '5', '55', '11%'],
     );
     expect(await table.getRowTexts(1)).toEqual(
-      ['bin', '2', '500 KiB', '—', '0%', '—', '33', '—', ''],
+      ['bin', '2', '500 KiB', '—', '0%', '—', '33', '—'],
     );
   });
 
