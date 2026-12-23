@@ -3,7 +3,9 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { TnButtonHarness, TnDialog, TnMenuHarness, TnSlideToggleHarness, TnTableHarness } from '@truenas/ui-components';
+import {
+  TnButtonHarness, TnDialog, TnMenuHarness, TnSlideToggleHarness, TnTableHarness, TnTableTesting,
+} from '@truenas/ui-components';
 import { of, Subject } from 'rxjs';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -30,9 +32,17 @@ describe('RsyncTaskCardComponent', () => {
   let spectator: Spectator<RsyncTaskCardComponent>;
   let loader: HarnessLoader;
   let table: TnTableHarness;
+  let restoreResizeObserver: () => void;
 
-  beforeEach(() => fakeDate(new Date('2026-01-20T00:00:00Z')));
-  afterEach(() => restoreDate());
+  beforeEach(() => {
+    fakeDate(new Date('2026-01-20T00:00:00Z'));
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
+  });
+
+  afterEach(() => {
+    restoreResizeObserver();
+    restoreDate();
+  });
 
   const rsyncTasks = [
     {
@@ -267,5 +277,63 @@ describe('RsyncTaskCardComponent', () => {
 
     expect(await toggle.isChecked()).toBe(false);
     expect(await toggle.isDisabled()).toBe(false);
+  });
+
+  describe('in a narrow container', () => {
+    beforeEach(() => {
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+    });
+
+    it('shows each task as a card titled by path and host, with a badge on a disabled one', async () => {
+      expect(await table.getCardCount()).toBe(2);
+      expect(await table.getCardTitle(0)).toBe('/mnt/APPSasdDisabled');
+      expect(await table.getCardTitle(1)).toBe('/mnt/DATAqwe');
+      expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['state']);
+      expect(await loader.getAllHarnesses(TnSlideToggleHarness.with({ ancestor: 'tn-table' }))).toHaveLength(0);
+
+      const menu = await openRowMenu();
+      await menu.clickItem({ label: 'Delete' });
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('rsynctask.delete', [1]);
+    });
+
+    it('names the SSH connection in the title of a task that has no remote host', async () => {
+      spectator.component.dataProvider.setRows([{
+        ...rsyncTasks[1], remotehost: null, ssh_credentials: { id: 4, name: 'offsite' },
+      } as unknown as RsyncTaskUi]);
+      spectator.detectChanges();
+
+      expect(await table.getCardTitle(0)).toBe('/mnt/DATAoffsite');
+    });
+
+    it('enables a disabled task from its menu, once even when pressed again while saving', async () => {
+      const update$ = new Subject<unknown>();
+      const call = jest.spyOn(spectator.inject(ApiService), 'call').mockReturnValue(update$ as never);
+
+      const menu = await openRowMenu();
+      expect(await menu.getItemLabels()).toEqual(['Edit', 'Run job', 'Enable', 'Delete']);
+      await menu.clickItem({ label: 'Enable' });
+      expect(call).toHaveBeenCalledWith('rsynctask.update', [1, { enabled: true }, { force_path_conflicts: false }]);
+
+      const reopened = await openRowMenu();
+      await reopened.clickItem({ label: 'Enable' });
+      expect(call).toHaveBeenCalledTimes(1);
+      expect(await reopened.isItemDisabled({ label: 'Enable' })).toBe(true);
+
+      update$.error(new Error('Update failed'));
+      expect(await reopened.isItemDisabled({ label: 'Enable' })).toBe(false);
+    });
+
+    it('disables an enabled task, which has no badge, from its menu', async () => {
+      spectator.component.dataProvider.setRows([{ ...rsyncTasks[0], enabled: true }]);
+      spectator.detectChanges();
+      expect(await table.getCardTitle(0)).toBe('/mnt/APPSasd');
+
+      const menu = await openRowMenu();
+      await menu.clickItem({ label: 'Disable' });
+
+      expect(spectator.inject(ApiService).call)
+        .toHaveBeenCalledWith('rsynctask.update', [1, { enabled: false }, { force_path_conflicts: false }]);
+    });
   });
 });

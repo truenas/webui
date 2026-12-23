@@ -1,15 +1,21 @@
-import { ChangeDetectionStrategy, Component, OnInit, Type, inject, signal, DestroyRef } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, computed, OnInit, Type, inject, signal, DestroyRef, viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   tnIconMarker,
   TnButtonComponent,
+  TnCardComponent,
+  TnCardHeaderActionsDirective,
   TnCellDefDirective,
   TnEmptyComponent,
   TnRowActionsDefDirective,
   TnTableColumnDirective,
   TnTableComponent,
   TnTablePagerComponent,
+  TnTestIdDirective,
+  TnTooltipDirective,
 } from '@truenas/ui-components';
 import {
   filter, map, switchMap, tap,
@@ -39,7 +45,7 @@ import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provi
 import { column } from 'app/modules/tn-table/column-configs';
 import { TableColumnPickerComponent } from 'app/modules/tn-table/components/table-column-picker/table-column-picker.component';
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
-import { createTable, tnTableListHost } from 'app/modules/tn-table/utils';
+import { createTable, tnTableListHost, withCardTitle } from 'app/modules/tn-table/utils';
 import { TableActionsCellComponent } from 'app/modules/tn-table-cells/actions-cell/table-actions-cell.component';
 import {
   TableRelativeDateCellComponent,
@@ -51,6 +57,7 @@ import { TableTextCellComponent } from 'app/modules/tn-table-cells/text-cell/tab
 import { ApiService } from 'app/modules/websocket/api.service';
 import { RsyncTaskFormComponent } from 'app/pages/data-protection/rsync-task/rsync-task-form/rsync-task-form.component';
 import { rsyncTaskListElements } from 'app/pages/data-protection/rsync-task/rsync-task-list/rsync-task-list.elements';
+import { splitPath } from 'app/pages/sharing/utils/path-title.utils';
 import { TaskService } from 'app/services/task.service';
 
 @Component({
@@ -65,6 +72,8 @@ import { TaskService } from 'app/services/task.service';
     TableColumnPickerComponent,
     RequiresRolesDirective,
     TnButtonComponent,
+    TnCardComponent,
+    TnCardHeaderActionsDirective,
     UiSearchDirective,
     TnEmptyComponent,
     TnTableComponent,
@@ -72,6 +81,8 @@ import { TaskService } from 'app/services/task.service';
     TnCellDefDirective,
     TnRowActionsDefDirective,
     TnTablePagerComponent,
+    TnTestIdDirective,
+    TnTooltipDirective,
     TableActionsCellComponent,
     TableRelativeDateCellComponent,
     TableTextCellComponent,
@@ -226,6 +237,18 @@ export class RsyncTaskListComponent implements OnInit {
       }),
     ]),
   });
+
+  private readonly table = viewChild<TnTableComponent<RsyncTask>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+  protected readonly splitPath = splitPath;
+
+  protected readonly displayedColumns = computed(() => (
+    withCardTitle(this.list.displayedColumns(), 'path', this.isCardMode())
+  ));
+
+  // A card checks `row[column]`, which no task has for these columns, so these answer for them.
+  protected readonly hasNeverRun = (row: RsyncTask): boolean => !row.job?.time_finished?.$date;
+  protected readonly isNeverEmpty = (): boolean => false;
 
   protected readonly trackByTaskId = (_index: number, row: RsyncTask): number => row.id;
 

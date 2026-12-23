@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
-  TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnSelectHarness, TnTableHarness,
+  TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnSelectHarness, TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
 import { of } from 'rxjs';
@@ -35,6 +35,13 @@ describe('RsyncTaskListComponent', () => {
   let spectator: Spectator<RsyncTaskListComponent>;
   let loader: HarnessLoader;
   let table: TnTableHarness;
+  let restoreResizeObserver: () => void;
+
+  beforeEach(() => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
+  });
+
+  afterEach(() => restoreResizeObserver());
 
   const tasks = [
     {
@@ -254,5 +261,38 @@ describe('RsyncTaskListComponent', () => {
     await menu.clickItem({ label: 'Run job' });
 
     expect(spectator.inject(ApiService).job).toHaveBeenCalledWith('rsynctask.run', [1]);
+  });
+
+  describe('in a narrow container', () => {
+    function narrow(): void {
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+    }
+
+    it('shows each task as a card titled by its path and remote host', async () => {
+      narrow();
+
+      expect(await table.getCardCount()).toBe(2);
+      expect(await table.getCardTitle(0)).toBe('/mnt/Pool1server.com');
+      expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['status', 'enabled', 'direction']);
+      expect(await table.getCardFieldValue(0, 'status')).toBe('Running');
+      expect(await table.getCardFieldValue(1, 'enabled')).toBe('No');
+
+      const menu = await openRowMenu();
+      await menu.clickItem({ label: 'Run job' });
+      expect(spectator.inject(ApiService).job).toHaveBeenCalledWith('rsynctask.run', [1]);
+    });
+
+    it('keeps the title when the picker hid its columns', async () => {
+      const picker = await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-table-column-picker' }));
+      await picker.open();
+      await picker.selectOption('Path');
+      await picker.selectOption('Remote Host');
+      expect(await table.getHeaderTexts()).not.toContain('Path');
+
+      narrow();
+
+      expect(await table.getCardTitle(0)).toBe('/mnt/Pool1server.com');
+    });
   });
 });

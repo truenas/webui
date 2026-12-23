@@ -20,6 +20,8 @@
 } @else {
   <tn-table
     class="backups"
+    mobileLayout="cards"
+    [cardEmptyPlaceholder]="true"
     [testId]="'table-table'"
     [ixUiSearch]="searchableElements.elements.tasks"
     [rowTestId]="uniqueRowTag"
@@ -33,6 +35,8 @@
     [emptyMessage]="list.empty.message()"
     [emptyDescription]="list.empty.description()"
     [emptyIcon]="list.empty.icon()"
+    [(sortColumn)]="sortColumn"
+    [(sortDirection)]="sortDirection"
     (rowClick)="onRowClick($event)"
     (sortChange)="list.onSortChange($event)"
   >
@@ -44,10 +48,25 @@
           [uniqueRowTag]="uniqueRowTag(row)"
           [tooltip]="row.description || ''"
         ></ix-table-text-cell>
+        @if (isCardMode() && !row.enabled) {
+          <span
+            class="share-disabled-badge"
+            tnTestIdType="text"
+            [tnTestId]="['Disabled', uniqueRowTag(row)]"
+          >{{ 'Disabled' | translate }}</span>
+        }
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'enabled'" [label]="titles().enabled" [sortable]="true" [width]="'70px'">
+    <!-- Turning a task off is rare, so a card has no switch: Enable and Disable are in ⋮ (see
+      `actions`), and a disabled task shows a badge beside its title. -->
+    <ng-container
+      [tnColumnDef]="'enabled'"
+      [label]="titles().enabled"
+      [sortable]="true"
+      [width]="'70px'"
+      [cardHidden]="true"
+    >
       <ng-template let-row tnCellDef>
         <ix-table-toggle-cell
           #enabledToggle
@@ -55,6 +74,7 @@
           [uniqueRowTag]="uniqueRowTag(row)"
           [ariaLabel]="ariaLabel(row)"
           [checked]="!!row.enabled"
+          [disabled]="busyRows.isBusy(row.id)"
           [requiredRoles]="requiredRoles"
           (toggled)="onChangeEnabledState(row, enabledToggle)"
         ></ix-table-toggle-cell>
@@ -72,7 +92,14 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'state'" [label]="titles().state" [sortable]="true" [width]="'120px'" [cardPriority]="2">
+    <ng-container
+      [tnColumnDef]="'state'"
+      [label]="titles().state"
+      [sortable]="true"
+      [width]="'120px'"
+      [cardPriority]="2"
+      [cardIsEmpty]="isNeverEmpty"
+    >
       <ng-template let-row tnCellDef>
         <ix-task-state-cell
           [state]="row.job?.state"
@@ -83,7 +110,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'last-run'" [label]="titles().lastRun" [sortable]="true" [cardPriority]="1">
+    <ng-container [tnColumnDef]="'last-run'" [label]="titles().lastRun" [sortable]="true" [cardPriority]="1" [cardIsEmpty]="hasNeverRun">
       <ng-template let-row tnCellDef>
         <ix-table-relative-date-cell
           [value]="row.job?.time_finished?.$date"
@@ -95,7 +122,7 @@
 
     <ng-template let-row tnRowActionsDef>
       <ix-table-actions-cell
-        [actions]="actions"
+        [actions]="actions()"
         [row]="row"
         [uniqueRowTag]="uniqueRowTag(row)"
         [ariaLabel]="ariaLabel(row)"
