@@ -159,7 +159,7 @@ export class SmbCardComponent implements OnInit {
   private readonly enabledActions = createShareEnabledActions<SmbShare>({
     translate: this.translate,
     requiredRoles: this.requiredRoles,
-    isUnavailable: (row) => this.isToggleDisabled(row),
+    isUnavailable: (row) => this.isToggleDisabled(row) || this.isRowLoading(row),
     unavailableReason: (row) => this.getEnabledTooltip(row),
     onToggle: (row) => this.onChangeEnabledState(row),
   });

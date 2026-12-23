@@ -6,7 +6,7 @@ import { provideMockStore } from '@ngrx/store/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { CallResponse } from '@truenas/api-client';
 import {
-  TnBannerHarness, TnDialog, TnEmptyHarness, TnIconButtonHarness, TnTableHarness, TnTableTesting,
+  TnBannerHarness, TnDialog, TnEmptyHarness, TnIconButtonHarness, TnSelectHarness, TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { EMPTY, of } from 'rxjs';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
@@ -258,6 +258,21 @@ describe('WebShareListComponent', () => {
     expect(spectator.inject(DialogService).confirmDelete).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Delete WebShare' }),
     );
+  });
+
+  it('titles a card by its name when the picker hid the Name column', async () => {
+    const picker = await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-table-column-picker' }));
+    await picker.open();
+    await picker.selectOption('Name');
+    expect(await table.getHeaderTexts()).not.toContain('Name');
+
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+    expect(await table.getCardTitle(0)).toBe('documents');
+
+    TnTableTesting.emitContainerWidth(1200);
+    spectator.detectChanges();
+    expect(await table.getHeaderTexts()).not.toContain('Name');
   });
 
   it('should update columns when column selector changes', () => {

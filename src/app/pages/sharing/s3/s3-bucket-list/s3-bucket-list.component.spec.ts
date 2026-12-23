@@ -4,8 +4,8 @@ import { Router } from '@angular/router';
 import { Spectator, byText, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
-  TnButtonHarness, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnSlideToggleHarness, TnTableHarness,
-  TnTableTesting,
+  TnButtonHarness, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnSelectHarness, TnSlideToggleHarness,
+  TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { Subject, of } from 'rxjs';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
@@ -131,6 +131,25 @@ describe('S3BucketListComponent', () => {
     expect(spectator.inject(DialogService).confirmDelete).toHaveBeenCalled();
   });
 
+  it('titles a card by its name, with its badge, when the picker hid the Name column', async () => {
+    listedBuckets = [{ ...buckets[0], enabled: false }];
+    spectator = createComponent();
+    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    table = await loader.getHarness(TnTableHarness);
+    const picker = await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-table-column-picker' }));
+    await picker.open();
+    await picker.selectOption('Name');
+    expect(await table.getHeaderTexts()).not.toContain('Name');
+
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+    expect(await table.getCardTitle(0)).toBe('backupsDisabled');
+
+    TnTableTesting.emitContainerWidth(1200);
+    spectator.detectChanges();
+    expect(await table.getHeaderTexts()).not.toContain('Name');
+  });
+
   it('turns a bucket off from its card\'s ⋮ menu, since a card has no Enabled switch', async () => {
     TnTableTesting.emitContainerWidth(320);
     spectator.detectChanges();
@@ -145,6 +164,22 @@ describe('S3BucketListComponent', () => {
       'sharing.s3.update',
       [1, { enabled: false }, { force_path_conflicts: false }],
     );
+  });
+
+  it('sends the change once when Disable is pressed again while it saves', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+    const update$ = new Subject<S3Bucket>();
+    const call = jest.spyOn(spectator.inject(ApiService), 'call').mockReturnValue(update$ as never);
+
+    await (await openRowMenu()).clickItem({ label: 'Disable' });
+    const menu = await openRowMenu();
+    await menu.clickItem({ label: 'Disable' });
+    expect(call.mock.calls.filter(([method]) => method === 'sharing.s3.update')).toHaveLength(1);
+    expect(await menu.isItemDisabled({ label: 'Disable' })).toBe(true);
+
+    update$.error(new Error('nope'));
+    expect(await menu.isItemDisabled({ label: 'Disable' })).toBe(false);
   });
 
   it('opens the recover panel when Recover is pressed and reloads however it is closed', async () => {
