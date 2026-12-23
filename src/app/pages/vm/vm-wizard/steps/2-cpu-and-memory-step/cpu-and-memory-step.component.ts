@@ -97,6 +97,7 @@ export class CpuAndMemoryStepComponent implements OnInit, SummaryProvider {
   ngOnInit(): void {
     this.loadMaxSupportedVcpus();
     this.setPinVcpusRelation();
+    this.cpuValidator.revalidateTogether(this.form.controls, this.destroyRef);
   }
 
   getSummary(): SummarySection {
