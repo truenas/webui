@@ -50,6 +50,24 @@ describe('getScheduleActiveHours', () => {
     expect(getScheduleActiveHours({ hour: '22' })).toEqual({ start: '22:00', end: '22:00' });
   });
 
+  it('keeps only the run times inside begin and end', () => {
+    expect(getScheduleActiveHours({
+      minute: '0', hour: '*/2', begin: '09:00', end: '17:00',
+    })).toEqual({ start: '10:00', end: '16:00' });
+  });
+
+  it('starts at begin for a begin and end that wrap past midnight', () => {
+    expect(getScheduleActiveHours({
+      minute: '0', hour: '*/2', begin: '22:00', end: '03:00',
+    })).toEqual({ start: '22:00', end: '02:00' });
+  });
+
+  it('falls back to begin and end when no run time falls inside them', () => {
+    expect(getScheduleActiveHours({
+      minute: '0', hour: '3', begin: '09:00', end: '17:00',
+    })).toEqual({ start: '09:00', end: '17:00' });
+  });
+
   it('falls back to the whole day for a field it cannot read', () => {
     expect(getScheduleActiveHours({ minute: '0', hour: 'H' })).toEqual({ start: '00:00', end: '23:59' });
   });

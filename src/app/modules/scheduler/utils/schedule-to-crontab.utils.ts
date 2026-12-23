@@ -17,36 +17,63 @@ const defaultBegin = '00:00';
 const defaultEnd = '23:59';
 
 /**
- * The part of the day a schedule runs in.
- *
- * When the hour field is `*` (the Hourly preset), the task runs every hour, and only the
- * schedule's `begin`/`end` narrow it, so those are the window. Otherwise the window runs from
- * the first time of day the crontab fires to the last one: `0 8-18 * * *` is 08:00 to 18:00,
- * `15 3 * * *` is 03:15 to 03:15. A field this can't read falls back to the whole day.
+ * The part of the day a schedule runs in. A `*` hour field (the Hourly preset) runs all day, so
+ * `begin`/`end` are the window. Otherwise it is the first to the last run time inside
+ * `begin`/`end`, ordered from `begin` when they wrap past midnight: `0 8-18 * * *` is 08:00 to
+ * 18:00. An unreadable field, or no run time inside the window, falls back to `begin`/`end`.
  */
 export function getScheduleActiveHours(schedule: Schedule): ScheduleActiveHours {
+  const window = {
+    start: schedule.begin || defaultBegin,
+    end: schedule.end || defaultEnd,
+  };
+
   const hourField = schedule.hour ?? '*';
   if (hourField === '*') {
-    return {
-      start: schedule.begin || defaultBegin,
-      end: schedule.end || defaultEnd,
-    };
+    return window;
   }
 
   const hours = parseCronField(hourField, 0, 23);
   const minutes = parseCronField(schedule.minute ?? '0', 0, 59);
-  if (!hours?.length || !minutes?.length) {
-    return { start: defaultBegin, end: defaultEnd };
+  const begin = parseTime(window.start);
+  const end = parseTime(window.end);
+  if (!hours || !minutes || begin === null || end === null) {
+    return window;
+  }
+
+  const minutesPerDay = 24 * 60;
+  const isInWindow = (time: number): boolean => (begin <= end
+    ? time >= begin && time <= end
+    : time >= begin || time <= end);
+  const runTimes = hours
+    .flatMap((hour) => minutes.map((minute) => hour * 60 + minute))
+    .filter(isInWindow)
+    .sort((a, b) => ((a - begin + minutesPerDay) % minutesPerDay) - ((b - begin + minutesPerDay) % minutesPerDay));
+  if (!runTimes.length) {
+    return window;
   }
 
   return {
-    start: formatTime(hours[0], minutes[0]),
-    end: formatTime(hours[hours.length - 1], minutes[minutes.length - 1]),
+    start: formatTime(runTimes[0]),
+    end: formatTime(runTimes[runTimes.length - 1]),
   };
 }
 
-function formatTime(hour: number, minute: number): string {
+function formatTime(minutesOfDay: number): string {
+  const hour = Math.floor(minutesOfDay / 60);
+  const minute = minutesOfDay % 60;
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+/** Minutes since midnight for an `HH:MM` time, or null when it is not one. */
+function parseTime(time: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(time);
+  if (!match) {
+    return null;
+  }
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  return hour < 24 && minute < 60 ? hour * 60 + minute : null;
 }
 
 /**
