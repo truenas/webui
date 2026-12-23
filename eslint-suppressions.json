@@ -479,57 +479,7 @@
       "count": 1
     }
   },
-  "src/app/pages/vm/utils/cpu-validator.service.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/vm/utils/free-space-validator.service.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/vm/utils/image-virtual-size-validator.service.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/vm/vm-list/delete-vm-dialog/delete-vm-dialog.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/vm/vm-wizard/steps/1-os-step/os-step.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/vm/vm-wizard/steps/2-cpu-and-memory-step/cpu-and-memory-step.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/vm/vm-wizard/steps/3-disk-step/disk-step.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/vm/vm-wizard/steps/4-network-interface-step/network-interface-step.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/vm/vm-wizard/steps/5-installation-media-step/installation-media-step.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/vm/vm-wizard/steps/6-gpu-step/gpu-step.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/vm/vm-wizard/upload-iso-dialog/upload-iso-dialog.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }

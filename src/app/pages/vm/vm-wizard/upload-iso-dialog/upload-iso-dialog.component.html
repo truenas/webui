@@ -1,6 +1,6 @@
 <tn-dialog-shell testId="upload-iso" [title]="'Upload Image File' | translate">
   <ix-form
-    [formGroup]="form"
+    [fieldTree]="form"
     [submitHandler]="handleSubmit"
     (closed)="dialogRef.close($event)"
   >
@@ -12,7 +12,7 @@
       >
         @let pathSource = directoryNodeProvider | filePickerSource;
         <tn-file-picker
-          formControlName="path"
+          [formField]="form.path"
           [source]="pathSource"
           [createActions]="[pathSource | createDatasetAction]"
           [openOnClick]="true"
@@ -26,9 +26,9 @@
         [tooltip]="helptext.upload_iso_tooltip | translate"
       >
         <tn-file-input
-          formControlName="files"
           accept=".img,.iso"
           testId="files"
+          [formField]="form.files"
           [showFileName]="true"
           [buttonLabel]="'Choose File' | translate"
           [noFileText]="'No file chosen' | translate"

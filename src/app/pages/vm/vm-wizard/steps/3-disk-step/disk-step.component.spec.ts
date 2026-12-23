@@ -1,36 +1,32 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FieldTree, form } from '@angular/forms/signals';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import {
-  TnCheckboxHarness,
-  TnFormFieldHarness,
-  TnInputHarness,
-  TnRadioHarness,
-  TnSelectHarness,
-  TnStepperComponent,
-  TnFilePickerHarness,
-} from '@truenas/ui-components';
-import { of } from 'rxjs';
-import { GiB } from 'app/constants/bytes.constant';
+import { CallResponse } from '@truenas/api-client';
+import { TnBannerHarness, TnStepperComponent } from '@truenas/ui-components';
+import { GiB, TiB } from 'app/constants/bytes.constant';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
+import { DatasetType } from 'app/enums/dataset.enum';
 import { NewOrExisting } from 'app/enums/new-or-existing.enum';
 import { VmDeviceType, VmDiskMode } from 'app/enums/vm.enum';
-import { WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
-import { FreeSpaceValidatorService } from 'app/pages/vm/utils/free-space-validator.service';
-import { ImageVirtualSizeValidatorService } from 'app/pages/vm/utils/image-virtual-size-validator.service';
-import { DiskStepComponent } from 'app/pages/vm/vm-wizard/steps/3-disk-step/disk-step.component';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
+import { WebUiApiDirectory, WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
+import {
+  DiskStepComponent, diskStepSchema, ImageConversionError,
+} from 'app/pages/vm/vm-wizard/steps/3-disk-step/disk-step.component';
+import { newVmWizardModel, VmWizardDiskModel } from 'app/pages/vm/vm-wizard/vm-wizard.model';
 import { FilesystemService } from 'app/services/filesystem.service';
 
 describe('DiskStepComponent', () => {
   let spectator: Spectator<DiskStepComponent>;
   let loader: HarnessLoader;
+  let diskForm: FieldTree<VmWizardDiskModel>;
+  const conversionError = signal<ImageConversionError | null>(null);
 
   const createComponent = createComponentFactory({
     component: DiskStepComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockProvider(TnStepperComponent),
       mockApi([
@@ -47,57 +43,61 @@ describe('DiskStepComponent', () => {
         mockQuery('vm.query', [
           { id: 1, name: 'existing-vm' },
         ] as WebUiQueryEntity<'vm.query'>[]),
+        mockCall('filesystem.statfs', {
+          free_bytes: 1 * TiB,
+        } as CallResponse<WebUiApiDirectory, 'filesystem.statfs'>),
+        mockCall('vm.device.virtual_size', 30 * GiB),
+        mockQuery('pool.dataset.query', [
+          { type: DatasetType.Volume, volsize: { parsed: 20 * GiB } },
+        ] as WebUiQueryEntity<'pool.dataset.query'>[]),
       ]),
-      mockProvider(FreeSpaceValidatorService, {
-        validate: () => of(null),
-      }),
-      mockProvider(ImageVirtualSizeValidatorService),
       mockProvider(FilesystemService, {
         getFilesystemNodeProvider: jest.fn(() => jest.fn()),
       }),
     ],
   });
 
-  async function setInput(controlName: string, value: string): Promise<void> {
-    const input = await loader.getHarness(TnInputHarness.with({ selector: `[formControlName="${controlName}"]` }));
-    await input.setValue(value);
-  }
-
-  async function setSelect(controlName: string, optionLabel: string): Promise<void> {
-    const select = await loader.getHarness(TnSelectHarness.with({ selector: `[formControlName="${controlName}"]` }));
-    await select.selectOption(optionLabel);
-  }
-
-  async function setImportImage(checked: boolean): Promise<void> {
-    const checkbox = await loader.getHarness(
-      TnCheckboxHarness.with({ selector: '[formControlName="import_image"]' }),
-    );
-    if (checked) {
-      await checkbox.check();
-    } else {
-      await checkbox.uncheck();
-    }
-  }
-
-  async function selectDiskMode(label: string): Promise<void> {
-    const radio = await loader.getHarness(TnRadioHarness.with({ label }));
-    await radio.check();
-  }
-
-  beforeEach(() => {
-    spectator = createComponent();
+  function setup(disk: Partial<VmWizardDiskModel> = {}): void {
+    conversionError.set(null);
+    diskForm = TestBed.runInInjectionContext(() => {
+      return form(
+        signal({ ...newVmWizardModel().disk, ...disk }),
+        (path) => diskStepSchema(path, { conversionError: () => conversionError() }),
+      );
+    });
+    spectator = createComponent({ props: { form: diskForm } });
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
-  });
+  }
+
+  function getField(label: string): Promise<TnFormControlHarness> {
+    return loader.getHarness(TnFormControlHarness.with({ label }));
+  }
+
+  async function hasField(label: string): Promise<boolean> {
+    return loader.hasHarness(TnFormControlHarness.with({ label }));
+  }
+
+  /** Runs every debounce and lookup the step has queued, so the async checks have their verdicts. */
+  async function settleChecks(): Promise<void> {
+    for (let i = 0; i < 50 && jest.getTimerCount() > 0; i++) {
+      await jest.advanceTimersByTimeAsync(100);
+    }
+    await spectator.fixture.whenStable();
+    spectator.detectChanges();
+  }
 
   describe('create new disk image', () => {
     beforeEach(async () => {
-      await setSelect('hdd_type', 'AHCI');
-      await setSelect('datastore', 'poolio');
-      await setInput('volsize', '20 GiB');
+      setup();
+      await (await getField('Select Disk Type')).setValue('AHCI');
+      await (await getField('Zvol Location')).setValue('poolio');
+      await (await getField('Size')).setValue('20 GiB');
     });
 
-    it('shows form fields', () => {
-      expect(spectator.component.form.value).toEqual({
+    it('shows the new zvol fields and writes them into the form', async () => {
+      expect(await hasField('Select Existing Zvol')).toBe(false);
+      expect(await hasField('Image Source')).toBe(false);
+      expect(diskForm().value()).toEqual({
         newOrExisting: NewOrExisting.New,
         hdd_type: VmDiskMode.Ahci,
         datastore: 'poolio',
@@ -106,6 +106,7 @@ describe('DiskStepComponent', () => {
         import_image: false,
         image_source: '',
       });
+      expect(diskForm().valid()).toBe(true);
     });
 
     it('returns summary when getSummary is used', () => {
@@ -122,27 +123,36 @@ describe('DiskStepComponent', () => {
     });
   });
 
+  it('requires Zvol Location and Size for a new disk', () => {
+    setup();
+
+    expect(diskForm.datastore().errors()).toEqual([expect.objectContaining({ kind: 'required' })]);
+    expect(diskForm.volsize().errors()).toEqual([expect.objectContaining({ kind: 'required' })]);
+    expect(diskForm.hdd_path().errors()).toEqual([]);
+    expect(diskForm().valid()).toBe(false);
+  });
+
   describe('use existing disk image', () => {
     beforeEach(async () => {
-      await selectDiskMode('Use existing disk image');
-
-      await setSelect('hdd_type', 'VirtIO');
-      await setSelect('hdd_path', 'poolio/test-327brn');
+      setup();
+      await (await getField('Disk')).setValue('Use existing disk image');
     });
 
-    it('shows form fields', () => {
-      expect(spectator.component.form.value).toEqual({
+    it('hides the new zvol fields and requires an existing zvol', async () => {
+      expect(await hasField('Zvol Location')).toBe(false);
+      expect(await hasField('Size')).toBe(false);
+      expect(diskForm.hdd_path().errors()).toEqual([expect.objectContaining({ kind: 'required' })]);
+      expect(diskForm().valid()).toBe(false);
+
+      await (await getField('Select Disk Type')).setValue('VirtIO');
+      await (await getField('Select Existing Zvol')).setValue('poolio/test-327brn');
+
+      expect(diskForm().value()).toMatchObject({
         newOrExisting: NewOrExisting.Existing,
         hdd_path: '/dev/zvol/poolio/test-327brn',
         hdd_type: VmDiskMode.Virtio,
-        datastore: '',
-        volsize: null,
-        import_image: false,
-        image_source: '',
       });
-    });
-
-    it('returns summary when getSummary is used', () => {
+      expect(diskForm().valid()).toBe(true);
       expect(spectator.component.getSummary()).toEqual([
         {
           label: 'Disk',
@@ -154,50 +164,58 @@ describe('DiskStepComponent', () => {
         },
       ]);
     });
+
+    it('warns when the picked zvol is already used by another VM', async () => {
+      expect(await loader.hasHarness(TnBannerHarness)).toBe(false);
+
+      await (await getField('Select Existing Zvol')).setValue('poolio/test-327brn');
+
+      const banner = await loader.getHarness(TnBannerHarness);
+      expect(await banner.getText()).toContain('This zvol is already in use by existing-vm.');
+    });
+  });
+
+  it('flags a size that does not fit the free space of the location, without Size being touched', async () => {
+    setup({ volsize: 2 * TiB });
+
+    await (await getField('Zvol Location')).setValue('poolio');
+    await spectator.fixture.whenStable();
+    spectator.detectChanges();
+
+    expect(await (await getField('Size')).getErrorMessage()).toBe('Not enough free space. Maximum available: 1 TiB');
+    expect(diskForm().valid()).toBe(false);
   });
 
   describe('import disk image', () => {
     beforeEach(async () => {
-      await setImportImage(true);
+      setup();
+      await (await getField('Import Image')).setValue(true);
     });
 
-    it('shows image source field when import checkbox is checked', async () => {
-      expect(spectator.component.form.value).toMatchObject({
-        import_image: true,
-      });
-
-      const field = await loader.getHarness(TnFormFieldHarness.with({ label: 'Image Source' }));
-      const explorer = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="image_source"]' }));
-      expect(field).toBeTruthy();
-      expect(explorer).toBeTruthy();
+    it('shows a required Image Source when Import Image is ticked', async () => {
+      expect(await hasField('Image Source')).toBe(true);
+      expect(diskForm.image_source().errors()).toEqual([expect.objectContaining({ kind: 'required' })]);
     });
 
-    it('validates image file extensions', () => {
-      // Set an invalid file extension
-      spectator.component.form.controls.image_source.setValue('/mnt/pool/invalid.txt');
-      spectator.component.form.controls.image_source.updateValueAndValidity();
+    it('refuses files that are not a supported image format', async () => {
+      const source = await getField('Image Source');
+      await source.setValue('/mnt/pool/invalid.txt');
 
-      expect(spectator.component.form.controls.image_source.errors).toEqual({
-        invalidImageFormat: {
-          message: expect.stringContaining('.qcow2'),
-        },
+      const message = await source.getErrorMessage();
+      expect(message).toContain('.qcow2');
+      expect(message).toContain('.vmdk');
+
+      ['.qcow2', '.qed', '.raw', '.vdi', '.vhdx', '.vmdk'].forEach((format) => {
+        diskForm.image_source().value.set(`/mnt/pool/image${format}`);
+        expect(diskForm.image_source().errors()).toEqual([]);
       });
-      expect(spectator.component.form.controls.image_source.errors.invalidImageFormat.message)
-        .toContain('.vmdk');
-
-      // Set a valid file extension
-      spectator.component.form.controls.image_source.setValue('/mnt/pool/valid.qcow2');
-      spectator.component.form.controls.image_source.updateValueAndValidity();
-
-      expect(spectator.component.form.controls.image_source.errors).toBeNull();
     });
 
     it('includes import information in summary when image is selected', async () => {
-      await setSelect('hdd_type', 'AHCI');
-      await setSelect('datastore', 'poolio');
-      await setInput('volsize', '20 GiB');
-
-      spectator.component.form.controls.image_source.setValue('/mnt/pool/ubuntu.qcow2');
+      await (await getField('Select Disk Type')).setValue('AHCI');
+      await (await getField('Zvol Location')).setValue('poolio');
+      await (await getField('Size')).setValue('20 GiB');
+      await (await getField('Image Source')).setValue('/mnt/pool/ubuntu.qcow2');
 
       expect(spectator.component.getSummary()).toEqual([
         {
@@ -215,122 +233,74 @@ describe('DiskStepComponent', () => {
       ]);
     });
 
-    it('accepts all supported image formats', () => {
-      const validFormats = ['.qcow2', '.qed', '.raw', '.vdi', '.vhdx', '.vmdk'];
+    it('shows a failed conversion under Image Source until the source changes', async () => {
+      const source = await getField('Image Source');
+      await source.setValue('/mnt/pool/broken.qcow2');
 
-      validFormats.forEach((format) => {
-        const testPath = `/mnt/pool/image${format}`;
-        spectator.component.form.controls.image_source.setValue(testPath);
-        spectator.component.form.controls.image_source.updateValueAndValidity();
+      conversionError.set({ source: '/mnt/pool/broken.qcow2', message: 'Image conversion failed: corrupt image' });
+      spectator.detectChanges();
+      expect(await source.getErrorMessage()).toBe('Image conversion failed: corrupt image');
 
-        expect(spectator.component.form.controls.image_source.errors).toBeNull();
-      });
-    });
-
-    it('requires image source when import is checked', () => {
-      spectator.component.form.controls.image_source.setValue('');
-      spectator.component.form.controls.image_source.updateValueAndValidity();
-
-      expect(spectator.component.form.controls.image_source.hasError('required')).toBe(true);
+      await source.setValue('/mnt/pool/fixed.qcow2');
+      expect(diskForm.image_source().errors()).toEqual([]);
+      expect(await source.hasError()).toBe(false);
     });
   });
 
-  describe('async validator attachment and removal', () => {
-    let imageVirtualSizeValidator: ImageVirtualSizeValidatorService;
+  /**
+   * The image checks wait out a debounce under fake timers. A harness waits for the fixture to be stable, which a
+   * faked pending timer never is, so values are typed through the field here and the timers are real again
+   * before a harness reads the result.
+   */
+  describe('image size checks', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
 
-    beforeEach(() => {
-      imageVirtualSizeValidator = spectator.inject(ImageVirtualSizeValidatorService);
+    async function enter(field: FieldTree<unknown>, value: unknown): Promise<void> {
+      field().value.set(value);
+      field().markAsTouched();
+      await settleChecks();
+    }
+
+    it('refuses a new zvol smaller than the image', async () => {
+      setup({ datastore: 'poolio', import_image: true, image_source: '/mnt/pool/big.qcow2' });
+
+      await enter(diskForm.volsize, 20 * GiB);
+      expect(diskForm.volsize().errors()).toEqual([expect.objectContaining({ kind: 'insufficientSize' })]);
+      expect(diskForm().valid()).toBe(false);
+
+      jest.useRealTimers();
+      expect(await (await getField('Size')).getErrorMessage())
+        .toBe('Disk size must be at least 30 GiB to accommodate the imported image');
+      jest.useFakeTimers();
+
+      await enter(diskForm.volsize, 30 * GiB);
+      expect(diskForm.volsize().errors()).toEqual([]);
+      expect(diskForm().valid()).toBe(true);
     });
 
-    it('attaches volsize async validator when creating new disk and importing image', async () => {
-      const validateVolsizeSpy = jest.spyOn(imageVirtualSizeValidator, 'validateVolsize');
-
-      await setImportImage(true);
-
-      expect(validateVolsizeSpy).toHaveBeenCalledWith(spectator.component.form, expect.any(Function));
-    });
-
-    it('attaches hdd_path async validator when using existing disk and importing image', async () => {
-      const validateHddPathSpy = jest.spyOn(imageVirtualSizeValidator, 'validateHddPath');
-
-      await selectDiskMode('Use existing disk image');
-      await setImportImage(true);
-
-      expect(validateHddPathSpy).toHaveBeenCalledWith(
-        spectator.component.form,
-        expect.any(Function),
-        expect.any(Function),
-      );
-    });
-
-    it('does not call validator methods when import image is unchecked', () => {
-      const validateVolsizeSpy = jest.spyOn(imageVirtualSizeValidator, 'validateVolsize');
-      const validateHddPathSpy = jest.spyOn(imageVirtualSizeValidator, 'validateHddPath');
-
-      // Import image is false by default, so validators should not be called
-      spectator.component.form.controls.volsize.setValue(20 * GiB);
-      spectator.component.form.controls.hdd_path.setValue('/dev/zvol/poolio/test');
-
-      expect(validateVolsizeSpy).not.toHaveBeenCalled();
-      expect(validateHddPathSpy).not.toHaveBeenCalled();
-    });
-
-    it('switches validators when changing between new and existing disk modes', async () => {
-      const validateVolsizeSpy = jest.spyOn(imageVirtualSizeValidator, 'validateVolsize');
-      const validateHddPathSpy = jest.spyOn(imageVirtualSizeValidator, 'validateHddPath');
-
-      await setImportImage(true);
-
-      // Initially in "new disk" mode - validateVolsize should be called
-      expect(validateVolsizeSpy).toHaveBeenCalledTimes(1);
-      expect(validateHddPathSpy).not.toHaveBeenCalled();
-
-      validateVolsizeSpy.mockClear();
-      validateHddPathSpy.mockClear();
-
-      // Switch to "existing disk" mode
-      await selectDiskMode('Use existing disk image');
-
-      // Now validateHddPath should be called
-      expect(validateHddPathSpy).toHaveBeenCalledTimes(1);
-      expect(validateVolsizeSpy).not.toHaveBeenCalled();
-
-      validateVolsizeSpy.mockClear();
-      validateHddPathSpy.mockClear();
-
-      // Switch back to "new disk" mode
-      await selectDiskMode('Create new disk image');
-
-      // validateVolsize should be called again
-      expect(validateVolsizeSpy).toHaveBeenCalledTimes(1);
-      expect(validateHddPathSpy).not.toHaveBeenCalled();
-    });
-
-    it('does not trigger validation on image source change if import is disabled', async () => {
-      await setImportImage(true);
-
-      // Spy on updateValueAndValidity
-      const volsizeUpdateSpy = jest.spyOn(spectator.component.form.controls.volsize, 'updateValueAndValidity');
-      const hddPathUpdateSpy = jest.spyOn(spectator.component.form.controls.hdd_path, 'updateValueAndValidity');
-
-      // Disable import - this will trigger updateValueAndValidity via setConditionalValidators
-      await setImportImage(false);
-
-      // Clear spy call history after setup
-      volsizeUpdateSpy.mockClear();
-      hddPathUpdateSpy.mockClear();
-
-      // Change image source
-      spectator.component.form.controls.image_source.setValue('/mnt/pool/test.qcow2');
-
-      // Wait for debounce
-      await new Promise((resolve) => {
-        setTimeout(resolve, 350);
+    it('refuses an existing zvol smaller than the image', async () => {
+      setup({
+        newOrExisting: NewOrExisting.Existing,
+        import_image: true,
+        image_source: '/mnt/pool/big.qcow2',
       });
 
-      // Validation should not be triggered because import is disabled
-      expect(volsizeUpdateSpy).not.toHaveBeenCalled();
-      expect(hddPathUpdateSpy).not.toHaveBeenCalled();
+      await enter(diskForm.hdd_path, '/dev/zvol/poolio/test-327brn');
+      expect(diskForm().valid()).toBe(false);
+
+      jest.useRealTimers();
+      expect(await (await getField('Select Existing Zvol')).getErrorMessage())
+        .toBe('Selected zvol (20 GiB) is too small for the imported image (requires 30 GiB)');
+    });
+
+    it('does not check the size while Import Image is off', async () => {
+      setup({ datastore: 'poolio', image_source: '/mnt/pool/big.qcow2' });
+
+      await enter(diskForm.volsize, 20 * GiB);
+
+      expect(diskForm.volsize().errors()).toEqual([]);
+      expect(diskForm().valid()).toBe(true);
     });
   });
 });

@@ -2,18 +2,23 @@ import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { HttpEvent, HttpResponse } from '@angular/common/http';
-import { ReactiveFormsModule } from '@angular/forms';
+import { FieldTree } from '@angular/forms/signals';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnButtonHarness, TnFilePickerHarness } from '@truenas/ui-components';
+import { TnButtonHarness } from '@truenas/ui-components';
 import { of, Subject, throwError } from 'rxjs';
 import { fakeFile } from 'app/core/testing/utils/fake-file.uitls';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { UploadIsoDialogComponent } from 'app/pages/vm/vm-wizard/upload-iso-dialog/upload-iso-dialog.component';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { FilesystemService } from 'app/services/filesystem.service';
 import { UploadService } from 'app/services/upload.service';
+
+type UploadIsoForm = FieldTree<{ path: string; files: File | null }>;
+
+const poolRootError = 'Cannot upload to /mnt or pool root. Please select a dataset under the pool (e.g., /mnt/pool/dataset).';
 
 describe('UploadIsoDialogComponent', () => {
   let spectator: Spectator<UploadIsoDialogComponent>;
@@ -27,9 +32,6 @@ describe('UploadIsoDialogComponent', () => {
 
   const createComponent = createComponentFactory({
     component: UploadIsoDialogComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockProvider(UploadService, {
         upload: jest.fn(() => ({
@@ -58,9 +60,20 @@ describe('UploadIsoDialogComponent', () => {
     ],
   });
 
+  /** The dialog's form, which the template owns; the file input cannot be filled from a harness. */
+  function uploadForm(): UploadIsoForm {
+    return (spectator.component as unknown as { form: UploadIsoForm }).form;
+  }
+
   async function setPath(path: string): Promise<void> {
-    const explorer = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+    const explorer = await loader.getHarness(TnFormControlHarness.with({ label: 'ISO save location' }));
     await explorer.setValue(path);
+    spectator.detectChanges();
+  }
+
+  /** Native file inputs cannot be populated programmatically; set the field directly. */
+  function setFile(file: File | null): void {
+    uploadForm().files().value.set(file);
     spectator.detectChanges();
   }
 
@@ -80,9 +93,7 @@ describe('UploadIsoDialogComponent', () => {
     const upload = fakeFile('new-windows.iso');
 
     await setPath('/mnt/tank/iso');
-    // Native file inputs cannot be populated programmatically; set the control directly.
-    spectator.component.form.patchValue({ files: upload });
-    spectator.detectChanges();
+    setFile(upload);
 
     await clickUpload();
 
@@ -103,17 +114,15 @@ describe('UploadIsoDialogComponent', () => {
     expect(await uploadButton.isDisabled()).toBe(true);
 
     // A file on its own is not enough: without a path the upload would target `/<filename>`.
-    spectator.component.form.patchValue({ files: fakeFile('test.iso') });
-    spectator.detectChanges();
+    setFile(fakeFile('test.iso'));
     expect(await uploadButton.isDisabled()).toBe(true);
 
     // Neither is a path on its own.
-    spectator.component.form.patchValue({ files: null });
+    setFile(null);
     await setPath('/mnt/tank/iso');
     expect(await uploadButton.isDisabled()).toBe(true);
 
-    spectator.component.form.patchValue({ files: fakeFile('test.iso') });
-    spectator.detectChanges();
+    setFile(fakeFile('test.iso'));
 
     expect(await uploadButton.isDisabled()).toBe(false);
   });
@@ -126,8 +135,7 @@ describe('UploadIsoDialogComponent', () => {
     });
 
     await setPath('/mnt/tank/iso');
-    spectator.component.form.patchValue({ files: fakeFile('test-upload.iso') });
-    spectator.detectChanges();
+    setFile(fakeFile('test-upload.iso'));
 
     await clickUpload();
 
@@ -151,8 +159,7 @@ describe('UploadIsoDialogComponent', () => {
     jest.spyOn(spectator.inject(Dialog), 'openDialogs', 'get').mockReturnValue([errorDialog]);
 
     await setPath('/mnt/tank/iso');
-    spectator.component.form.patchValue({ files: fakeFile('test-upload.iso') });
-    spectator.detectChanges();
+    setFile(fakeFile('test-upload.iso'));
 
     await clickUpload();
 
@@ -169,8 +176,7 @@ describe('UploadIsoDialogComponent', () => {
     });
 
     await setPath('/mnt/tank/iso');
-    spectator.component.form.patchValue({ files: fakeFile('test-upload.iso') });
-    spectator.detectChanges();
+    setFile(fakeFile('test-upload.iso'));
 
     await clickUpload();
     expect(cancel).not.toHaveBeenCalled();
@@ -184,65 +190,50 @@ describe('UploadIsoDialogComponent', () => {
 
   describe('path validation', () => {
     it('starts with empty path and form is invalid', () => {
-      expect(spectator.component.form.controls.path.value).toBe('');
-      expect(spectator.component.form.valid).toBe(false);
+      expect(uploadForm().path().value()).toBe('');
+      expect(uploadForm()().valid()).toBe(false);
     });
 
-    it('rejects /mnt itself', () => {
-      spectator.component.form.patchValue({ path: '/mnt' });
-      spectator.detectChanges();
+    it('rejects /mnt itself', async () => {
+      await setPath('/mnt');
 
-      expect(spectator.component.form.controls.path.errors).toEqual({
-        poolRoot: {
-          message: 'Cannot upload to /mnt or pool root. Please select a dataset under the pool (e.g., /mnt/pool/dataset).',
-        },
-      });
-      expect(spectator.component.form.valid).toBe(false);
+      expect(uploadForm().path().errors()).toEqual([
+        expect.objectContaining({ kind: 'poolRoot', message: poolRootError }),
+      ]);
+      expect(uploadForm()().valid()).toBe(false);
     });
 
-    it('rejects pool root paths like /mnt/poolname', () => {
-      spectator.component.form.patchValue({ path: '/mnt/tank' });
-      spectator.detectChanges();
+    it('rejects pool root paths like /mnt/poolname', async () => {
+      await setPath('/mnt/tank');
 
-      expect(spectator.component.form.controls.path.errors).toEqual({
-        poolRoot: {
-          message: 'Cannot upload to /mnt or pool root. Please select a dataset under the pool (e.g., /mnt/pool/dataset).',
-        },
-      });
-      expect(spectator.component.form.valid).toBe(false);
+      expect(uploadForm().path().errors()).toEqual([
+        expect.objectContaining({ kind: 'poolRoot', message: poolRootError }),
+      ]);
+      expect(uploadForm()().valid()).toBe(false);
     });
 
-    it('rejects pool root paths with trailing slash', () => {
-      spectator.component.form.patchValue({ path: '/mnt/tank/' });
-      spectator.detectChanges();
+    it('rejects pool root paths with trailing slash', async () => {
+      await setPath('/mnt/tank/');
 
-      expect(spectator.component.form.controls.path.errors).toEqual({
-        poolRoot: {
-          message: 'Cannot upload to /mnt or pool root. Please select a dataset under the pool (e.g., /mnt/pool/dataset).',
-        },
-      });
+      expect(uploadForm().path().errors()).toEqual([
+        expect.objectContaining({ kind: 'poolRoot', message: poolRootError }),
+      ]);
     });
 
-    it('accepts dataset paths like /mnt/poolname/dataset', () => {
-      spectator.component.form.patchValue({
-        path: '/mnt/tank/iso',
-        files: fakeFile('test.iso'),
-      });
-      spectator.detectChanges();
+    it('accepts dataset paths like /mnt/poolname/dataset', async () => {
+      await setPath('/mnt/tank/iso');
+      setFile(fakeFile('test.iso'));
 
-      expect(spectator.component.form.controls.path.errors).toBeNull();
-      expect(spectator.component.form.valid).toBe(true);
+      expect(uploadForm().path().errors()).toEqual([]);
+      expect(uploadForm()().valid()).toBe(true);
     });
 
-    it('accepts nested dataset paths', () => {
-      spectator.component.form.patchValue({
-        path: '/mnt/tank/iso/images',
-        files: fakeFile('test.iso'),
-      });
-      spectator.detectChanges();
+    it('accepts nested dataset paths', async () => {
+      await setPath('/mnt/tank/iso/images');
+      setFile(fakeFile('test.iso'));
 
-      expect(spectator.component.form.controls.path.errors).toBeNull();
-      expect(spectator.component.form.valid).toBe(true);
+      expect(uploadForm().path().errors()).toEqual([]);
+      expect(uploadForm()().valid()).toBe(true);
     });
   });
 });

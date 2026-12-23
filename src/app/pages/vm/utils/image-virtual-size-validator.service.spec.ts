@@ -1,74 +1,34 @@
-import { FormBuilder, FormControl, FormGroup, ValidationErrors } from '@angular/forms';
-import { createServiceFactory, mockProvider, SpectatorService } from '@ngneat/spectator/jest';
+import { createServiceFactory, SpectatorService } from '@ngneat/spectator/jest';
 import { firstValueFrom, Observable, of } from 'rxjs';
 import { GiB } from 'app/constants/bytes.constant';
 import { DatasetType } from 'app/enums/dataset.enum';
-import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
 import { WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
-import { ImageVirtualSizeValidatorService } from './image-virtual-size-validator.service';
+import { ImageVirtualSizeValidatorService } from 'app/pages/vm/utils/image-virtual-size-validator.service';
 
 type DatasetEntry = WebUiQueryEntity<'pool.dataset.query'>;
 
 describe('ImageVirtualSizeValidatorService', () => {
   let spectator: SpectatorService<ImageVirtualSizeValidatorService>;
-  let form: FormGroup;
   let mockGetVirtualSize: jest.Mock<Observable<number | null>, [string]>;
   let mockQueryDataset: jest.Mock<Observable<DatasetEntry[]>, [string]>;
 
   const createService = createServiceFactory({
     service: ImageVirtualSizeValidatorService,
-    providers: [
-      FormBuilder,
-      mockProvider(IxValidatorsService, {
-        makeErrorMessage: jest.fn((errorKey: string, message: string) => ({
-          [errorKey]: { message },
-        })),
-      }),
-    ],
   });
 
   beforeEach(() => {
     spectator = createService();
-    const fb = spectator.inject(FormBuilder);
-    form = fb.group({
-      import_image: [false],
-      image_source: [''],
-      newOrExisting: ['new'],
-      volsize: [null],
-      hdd_path: [''],
-    });
-
     // Mock functions that would be provided by the component
     mockGetVirtualSize = jest.fn();
     mockQueryDataset = jest.fn();
   });
 
-  describe('validateVolsize', () => {
-    describe('when import_image is false', () => {
-      it('returns null without validating', async () => {
-        form.patchValue({
-          import_image: false,
-          image_source: '/mnt/pool/test.qcow2',
-        });
-
-        const validator = spectator.service.validateVolsize(form, mockGetVirtualSize);
-        const control = new FormControl(20 * GiB);
-        const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
-        expect(result).toBeNull();
-        expect(mockGetVirtualSize).not.toHaveBeenCalled();
-      });
-    });
-
+  describe('volsizeError', () => {
     describe('when image_source is empty', () => {
       it('returns null without validating', async () => {
-        form.patchValue({
-          import_image: true,
-          image_source: '',
-        });
-
-        const validator = spectator.service.validateVolsize(form, mockGetVirtualSize);
-        const control = new FormControl(20 * GiB);
-        const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
+        const result = await firstValueFrom(
+          spectator.service.volsizeError('', 20 * GiB, mockGetVirtualSize),
+        );
         expect(result).toBeNull();
         expect(mockGetVirtualSize).not.toHaveBeenCalled();
       });
@@ -76,14 +36,9 @@ describe('ImageVirtualSizeValidatorService', () => {
 
     describe('when volsize is null or empty', () => {
       it('returns null without validating', async () => {
-        form.patchValue({
-          import_image: true,
-          image_source: '/mnt/pool/test.qcow2',
-        });
-
-        const validator = spectator.service.validateVolsize(form, mockGetVirtualSize);
-        const control = new FormControl(null);
-        const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
+        const result = await firstValueFrom(
+          spectator.service.volsizeError('/mnt/pool/test.qcow2', null, mockGetVirtualSize),
+        );
         expect(result).toBeNull();
         expect(mockGetVirtualSize).not.toHaveBeenCalled();
       });
@@ -92,14 +47,9 @@ describe('ImageVirtualSizeValidatorService', () => {
     it('validates successfully when volsize is equal to virtual size', async () => {
       mockGetVirtualSize.mockReturnValue(of(20 * GiB));
 
-      form.patchValue({
-        import_image: true,
-        image_source: '/mnt/pool/test.qcow2',
-      });
-
-      const validator = spectator.service.validateVolsize(form, mockGetVirtualSize);
-      const control = new FormControl(20 * GiB);
-      const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
+      const result = await firstValueFrom(
+        spectator.service.volsizeError('/mnt/pool/test.qcow2', 20 * GiB, mockGetVirtualSize),
+      );
 
       expect(result).toBeNull();
       expect(mockGetVirtualSize).toHaveBeenCalledWith('/mnt/pool/test.qcow2');
@@ -108,14 +58,9 @@ describe('ImageVirtualSizeValidatorService', () => {
     it('validates successfully when volsize is greater than virtual size', async () => {
       mockGetVirtualSize.mockReturnValue(of(10 * GiB));
 
-      form.patchValue({
-        import_image: true,
-        image_source: '/mnt/pool/test.qcow2',
-      });
-
-      const validator = spectator.service.validateVolsize(form, mockGetVirtualSize);
-      const control = new FormControl(20 * GiB);
-      const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
+      const result = await firstValueFrom(
+        spectator.service.volsizeError('/mnt/pool/test.qcow2', 20 * GiB, mockGetVirtualSize),
+      );
 
       expect(result).toBeNull();
     });
@@ -123,20 +68,11 @@ describe('ImageVirtualSizeValidatorService', () => {
     it('returns error when volsize is less than virtual size', async () => {
       mockGetVirtualSize.mockReturnValue(of(30 * GiB));
 
-      form.patchValue({
-        import_image: true,
-        image_source: '/mnt/pool/test.qcow2',
-      });
+      const result = await firstValueFrom(
+        spectator.service.volsizeError('/mnt/pool/test.qcow2', 20 * GiB, mockGetVirtualSize),
+      );
 
-      const validator = spectator.service.validateVolsize(form, mockGetVirtualSize);
-      const control = new FormControl(20 * GiB);
-      const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
-
-      expect(result).toEqual({
-        insufficientSize: {
-          message: expect.stringContaining('Disk size must be at least'),
-        },
-      });
+      expect(result).toContain('Disk size must be at least');
     });
 
     it('quotes a required size that is actually large enough, rounding the image size up', async () => {
@@ -144,65 +80,30 @@ describe('ImageVirtualSizeValidatorService', () => {
       // hundredth of a unit — a size this very validator then rejects.
       mockGetVirtualSize.mockReturnValue(of(50 * GiB + 4096));
 
-      form.patchValue({
-        import_image: true,
-        image_source: '/mnt/pool/test.qcow2',
-      });
+      const result = await firstValueFrom(
+        spectator.service.volsizeError('/mnt/pool/test.qcow2', 50 * GiB, mockGetVirtualSize),
+      );
 
-      const validator = spectator.service.validateVolsize(form, mockGetVirtualSize);
-      const control = new FormControl(50 * GiB);
-      const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
-
-      expect(result).toEqual({
-        insufficientSize: {
-          message: 'Disk size must be at least 50.01 GiB to accommodate the imported image',
-        },
-      });
+      expect(result).toBe('Disk size must be at least 50.01 GiB to accommodate the imported image');
     });
 
     it('handles API error gracefully when getVirtualSize returns null', async () => {
       mockGetVirtualSize.mockReturnValue(of(null));
 
-      form.patchValue({
-        import_image: true,
-        image_source: '/mnt/pool/test.qcow2',
-      });
-
-      const validator = spectator.service.validateVolsize(form, mockGetVirtualSize);
-      const control = new FormControl(20 * GiB);
-      const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
+      const result = await firstValueFrom(
+        spectator.service.volsizeError('/mnt/pool/test.qcow2', 20 * GiB, mockGetVirtualSize),
+      );
 
       expect(result).toBeNull();
     });
   });
 
-  describe('validateHddPath', () => {
-    describe('when import_image is false', () => {
-      it('returns null without validating', async () => {
-        form.patchValue({
-          import_image: false,
-          image_source: '/mnt/pool/test.qcow2',
-        });
-
-        const validator = spectator.service.validateHddPath(form, mockGetVirtualSize, mockQueryDataset);
-        const control = new FormControl('/dev/zvol/poolio/test-zvol');
-        const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
-        expect(result).toBeNull();
-        expect(mockGetVirtualSize).not.toHaveBeenCalled();
-        expect(mockQueryDataset).not.toHaveBeenCalled();
-      });
-    });
-
+  describe('hddPathError', () => {
     describe('when image_source is empty', () => {
       it('returns null without validating', async () => {
-        form.patchValue({
-          import_image: true,
-          image_source: '',
-        });
-
-        const validator = spectator.service.validateHddPath(form, mockGetVirtualSize, mockQueryDataset);
-        const control = new FormControl('/dev/zvol/poolio/test-zvol');
-        const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
+        const result = await firstValueFrom(
+          spectator.service.hddPathError('', '/dev/zvol/poolio/test-zvol', mockGetVirtualSize, mockQueryDataset),
+        );
         expect(result).toBeNull();
         expect(mockGetVirtualSize).not.toHaveBeenCalled();
         expect(mockQueryDataset).not.toHaveBeenCalled();
@@ -211,14 +112,9 @@ describe('ImageVirtualSizeValidatorService', () => {
 
     describe('when hdd_path is empty', () => {
       it('returns null without validating', async () => {
-        form.patchValue({
-          import_image: true,
-          image_source: '/mnt/pool/test.qcow2',
-        });
-
-        const validator = spectator.service.validateHddPath(form, mockGetVirtualSize, mockQueryDataset);
-        const control = new FormControl('');
-        const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
+        const result = await firstValueFrom(
+          spectator.service.hddPathError('/mnt/pool/test.qcow2', '', mockGetVirtualSize, mockQueryDataset),
+        );
         expect(result).toBeNull();
         expect(mockGetVirtualSize).not.toHaveBeenCalled();
         expect(mockQueryDataset).not.toHaveBeenCalled();
@@ -234,14 +130,9 @@ describe('ImageVirtualSizeValidatorService', () => {
         } as DatasetEntry,
       ]));
 
-      form.patchValue({
-        import_image: true,
-        image_source: '/mnt/pool/test.qcow2',
-      });
-
-      const validator = spectator.service.validateHddPath(form, mockGetVirtualSize, mockQueryDataset);
-      const control = new FormControl('/dev/zvol/poolio/test-zvol');
-      const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
+      const result = await firstValueFrom(
+        spectator.service.hddPathError('/mnt/pool/test.qcow2', '/dev/zvol/poolio/test-zvol', mockGetVirtualSize, mockQueryDataset),
+      );
 
       expect(result).toBeNull();
       expect(mockGetVirtualSize).toHaveBeenCalledWith('/mnt/pool/test.qcow2');
@@ -257,14 +148,9 @@ describe('ImageVirtualSizeValidatorService', () => {
         } as DatasetEntry,
       ]));
 
-      form.patchValue({
-        import_image: true,
-        image_source: '/mnt/pool/test.qcow2',
-      });
-
-      const validator = spectator.service.validateHddPath(form, mockGetVirtualSize, mockQueryDataset);
-      const control = new FormControl('/dev/zvol/poolio/test-zvol');
-      const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
+      const result = await firstValueFrom(
+        spectator.service.hddPathError('/mnt/pool/test.qcow2', '/dev/zvol/poolio/test-zvol', mockGetVirtualSize, mockQueryDataset),
+      );
 
       expect(result).toBeNull();
     });
@@ -278,20 +164,11 @@ describe('ImageVirtualSizeValidatorService', () => {
         } as DatasetEntry,
       ]));
 
-      form.patchValue({
-        import_image: true,
-        image_source: '/mnt/pool/test.qcow2',
-      });
+      const result = await firstValueFrom(
+        spectator.service.hddPathError('/mnt/pool/test.qcow2', '/dev/zvol/poolio/test-zvol', mockGetVirtualSize, mockQueryDataset),
+      );
 
-      const validator = spectator.service.validateHddPath(form, mockGetVirtualSize, mockQueryDataset);
-      const control = new FormControl('/dev/zvol/poolio/test-zvol');
-      const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
-
-      expect(result).toEqual({
-        insufficientZvolSize: {
-          message: expect.stringContaining('Selected zvol'),
-        },
-      });
+      expect(result).toContain('Selected zvol');
     });
 
     it('quotes a required zvol size that is actually large enough', async () => {
@@ -303,20 +180,11 @@ describe('ImageVirtualSizeValidatorService', () => {
         } as DatasetEntry,
       ]));
 
-      form.patchValue({
-        import_image: true,
-        image_source: '/mnt/pool/test.qcow2',
-      });
+      const result = await firstValueFrom(
+        spectator.service.hddPathError('/mnt/pool/test.qcow2', '/dev/zvol/poolio/test-zvol', mockGetVirtualSize, mockQueryDataset),
+      );
 
-      const validator = spectator.service.validateHddPath(form, mockGetVirtualSize, mockQueryDataset);
-      const control = new FormControl('/dev/zvol/poolio/test-zvol');
-      const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
-
-      expect(result).toEqual({
-        insufficientZvolSize: {
-          message: 'Selected zvol (50 GiB) is too small for the imported image (requires 50.01 GiB)',
-        },
-      });
+      expect(result).toBe('Selected zvol (50 GiB) is too small for the imported image (requires 50.01 GiB)');
     });
 
     it('handles dataset not found gracefully', async () => {
@@ -324,14 +192,9 @@ describe('ImageVirtualSizeValidatorService', () => {
       mockGetVirtualSize.mockReturnValue(of(20 * GiB));
       mockQueryDataset.mockReturnValue(of([] as DatasetEntry[]));
 
-      form.patchValue({
-        import_image: true,
-        image_source: '/mnt/pool/test.qcow2',
-      });
-
-      const validator = spectator.service.validateHddPath(form, mockGetVirtualSize, mockQueryDataset);
-      const control = new FormControl('/dev/zvol/poolio/test-zvol');
-      const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
+      const result = await firstValueFrom(
+        spectator.service.hddPathError('/mnt/pool/test.qcow2', '/dev/zvol/poolio/test-zvol', mockGetVirtualSize, mockQueryDataset),
+      );
 
       expect(result).toBeNull();
       expect(consoleErrorSpy).toHaveBeenCalledWith(
@@ -348,14 +211,9 @@ describe('ImageVirtualSizeValidatorService', () => {
       mockGetVirtualSize.mockReturnValue(of(20 * GiB));
       mockQueryDataset.mockReturnValue(of([] as DatasetEntry[]));
 
-      form.patchValue({
-        import_image: true,
-        image_source: '/mnt/pool/test.qcow2',
-      });
-
-      const validator = spectator.service.validateHddPath(form, mockGetVirtualSize, mockQueryDataset);
-      const control = new FormControl('/dev/zvol/poolio/test-zvol');
-      const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
+      const result = await firstValueFrom(
+        spectator.service.hddPathError('/mnt/pool/test.qcow2', '/dev/zvol/poolio/test-zvol', mockGetVirtualSize, mockQueryDataset),
+      );
 
       expect(result).toBeNull();
       expect(consoleErrorSpy).toHaveBeenCalledWith(
@@ -375,14 +233,9 @@ describe('ImageVirtualSizeValidatorService', () => {
         } as DatasetEntry,
       ]));
 
-      form.patchValue({
-        import_image: true,
-        image_source: '/mnt/pool/test.qcow2',
-      });
-
-      const validator = spectator.service.validateHddPath(form, mockGetVirtualSize, mockQueryDataset);
-      const control = new FormControl('/dev/zvol/poolio/test-dataset');
-      const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
+      const result = await firstValueFrom(
+        spectator.service.hddPathError('/mnt/pool/test.qcow2', '/dev/zvol/poolio/test-dataset', mockGetVirtualSize, mockQueryDataset),
+      );
 
       expect(result).toBeNull();
       expect(consoleErrorSpy).toHaveBeenCalledWith(
@@ -402,14 +255,9 @@ describe('ImageVirtualSizeValidatorService', () => {
         } as DatasetEntry,
       ]));
 
-      form.patchValue({
-        import_image: true,
-        image_source: '/mnt/pool/test.qcow2',
-      });
-
-      const validator = spectator.service.validateHddPath(form, mockGetVirtualSize, mockQueryDataset);
-      const control = new FormControl('/dev/zvol/poolio/test-zvol');
-      const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
+      const result = await firstValueFrom(
+        spectator.service.hddPathError('/mnt/pool/test.qcow2', '/dev/zvol/poolio/test-zvol', mockGetVirtualSize, mockQueryDataset),
+      );
 
       expect(result).toBeNull();
       expect(consoleErrorSpy).toHaveBeenCalledWith(
@@ -429,14 +277,9 @@ describe('ImageVirtualSizeValidatorService', () => {
         } as DatasetEntry,
       ]));
 
-      form.patchValue({
-        import_image: true,
-        image_source: '/mnt/pool/test.qcow2',
-      });
-
-      const validator = spectator.service.validateHddPath(form, mockGetVirtualSize, mockQueryDataset);
-      const control = new FormControl('/dev/zvol/poolio/test-zvol');
-      const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
+      const result = await firstValueFrom(
+        spectator.service.hddPathError('/mnt/pool/test.qcow2', '/dev/zvol/poolio/test-zvol', mockGetVirtualSize, mockQueryDataset),
+      );
 
       expect(result).toBeNull();
       expect(consoleErrorSpy).toHaveBeenCalledWith(
@@ -450,14 +293,9 @@ describe('ImageVirtualSizeValidatorService', () => {
       const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation();
       mockGetVirtualSize.mockReturnValue(of(null));
 
-      form.patchValue({
-        import_image: true,
-        image_source: '/mnt/pool/test.qcow2',
-      });
-
-      const validator = spectator.service.validateHddPath(form, mockGetVirtualSize, mockQueryDataset);
-      const control = new FormControl('/dev/zvol/poolio/test-zvol');
-      const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
+      const result = await firstValueFrom(
+        spectator.service.hddPathError('/mnt/pool/test.qcow2', '/dev/zvol/poolio/test-zvol', mockGetVirtualSize, mockQueryDataset),
+      );
 
       expect(result).toBeNull();
       expect(mockQueryDataset).not.toHaveBeenCalled();
@@ -468,14 +306,9 @@ describe('ImageVirtualSizeValidatorService', () => {
       const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation();
       mockGetVirtualSize.mockReturnValue(of(20 * GiB));
 
-      form.patchValue({
-        import_image: true,
-        image_source: '/mnt/pool/test.qcow2',
-      });
-
-      const validator = spectator.service.validateHddPath(form, mockGetVirtualSize, mockQueryDataset);
-      const control = new FormControl('/invalid/path/format');
-      const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
+      const result = await firstValueFrom(
+        spectator.service.hddPathError('/mnt/pool/test.qcow2', '/invalid/path/format', mockGetVirtualSize, mockQueryDataset),
+      );
 
       expect(result).toBeNull();
       expect(consoleErrorSpy).toHaveBeenCalledWith(
@@ -492,14 +325,9 @@ describe('ImageVirtualSizeValidatorService', () => {
       const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation();
       mockGetVirtualSize.mockReturnValue(of(20 * GiB));
 
-      form.patchValue({
-        import_image: true,
-        image_source: '/mnt/pool/test.qcow2',
-      });
-
-      const validator = spectator.service.validateHddPath(form, mockGetVirtualSize, mockQueryDataset);
-      const control = new FormControl('/dev/zvol/');
-      const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
+      const result = await firstValueFrom(
+        spectator.service.hddPathError('/mnt/pool/test.qcow2', '/dev/zvol/', mockGetVirtualSize, mockQueryDataset),
+      );
 
       expect(result).toBeNull();
       expect(consoleErrorSpy).toHaveBeenCalledWith(
@@ -513,14 +341,9 @@ describe('ImageVirtualSizeValidatorService', () => {
       const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation();
       mockGetVirtualSize.mockReturnValue(of(20 * GiB));
 
-      form.patchValue({
-        import_image: true,
-        image_source: '/mnt/pool/test.qcow2',
-      });
-
-      const validator = spectator.service.validateHddPath(form, mockGetVirtualSize, mockQueryDataset);
-      const control = new FormControl('/dev/zvol/pool//test-zvol');
-      const result = await firstValueFrom(validator(control) as Observable<ValidationErrors | null>);
+      const result = await firstValueFrom(
+        spectator.service.hddPathError('/mnt/pool/test.qcow2', '/dev/zvol/pool//test-zvol', mockGetVirtualSize, mockQueryDataset),
+      );
 
       expect(result).toBeNull();
       expect(consoleErrorSpy).toHaveBeenCalledWith(

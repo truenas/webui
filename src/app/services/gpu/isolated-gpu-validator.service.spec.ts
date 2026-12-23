@@ -1,4 +1,3 @@
-import { FormControl } from '@angular/forms';
 import { createServiceFactory, mockProvider, SpectatorService } from '@ngneat/spectator/jest';
 import { firstValueFrom, of } from 'rxjs';
 import { Device } from 'app/interfaces/device.interface';
@@ -48,49 +47,28 @@ describe('IsolatedGpuValidatorService', () => {
     spectator = createService();
   });
 
-  describe('validateGpu - validation passes', () => {
-    it('returns null when no new GPUs have been selected', async () => {
-      const control = new FormControl([]);
-      const result = await firstValueFrom(spectator.service.validateGpu(control));
+  describe('selectionError', () => {
+    it('returns null when no GPUs are selected', async () => {
+      expect(await firstValueFrom(spectator.service.selectionError([]))).toBeNull();
+    });
+
+    it('returns null when the selection leaves at least 1 GPU for the host', async () => {
+      const result = await firstValueFrom(spectator.service.selectionError(['0000:02:00.0', '0000:01:00.0']));
       expect(result).toBeNull();
     });
 
-    it(`returns null when selecting new GPUs leaves at least 1 available GPU
-    for host system`, async () => {
-      const control = new FormControl(['0000:02:00.0', '0000:01:00.0']);
-      const result = await firstValueFrom(spectator.service.validateGpu(control));
-      expect(result).toBeNull();
-    });
-  });
-
-  describe('validateGpu - validation fails', () => {
-    it(`returns an error when too many new GPUs are selected
-    leaving no GPU for host system`, async () => {
-      jest.spyOn(spectator.inject(GpuService), 'getIsolatedGpuPciIds').mockReturnValue(of([] as string[]));
+    it('explains that the host needs a GPU when every GPU is selected', async () => {
       jest.spyOn(spectator.inject(GpuService), 'getIsolatedGpus').mockReturnValue(of([] as Device[]));
 
-      const control = new FormControl(['0000:01:00.0', '0000:02:00.0', '0000:03:00.0']);
-      const result = await firstValueFrom(spectator.service.validateGpu(control));
-      expect(result).toEqual({
-        gpus: {
-          message: 'At least 1 GPU is required by the host for its functions. With your selection, no GPU is available for the host to consume.',
-        },
-      });
+      const result = await firstValueFrom(
+        spectator.service.selectionError(['0000:01:00.0', '0000:02:00.0', '0000:03:00.0']),
+      );
+      expect(result).toBe(
+        'At least 1 GPU is required by the host for its functions. With your selection, no GPU is available for the host to consume.',
+      );
     });
 
-    it('returns an error listing currently isolated GPUs when validation fails', async () => {
-      const control = new FormControl(['0000:01:00.0', '0000:03:00.0', '0000:02:00.0']);
-      const result = await firstValueFrom(spectator.service.validateGpu(control));
-      expect(result).toEqual({
-        gpus: {
-          message: 'At least 1 GPU is required by the host for its functions. Currently isolated GPU(s): Radeon. With your selection, no GPU is available for the host to consume.',
-        },
-      });
-    });
-  });
-
-  describe('selectionError', () => {
-    it('answers the message alone, for a signal form rule', async () => {
+    it('lists the currently isolated GPUs when every GPU is selected', async () => {
       const message = await firstValueFrom(
         spectator.service.selectionError(['0000:01:00.0', '0000:03:00.0', '0000:02:00.0']),
       );

@@ -1,7 +1,8 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, output, signal, viewChild, inject,
+  ChangeDetectionStrategy, Component, DestroyRef, computed, output, signal, viewChild, inject,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { apply, form } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnStepComponent, TnStepperComponent, TnStepperPreviousDirective,
@@ -10,13 +11,15 @@ import { pick } from 'lodash-es';
 import {
   forkJoin, Observable, of, switchMap,
 } from 'rxjs';
-import { catchError, defaultIfEmpty, map } from 'rxjs/operators';
+import {
+  catchError, defaultIfEmpty, map, skip,
+} from 'rxjs/operators';
 import { GiB, MiB } from 'app/constants/bytes.constant';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { DatasetType } from 'app/enums/dataset.enum';
 import { NewOrExisting } from 'app/enums/new-or-existing.enum';
 import { Role } from 'app/enums/role.enum';
-import { VmDeviceType, VmDisplayType, VmNicType, VmOs } from 'app/enums/vm.enum';
+import { VmDeviceType, VmDisplayType, VmNicType } from 'app/enums/vm.enum';
 import { toVirtualMachine, VirtualMachine, VirtualMachineUpdate } from 'app/interfaces/virtual-machine.interface';
 import { toVmDevice, VmDevice, VmDeviceUpdate } from 'app/interfaces/vm-device.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
@@ -26,19 +29,23 @@ import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service'
 import { SummaryComponent } from 'app/modules/summary/summary.component';
 import { SummarySection } from 'app/modules/summary/summary.interface';
 import { ApiService } from 'app/modules/websocket/api.service';
+import { CpuValidatorService } from 'app/pages/vm/utils/cpu-validator.service';
 import { VmGpuService } from 'app/pages/vm/utils/vm-gpu.service';
-import { OsStepComponent } from 'app/pages/vm/vm-wizard/steps/1-os-step/os-step.component';
+import { OsStepComponent, osStepSchema } from 'app/pages/vm/vm-wizard/steps/1-os-step/os-step.component';
 import {
-  CpuAndMemoryStepComponent,
+  CpuAndMemoryStepComponent, cpuAndMemoryStepSchema,
 } from 'app/pages/vm/vm-wizard/steps/2-cpu-and-memory-step/cpu-and-memory-step.component';
-import { DiskStepComponent } from 'app/pages/vm/vm-wizard/steps/3-disk-step/disk-step.component';
 import {
-  NetworkInterfaceStepComponent,
+  DiskStepComponent, diskStepSchema, ImageConversionError,
+} from 'app/pages/vm/vm-wizard/steps/3-disk-step/disk-step.component';
+import {
+  NetworkInterfaceStepComponent, networkInterfaceStepSchema,
 } from 'app/pages/vm/vm-wizard/steps/4-network-interface-step/network-interface-step.component';
 import {
   InstallationMediaStepComponent,
 } from 'app/pages/vm/vm-wizard/steps/5-installation-media-step/installation-media-step.component';
-import { GpuStepComponent } from 'app/pages/vm/vm-wizard/steps/6-gpu-step/gpu-step.component';
+import { GpuStepComponent, gpuStepSchema } from 'app/pages/vm/vm-wizard/steps/6-gpu-step/gpu-step.component';
+import { newVmWizardModel, VmWizardModel, vmDefaultsForOs } from 'app/pages/vm/vm-wizard/vm-wizard.model';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { ErrorParserService } from 'app/services/errors/error-parser.service';
 import { GpuService } from 'app/services/gpu/gpu.service';
@@ -47,7 +54,8 @@ import { GpuService } from 'app/services/gpu/gpu.service';
   selector: 'ix-vm-wizard',
   templateUrl: './vm-wizard.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  standalone: true,
+  // Provided here, not by the CPU step: the wizard's schema and the step's warning share its one maximum.
+  providers: [CpuValidatorService],
   imports: [
     TnStepperComponent,
     TnStepComponent,
@@ -65,7 +73,7 @@ import { GpuService } from 'app/services/gpu/gpu.service';
     TranslateModule,
   ],
 })
-export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
+export class VmWizardComponent implements SidePanelHostCloseable {
   private translate = inject(TranslateService);
   private dialogService = inject(DialogService);
   private api = inject(ApiService);
@@ -82,57 +90,69 @@ export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
    */
   readonly closed = output<boolean>();
 
-  protected readonly osStep = viewChild.required(OsStepComponent);
-  // TODO: Should be protected, but used in the test.
-  readonly cpuAndMemoryStep = viewChild.required(CpuAndMemoryStepComponent);
-  readonly diskStep = viewChild.required(DiskStepComponent);
-  protected readonly networkInterfaceStep = viewChild.required(NetworkInterfaceStepComponent);
-  protected readonly installationMediaStep = viewChild.required(InstallationMediaStepComponent);
-  protected readonly gpuStep = viewChild.required(GpuStepComponent);
+  private readonly osStep = viewChild.required(OsStepComponent);
+  private readonly cpuAndMemoryStep = viewChild.required(CpuAndMemoryStepComponent);
+  private readonly diskStep = viewChild.required(DiskStepComponent);
+  private readonly networkInterfaceStep = viewChild.required(NetworkInterfaceStepComponent);
+  private readonly installationMediaStep = viewChild.required(InstallationMediaStepComponent);
+  private readonly gpuStep = viewChild.required(GpuStepComponent);
   protected readonly stepper = viewChild.required(TnStepperComponent);
 
   protected readonly requiredRoles = [Role.VmWrite];
 
-  get osForm(): OsStepComponent['form']['value'] {
-    return this.osStep().form.value;
+  /** The image conversion that failed on the last Save, shown under Image Source until the source changes. */
+  private readonly conversionError = signal<ImageConversionError | null>(null);
+
+  private readonly model = signal<VmWizardModel>(newVmWizardModel());
+
+  /** One form for every step. Each step renders its group and exports its rules, applied here. */
+  protected readonly form = form(this.model, (path) => {
+    apply(path.os, osStepSchema);
+    apply(path.cpuAndMemory, cpuAndMemoryStepSchema);
+    apply(path.disk, (disk) => diskStepSchema(disk, { conversionError: () => this.conversionError() }));
+    apply(path.nic, networkInterfaceStepSchema);
+    apply(path.gpu, gpuStepSchema);
+  });
+
+  private readonly os = computed(() => this.model().os.os);
+
+  private get osForm(): VmWizardModel['os'] {
+    return this.model().os;
   }
 
-  get cpuAndMemoryForm(): CpuAndMemoryStepComponent['form']['value'] {
-    return this.cpuAndMemoryStep().form.value;
+  private get cpuAndMemoryForm(): VmWizardModel['cpuAndMemory'] {
+    return this.model().cpuAndMemory;
   }
 
-  get diskForm(): DiskStepComponent['form']['value'] {
-    return this.diskStep().form.value;
+  private get diskForm(): VmWizardModel['disk'] {
+    return this.model().disk;
   }
 
-  get nicForm(): NetworkInterfaceStepComponent['form']['value'] {
-    return this.networkInterfaceStep().form.value;
+  private get nicForm(): VmWizardModel['nic'] {
+    return this.model().nic;
   }
 
-  get mediaForm(): InstallationMediaStepComponent['form']['value'] {
-    return this.installationMediaStep().form.value;
+  private get mediaForm(): VmWizardModel['media'] {
+    return this.model().media;
   }
 
-  get gpuForm(): GpuStepComponent['form']['value'] {
-    return this.gpuStep().form.value;
+  private get gpuForm(): VmWizardModel['gpu'] {
+    return this.model().gpu;
   }
 
   protected readonly isLoading = signal(false);
-  summary: SummarySection[] = [];
+  protected readonly summary = signal<SummarySection[]>([]);
+
+  constructor() {
+    this.setDefaultsFromOs();
+  }
 
   /**
-   * Host hook (`<tn-side-panel>` closeGuard): any dirty step means there are edits to confirm
+   * Host hook (`<tn-side-panel>` closeGuard): any edited step means there are edits to confirm
    * discarding. Replaces the SlideIn host's `requireConfirmationWhen`.
    */
   hasUnsavedChanges(): boolean {
-    return Boolean(
-      this.osStep()?.form?.dirty
-      || this.cpuAndMemoryStep()?.form?.dirty
-      || this.diskStep()?.form?.dirty
-      || this.networkInterfaceStep()?.form?.dirty
-      || this.installationMediaStep()?.form?.dirty
-      || this.gpuStep()?.form?.dirty,
-    );
+    return this.form().dirty();
   }
 
   /** The footerless `<tn-side-panel>` host shows its progress bar while this is true. */
@@ -140,11 +160,7 @@ export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
     return this.isLoading();
   }
 
-  ngOnInit(): void {
-    this.setDefaultsFromOs();
-  }
-
-  updateSummary(): void {
+  protected updateSummary(): void {
     const steps = [
       this.osStep(),
       this.cpuAndMemoryStep(),
@@ -154,10 +170,10 @@ export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
       this.gpuStep(),
     ];
 
-    this.summary = steps.map((step) => step.getSummary());
+    this.summary.set(steps.map((step) => step.getSummary()));
   }
 
-  onSubmit(): void {
+  protected onSubmit(): void {
     this.isLoading.set(true);
 
     // Track the zvol path if we create one for import
@@ -186,13 +202,10 @@ export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
         error: (error: unknown) => {
           this.isLoading.set(false);
 
-          // Check if this is an image conversion error
           if (this.diskForm.import_image && error instanceof Error && error.message.includes('Image conversion failed')) {
-            // Set error on the image_source field
-            this.diskStep().form.controls.image_source.setErrors({
-              conversionFailed: { message: error.message },
-            });
-            // Navigate back to step 3 (disk step)
+            // Shown under Image Source, back on the Disks step.
+            this.conversionError.set({ source: this.diskForm.image_source, message: error.message });
+            this.form.disk.image_source().markAsTouched();
             this.stepper().selectedIndex.set(2);
           } else {
             // For other errors, show the error modal
@@ -202,31 +215,17 @@ export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
       });
   }
 
+  /** Picking a guest OS resets the CPU, memory and disk size to its defaults. The initial empty OS is no pick. */
   private setDefaultsFromOs(): void {
-    this.osStep().form.controls.os.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
+    toObservable(this.os)
+      .pipe(skip(1), takeUntilDestroyed(this.destroyRef))
       .subscribe((os) => {
-        if (os === VmOs.Windows) {
-          this.cpuAndMemoryStep().form.patchValue({
-            vcpus: 2,
-            cores: 1,
-            threads: 1,
-            memory: 4 * GiB,
-          });
-          this.diskStep().form.patchValue({
-            volsize: 40 * GiB,
-          });
-        } else {
-          this.cpuAndMemoryStep().form.patchValue({
-            vcpus: 1,
-            cores: 1,
-            threads: 1,
-            memory: 512 * MiB,
-          });
-          this.diskStep().form.patchValue({
-            volsize: 10 * GiB,
-          });
-        }
+        const defaults = vmDefaultsForOs(os);
+        this.model.update((model) => ({
+          ...model,
+          cpuAndMemory: { ...model.cpuAndMemory, ...defaults.cpuAndMemory },
+          disk: { ...model.disk, volsize: defaults.volsize },
+        }));
       });
   }
 
@@ -239,8 +238,10 @@ export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
         'bootloader', 'shutdown_timeout', 'autostart', 'enable_secure_boot', 'trusted_platform_module',
       ]),
       ...pick(this.cpuAndMemoryForm, [
-        'cpu_mode', 'vcpus', 'cores', 'threads', 'cpuset', 'nodeset', 'pin_vcpus',
+        'cpu_mode', 'vcpus', 'cores', 'threads', 'cpuset', 'nodeset',
       ]),
+      // Pin vcpus is disabled, and so off, while there is no CPU Set to pin to.
+      pin_vcpus: this.cpuAndMemoryForm.cpuset ? this.cpuAndMemoryForm.pin_vcpus : false,
       cpu_model: this.cpuAndMemoryForm.cpu_model || null,
       // Middleware expects values in MiBs
       memory: Math.round(this.cpuAndMemoryForm.memory / MiB),
@@ -339,7 +340,7 @@ export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
   }
 
   private getGpuRequests(vm: VirtualMachine): Observable<unknown> {
-    const gpusIds = this.gpuForm.gpus as unknown as string[];
+    const gpusIds = this.gpuForm.gpus;
 
     return this.gpuService.addIsolatedGpuPciIds(gpusIds).pipe(
       defaultIfEmpty([]),

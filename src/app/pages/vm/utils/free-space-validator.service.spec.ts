@@ -1,12 +1,18 @@
-import { FormControl, FormGroup } from '@angular/forms';
+import { Injector, runInInjectionContext, signal } from '@angular/core';
+import { FieldTree, form } from '@angular/forms/signals';
 import { createServiceFactory, SpectatorService } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
-import { firstValueFrom, of } from 'rxjs';
+import { of } from 'rxjs';
 import { GiB, TiB } from 'app/constants/bytes.constant';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { FreeSpaceValidatorService } from 'app/pages/vm/utils/free-space-validator.service';
+
+interface DiskModel {
+  datastore: string;
+  volsize: number | null;
+}
 
 describe('FreeSpaceValidatorService', () => {
   let spectator: SpectatorService<FreeSpaceValidatorService>;
@@ -21,6 +27,18 @@ describe('FreeSpaceValidatorService', () => {
     ],
   });
 
+  function buildForm(model: DiskModel): FieldTree<DiskModel> {
+    return runInInjectionContext(spectator.inject(Injector), () => form(signal(model), (path) => {
+      spectator.service.validateFreeSpace({ datastore: path.datastore, volsize: path.volsize });
+    }));
+  }
+
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => {
+      setTimeout(resolve);
+    });
+  }
+
   beforeEach(() => spectator = createService());
 
   it('quotes a maximum that is actually available, rounding the free space down', async () => {
@@ -29,41 +47,40 @@ describe('FreeSpaceValidatorService', () => {
     const api = spectator.inject(MockApiService);
     jest.spyOn(api, 'call').mockReturnValue(of({ free_bytes: 50 * GiB - 1 } as CallResponse<WebUiApiDirectory, 'filesystem.statfs'>));
 
-    const formGroup = new FormGroup({
-      datastore: new FormControl('tighto'),
-      volsize: new FormControl(50 * GiB),
-    });
+    const diskForm = buildForm({ datastore: 'tighto', volsize: 50 * GiB });
+    diskForm.volsize().errors();
+    await settle();
 
-    await firstValueFrom(spectator.service.validate(formGroup));
-
-    expect(formGroup.controls.volsize.errors).toEqual({
-      invalidFreeSpace: {
-        message: 'Not enough free space. Maximum available: 49.99 GiB',
-      },
-    });
+    expect(diskForm.volsize().errors()).toEqual([expect.objectContaining({
+      kind: 'invalidFreeSpace',
+      message: 'Not enough free space. Maximum available: 49.99 GiB',
+    })]);
+    expect(api.call).toHaveBeenCalledWith('filesystem.statfs', ['/mnt/tighto']);
   });
 
-  it('returns a validator that takes a form group and checks if volsize in a datastore path fits free space', async () => {
-    const formGroup = new FormGroup({
-      datastore: new FormControl('poolio'),
-      volsize: new FormControl(5 * TiB),
-    });
+  it('flags a size that does not fit the free space of the datastore, asking for it once per path', async () => {
+    const diskForm = buildForm({ datastore: 'poolio', volsize: 5 * TiB });
+    diskForm.volsize().errors();
+    await settle();
+    expect(diskForm.volsize().errors()).toEqual([]);
 
-    const passesValidation = await firstValueFrom(spectator.service.validate(formGroup));
-    expect(passesValidation).toBeNull();
-    expect(formGroup.controls.volsize.errors).toBeNull();
+    diskForm.volsize().value.set(15 * TiB);
+    diskForm.volsize().errors();
+    await settle();
+    expect(diskForm.volsize().errors()).toEqual([expect.objectContaining({
+      kind: 'invalidFreeSpace',
+      message: 'Not enough free space. Maximum available: 10 TiB',
+    })]);
 
-    formGroup.controls.volsize.setValue(15 * TiB);
+    expect(spectator.inject(MockApiService).call).toHaveBeenCalledTimes(1);
+  });
 
-    const failsValidation = await firstValueFrom(spectator.service.validate(formGroup));
-    expect(failsValidation).toBeNull();
-    expect(formGroup.controls.volsize.errors).toEqual({
-      invalidFreeSpace: {
-        message: 'Not enough free space. Maximum available: 10 TiB',
-      },
-    });
-    // tn-form-field only shows errors for touched controls; the validator must
-    // mark volsize touched so its programmatically-set error is visible.
-    expect(formGroup.controls.volsize.touched).toBe(true);
+  it('passes until a datastore is picked', async () => {
+    const diskForm = buildForm({ datastore: '', volsize: 15 * TiB });
+    diskForm.volsize().errors();
+    await settle();
+
+    expect(diskForm.volsize().errors()).toEqual([]);
+    expect(spectator.inject(MockApiService).call).not.toHaveBeenCalled();
   });
 });

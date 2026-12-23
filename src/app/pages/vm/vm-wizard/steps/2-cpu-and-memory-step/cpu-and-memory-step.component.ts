@@ -1,7 +1,11 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, computed, inject, input,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import {
+  disabled, FieldTree, hidden, min, pattern, required, SchemaPathTree,
+} from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   InputType,
@@ -21,26 +25,49 @@ import { VmCpuMode, vmCpuModeLabels } from 'app/enums/vm.enum';
 import { buildNormalizedFileSize } from 'app/helpers/file-size.utils';
 import { choicesToOptions } from 'app/helpers/operators/options.operators';
 import { mapToOptions } from 'app/helpers/options.helper';
-import { stepCompletedSignal } from 'app/helpers/step-completed-signal.helper';
 import { helptextVmWizard } from 'app/helptext/vm/vm-wizard/vm-wizard';
 import { FormActionsComponent } from 'app/modules/forms/ix-forms/components/form-actions/form-actions.component';
-import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { SummaryProvider, SummarySection } from 'app/modules/summary/summary.interface';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { CpuValidatorService } from 'app/pages/vm/utils/cpu-validator.service';
 import { vmCpusetPattern, vmNodesetPattern } from 'app/pages/vm/utils/vm-form-patterns.constant';
+import { VmWizardCpuAndMemoryModel } from 'app/pages/vm/vm-wizard/vm-wizard.model';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+
+/**
+ * The rules of the CPU And Memory step, applied by the wizard: `apply(path.cpuAndMemory, cpuAndMemoryStepSchema)`.
+ * The wizard provides {@link CpuValidatorService}, which caps vCPUs × cores × threads at the host's maximum.
+ * Pin vcpus is disabled while CPU Set is empty, since there is nothing to pin to.
+ */
+export function cpuAndMemoryStepSchema(path: SchemaPathTree<VmWizardCpuAndMemoryModel>): void {
+  const translate = inject(TranslateService);
+  const cpuValidator = inject(CpuValidatorService);
+
+  [path.vcpus, path.cores, path.threads].forEach((cpuPath) => {
+    required(cpuPath);
+    min(cpuPath, 1);
+  });
+  cpuValidator.validateTopology({ vcpus: path.vcpus, cores: path.cores, threads: path.threads });
+
+  pattern(path.cpuset, new RegExp(vmCpusetPattern));
+  disabled(path.pin_vcpus, { when: ({ valueOf }) => !valueOf(path.cpuset) });
+  hidden(path.cpu_model, { when: ({ valueOf }) => valueOf(path.cpu_mode) !== VmCpuMode.Custom });
+
+  required(path.memory);
+  min(path.memory, 256 * MiB, { message: translate.instant(helptextVmWizard.memory_size_err) });
+  min(path.min_memory, 20 * MiB, { message: translate.instant(helptextVmWizard.min_memory_size_err) });
+  pattern(path.nodeset, new RegExp(vmNodesetPattern));
+}
 
 @Component({
   selector: 'ix-cpu-and-memory-step',
   templateUrl: './cpu-and-memory-step.component.html',
   styleUrls: ['./cpu-and-memory-step.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [CpuValidatorService],
-  standalone: true,
   imports: [
     AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormFieldComponent,
     TnFormSectionComponent,
     TnInputComponent,
@@ -54,53 +81,16 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnTestIdDirective,
   ],
 })
-export class CpuAndMemoryStepComponent implements OnInit, SummaryProvider {
-  private formBuilder = inject(FormBuilder);
+export class CpuAndMemoryStepComponent implements SummaryProvider {
   private cpuValidator = inject(CpuValidatorService);
-  private validator = inject(IxValidatorsService);
   private translate = inject(TranslateService);
-  private cdr = inject(ChangeDetectorRef);
   private api = inject(ApiService);
   private errorHandler = inject(ErrorHandlerService);
-  private destroyRef = inject(DestroyRef);
 
-  form = this.formBuilder.group({
-    vcpus: [1, {
-      validators: [Validators.required, Validators.min(1)],
-      asyncValidators: [this.cpuValidator.createValidator()],
-    }],
-    cores: [1, {
-      validators: [Validators.required, Validators.min(1)],
-      asyncValidators: [this.cpuValidator.createValidator()],
-    }],
-    threads: [1, {
-      validators: [Validators.required, Validators.min(1)],
-      asyncValidators: [this.cpuValidator.createValidator()],
-    }],
-    cpuset: ['', Validators.pattern(vmCpusetPattern)],
-    pin_vcpus: [false],
-    cpu_mode: [VmCpuMode.Custom],
-    cpu_model: [''],
-    memory: [512 * MiB, [
-      Validators.required,
-      this.validator.withMessage(
-        Validators.min(256 * MiB),
-        this.translate.instant(helptextVmWizard.memory_size_err),
-      ),
-    ]],
-    min_memory: [null as number | null, [
-      this.validator.withMessage(
-        Validators.min(20 * MiB),
-        this.translate.instant(helptextVmWizard.min_memory_size_err),
-      ),
-    ]],
-    nodeset: ['', Validators.pattern(vmNodesetPattern)],
-  });
+  /** The wizard's `cpuAndMemory` group. Its rules are {@link cpuAndMemoryStepSchema}. */
+  readonly form = input.required<FieldTree<VmWizardCpuAndMemoryModel>>();
 
-  maxVcpus: number;
-
-  // Drives the stepper's linear gating (replaces mat's [stepControl]).
-  readonly completed = stepCompletedSignal(this.form);
+  protected readonly maxVcpus = toSignal(this.cpuValidator.getMaxVcpus().pipe(this.errorHandler.withErrorHandler()));
 
   readonly helptext = helptextVmWizard;
   protected readonly InputType = InputType;
@@ -108,17 +98,10 @@ export class CpuAndMemoryStepComponent implements OnInit, SummaryProvider {
   readonly cpuModes$ = of(mapToOptions(vmCpuModeLabels, this.translate));
   readonly cpuModels$ = this.api.call('vm.cpu_model_choices').pipe(choicesToOptions());
 
-  get isCpuCustom(): boolean {
-    return this.form.value.cpu_mode === VmCpuMode.Custom;
-  }
-
-  ngOnInit(): void {
-    this.loadMaxSupportedVcpus();
-    this.setPinVcpusRelation();
-  }
+  protected readonly isCpuCustom = computed(() => !this.form().cpu_model().hidden());
 
   getSummary(): SummarySection {
-    const values = this.form.value;
+    const values = this.form()().value();
 
     const cpuConfiguration = [
       this.translate.instant('{n, plural, one {# CPU} other {# CPUs}}', { n: values.vcpus }),
@@ -159,29 +142,5 @@ export class CpuAndMemoryStepComponent implements OnInit, SummaryProvider {
     }
 
     return summary;
-  }
-
-  private loadMaxSupportedVcpus(): void {
-    this.cpuValidator.getMaxVcpus()
-      .pipe(
-        this.errorHandler.withErrorHandler(),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((maxVcpus) => {
-        this.maxVcpus = maxVcpus;
-        this.cdr.markForCheck();
-      });
-  }
-
-  private setPinVcpusRelation(): void {
-    this.form.controls.cpuset.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((cpuset) => {
-        if (cpuset) {
-          this.form.controls.pin_vcpus.enable();
-        } else {
-          this.form.controls.pin_vcpus.disable();
-        }
-      });
   }
 }

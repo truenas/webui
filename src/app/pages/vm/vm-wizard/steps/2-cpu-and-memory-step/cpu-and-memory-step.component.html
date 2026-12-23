@@ -1,126 +1,121 @@
-<form [formGroup]="form">
-  <tn-form-section>
-    @if (maxVcpus) {
-      <p class="warning-text" tnTestId="vcpus-warning" tnTestIdType="text">
-        {{ helptext.vcpus_warning | translate: { maxVcpus } }}
-      </p>
-    }
+<tn-form-section>
+  @if (maxVcpus(); as maxVcpus) {
+    <p class="warning-text" tnTestId="vcpus-warning" tnTestIdType="text">
+      {{ helptext.vcpus_warning | translate: { maxVcpus } }}
+    </p>
+  }
 
-    <tn-form-field
-      [label]="'Virtual CPUs' | translate"
-      [tooltip]="helptext.vcpus_tooltip | translate"
-      [required]="true"
-    >
-      <tn-input
-        formControlName="vcpus"
-        [inputType]="InputType.Number"
-        [allowDecimals]="false"
-        [required]="true"
-      ></tn-input>
-    </tn-form-field>
+  <tn-form-field
+    [label]="'Virtual CPUs' | translate"
+    [tooltip]="helptext.vcpus_tooltip | translate"
+    [required]="true"
+  >
+    <tn-input
+      [formField]="form().vcpus"
+      [inputType]="InputType.Number"
+      [allowDecimals]="false"
+    ></tn-input>
+  </tn-form-field>
 
-    <tn-form-field
-      [label]="'Cores' | translate"
-      [tooltip]="helptext.cores.tooltip | translate"
-      [required]="true"
-    >
-      <tn-input
-        formControlName="cores"
-        [inputType]="InputType.Number"
-        [allowDecimals]="false"
-        [required]="true"
-      ></tn-input>
-    </tn-form-field>
+  <tn-form-field
+    [label]="'Cores' | translate"
+    [tooltip]="helptext.cores.tooltip | translate"
+    [required]="true"
+  >
+    <tn-input
+      [formField]="form().cores"
+      [inputType]="InputType.Number"
+      [allowDecimals]="false"
+    ></tn-input>
+  </tn-form-field>
 
-    <tn-form-field
-      [label]="'Threads' | translate"
-      [tooltip]="helptext.threads.tooltip | translate"
-      [required]="true"
-    >
-      <tn-input
-        formControlName="threads"
-        [inputType]="InputType.Number"
-        [allowDecimals]="false"
-        [required]="true"
-      ></tn-input>
-    </tn-form-field>
+  <tn-form-field
+    [label]="'Threads' | translate"
+    [tooltip]="helptext.threads.tooltip | translate"
+    [required]="true"
+  >
+    <tn-input
+      [formField]="form().threads"
+      [inputType]="InputType.Number"
+      [allowDecimals]="false"
+    ></tn-input>
+  </tn-form-field>
 
-    <tn-form-field
-      [label]="'Optional: CPU Set (Examples: 0-3,8-11)' | translate"
-      [tooltip]="helptext.cpuset.tooltip | translate"
-    >
-      <tn-input formControlName="cpuset"></tn-input>
-    </tn-form-field>
+  <tn-form-field
+    [label]="'Optional: CPU Set (Examples: 0-3,8-11)' | translate"
+    [tooltip]="helptext.cpuset.tooltip | translate"
+  >
+    <tn-input [formField]="form().cpuset"></tn-input>
+  </tn-form-field>
 
-    <tn-form-field [tooltip]="helptext.pin_vcpus.tooltip | translate">
-      <tn-checkbox
-        formControlName="pin_vcpus"
-        [label]="'Pin vcpus' | translate"
-      ></tn-checkbox>
-    </tn-form-field>
+  <tn-form-field [tooltip]="helptext.pin_vcpus.tooltip | translate">
+    <tn-checkbox
+      [formField]="form().pin_vcpus"
+      [label]="'Pin vcpus' | translate"
+    ></tn-checkbox>
+  </tn-form-field>
 
-    <tn-form-field
-      [label]="'CPU Mode' | translate"
-      [required]="true"
-    >
+  <tn-form-field
+    [label]="'CPU Mode' | translate"
+    [required]="true"
+  >
+    <tn-select
+      [formField]="form().cpu_mode"
+      [options]="(cpuModes$ | async) ?? []"
+    ></tn-select>
+  </tn-form-field>
+
+  @if (isCpuCustom()) {
+    <tn-form-field [label]="'CPU Model' | translate">
       <tn-select
-        formControlName="cpu_mode"
-        [options]="(cpuModes$ | async) ?? []"
+        [formField]="form().cpu_model"
+        [options]="(cpuModels$ | async) ?? []"
+        [allowEmpty]="true"
       ></tn-select>
     </tn-form-field>
+  }
 
-    @if (isCpuCustom) {
-      <tn-form-field [label]="'CPU Model' | translate">
-        <tn-select
-          formControlName="cpu_model"
-          [options]="(cpuModels$ | async) ?? []"
-          [allowEmpty]="true"
-        ></tn-select>
-      </tn-form-field>
-    }
+  <tn-form-field
+    [label]="'Memory Size' | translate"
+    [tooltip]="helptext.memory_tooltip | translate"
+  >
+    <tn-input
+      [formField]="form().memory"
+      [inputType]="InputType.Size"
+    ></tn-input>
+  </tn-form-field>
 
-    <tn-form-field
-      [label]="'Memory Size' | translate"
-      [tooltip]="helptext.memory_tooltip | translate"
-    >
-      <tn-input
-        formControlName="memory"
-        [inputType]="InputType.Size"
-      ></tn-input>
-    </tn-form-field>
+  <tn-form-field
+    [label]="'Minimum Memory Size' | translate"
+    [tooltip]="helptext.min_memory_tooltip | translate"
+  >
+    <tn-input
+      [formField]="form().min_memory"
+      [inputType]="InputType.Size"
+    ></tn-input>
+  </tn-form-field>
 
-    <tn-form-field
-      [label]="'Minimum Memory Size' | translate"
-      [tooltip]="helptext.min_memory_tooltip | translate"
-    >
-      <tn-input
-        formControlName="min_memory"
-        [inputType]="InputType.Size"
-      ></tn-input>
-    </tn-form-field>
+  <tn-form-field
+    [label]="'Optional: NUMA nodeset (Example: 0-1)' | translate"
+    [tooltip]="helptext.nodeset.tooltip | translate"
+  >
+    <tn-input [formField]="form().nodeset"></tn-input>
+  </tn-form-field>
 
-    <tn-form-field
-      [label]="'Optional: NUMA nodeset (Example: 0-1)' | translate"
-      [tooltip]="helptext.nodeset.tooltip | translate"
-    >
-      <tn-input formControlName="nodeset"></tn-input>
-    </tn-form-field>
+  <p class="warning-text">{{ helptext.memory_warning | translate }}</p>
+</tn-form-section>
 
-    <p class="warning-text">{{ helptext.memory_warning | translate }}</p>
-  </tn-form-section>
-
-  <ix-form-actions>
-    <tn-button
-      tnStepperPrevious
-      [testId]="'back'"
-      [label]="'Back' | translate"
-    ></tn-button>
-    <tn-button
-      tnStepperNext
-      color="primary"
-      [testId]="'next'"
-      [label]="'Next' | translate"
-      [disabled]="!completed()"
-    ></tn-button>
-  </ix-form-actions>
-</form>
+<ix-form-actions>
+  <tn-button
+    tnStepperPrevious
+    [testId]="'back'"
+    [label]="'Back' | translate"
+  ></tn-button>
+  <tn-button
+    tnStepperNext
+    color="primary"
+    [testId]="'next'"
+    [label]="'Next' | translate"
+    [disabled]="!form()().valid()"
+  ></tn-button>
+</ix-form-actions>
