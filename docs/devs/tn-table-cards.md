@@ -162,6 +162,11 @@ pages settled it. Copy from the page that matches yours:
     "Group 3".
   - Show a path with its parent folder small above its last segment. `splitPath()` in
     `sharing/utils/path-title.utils.ts` splits it, and `tn-table-card-rows` styles `.path-parent` and `.path-name`.
+- **The title column shows on a card even when the user hid it.** The column picker can hide it on desktop, and the
+  choice is saved. On a phone the next column would then become the title, the "Disabled" badge would go with the
+  hidden cell, and there is no picker to bring it back. So on a list with a picker, put the title column back in
+  `[displayedColumns]` in card mode, and leave it out of the detail row's `[hiddenColumns]`. Copy `displayedColumns` and
+  `hiddenColumns` from `replication-list`. The sharing pages don't do this yet.
 - **Fields are stacked**, each label above its value and left-aligned.
 - **Every table sets `[cardEmptyPlaceholder]="true"`.** It looks at `row[column]`, not at what the cell renders. So give
   the column a `[cardIsEmpty]` check when its cell shows anything else. Without one, a dash can replace a real value, or
@@ -213,7 +218,7 @@ Two traps:
 
 - **A row that is still saving.** `isUnavailable` must be true for it, or a second tap sends the change twice. The
   sharing pages don't check this yet, so take that line from here, not from them. A button under "Details" needs the
-  same check: `[disabled]="busyRows.isBusy(row.id)"`.
+  same check, `[disabled]="busyRows.isBusy(row.id)"`, and so does the switch on desktop.
 - **There is no switch to put back.** The handler gets the switch only from the table, so take it as an optional
   argument and call `toggle?.revert()`, both when the call fails and when the user cancels a confirmation.
 
@@ -226,7 +231,7 @@ stays a field, among the first three.
 - **No second heading.** When the page title or the tab already names the list, its card has none, on phones and on
   desktop. A card that shares a page with others keeps its heading.
 - **The search and the column picker** go in the page card's header, in a `.actions` div. The search takes the room
-  the others leave. The column picker is hidden on cards, where every column shows anyway.
+  the others leave. The column picker is hidden on cards.
 - **In a tab**, there is no page header of the list's own, so Add stays in the card's header, beside the search.
 - **A link to a related page** (NFS Sessions, Access Keys) sits in the card's header on desktop, and at the right end
   of the sort bar on cards.
@@ -299,7 +304,8 @@ For each template in the issue:
    - one row action runs from the card;
    - when the table is selectable, ticking a card selects its row;
    - when Enabled moved to the "⋮" menu or to "Details", a disabled row shows its badge, and Enable and Disable both
-     send the change.
+     send the change;
+   - when the list has a column picker, hiding the title column there still leaves the card its title.
 3. Run `yarn check-test-ids`. The E2E suite runs on the pull request in CI at 1280×720, where tables in narrow page
    cards render as cards, so their selectors must still resolve. A failing spec for a page in the batch blocks the
    pull request.
@@ -314,7 +320,8 @@ there.
 
 - **Nothing overlaps or runs off the screen**: the heading, search, buttons, badges and "⋮" each have room, and what
   doesn't fit wraps onto its own row. Check the list both with rows and empty, because an empty list has no cards.
-- The title reads in full and tells rows apart: no two cards share a title.
+- The title reads in full and tells rows apart: no two cards share a title. Hide the title column in the picker at
+  1280, narrow the window, and check that the title and the badge are still there.
 - Every field label is words, not a column id, and none sits over an empty space.
 - The rows' text lines up with the page card's heading, and the "⋮" menus line up with each other.
 - Every column shown on desktop appears somewhere on the card: title, fields, "More fields" or "Details".
