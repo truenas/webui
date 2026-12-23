@@ -6,11 +6,12 @@ import {
 } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
-  TnButtonHarness, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnSlideToggleHarness, TnTableHarness,
-  TnTableTesting,
+  TnButtonHarness, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnSelectHarness, TnSlideToggleHarness,
+  TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { MockComponents } from 'ng-mocks';
 import { Subject, of } from 'rxjs';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ServiceName } from 'app/enums/service-name.enum';
@@ -244,6 +245,27 @@ describe('SmbListComponent', () => {
       title: 'Edit SMB Share',
       inputs: { smbShareData: { existingSmbShare: shares[0] } },
     });
+  });
+
+  it('titles a card by its name, with its badge, when the picker hid the Name column', async () => {
+    spectator.inject(MockApiService).mockQuery('sharing.smb.query', [
+      { ...shares[0], enabled: false },
+    ] as unknown as WebUiQueryEntity<'sharing.smb.query'>[]);
+    spectator = createComponent();
+    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    table = await loader.getHarness(TnTableHarness);
+    const picker = await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-table-column-picker' }));
+    await picker.open();
+    await picker.selectOption('Name');
+    expect(await table.getHeaderTexts()).not.toContain('Name');
+
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+    expect(await table.getCardTitle(0)).toBe('some-nameDisabled');
+
+    TnTableTesting.emitContainerWidth(1200);
+    spectator.detectChanges();
+    expect(await table.getHeaderTexts()).not.toContain('Name');
   });
 
   it('turns a share off from its card\'s ⋮ menu, since a card has no Enabled switch', async () => {

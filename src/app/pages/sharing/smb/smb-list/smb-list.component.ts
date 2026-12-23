@@ -231,6 +231,10 @@ export class SmbListComponent implements OnInit {
 
   protected readonly displayedColumns = computed<string[]>(() => {
     const columns = toDisplayedColumns(this.columns());
+    // Name titles a card and holds its "Disabled" badge, so a card shows it even when the picker hid it on desktop.
+    if (this.isCardMode() && !columns.includes('name')) {
+      columns.unshift('name');
+    }
     if (this.tierService.tierEnabled()) {
       columns.push('tier');
     }

@@ -4,7 +4,7 @@ import { Spectator, byText, createComponentFactory, mockProvider } from '@ngneat
 import { provideMockStore } from '@ngrx/store/testing';
 import {
   TnButtonHarness, TnIconButtonHarness, TnMenuHarness, TnMenuTesting,
-  TnSlideToggleHarness, TnTableHarness, TnTableTesting,
+  TnSelectHarness, TnSlideToggleHarness, TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { Subject, of } from 'rxjs';
 import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
@@ -218,6 +218,21 @@ describe('NfsListComponent', () => {
     expect(await table.getCardTitle(0)).toBe('some-path');
     // The badge follows the path in the title row.
     expect(await table.getCardTitle(1)).toBe('switched-off-pathDisabled');
+  });
+
+  it('titles a card by its path, with its badge, when the picker hid the Path column', async () => {
+    const picker = await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-table-column-picker' }));
+    await picker.open();
+    await picker.selectOption('Path');
+    expect(await table.getHeaderTexts()).not.toContain('Path');
+
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+    expect(await table.getCardTitle(1)).toBe('switched-off-pathDisabled');
+
+    TnTableTesting.emitContainerWidth(1200);
+    spectator.detectChanges();
+    expect(await table.getHeaderTexts()).not.toContain('Path');
   });
 
   it('turns a share off and on from its card\'s ⋮ menu', async () => {
