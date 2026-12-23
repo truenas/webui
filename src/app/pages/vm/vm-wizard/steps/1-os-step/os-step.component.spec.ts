@@ -3,9 +3,11 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FieldTree, form } from '@angular/forms/signals';
-import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
+import {
+  byRole, createComponentFactory, mockProvider, Spectator,
+} from '@ngneat/spectator/jest';
 import { TnButtonHarness, TnStepperComponent } from '@truenas/ui-components';
-import { throwError } from 'rxjs';
+import { Subject, throwError } from 'rxjs';
 import { provideTnFormFieldErrors } from 'app/core/providers/tn-form-field-errors.provider';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import {
@@ -89,6 +91,30 @@ describe('OsStepComponent', () => {
     await setField('Name', 'taken');
     expect(await next.isDisabled()).toBe(true);
     expect(osForm.name().errors()).toEqual([expect.objectContaining({ kind: 'forbidden' })]);
+  });
+
+  it('keeps Next disabled while the name is still being checked against existing VMs', async () => {
+    const vms$ = new Subject<VirtualMachine[]>();
+    jest.spyOn(TestBed.inject(ApiService), 'query').mockReturnValue(vms$);
+    const pendingForm = TestBed.runInInjectionContext(() => {
+      return form(signal({
+        ...newVmWizardModel().os, os: VmOs.Linux, name: 'vm1', enable_vnc: false,
+      }), osStepSchema);
+    });
+    // Not whenStable(): it would wait for the pending check, which only ends when vms$ emits.
+    spectator.setInput('form', pendingForm);
+    spectator.detectChanges();
+
+    // The stepper refuses to leave a step that is not complete yet, so a click now would do nothing.
+    // Read the button from the DOM: a harness would also wait for the pending check.
+    expect(pendingForm.name().pending()).toBe(true);
+    expect(spectator.query(byRole('button', { name: 'Next' }))).toBeDisabled();
+
+    vms$.next([{ name: 'taken' }] as VirtualMachine[]);
+    vms$.complete();
+    await spectator.fixture.whenStable();
+    const next = await loader.getHarness(TnButtonHarness.with({ label: 'Next' }));
+    expect(await next.isDisabled()).toBe(false);
   });
 
   it('shows a form with basic VM fields like name, description, OS, etc.', async () => {
@@ -199,13 +225,16 @@ describe('OsStepComponent', () => {
     });
   });
 
-  it('skips the name check when the existing VM names cannot be loaded', () => {
+  it('skips the name check when the existing VM names cannot be loaded', async () => {
     jest.spyOn(TestBed.inject(ApiService), 'query').mockReturnValue(throwError(() => new Error('down')));
     jest.spyOn(console, 'error').mockImplementation();
     const failedForm = TestBed.runInInjectionContext(() => {
       return form(signal({ ...newVmWizardModel().os, name: 'taken' }), osStepSchema);
     });
 
+    await spectator.fixture.whenStable();
+
+    expect(failedForm.name().pending()).toBe(false);
     expect(failedForm.name().errors()).toEqual([]);
   });
 });

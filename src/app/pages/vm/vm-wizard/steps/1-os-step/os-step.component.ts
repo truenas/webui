@@ -2,9 +2,9 @@ import { AsyncPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy, Component, computed, inject, input,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { rxResource } from '@angular/core/rxjs-interop';
 import {
-  FieldTree, hidden, maxLength, min, pattern, required, SchemaPathTree,
+  FieldTree, hidden, maxLength, min, pattern, required, SchemaPathTree, validateAsync,
 } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
@@ -19,7 +19,7 @@ import {
   TnStepperNextDirective,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { catchError, map, shareReplay } from 'rxjs/operators';
 import {
   VmOs,
   vmOsLabels,
@@ -30,7 +30,6 @@ import { mapToOptions } from 'app/helpers/options.helper';
 import { helptextVmWizard } from 'app/helptext/vm/vm-wizard/vm-wizard';
 import { FormActionsComponent } from 'app/modules/forms/ix-forms/components/form-actions/form-actions.component';
 import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
-import { validateNotIn } from 'app/modules/forms/signal-forms/signal-validators';
 import { SummaryProvider, SummarySection } from 'app/modules/summary/summary.interface';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { vmNamePattern } from 'app/pages/vm/utils/vm-form-patterns.constant';
@@ -42,22 +41,32 @@ import { VmWizardOsModel } from 'app/pages/vm/vm-wizard/vm-wizard.model';
  */
 export function osStepSchema(path: SchemaPathTree<VmWizardOsModel>): void {
   const api = inject(ApiService);
-  const takenNames = toSignal(
-    api.query('vm.query', [], { select: ['name'], order_by: ['name'] }).pipe(
-      map((vms) => vms.map((vm) => vm.name)),
-      catchError((error: unknown) => {
-        // By design: if the names cannot be loaded, skip the check; middleware still refuses a duplicate.
-        console.error('Failed to load VM names:', error);
-        return of([] as string[]);
-      }),
-    ),
-    { initialValue: [] as string[] },
+  const translate = inject(TranslateService);
+  const takenNames$ = api.query('vm.query', [], { select: ['name'], order_by: ['name'] }).pipe(
+    map((vms) => vms.map((vm) => vm.name)),
+    catchError((error: unknown) => {
+      // By design: if the names cannot be loaded, skip the check; middleware still refuses a duplicate.
+      console.error('Failed to load VM names:', error);
+      return of([] as string[]);
+    }),
+    shareReplay({ bufferSize: 1, refCount: false }),
   );
 
   required(path.os);
   required(path.name);
   pattern(path.name, new RegExp(vmNamePattern));
-  validateNotIn(path.name, takenNames);
+  // Async, as on the reactive form: the name stays pending (and Next disabled) until the names have loaded.
+  validateAsync(path.name, {
+    params: ({ value }) => value(),
+    factory: (name) => rxResource({
+      params: name,
+      stream: ({ params }) => takenNames$.pipe(map((names) => names.includes(params))),
+    }),
+    onSuccess: (isTaken, { value }) => (isTaken
+      ? { kind: 'forbidden', message: translate.instant('The name "{value}" is already in use.', { value: value() }) }
+      : null),
+    onError: () => null,
+  });
   min(path.shutdown_timeout, 0);
 
   hidden(path.vnc_bind, { when: ({ valueOf }) => !valueOf(path.enable_vnc) });
