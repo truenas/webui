@@ -147,6 +147,22 @@ describe('S3BucketListComponent', () => {
     );
   });
 
+  it('sends the change once when Disable is pressed again while it saves', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+    const update$ = new Subject<S3Bucket>();
+    const call = jest.spyOn(spectator.inject(ApiService), 'call').mockReturnValue(update$ as never);
+
+    await (await openRowMenu()).clickItem({ label: 'Disable' });
+    const menu = await openRowMenu();
+    await menu.clickItem({ label: 'Disable' });
+    expect(call.mock.calls.filter(([method]) => method === 'sharing.s3.update')).toHaveLength(1);
+    expect(await menu.isItemDisabled({ label: 'Disable' })).toBe(true);
+
+    update$.error(new Error('nope'));
+    expect(await menu.isItemDisabled({ label: 'Disable' })).toBe(false);
+  });
+
   it('opens the recover panel when Recover is pressed and reloads however it is closed', async () => {
     const formPanel = spectator.inject(FormSidePanelService);
     // A cancel: a recovery that partly failed is closed this way, with some buckets already back.

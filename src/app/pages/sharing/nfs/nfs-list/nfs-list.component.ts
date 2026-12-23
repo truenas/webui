@@ -141,7 +141,7 @@ export class NfsListComponent implements OnInit {
   private readonly enabledActions = createShareEnabledActions<NfsShare>({
     translate: this.translate,
     requiredRoles: this.requiredRoles,
-    isUnavailable: (row) => this.isToggleDisabled(row),
+    isUnavailable: (row) => this.isToggleDisabled(row) || this.busyRows.isBusy(row.id),
     unavailableReason: (row) => this.getEnabledTooltip(row),
     onToggle: (row) => this.onChangeEnabledState(row),
   });

@@ -242,6 +242,22 @@ describe('NfsListComponent', () => {
     );
   });
 
+  it('sends the change once when Disable is pressed again while it saves', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+    const update$ = new Subject<NfsShare>();
+    const call = jest.spyOn(spectator.inject(ApiService), 'call').mockReturnValue(update$ as never);
+
+    await (await openRowMenu()).clickItem({ label: 'Disable' });
+    const menu = await openRowMenu();
+    await menu.clickItem({ label: 'Disable' });
+    expect(call.mock.calls.filter(([method]) => method === 'sharing.nfs.update')).toHaveLength(1);
+    expect(await menu.isItemDisabled({ label: 'Disable' })).toBe(true);
+
+    update$.error(new Error('nope'));
+    expect(await menu.isItemDisabled({ label: 'Disable' })).toBe(false);
+  });
+
   it('moves the NFS Sessions link from the card header to the sort bar in a narrow container', () => {
     expect(spectator.query(byText('NFS Sessions', { selector: 'a' }))!.closest('.sort-bar-link')).toBeNull();
 
