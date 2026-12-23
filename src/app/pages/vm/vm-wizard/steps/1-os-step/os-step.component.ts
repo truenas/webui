@@ -1,7 +1,11 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, computed, inject, input,
+} from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import {
+  FieldTree, hidden, maxLength, min, pattern, required, SchemaPathTree, validateAsync,
+} from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   InputType,
@@ -15,34 +19,70 @@ import {
   TnStepperNextDirective,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { catchError, map, shareReplay } from 'rxjs/operators';
 import {
-  VmBootloader,
   VmOs,
   vmOsLabels,
-  VmTime,
   vmTimeNames,
 } from 'app/enums/vm.enum';
 import { choicesToOptions } from 'app/helpers/operators/options.operators';
 import { mapToOptions } from 'app/helpers/options.helper';
-import { stepCompletedSignal } from 'app/helpers/step-completed-signal.helper';
 import { helptextVmWizard } from 'app/helptext/vm/vm-wizard/vm-wizard';
 import { FormActionsComponent } from 'app/modules/forms/ix-forms/components/form-actions/form-actions.component';
-import {
-  forbiddenAsyncValues,
-} from 'app/modules/forms/ix-forms/validators/forbidden-values-validation/forbidden-values-validation';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { SummaryProvider, SummarySection } from 'app/modules/summary/summary.interface';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { vmNamePattern } from 'app/pages/vm/utils/vm-form-patterns.constant';
+import { VmWizardOsModel } from 'app/pages/vm/vm-wizard/vm-wizard.model';
+
+/**
+ * The rules of the Operating System step, applied by the wizard: `apply(path.os, osStepSchema)`.
+ * The name may not be one an existing VM has. Bind and Password are hidden while Enable Display is off.
+ */
+export function osStepSchema(path: SchemaPathTree<VmWizardOsModel>): void {
+  const api = inject(ApiService);
+  const translate = inject(TranslateService);
+  const takenNames$ = api.query('vm.query', [], { select: ['name'], order_by: ['name'] }).pipe(
+    map((vms) => vms.map((vm) => vm.name)),
+    catchError((error: unknown) => {
+      // By design: if the names cannot be loaded, skip the check; middleware still refuses a duplicate.
+      console.error('Failed to load VM names:', error);
+      return of([] as string[]);
+    }),
+    shareReplay({ bufferSize: 1, refCount: false }),
+  );
+
+  required(path.os);
+  required(path.name);
+  pattern(path.name, new RegExp(vmNamePattern));
+  // Async, as on the reactive form: the name stays pending (and Next disabled) until the names have loaded.
+  validateAsync(path.name, {
+    params: ({ value }) => value(),
+    factory: (name) => rxResource({
+      params: name,
+      stream: ({ params }) => takenNames$.pipe(map((names) => names.includes(params))),
+    }),
+    onSuccess: (isTaken, { value }) => (isTaken
+      ? { kind: 'forbidden', message: translate.instant('The name "{value}" is already in use.', { value: value() }) }
+      : null),
+    onError: () => null,
+  });
+  min(path.shutdown_timeout, 0);
+
+  hidden(path.vnc_bind, { when: ({ valueOf }) => !valueOf(path.enable_vnc) });
+  hidden(path.vnc_password, { when: ({ valueOf }) => !valueOf(path.enable_vnc) });
+  required(path.vnc_bind);
+  required(path.vnc_password);
+  maxLength(path.vnc_password, 8);
+}
 
 @Component({
   selector: 'ix-os-step',
   templateUrl: './os-step.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  standalone: true,
   imports: [
     AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormFieldComponent,
     TnFormSectionComponent,
     TnInputComponent,
@@ -56,67 +96,25 @@ import { vmNamePattern } from 'app/pages/vm/utils/vm-form-patterns.constant';
   ],
 })
 export class OsStepComponent implements SummaryProvider {
-  private formBuilder = inject(FormBuilder);
   private translate = inject(TranslateService);
   private api = inject(ApiService);
-  private destroyRef = inject(DestroyRef);
 
-  form = this.formBuilder.nonNullable.group({
-    os: [null as VmOs | null, Validators.required],
-    hyperv_enlightenments: [false],
-    name: ['',
-      [Validators.required, Validators.pattern(vmNamePattern)],
-      forbiddenAsyncValues(
-        this.api.query('vm.query', [], { select: ['name'], order_by: ['name'] }).pipe(
-          map((vms) => vms.map((vm) => vm.name)),
-        ),
-      ),
-    ],
-    description: [''],
-    time: [VmTime.Local],
-    bootloader: [VmBootloader.Uefi],
-    enable_secure_boot: [false],
-    trusted_platform_module: [false],
-    shutdown_timeout: [90, [Validators.min(0)]],
-    autostart: [true],
-    enable_vnc: [true],
-    vnc_bind: ['0.0.0.0', [Validators.required]],
-    vnc_password: ['', [Validators.required, Validators.maxLength(8)]],
-  });
-
-  // Drives the stepper's linear gating (replaces mat's [stepControl]).
-  readonly completed = stepCompletedSignal(this.form);
+  /** The wizard's `os` group. Its rules are {@link osStepSchema}. */
+  readonly form = input.required<FieldTree<VmWizardOsModel>>();
 
   readonly helptext = helptextVmWizard;
-  readonly VmOs = VmOs;
   protected readonly InputType = InputType;
+
+  protected readonly isWindows = computed(() => this.form().os().value() === VmOs.Windows);
+  protected readonly isVncEnabled = computed(() => !this.form().vnc_bind().hidden());
 
   readonly osOptions$ = of(mapToOptions(vmOsLabels, this.translate));
   readonly timeOptions$ = of(mapToOptions(vmTimeNames, this.translate));
   readonly bootloaderOptions$ = this.api.call('vm.bootloader_options').pipe(choicesToOptions());
   readonly bindOptions$ = this.api.call('vm.device.bind_choices').pipe(choicesToOptions());
 
-  constructor() {
-    // Handle VNC display controls
-    this.form.controls.enable_vnc.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((isEnabled) => {
-      if (isEnabled) {
-        this.form.controls.vnc_password.setValidators([Validators.required, Validators.maxLength(8)]);
-        this.form.controls.vnc_bind.setValidators([Validators.required]);
-        this.form.controls.vnc_bind.enable();
-        this.form.controls.vnc_password.enable();
-      } else {
-        this.form.controls.vnc_password.clearValidators();
-        this.form.controls.vnc_bind.clearValidators();
-        this.form.controls.vnc_bind.disable();
-        this.form.controls.vnc_password.disable();
-      }
-      this.form.controls.vnc_password.updateValueAndValidity();
-      this.form.controls.vnc_bind.updateValueAndValidity();
-    });
-  }
-
   getSummary(): SummarySection {
-    const values = this.form.getRawValue();
+    const values = this.form()().value();
     return [
       { label: this.translate.instant('Name'), value: values.name },
       { label: this.translate.instant('Guest Operating System'), value: values.os || '' },

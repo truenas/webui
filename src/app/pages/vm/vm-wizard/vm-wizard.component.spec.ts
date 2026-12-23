@@ -1,28 +1,26 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
-import {
-  TnButtonHarness,
-  TnCheckboxHarness,
-  TnInputHarness,
-  TnSelectHarness,
-  TnFilePickerHarness,
-} from '@truenas/ui-components';
+import { TnButtonHarness, TnFormFieldHarness } from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
-import { NEVER, of } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
+import { JobProgressDialogRef } from 'app/classes/job-progress-dialog-ref.class';
 import { GiB } from 'app/constants/bytes.constant';
-import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
+import {
+  mockApi, mockCall, mockJob, mockQuery,
+} from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
+import { JobState } from 'app/enums/job-state.enum';
 import {
   VmBootloader, VmCpuMode, VmDeviceType, VmDiskMode, VmDisplayType, VmTime,
 } from 'app/enums/vm.enum';
+import { DialogService } from 'app/modules/dialog/dialog.service';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { SummaryComponent } from 'app/modules/summary/summary.component';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
-import { FreeSpaceValidatorService } from 'app/pages/vm/utils/free-space-validator.service';
 import { VmGpuService } from 'app/pages/vm/utils/vm-gpu.service';
 import { OsStepComponent } from 'app/pages/vm/vm-wizard/steps/1-os-step/os-step.component';
 import {
@@ -39,7 +37,6 @@ import { GpuStepComponent } from 'app/pages/vm/vm-wizard/steps/6-gpu-step/gpu-st
 import { VmWizardComponent } from 'app/pages/vm/vm-wizard/vm-wizard.component';
 import { FilesystemService } from 'app/services/filesystem.service';
 import { GpuService } from 'app/services/gpu/gpu.service';
-import { IsolatedGpuValidatorService } from 'app/services/gpu/isolated-gpu-validator.service';
 
 describe('VmWizardComponent', () => {
   let spectator: Spectator<VmWizardComponent>;
@@ -49,9 +46,6 @@ describe('VmWizardComponent', () => {
 
   const createComponent = createComponentFactory({
     component: VmWizardComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     declarations: [
       OsStepComponent,
       CpuAndMemoryStepComponent,
@@ -71,6 +65,10 @@ describe('VmWizardComponent', () => {
         mockQuery('vm.query', []),
         mockCall('vm.port_wizard', { port: 13669 } as CallResponse<WebUiApiDirectory, 'vm.port_wizard'>),
         mockCall('vm.device.create', null),
+        mockCall('pool.dataset.create'),
+        mockCall('pool.dataset.delete'),
+        mockCall('vm.device.virtual_size', null),
+        mockJob('vm.device.convert', { state: JobState.Failed }),
 
         mockCall('vm.bootloader_options', {
           UEFI: 'UEFI',
@@ -90,6 +88,7 @@ describe('VmWizardComponent', () => {
           '/dev/zvol/poolio/test-327brn': 'poolio/test-327brn',
         }),
         mockCall('vm.random_mac', '00:00:00:00:00:01'),
+        mockCall('filesystem.statfs', { free_bytes: 100 * GiB } as CallResponse<WebUiApiDirectory, 'filesystem.statfs'>),
         mockCall('vm.device.nic_attach_choices', {
           BRIDGE: ['eno2'],
           MACVLAN: [],
@@ -132,13 +131,7 @@ describe('VmWizardComponent', () => {
       mockProvider(FilesystemService, {
         getFilesystemNodeProvider: jest.fn(),
       }),
-      mockProvider(IsolatedGpuValidatorService, {
-        validateGpu: () => of(null),
-      }),
       mockProvider(SnackbarService),
-      mockProvider(FreeSpaceValidatorService, {
-        validate: () => of(null),
-      }),
       mockProvider(VmGpuService, {
         updateVmGpus: jest.fn(() => of(undefined)),
       }),
@@ -159,72 +152,120 @@ describe('VmWizardComponent', () => {
     nextButton = await loader.getHarness(TnButtonHarness.with({ label: 'Next' }));
   }
 
-  async function setInput(controlName: string, value: string): Promise<void> {
-    const input = await loader.getHarness(TnInputHarness.with({ selector: `[formControlName="${controlName}"]` }));
-    await input.setValue(value);
+  async function setField(label: string, value: unknown): Promise<void> {
+    const control = await loader.getHarness(TnFormControlHarness.with({ label }));
+    await control.setValue(value);
   }
 
-  async function setSelect(controlName: string, optionLabel: string): Promise<void> {
-    const select = await loader.getHarness(TnSelectHarness.with({ selector: `[formControlName="${controlName}"]` }));
-    await select.selectOption(optionLabel);
+  async function getFieldValue(label: string): Promise<unknown> {
+    const control = await loader.getHarness(TnFormControlHarness.with({ label }));
+    return control.getValue();
   }
 
-  async function setCheckbox(controlName: string, checked: boolean): Promise<void> {
-    const checkbox = await loader.getHarness(
-      TnCheckboxHarness.with({ selector: `[formControlName="${controlName}"]` }),
-    );
-    if (checked) {
-      await checkbox.check();
-    } else {
-      await checkbox.uncheck();
-    }
+  async function goToNextStep(): Promise<void> {
+    await updateStepHarnesses();
+    await nextButton.click();
+    await spectator.fixture.whenStable();
   }
 
   async function fillWizard(): Promise<void> {
-    await setSelect('os', 'Windows');
-    await setInput('name', 'test');
-    await setCheckbox('enable_vnc', true);
-    await setInput('vnc_password', '12345678');
-    await nextButton.click();
-    await updateStepHarnesses();
+    await setField('Guest Operating System', 'Windows');
+    await setField('Name', 'test');
+    await setField('Enable Display (VNC)', true);
+    await setField('Password', '12345678');
+    await goToNextStep();
 
-    await nextButton.click();
-    await updateStepHarnesses();
+    await goToNextStep();
 
-    await setSelect('datastore', 'poolio');
-    await nextButton.click();
-    await updateStepHarnesses();
+    await setField('Zvol Location', 'poolio');
+    await goToNextStep();
 
-    await setSelect('nic_type', 'Intel e82585 (e1000)');
-    await setSelect('nic_attach', 'eno2');
-    await nextButton.click();
-    await updateStepHarnesses();
+    await setField('Adapter Type', 'Intel e82585 (e1000)');
+    await setField('Attach NIC', 'eno2');
+    await goToNextStep();
 
-    const isoExplorer = await loader.getHarness(TnFilePickerHarness.with({ selector: '[formControlName="iso_path"]' }));
-    await isoExplorer.setValue('/mnt/iso/FreeNAS-11.3-U3.iso');
-    await nextButton.click();
-    await updateStepHarnesses();
+    await setField('Optional: Choose installation media image', '/mnt/iso/FreeNAS-11.3-U3.iso');
+    await goToNextStep();
 
-    await setSelect('gpus', 'GeForce GTX 1080 [0000:03:00.0]');
-    await nextButton.click();
+    await setField('GPUs', ['GeForce GTX 1080 [0000:03:00.0]']);
+    await goToNextStep();
   }
 
-  it('sets some form fields when OS is selected', async () => {
-    jest.spyOn(spectator.component.cpuAndMemoryStep().form, 'patchValue');
-    jest.spyOn(spectator.component.diskStep().form, 'patchValue');
+  it('sets CPU, memory and disk size defaults when OS is selected', async () => {
+    await setField('Guest Operating System', 'Windows');
+    await setField('Name', 'test');
+    await setField('Enable Display (VNC)', false);
+    await goToNextStep();
 
-    await setSelect('os', 'Windows');
-    await setInput('name', 'test');
+    expect(await getFieldValue('Virtual CPUs')).toBe('2');
+    expect(await getFieldValue('Cores')).toBe('1');
+    expect(await getFieldValue('Threads')).toBe('1');
+    expect(await getFieldValue('Memory Size')).toBe('4 GiB');
 
-    expect(spectator.component.cpuAndMemoryStep().form.patchValue).toHaveBeenCalledWith({
-      cores: 1,
-      memory: 4 * GiB,
-      threads: 1,
-      vcpus: 2,
+    await goToNextStep();
+    expect(await getFieldValue('Size')).toBe('40 GiB');
+  });
+
+  it('enables Pin vcpus only once a CPU Set is given', async () => {
+    await setField('Guest Operating System', 'Linux');
+    await setField('Name', 'test');
+    await setField('Enable Display (VNC)', false);
+    await goToNextStep();
+
+    const pinVcpus = await loader.getHarness(TnFormControlHarness.with({ label: 'Pin vcpus' }));
+    expect(await pinVcpus.isDisabled()).toBe(true);
+
+    await setField('Optional: CPU Set (Examples: 0-3,8-11)', '0-1');
+    expect(await pinVcpus.isDisabled()).toBe(false);
+  });
+
+  it('goes back to Disks and shows the error under Image Source when the image conversion fails', async () => {
+    jest.spyOn(spectator.inject(DialogService), 'jobDialog').mockReturnValue({
+      afterClosed: () => throwError(() => new Error('Bad image')),
+    } as unknown as JobProgressDialogRef<unknown>);
+
+    await setField('Guest Operating System', 'Linux');
+    await setField('Name', 'test');
+    await setField('Enable Display (VNC)', false);
+    await goToNextStep();
+    await goToNextStep();
+
+    await setField('Import Image', true);
+    await setField('Image Source', '/mnt/poolio/disk.qcow2');
+    await setField('Zvol Location', 'poolio');
+    // Image checks wait for typing to stop.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 350);
     });
-    expect(spectator.component.diskStep().form.patchValue).toHaveBeenCalledWith({
-      volsize: 40 * GiB,
+    await spectator.fixture.whenStable();
+    await goToNextStep();
+    await setField('Attach NIC', 'eno2');
+    await goToNextStep();
+    await goToNextStep();
+    await goToNextStep();
+
+    const save = await loader.getHarness(TnButtonHarness.with({ label: 'Save' }));
+    await save.click();
+    await spectator.fixture.whenStable();
+
+    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('pool.dataset.delete', [
+      expect.stringContaining('poolio/test-'),
+      { recursive: false },
+    ]);
+    expect(spectator.inject(ApiService).call).not.toHaveBeenCalledWith('vm.create', expect.anything());
+    const imageSource = await loader.getHarness(TnFormFieldHarness.with({ label: 'Image Source' }));
+    expect(await imageSource.getErrorMessage()).toContain('Image conversion failed');
+    expect(closedSpy).not.toHaveBeenCalled();
+
+    // Any edit on Disks clears the failure, so the same image can be tried again.
+    await setField('Size', '20 GiB');
+    await new Promise((resolve) => {
+      setTimeout(resolve, 350);
     });
+    await spectator.fixture.whenStable();
+    expect(await imageSource.hasError()).toBe(false);
+    await updateStepHarnesses();
+    expect(await nextButton.isDisabled()).toBe(false);
   });
 
   it('shows summary on the last step of the wizard', async () => {
@@ -385,7 +426,7 @@ describe('VmWizardComponent', () => {
   it('reports unsaved changes to the side panel host once a step is edited', async () => {
     expect(spectator.component.hasUnsavedChanges()).toBe(false);
 
-    await setInput('name', 'test');
+    await setField('Name', 'test');
 
     expect(spectator.component.hasUnsavedChanges()).toBe(true);
   });

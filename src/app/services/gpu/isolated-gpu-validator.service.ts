@@ -1,11 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import {
-  AbstractControl, ValidationErrors,
-} from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
 import { Observable, of, switchMap } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
 import { GpuService } from 'app/services/gpu/gpu.service';
 
 @Injectable({
@@ -14,14 +10,6 @@ import { GpuService } from 'app/services/gpu/gpu.service';
 export class IsolatedGpuValidatorService {
   private translate = inject(TranslateService);
   private gpuService = inject(GpuService);
-  private validatorsService = inject(IxValidatorsService);
-
-
-  validateGpu = (control: AbstractControl): Observable<ValidationErrors | null> => {
-    return this.selectionError((control.value || []) as string[]).pipe(
-      map((message) => (message ? this.validatorsService.makeErrorMessage('gpus', message) : null)),
-    );
-  };
 
   /**
    * Why `selectedGpus` cannot all be isolated, or `null` when they can: the host must keep at least one GPU.

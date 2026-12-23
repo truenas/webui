@@ -44,12 +44,8 @@ describe('IsolatedGpusCardComponent', () => {
         getGpuOptions: () => of([]),
         getRawGpuPciChoices: () => of({}),
       }),
-      mockProvider(IsolatedGpuValidatorService, {
-        validateGpu: () => of(null),
-      }),
-      mockProvider(CriticalGpuPreventionService, {
-        setupCriticalGpuPrevention: jest.fn(() => new Map<string, string>()),
-      }),
+      mockProvider(IsolatedGpuValidatorService),
+      mockProvider(CriticalGpuPreventionService),
       mockProvider(FirstTimeWarningService, {
         showFirstTimeWarningIfNeeded: jest.fn(() => of(true)),
       }),
