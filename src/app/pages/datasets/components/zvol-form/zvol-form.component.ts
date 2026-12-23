@@ -174,6 +174,8 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset, ZvolFormModel> im
   /** Sync the zvol loaded with and what Inherit resolves to, both as effective values. `null` until loaded. */
   private readonly originalSync = signal<string | null>(null);
   private readonly inheritedSync = signal<string | null>(null);
+  /** The Sync the user last kept, so a cancelled warning can put it back. */
+  private acceptedSync: string | null = null;
   protected readonly hasDeduplication = signal(false);
 
   private readonly model = signal<ZvolFormModel>(defaultZvolModel());
@@ -285,27 +287,6 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset, ZvolFormModel> im
     const hasEffectivelyChanged = this.getEffectiveReadonlyValue(this.form.readonly().value())
       !== this.getEffectiveReadonlyValue(original);
     return hasEffectivelyChanged ? this.translate.instant(helptextZvol.readonlyVolsizeWarning) : null;
-  });
-
-  /**
-   * Shown once Sync is moved off what the zvol loaded with: a stronger warning for Disabled,
-   * and a milder one when it leaves Always.
-   */
-  protected readonly syncWarning = computed(() => {
-    const original = this.originalSync();
-    if (original === null) {
-      return null;
-    }
-    const current = this.getEffectiveSync(this.form.sync().value());
-    if (current === original) {
-      return null;
-    }
-    if (current === DatasetSync.Disabled as string) {
-      return { message: this.translate.instant(helptextZvol.syncDisabledWarning), isDanger: true };
-    }
-    return original === DatasetSync.Always as string
-      ? { message: this.translate.instant(helptextZvol.syncNotAlwaysWarning), isDanger: false }
-      : null;
   });
 
   syncOptions: Option[] = mapToOptions(datasetSyncLabels, this.translate);
@@ -604,7 +585,7 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset, ZvolFormModel> im
             if (newZvolSync) {
               this.patchModel({ sync: newZvolSync });
             }
-            this.originalSync.set(this.getEffectiveSync(this.model().sync));
+            this.rememberLoadedSync();
             if (!this.isNew()) {
               this.formSnapshot.set(toFormModel(this.model()));
             }
@@ -621,7 +602,7 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset, ZvolFormModel> im
                 this.setReadonlyField(parentOrZvol, parentDataset[0]);
                 this.copyParentProperties(parentOrZvol);
                 this.inheritSyncSource(parentOrZvol, parentDataset);
-                this.originalSync.set(this.getEffectiveSync(this.model().sync));
+                this.rememberLoadedSync();
                 this.inheritCompression(parentOrZvol, parentDataset);
                 this.inheritDeduplication(parentOrZvol, parentDataset);
                 this.inheritSnapdev(parentOrZvol, parentDataset);
@@ -845,6 +826,52 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset, ZvolFormModel> im
 
   private getEffectiveReadonlyValue(readonlyValue: string | null): string | null {
     return readonlyValue === inherit ? this.inheritedReadonlyValue() : readonlyValue;
+  }
+
+  /**
+   * Asks before Sync leaves the value the zvol loaded with: a stronger warning for Disabled,
+   * a milder one when it leaves Always. Cancelling puts the previous choice back.
+   */
+  protected onSyncSelected(): void {
+    const sync = this.form.sync().value();
+    const previous = this.acceptedSync;
+    const warning = this.getSyncWarning(sync);
+    if (!warning || warning === this.getSyncWarning(previous)) {
+      this.acceptedSync = sync;
+      return;
+    }
+
+    const isDanger = warning === helptextZvol.syncDisabledWarning;
+    this.dialogService.confirm({
+      title: this.translate.instant('Warning'),
+      message: this.translate.instant(warning),
+      buttonText: this.translate.instant(isDanger ? 'Disable Sync' : 'Continue'),
+      buttonColor: isDanger ? 'warn' : 'primary',
+      hideCheckbox: true,
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((confirmed) => {
+      if (confirmed) {
+        this.acceptedSync = sync;
+      } else {
+        this.form.sync().value.set(previous);
+      }
+    });
+  }
+
+  private rememberLoadedSync(): void {
+    this.acceptedSync = this.model().sync;
+    this.originalSync.set(this.getEffectiveSync(this.acceptedSync));
+  }
+
+  private getSyncWarning(sync: string | null): string | null {
+    const original = this.originalSync();
+    const current = this.getEffectiveSync(sync);
+    if (original === null || current === original) {
+      return null;
+    }
+    if (current === DatasetSync.Disabled as string) {
+      return helptextZvol.syncDisabledWarning;
+    }
+    return original === DatasetSync.Always as string ? helptextZvol.syncNotAlwaysWarning : null;
   }
 
   private getEffectiveSync(sync: string | null): string | null {

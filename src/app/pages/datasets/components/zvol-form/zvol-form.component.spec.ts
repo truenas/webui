@@ -455,13 +455,13 @@ describe('ZvolFormComponent', () => {
       mainDetails = await loader.getHarness(DetailsTableHarness);
     }
 
-    function getSyncWarning(): HTMLElement | null {
-      return spectator.query('.sync-warning');
+    function answerSyncWarning(confirmed: boolean): jest.SpyInstance {
+      return jest.spyOn(spectator.inject(DialogService), 'confirm').mockReturnValue(of(confirmed));
     }
 
     const notAlwaysWarning = 'Writes may be faster, but a power or network failure can lose writes the client was told'
       + ' are saved. Always is recommended for VM and iSCSI storage.';
-    const disabledWarning = 'Disabled is not safe for production data.';
+    const disabledWarning = expect.stringContaining('Disabled is not safe for production data.') as string;
 
     afterEach(() => {
       spectator.inject(MockStore).resetSelectors();
@@ -470,7 +470,7 @@ describe('ZvolFormComponent', () => {
     it('pre-selects Always for a new zvol on Enterprise and sends it', async () => {
       await openForm(true, ProductType.Enterprise);
       expect((await mainDetails.getValues())['Sync']).toBe('Always');
-      expect(getSyncWarning()).toBeNull();
+      expect(spectator.inject(DialogService).confirm).not.toHaveBeenCalled();
 
       await setTnInput(loader, 'Name', 'new zvol');
       await setTnInput(loader, 'Size', '1 GiB');
@@ -482,30 +482,47 @@ describe('ZvolFormComponent', () => {
       );
     });
 
-    it('warns when Sync is moved off Always, more strongly for Disabled', async () => {
+    it('asks before Sync is moved off Always, more strongly for Disabled', async () => {
       await openForm(true, ProductType.Enterprise);
+      const confirm = answerSyncWarning(true);
 
       await setEditableSelect(mainDetails, 'Sync', 'Inherit (standard)');
-      expect(getSyncWarning()).toHaveText(notAlwaysWarning);
-      expect(getSyncWarning()).not.toHaveClass('danger');
-
-      await setEditableSelect(mainDetails, 'Sync', 'Disabled');
-      expect(getSyncWarning()).toHaveText(disabledWarning);
-      expect(getSyncWarning()).toHaveClass('danger');
-
-      await setEditableSelect(mainDetails, 'Sync', 'Always');
-      expect(getSyncWarning()).toBeNull();
-    });
-
-    it('keeps Inherit for a new zvol outside Enterprise, and warns only for Disabled', async () => {
-      await openForm(true, ProductType.CommunityEdition);
-      expect((await mainDetails.getValues())['Sync']).toBe('Inherit (standard)');
+      expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({
+        message: notAlwaysWarning, buttonText: 'Continue', buttonColor: 'primary',
+      }));
 
       await setEditableSelect(mainDetails, 'Sync', 'Standard');
-      expect(getSyncWarning()).toBeNull();
+      expect(confirm).toHaveBeenCalledTimes(1);
 
       await setEditableSelect(mainDetails, 'Sync', 'Disabled');
-      expect(getSyncWarning()).toHaveText(disabledWarning);
+      expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({
+        message: disabledWarning, buttonText: 'Disable Sync', buttonColor: 'warn',
+      }));
+
+      await setEditableSelect(mainDetails, 'Sync', 'Always');
+      expect(confirm).toHaveBeenCalledTimes(2);
+    });
+
+    it('puts the previous Sync back when the warning is cancelled', async () => {
+      await openForm(true, ProductType.Enterprise);
+      answerSyncWarning(false);
+
+      await setEditableSelect(mainDetails, 'Sync', 'Disabled');
+      await spectator.fixture.whenStable();
+
+      expect(await (await mainDetails.getHarnessForItem('Sync', TnSelectHarness)).getDisplayText()).toBe('Always');
+    });
+
+    it('keeps Inherit for a new zvol outside Enterprise, and asks only for Disabled', async () => {
+      await openForm(true, ProductType.CommunityEdition);
+      expect((await mainDetails.getValues())['Sync']).toBe('Inherit (standard)');
+      const confirm = answerSyncWarning(true);
+
+      await setEditableSelect(mainDetails, 'Sync', 'Standard');
+      expect(confirm).not.toHaveBeenCalled();
+
+      await setEditableSelect(mainDetails, 'Sync', 'Disabled');
+      expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ message: disabledWarning }));
 
       await setTnInput(loader, 'Name', 'new zvol');
       await setTnInput(loader, 'Size', '1 GiB');
@@ -521,15 +538,16 @@ describe('ZvolFormComponent', () => {
     it('leaves the sync of an existing zvol alone on Enterprise', async () => {
       await openForm(false, ProductType.Enterprise);
       expect((await mainDetails.getValues())['Sync']).toBe('Inherit (standard)');
-      expect(getSyncWarning()).toBeNull();
+      expect(spectator.inject(DialogService).confirm).not.toHaveBeenCalled();
     });
 
-    it('warns when an existing zvol is moved off Always', async () => {
+    it('asks when an existing zvol is moved off Always', async () => {
       await openForm(false, ProductType.CommunityEdition, syncProperty(DatasetSync.Always, ZfsPropertySource.Local));
       expect((await mainDetails.getValues())['Sync']).toBe('Always');
+      const confirm = answerSyncWarning(true);
 
       await setEditableSelect(mainDetails, 'Sync', 'Standard');
-      expect(getSyncWarning()).toHaveText(notAlwaysWarning);
+      expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ message: notAlwaysWarning }));
     });
   });
 

@@ -7,20 +7,8 @@
   margin-top: 10px;
 }
 
-.volsize-warning,
-.sync-warning {
+.volsize-warning {
   color: var(--orange);
   font-size: 12px;
   margin: 4px 0 0;
-}
-
-.sync-warning {
-  font-weight: normal;
-  white-space: normal;
-  word-break: normal;
-
-  &.danger {
-    color: var(--red);
-    font-weight: bold;
-  }
 }

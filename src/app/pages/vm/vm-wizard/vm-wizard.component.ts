@@ -83,7 +83,6 @@ export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
   private datasetApi = inject(DatasetApiService);
 
   /** Sync for the zvol the wizard creates; read when the wizard is saved. See `getNewZvolSync`. */
-  private newZvolSync: DatasetSync.Always | null = null;
 
   /**
    * Emitted to the hosting `<tn-side-panel>`. The wizard is opened footerless — its stepper
@@ -169,26 +168,18 @@ export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
   onSubmit(): void {
     this.isLoading.set(true);
 
-    // Track the zvol path if we create one for import
-    let importedZvolPath: string | null = null;
-
-    // Start with image import if needed
-    const startFlow$ = getNewZvolSync(this.store$).pipe(
+    // Start with image import if needed; remember the zvol path if one is created for it
+    getNewZvolSync(this.store$).pipe(
       switchMap((newZvolSync) => {
-        this.newZvolSync = newZvolSync;
-        return this.diskForm.import_image && this.diskForm.image_source
-          ? this.handleImageImportBeforeVmCreation().pipe(
-              switchMap((zvolPath) => {
-                importedZvolPath = zvolPath;
-                return this.createVm();
-              }),
-            )
-          : this.createVm();
+        const importedZvolPath$ = this.diskForm.import_image && this.diskForm.image_source
+          ? this.handleImageImportBeforeVmCreation(newZvolSync)
+          : of(null);
+        return importedZvolPath$.pipe(
+          switchMap((importedZvolPath) => this.createVm().pipe(
+            switchMap((vm) => this.createDevices(vm, newZvolSync, importedZvolPath)),
+          )),
+        );
       }),
-    );
-
-    startFlow$.pipe(
-      switchMap((vm) => this.createDevices(vm, importedZvolPath)),
       takeUntilDestroyed(this.destroyRef),
     )
       .subscribe({
@@ -267,10 +258,14 @@ export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
     return this.api.call('vm.create', [vmPayload]).pipe(map(toVirtualMachine));
   }
 
-  private createDevices(vm: VirtualMachine, importedZvolPath: string | null = null): Observable<unknown[]> {
+  private createDevices(
+    vm: VirtualMachine,
+    newZvolSync: DatasetSync.Always | null,
+    importedZvolPath: string | null,
+  ): Observable<unknown[]> {
     const requests: Observable<unknown>[] = [
       this.getNicRequest(vm),
-      this.getDiskRequest(vm, importedZvolPath),
+      this.getDiskRequest(vm, newZvolSync, importedZvolPath),
     ];
 
     if (this.mediaForm.iso_path) {
@@ -302,7 +297,11 @@ export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
     });
   }
 
-  private getDiskRequest(vm: VirtualMachine, importedZvolPath: string | null = null): Observable<VmDevice | null> {
+  private getDiskRequest(
+    vm: VirtualMachine,
+    newZvolSync: DatasetSync.Always | null,
+    importedZvolPath: string | null,
+  ): Observable<VmDevice | null> {
     // If we already created and imported to a zvol, just attach it
     if (importedZvolPath) {
       return this.makeDeviceRequest(vm.id, {
@@ -330,7 +329,7 @@ export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
           zvol_volsize: this.diskForm.volsize,
         },
       }).pipe(
-        switchMap((device) => (device ? this.setNewZvolSync(hdd).pipe(map(() => device)) : of(device))),
+        switchMap((device) => (device ? this.setNewZvolSync(hdd, newZvolSync).pipe(map(() => device)) : of(device))),
       );
     }
 
@@ -404,11 +403,11 @@ export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
    * `vm.device.create` makes the zvol itself and takes no sync, so it is set once the zvol exists.
    * The VM and its disk stay if this fails; the user is told and can set Sync on the zvol.
    */
-  private setNewZvolSync(zvolName: string): Observable<unknown> {
-    if (!this.newZvolSync) {
+  private setNewZvolSync(zvolName: string, sync: DatasetSync.Always | null): Observable<unknown> {
+    if (!sync) {
       return of(null);
     }
-    return this.datasetApi.updateDataset(zvolName, { sync: this.newZvolSync }).pipe(
+    return this.datasetApi.updateDataset(zvolName, { sync }).pipe(
       catchError((error: unknown) => {
         const parsedErrors = this.errorParser.parseError(error);
         const firstReport = Array.isArray(parsedErrors) ? parsedErrors[0] : parsedErrors;
@@ -421,7 +420,7 @@ export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
     );
   }
 
-  private handleImageImportBeforeVmCreation(): Observable<string | null> {
+  private handleImageImportBeforeVmCreation(newZvolSync: DatasetSync.Always | null): Observable<string | null> {
     if (this.diskForm.newOrExisting === NewOrExisting.New) {
       // Create zvol first, then convert image to it
       const zvolName = this.diskForm.datastore + '/' + this.osForm.name.replace(/\s+/g, '-') + '-' + Math.random().toString(36).substring(7);
@@ -431,7 +430,7 @@ export class VmWizardComponent implements OnInit, SidePanelHostCloseable {
         name: zvolName,
         type: DatasetType.Volume,
         volsize: this.diskForm.volsize || 10 * GiB,
-        ...(this.newZvolSync ? { sync: this.newZvolSync } : {}),
+        ...(newZvolSync ? { sync: newZvolSync } : {}),
       }]).pipe(
         switchMap(() => {
           // Now convert the image to the created zvol
