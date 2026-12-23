@@ -39,6 +39,7 @@ import { TableColumnPickerComponent } from 'app/modules/tn-table/components/tabl
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
 import {
   createTable, dataProviderLoading, dataProviderRows, mapTnSortToTableSort, toDisplayedColumns, toUniqueRowTag,
+  withCardTitle,
 } from 'app/modules/tn-table/utils';
 import { TableActionsCellComponent } from 'app/modules/tn-table-cells/actions-cell/table-actions-cell.component';
 import { TableToggleCellComponent } from 'app/modules/tn-table-cells/toggle-cell/table-toggle-cell.component';
@@ -230,11 +231,7 @@ export class SmbListComponent implements OnInit {
   protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
 
   protected readonly displayedColumns = computed<string[]>(() => {
-    const columns = toDisplayedColumns(this.columns());
-    // Name titles a card and holds its "Disabled" badge, so a card shows it even when the picker hid it on desktop.
-    if (this.isCardMode() && !columns.includes('name')) {
-      columns.unshift('name');
-    }
+    const columns = withCardTitle(toDisplayedColumns(this.columns()), 'name', this.isCardMode());
     if (this.tierService.tierEnabled()) {
       columns.push('tier');
     }

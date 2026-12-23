@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import { TnTableHarness, TnTableTesting } from '@truenas/ui-components';
+import { TnSelectHarness, TnTableHarness, TnTableTesting } from '@truenas/ui-components';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { SmbSession } from 'app/interfaces/smb-status.interface';
@@ -112,6 +112,21 @@ describe('SmbSessionListComponent', () => {
     await table.expandCardMoreFields(0);
     expect(await table.getCardFieldValue(0, 'session_id')).toBe('3411433488');
     expect(await table.getCardFieldValue(0, 'signing')).toBe('AES-128-GMAC');
+  });
+
+  it('titles a card by its username when the picker hid the Username column', async () => {
+    const picker = await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-table-column-picker' }));
+    await picker.open();
+    await picker.selectOption('Username');
+    expect(await table.getHeaderTexts()).not.toContain('Username');
+
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+    expect(await table.getCardTitle(0)).toBe('admin');
+
+    TnTableTesting.emitContainerWidth(1200);
+    spectator.detectChanges();
+    expect(await table.getHeaderTexts()).not.toContain('Username');
   });
 
   it('sorts Signing by the cipher the cell shows, not by the object behind it', async () => {

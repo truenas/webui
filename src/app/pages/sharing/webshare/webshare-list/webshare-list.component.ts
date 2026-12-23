@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, DestroyRef,
+  ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild, DestroyRef,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
@@ -32,6 +32,7 @@ import { TableColumnPickerComponent } from 'app/modules/tn-table/components/tabl
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
 import {
   createTable, dataProviderLoading, dataProviderRows, mapTnSortToTableSort, toDisplayedColumns, toUniqueRowTag,
+  withCardTitle,
 } from 'app/modules/tn-table/utils';
 import { TableActionsCellComponent } from 'app/modules/tn-table-cells/actions-cell/table-actions-cell.component';
 import { TruenasConnectService } from 'app/modules/truenas-connect/services/truenas-connect.service';
@@ -150,7 +151,12 @@ export class WebShareListComponent implements OnInit {
     }),
   ]));
 
-  protected readonly displayedColumns = computed(() => toDisplayedColumns(this.columns()));
+  private readonly table = viewChild<TnTableComponent<WebShareTableRow>>(TnTableComponent);
+  private readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  protected readonly displayedColumns = computed(() => (
+    withCardTitle(toDisplayedColumns(this.columns()), 'name', this.isCardMode())
+  ));
 
   // Seeds both the data provider and the table's sort bindings, so the header arrow and the
   // card sort menu show the sort the list opens with.

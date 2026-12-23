@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
-  TnButtonHarness, TnCardComponent, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnTableHarness,
+  TnButtonHarness, TnCardComponent, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnSelectHarness, TnTableHarness,
   TnTableTesting,
 } from '@truenas/ui-components';
 import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
@@ -135,5 +135,20 @@ describe('AuthorizedAccessListComponent', () => {
     const menu = await openRowMenu();
     await menu.clickItem({ label: 'Delete' });
     expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('iscsi.auth.delete', [1]);
+  });
+
+  it('titles a card by its user when the picker hid the User column', async () => {
+    const picker = await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-table-column-picker' }));
+    await picker.open();
+    await picker.selectOption('User');
+    expect(await table.getHeaderTexts()).not.toContain('User');
+
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+    expect(await table.getCardTitle(0)).toBe('test');
+
+    TnTableTesting.emitContainerWidth(1200);
+    spectator.detectChanges();
+    expect(await table.getHeaderTexts()).not.toContain('User');
   });
 });

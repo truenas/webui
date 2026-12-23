@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, DestroyRef,
+  ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild, DestroyRef,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
@@ -23,6 +23,7 @@ import { TableColumnPickerComponent } from 'app/modules/tn-table/components/tabl
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
 import {
   createTable, dataProviderLoading, dataProviderRows, mapTnSortToTableSort, toDisplayedColumns, toUniqueRowTag,
+  withCardTitle,
 } from 'app/modules/tn-table/utils';
 import { TableActionsCellComponent } from 'app/modules/tn-table-cells/actions-cell/table-actions-cell.component';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -128,7 +129,12 @@ export class AuthorizedAccessListComponent implements OnInit {
     }),
   ]));
 
-  protected readonly displayedColumns = computed<string[]>(() => toDisplayedColumns(this.columns()));
+  private readonly table = viewChild<TnTableComponent<IscsiAuthAccess>>(TnTableComponent);
+  private readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  protected readonly displayedColumns = computed(() => (
+    withCardTitle(toDisplayedColumns(this.columns()), 'user', this.isCardMode())
+  ));
 
   protected readonly trackByAuthId = (_index: number, row: IscsiAuthAccess): number => row.id;
 
