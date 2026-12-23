@@ -1,5 +1,5 @@
 import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
-import { helptextPoolCreation } from '../helptext/storage/volumes/pool-creation/pool-creation';
+import { helptextPoolCreation } from 'app/helptext/storage/volumes/pool-creation/pool-creation';
 
 // TODO: This may actually be several enums. Consider splitting.
 export enum TopologyItemType {
