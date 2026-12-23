@@ -58,6 +58,8 @@ import {
 } from 'app/pages/sharing/components/shares-dashboard/service-extra-actions/service-actions-menu.service';
 import { SharingTierService } from 'app/pages/sharing/components/sharing-tier.service';
 import { TierStatusComponent } from 'app/pages/sharing/components/tier-status/tier-status.component';
+import { TruesearchStatusComponent } from 'app/pages/sharing/components/truesearch-status/truesearch-status.component';
+import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
 import { SmbAclComponent } from 'app/pages/sharing/smb/smb-acl/smb-acl.component';
 import { SmbFormComponent } from 'app/pages/sharing/smb/smb-form/smb-form.component';
 import { createShareEnabledActions } from 'app/pages/sharing/utils/share-enabled-actions.utils';
@@ -98,6 +100,7 @@ import { selectService } from 'app/store/services/services.selectors';
     TableToggleCellComponent,
     TableActionsCellComponent,
     TierStatusComponent,
+    TruesearchStatusComponent,
   ],
 })
 export class SmbCardComponent implements OnInit {
@@ -115,6 +118,7 @@ export class SmbCardComponent implements OnInit {
   private authService = inject(AuthService);
   protected actionsMenu = inject(ServiceActionsMenuService);
   private tierService = inject(SharingTierService);
+  private truesearchService = inject(TruesearchStatusService);
   private snackbar = inject(SnackbarService);
 
   requiredRoles = [Role.SharingSmbWrite, Role.SharingWrite];
@@ -189,6 +193,9 @@ export class SmbCardComponent implements OnInit {
       requiredRoles: this.requiredRoles,
     },
   ];
+
+  /** Live TrueSearch indexing status, shown as an icon beside the name of each indexed share. */
+  protected readonly truesearchStatus = toSignal(this.truesearchService.status$, { initialValue: null });
 
   /** A card has no Enabled switch, so it offers Enable or Disable here instead. */
   protected readonly actions = computed(() => [

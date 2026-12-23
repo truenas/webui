@@ -76,18 +76,28 @@
     >
       <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
-          <span
-            tnTestIdType="text"
-            [tnTestId]="['Name', cellRowTag(row), 'row-text']"
-            [tnTooltip]="row.name ? (row.name | translate) : ''"
-          >{{ row.name }}</span>
-          @if (isCardMode() && !row.enabled) {
+          <div class="name-cell">
             <span
-              class="share-disabled-badge"
               tnTestIdType="text"
-              [tnTestId]="['Disabled', cellRowTag(row)]"
-            >{{ 'Disabled' | translate }}</span>
-          }
+              [tnTestId]="['Name', cellRowTag(row), 'row-text']"
+              [tnTooltip]="row.name ? (row.name | translate) : ''"
+            >{{ row.name }}</span>
+            @if (truesearchStatus(); as truesearchStatus) {
+              <ix-truesearch-status
+                [compact]="true"
+                [status]="truesearchStatus"
+                [path]="row.path"
+                [uniqueRowTag]="uniqueRowTag(row)"
+              />
+            }
+            @if (isCardMode() && !row.enabled) {
+              <span
+                class="share-disabled-badge"
+                tnTestIdType="text"
+                [tnTestId]="['Disabled', cellRowTag(row)]"
+              >{{ 'Disabled' | translate }}</span>
+            }
+          </div>
         </ng-template>
       </ng-container>
 

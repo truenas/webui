@@ -7,13 +7,16 @@ import {
   TnDialog, TnButtonHarness, TnCardComponent, TnMenuHarness, TnMenuTesting,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { DatasetTier } from 'app/enums/dataset-tier.enum';
 import { DatasetType, DatasetCaseSensitivity } from 'app/enums/dataset.enum';
 import { OnOff } from 'app/enums/on-off.enum';
+import { TruesearchState } from 'app/enums/truesearch.enum';
 import { ZfsPropertySource } from 'app/enums/zfs-property-source.enum';
 import { DatasetDetails } from 'app/interfaces/dataset.interface';
+import { TruesearchStatus } from 'app/interfaces/truesearch.interface';
 import { ZfsProperty } from 'app/interfaces/zfs-property.interface';
 import { AuthService } from 'app/modules/auth/auth.service';
 import { CopyButtonComponent } from 'app/modules/buttons/copy-button/copy-button.component';
@@ -157,6 +160,33 @@ describe('DatasetDetailsCardComponent', () => {
         'Path:': 'pool/child',
         'Comments:': 'Test comment',
       });
+    });
+
+    it('shows the TrueSearch state of a dataset that has an index', () => {
+      setupTest({ dataset });
+      spectator.inject(MockApiService).emitEvent('truesearch.status', {
+        msg: 'added',
+        collection: 'truesearch.status',
+        fields: {
+          datasets: [{
+            dataset: 'pool/child',
+            path: '/mnt/pool/child',
+            state: TruesearchState.Ready,
+            entries: 10,
+            progress: null,
+            last_pass: null,
+          }],
+        } as TruesearchStatus,
+      });
+      spectator.detectChanges();
+
+      expect(getDetails()['TrueSearch:']).toBe('Ready');
+    });
+
+    it('leaves TrueSearch out for a dataset without an index', () => {
+      setupTest({ dataset });
+
+      expect(getDetails()).not.toHaveProperty('TrueSearch:');
     });
 
     it('opens edit dataset form when Edit button is clicked', async () => {

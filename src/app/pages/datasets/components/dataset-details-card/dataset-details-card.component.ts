@@ -30,6 +30,8 @@ import { DatasetTreeStore } from 'app/pages/datasets/store/dataset-store.service
 import { getUserProperty, isRootDataset } from 'app/pages/datasets/utils/dataset.utils';
 import { SharingTierService } from 'app/pages/sharing/components/sharing-tier.service';
 import { TierStatusComponent } from 'app/pages/sharing/components/tier-status/tier-status.component';
+import { TruesearchStatusComponent } from 'app/pages/sharing/components/truesearch-status/truesearch-status.component';
+import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 
 @Component({
@@ -48,6 +50,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     CopyButtonComponent,
     TooltipComponent,
     TierStatusComponent,
+    TruesearchStatusComponent,
     RequiresRolesDirective,
   ],
 })
@@ -62,9 +65,16 @@ export class DatasetDetailsCardComponent {
   private snackbar = inject(SnackbarService);
   private destroyRef = inject(DestroyRef);
   private tierService = inject(SharingTierService);
+  private truesearchService = inject(TruesearchStatusService);
   private authService = inject(AuthService);
 
   readonly dataset = input.required<DatasetDetails>();
+
+  /** Live TrueSearch indexing status. Shown only for a dataset that has an index. */
+  protected readonly truesearchStatus = toSignal(this.truesearchService.status$, { initialValue: null });
+  protected readonly hasTruesearchIndex = computed(
+    () => Boolean(this.truesearchStatus()?.datasets.some((row) => row.dataset === this.dataset().name)),
+  );
 
   protected readonly Role = Role;
   readonly OnOff = OnOff;

@@ -9,14 +9,17 @@ import {
   TnBannerHarness, TnDialog, TnEmptyHarness, TnIconButtonHarness, TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { EMPTY, of } from 'rxjs';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ServiceName } from 'app/enums/service-name.enum';
 import { ServiceStatus } from 'app/enums/service-status.enum';
 import { TruenasConnectStatus } from 'app/enums/truenas-connect-status.enum';
+import { TruesearchState } from 'app/enums/truesearch.enum';
 import { ConfirmDeleteCallOptions } from 'app/interfaces/dialog.interface';
 import { Service } from 'app/interfaces/service.interface';
 import { TruenasConnectConfig } from 'app/interfaces/truenas-connect-config.interface';
+import { TruesearchDatasetStatus, TruesearchStatus } from 'app/interfaces/truesearch.interface';
 import { WebShare } from 'app/interfaces/webshare-config.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { EmptyService } from 'app/modules/empty/empty.service';
@@ -43,7 +46,9 @@ describe('WebShareListComponent', () => {
   const mockWebShares: WebShare[] = [
     { id: 1, name: 'documents', path: '/mnt/tank/documents' },
     { id: 2, name: 'media', path: '/mnt/tank/media' },
-    { id: 3, name: 'home', path: '/mnt/tank/home' },
+    {
+      id: 3, name: 'home', path: '/mnt/tank/home', is_home_base: true,
+    },
   ];
 
   const mockTruenasConnectConfig = {
@@ -87,7 +92,7 @@ describe('WebShareListComponent', () => {
       }),
       mockProvider(TranslateService, {
         instant: jest.fn((key: string) => key),
-        get: jest.fn(() => of({})),
+        get: jest.fn((key: string) => of(key)),
         onLangChange: of({ lang: 'en' }),
         onTranslationChange: of({}),
         onDefaultLangChange: of({}),
@@ -235,6 +240,40 @@ describe('WebShareListComponent', () => {
     spectator.detectChanges();
 
     expect(spectator.component.dataProvider.load).toHaveBeenCalled();
+  });
+
+  it('shows a TrueSearch column with the indexing state of each share, but no badge on the home share', async () => {
+    const indexed = (dataset: string, path: string): TruesearchDatasetStatus => ({
+      dataset, path, state: TruesearchState.Ready, entries: 10, progress: null, last_pass: null,
+    } as TruesearchDatasetStatus);
+    spectator.inject(MockApiService).emitEvent('truesearch.status', {
+      msg: 'added',
+      collection: 'truesearch.status',
+      fields: {
+        datasets: [indexed('tank/documents', '/mnt/tank/documents'), indexed('tank/home', '/mnt/tank/home')],
+      } as TruesearchStatus,
+    });
+    spectator.detectChanges();
+
+    expect(await table.getHeaderTexts()).toContain('TrueSearch');
+    const badgeRows = spectator.queryAll('ix-truesearch-status .truesearch-status')
+      .map((badge) => badge.closest('tr')!.querySelector('td')!.textContent!.trim());
+    expect(badgeRows).toEqual(['documents']);
+  });
+
+  it('leaves the TrueSearch column out when only the home share is indexed', async () => {
+    spectator.inject(MockApiService).emitEvent('truesearch.status', {
+      msg: 'added',
+      collection: 'truesearch.status',
+      fields: {
+        datasets: [{
+          dataset: 'tank/home', path: '/mnt/tank/home', state: TruesearchState.Ready, progress: null, last_pass: null,
+        }],
+      } as TruesearchStatus,
+    });
+    spectator.detectChanges();
+
+    expect(await table.getHeaderTexts()).not.toContain('TrueSearch');
   });
 
   it('should sort shares by name by default', async () => {

@@ -7,6 +7,7 @@ import { provideMockStore } from '@ngrx/store/testing';
 import {
   TnButtonHarness,
   TnDialog,
+  TnIconHarness,
   TnMenuHarness, TnSlideToggleHarness, TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { of, Subject } from 'rxjs';
@@ -15,8 +16,10 @@ import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.ut
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ServiceName } from 'app/enums/service-name.enum';
 import { ServiceStatus } from 'app/enums/service-status.enum';
+import { TruesearchPassType, TruesearchState } from 'app/enums/truesearch.enum';
 import { Service } from 'app/interfaces/service.interface';
 import { SmbSharePurpose, SmbSharesec } from 'app/interfaces/smb-share.interface';
+import { TruesearchStatus } from 'app/interfaces/truesearch.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
@@ -148,6 +151,30 @@ describe('SmbCardComponent', () => {
 
     it('gives the table a floor below which it scrolls inside the card', () => {
       expect(spectator.query<HTMLElement>('table')!.style.minWidth).toBe('calc(110px * 5 + var(--tn-table-actions-width))');
+    });
+
+    it('shows the TrueSearch indexing state beside the share name without adding a column', async () => {
+      spectator.inject(MockApiService).emitEvent('truesearch.status', {
+        msg: 'added',
+        collection: 'truesearch.status',
+        fields: {
+          datasets: [{
+            dataset: 'APPS/smb1',
+            path: '/mnt/APPS/smb1',
+            state: TruesearchState.Indexing,
+            progress: {
+              type: TruesearchPassType.Build, entries: 42, total: 100, percent: 42,
+            },
+            last_pass: null,
+          }],
+        } as TruesearchStatus,
+      });
+      spectator.detectChanges();
+
+      const icon = await loader.getHarness(TnIconHarness.with({ ancestor: '.name-cell' }));
+      expect(await icon.getName()).toBe('mdi-sync');
+      expect(spectator.query('.name-cell .truesearch-status')!.getAttribute('aria-label')).toContain('Indexing 42%');
+      expect(await table.getHeaderTexts()).toEqual(['Name', 'Path', 'Description', 'Enabled', 'Audit Logging']);
     });
 
     it('opens the SMB form when the projected Add button is clicked', async () => {
