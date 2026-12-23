@@ -1,6 +1,6 @@
 <!-- Panel-hosted only: the title, Save and role gating live on the <tn-side-panel> host. -->
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="true"
   [submitHandler]="handleSubmit"
   (closed)="closed.emit($event)"
@@ -19,14 +19,14 @@
       [tooltip]="helptext.name_tooltip | translate"
       [required]="true"
     >
-      <tn-input formControlName="name"></tn-input>
+      <tn-input [formField]="form.name"></tn-input>
     </tn-form-field>
 
     <tn-form-field
       [label]="'Description' | translate"
       [tooltip]="helptext.description_tooltip | translate"
     >
-      <tn-input formControlName="description"></tn-input>
+      <tn-input [formField]="form.description"></tn-input>
     </tn-form-field>
 
     <tn-form-field
@@ -35,7 +35,7 @@
       [required]="true"
     >
       <tn-select
-        formControlName="time"
+        [formField]="form.time"
         [options]="(timeOptions$ | async) ?? []"
       ></tn-select>
     </tn-form-field>
@@ -46,7 +46,7 @@
       [required]="true"
     >
       <tn-select
-        formControlName="bootloader"
+        [formField]="form.bootloader"
         [options]="(bootloaderOptions$ | async) ?? []"
       ></tn-select>
     </tn-form-field>
@@ -56,28 +56,28 @@
       [tooltip]="helptext.shutdown_timeout.tooltip | translate"
     >
       <tn-input
-        formControlName="shutdown_timeout"
+        [formField]="form.shutdown_timeout"
         [inputType]="InputType.Number"
       ></tn-input>
     </tn-form-field>
 
     <tn-form-field [tooltip]="helptext.autostart_tooltip | translate">
       <tn-checkbox
-        formControlName="autostart"
+        [formField]="form.autostart"
         [label]="'Start on Boot' | translate"
       ></tn-checkbox>
     </tn-form-field>
 
     <tn-form-field [tooltip]="helptext.hyperv_enlightenments_tooltip | translate">
       <tn-checkbox
-        formControlName="hyperv_enlightenments"
+        [formField]="form.hyperv_enlightenments"
         [label]="'Enable Hyper-V Enlightenments' | translate"
       ></tn-checkbox>
     </tn-form-field>
 
     <tn-form-field [tooltip]="helptext.enableTrustedPlatformModule | translate">
       <tn-checkbox
-        formControlName="trusted_platform_module"
+        [formField]="form.trusted_platform_module"
         [label]="'Enable Trusted Platform Module (TPM)' | translate"
       ></tn-checkbox>
     </tn-form-field>
@@ -89,7 +89,7 @@
       [tooltip]="helptext.vcpus_tooltip | translate"
     >
       <tn-input
-        formControlName="vcpus"
+        [formField]="form.vcpus"
         [inputType]="InputType.Number"
       ></tn-input>
     </tn-form-field>
@@ -99,7 +99,7 @@
       [tooltip]="helptext.cores.tooltip | translate"
     >
       <tn-input
-        formControlName="cores"
+        [formField]="form.cores"
         [inputType]="InputType.Number"
       ></tn-input>
     </tn-form-field>
@@ -109,7 +109,7 @@
       [tooltip]="helptext.threads.tooltip | translate"
     >
       <tn-input
-        formControlName="threads"
+        [formField]="form.threads"
         [inputType]="InputType.Number"
       ></tn-input>
     </tn-form-field>
@@ -118,27 +118,27 @@
       [label]="'Optional: CPU Set (Examples: 0-3,8-11)' | translate"
       [tooltip]="helptext.cpuset.tooltip | translate"
     >
-      <tn-input formControlName="cpuset"></tn-input>
+      <tn-input [formField]="form.cpuset"></tn-input>
     </tn-form-field>
 
     <tn-form-field [tooltip]="helptext.pin_vcpus.tooltip | translate">
       <tn-checkbox
-        formControlName="pin_vcpus"
+        [formField]="form.pin_vcpus"
         [label]="'Pin vcpus' | translate"
       ></tn-checkbox>
     </tn-form-field>
 
     <tn-form-field [label]="'CPU Mode' | translate" [required]="true">
       <tn-select
-        formControlName="cpu_mode"
+        [formField]="form.cpu_mode"
         [options]="(cpuModeOptions$ | async) ?? []"
       ></tn-select>
     </tn-form-field>
 
-    @if (showCpuModelField) {
+    @if (showCpuModelField()) {
       <tn-form-field [label]="'CPU Model' | translate">
         <tn-select
-          formControlName="cpu_model"
+          [formField]="form.cpu_model"
           [options]="(cpuModelOptions$ | async) ?? []"
           [allowEmpty]="true"
         ></tn-select>
@@ -157,7 +157,7 @@
       [tooltip]="helptext.memory_tooltip | translate"
     >
       <tn-input
-        formControlName="memory"
+        [formField]="form.memory"
         [inputType]="InputType.Size"
       ></tn-input>
     </tn-form-field>
@@ -167,7 +167,7 @@
       [tooltip]="helptext.min_memory_tooltip | translate"
     >
       <tn-input
-        formControlName="min_memory"
+        [formField]="form.min_memory"
         [inputType]="InputType.Size"
       ></tn-input>
     </tn-form-field>
@@ -176,30 +176,31 @@
       [label]="'Optional: NUMA nodeset (Example: 0-1)' | translate"
       [tooltip]="helptext.nodeset.tooltip | translate"
     >
-      <tn-input formControlName="nodeset"></tn-input>
+      <tn-input [formField]="form.nodeset"></tn-input>
     </tn-form-field>
   </tn-form-section>
 
   <tn-form-section [heading]="'GPU' | translate">
     <tn-form-field>
       <tn-checkbox
-        formControlName="hide_from_msr"
+        [formField]="form.hide_from_msr"
         [label]="'Hide from MSR' | translate"
       ></tn-checkbox>
     </tn-form-field>
 
     <tn-form-field>
       <tn-checkbox
-        formControlName="ensure_display_device"
+        [formField]="form.ensure_display_device"
         [label]="'Ensure Display Device' | translate"
       ></tn-checkbox>
     </tn-form-field>
 
     <tn-form-field [label]="'GPUs' | translate">
       <tn-select
-        formControlName="gpus"
+        [formField]="form.gpus"
         [multiple]="true"
         [options]="(gpuOptions$ | async) ?? []"
+        (multiSelectionChange)="onGpuSelectionChange($event)"
       ></tn-select>
     </tn-form-field>
   </tn-form-section>

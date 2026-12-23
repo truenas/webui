@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import { TnTableHarness, TnTableTesting } from '@truenas/ui-components';
+import { TnSelectHarness, TnTableHarness, TnTableTesting } from '@truenas/ui-components';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { SmbNotificationInfo } from 'app/interfaces/smb-status.interface';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
@@ -71,6 +71,21 @@ describe('SmbNotificationListComponent', () => {
     expect(await table.getCardCount()).toBe(1);
     expect(await table.getCardTitle(0)).toBe('/mnt/APPS/turtles');
     expect(await table.getCardFieldValue(0, 'filter')).toBe('3399');
+  });
+
+  it('titles a card by its path when the picker hid the Path column', async () => {
+    const picker = await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-table-column-picker' }));
+    await picker.open();
+    await picker.selectOption('Path');
+    expect(await table.getHeaderTexts()).not.toContain('Path');
+
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+    expect(await table.getCardTitle(0)).toBe('/mnt/APPS/turtles');
+
+    TnTableTesting.emitContainerWidth(1200);
+    spectator.detectChanges();
+    expect(await table.getHeaderTexts()).not.toContain('Path');
   });
 
   it('reloads its rows when SMB Status asks it to', () => {

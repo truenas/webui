@@ -1,4 +1,6 @@
+import { Injector, runInInjectionContext, signal } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
+import { FieldTree, form as signalForm } from '@angular/forms/signals';
 import { createServiceFactory, SpectatorService } from '@ngneat/spectator/jest';
 import { lastValueFrom } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
@@ -58,6 +60,41 @@ describe('CpuValidatorService', () => {
 
       const result$ = validator(form.controls.vcpus);
       expect(await lastValueFrom(result$)).toBeNull();
+    });
+  });
+
+  describe('validateTopology', () => {
+    interface Topology { vcpus: number; cores: number; threads: number }
+
+    function buildForm(vcpus: number, cores: number, threads: number): FieldTree<Topology> {
+      const model = signal({ vcpus, cores, threads });
+      return runInInjectionContext(spectator.inject(Injector), () => signalForm(model, (path) => {
+        spectator.service.validateTopology({ vcpus: path.vcpus, cores: path.cores, threads: path.threads });
+      }));
+    }
+
+    // The maximum is loaded first, so the rule has it by the time the form is built.
+    beforeEach(async () => {
+      await lastValueFrom(spectator.service.getMaxVcpus());
+    });
+
+    it('flags vCPUs, cores and threads when their product is over the limit', () => {
+      const cpuForm = buildForm(2, 2, 2);
+
+      const message = 'The product of vCPUs, cores and threads must not exceed 7 on this system.';
+      expect(cpuForm.vcpus().errors()).toEqual([expect.objectContaining({ kind: 'invalidCpus', message })]);
+      expect(cpuForm.cores().errors()).toEqual([expect.objectContaining({ kind: 'invalidCpus', message })]);
+      expect(cpuForm.threads().errors()).toEqual([expect.objectContaining({ kind: 'invalidCpus', message })]);
+    });
+
+    it('clears all three once the product is within the limit, whichever field changed', () => {
+      const cpuForm = buildForm(2, 2, 2);
+
+      cpuForm.threads().value.set(1);
+
+      expect(cpuForm.vcpus().errors()).toEqual([]);
+      expect(cpuForm.cores().errors()).toEqual([]);
+      expect(cpuForm.threads().errors()).toEqual([]);
     });
   });
 });

@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import { TnTableHarness, TnTableTesting } from '@truenas/ui-components';
+import { TnSelectHarness, TnTableHarness, TnTableTesting } from '@truenas/ui-components';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { SmbShareInfo } from 'app/interfaces/smb-status.interface';
@@ -77,6 +77,21 @@ describe('SmbShareListComponent', () => {
     expect(await table.getCardCount()).toBe(1);
     expect(await table.getCardTitle(0)).toBe('turtles');
     expect(await table.getCardFieldValue(0, 'machine')).toBe('10.234.16.211');
+  });
+
+  it('titles a card by its service when the picker hid the Service column', async () => {
+    const picker = await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-table-column-picker' }));
+    await picker.open();
+    await picker.selectOption('Service');
+    expect(await table.getHeaderTexts()).not.toContain('Service');
+
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+    expect(await table.getCardTitle(0)).toBe('turtles');
+
+    TnTableTesting.emitContainerWidth(1200);
+    spectator.detectChanges();
+    expect(await table.getHeaderTexts()).not.toContain('Service');
   });
 
   it('sorts Encryption by the cipher the cell shows, not by the object behind it', async () => {

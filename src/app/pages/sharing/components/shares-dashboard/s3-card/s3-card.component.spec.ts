@@ -237,6 +237,22 @@ describe('S3CardComponent', () => {
     expect(spectator.inject(SnackbarService).success).toHaveBeenCalledWith('S3 bucket «photos» disabled');
   });
 
+  it('sends the change once when Disable is pressed again while it saves', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+    const update$ = new Subject<S3Bucket>();
+    const call = jest.spyOn(spectator.inject(ApiService), 'call').mockReturnValue(update$ as never);
+
+    await (await openRowMenu()).clickItem({ label: 'Disable' });
+    const menu = await openRowMenu();
+    await menu.clickItem({ label: 'Disable' });
+    expect(call.mock.calls.filter(([method]) => method === 'sharing.s3.update')).toHaveLength(1);
+    expect(await menu.isItemDisabled({ label: 'Disable' })).toBe(true);
+
+    update$.error(new Error('nope'));
+    expect(await menu.isItemDisabled({ label: 'Disable' })).toBe(false);
+  });
+
   describe('with tiering enabled', () => {
     const tier = { tier_type: DatasetTier.Regular, tier_job: null };
 

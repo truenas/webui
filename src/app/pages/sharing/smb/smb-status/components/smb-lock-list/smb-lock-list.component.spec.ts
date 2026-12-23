@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import { TnTableHarness, TnTableTesting } from '@truenas/ui-components';
+import { TnSelectHarness, TnTableHarness, TnTableTesting } from '@truenas/ui-components';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { SmbLockInfo, SmbOpenInfo } from 'app/interfaces/smb-status.interface';
@@ -139,6 +139,21 @@ describe('SmbLockListComponent', () => {
 
     expect(await table.getCardFieldValue(0, 'fileid')).toBe('70:3:0');
     expect(spectator.query(SmbOpenFilesComponent)!.lock()).toEqual(locks[0]);
+  });
+
+  it('titles a card by its filename when the picker hid the Filename column', async () => {
+    const picker = await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-table-column-picker' }));
+    await picker.open();
+    await picker.selectOption('Filename');
+    expect(await table.getHeaderTexts()).not.toContain('Filename');
+
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+    expect(await table.getCardTitle(0)).toBe('.');
+
+    TnTableTesting.emitContainerWidth(1200);
+    spectator.detectChanges();
+    expect(await table.getHeaderTexts()).not.toContain('Filename');
   });
 
   it('reloads its rows when SMB Status asks it to', () => {

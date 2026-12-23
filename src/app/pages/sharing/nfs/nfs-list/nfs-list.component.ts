@@ -33,6 +33,7 @@ import { TableColumnPickerComponent } from 'app/modules/tn-table/components/tabl
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
 import {
   createTable, dataProviderLoading, dataProviderRows, mapTnSortToTableSort, toDisplayedColumns, toUniqueRowTag,
+  withCardTitle,
 } from 'app/modules/tn-table/utils';
 import { TableActionsCellComponent } from 'app/modules/tn-table-cells/actions-cell/table-actions-cell.component';
 import { TableToggleCellComponent } from 'app/modules/tn-table-cells/toggle-cell/table-toggle-cell.component';
@@ -141,7 +142,7 @@ export class NfsListComponent implements OnInit {
   private readonly enabledActions = createShareEnabledActions<NfsShare>({
     translate: this.translate,
     requiredRoles: this.requiredRoles,
-    isUnavailable: (row) => this.isToggleDisabled(row),
+    isUnavailable: (row) => this.isToggleDisabled(row) || this.busyRows.isBusy(row.id),
     unavailableReason: (row) => this.getEnabledTooltip(row),
     onToggle: (row) => this.onChangeEnabledState(row),
   });
@@ -213,7 +214,7 @@ export class NfsListComponent implements OnInit {
   ));
 
   protected readonly displayedColumns = computed<string[]>(() => {
-    const columns = toDisplayedColumns(this.visibleColumns());
+    const columns = withCardTitle(toDisplayedColumns(this.visibleColumns()), 'path', this.isCardMode());
     if (this.tierService.tierEnabled()) {
       columns.push('tier');
     }

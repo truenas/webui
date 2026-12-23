@@ -16,7 +16,7 @@ import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ServiceName } from 'app/enums/service-name.enum';
 import { ServiceStatus } from 'app/enums/service-status.enum';
 import { Service } from 'app/interfaces/service.interface';
-import { SmbSharePurpose, SmbSharesec } from 'app/interfaces/smb-share.interface';
+import { SmbShare, SmbSharePurpose, SmbSharesec } from 'app/interfaces/smb-share.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
@@ -268,6 +268,22 @@ describe('SmbCardComponent', () => {
         'sharing.smb.update',
         [3, { enabled: false }, { force_path_conflicts: false }],
       );
+    });
+
+    it('sends the change once when Disable is pressed again while it saves', async () => {
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+      const update$ = new Subject<SmbShare>();
+      const call = jest.spyOn(spectator.inject(ApiService), 'call').mockReturnValue(update$ as never);
+
+      await (await openRowMenu()).clickItem({ label: 'Disable' });
+      const menu = await openRowMenu();
+      await menu.clickItem({ label: 'Disable' });
+      expect(call.mock.calls.filter(([method]) => method === 'sharing.smb.update')).toHaveLength(1);
+      expect(await menu.isItemDisabled({ label: 'Disable' })).toBe(true);
+
+      update$.error(new Error('nope'));
+      expect(await menu.isItemDisabled({ label: 'Disable' })).toBe(false);
     });
   });
 
