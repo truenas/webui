@@ -1,17 +1,21 @@
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, Type, inject, signal,
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, DestroyRef, OnInit, Type, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent,
+  TnCardComponent,
+  TnCardHeaderActionsDirective,
   TnCellDefDirective,
   TnDetailRowDefDirective,
   TnDialog,
   TnEmptyComponent,
+  tnIconMarker,
   TnTableColumnDirective,
   TnTableComponent,
   TnTablePagerComponent,
+  TnTestIdDirective,
 } from '@truenas/ui-components';
 import {
   filter, map, switchMap, tap,
@@ -22,6 +26,7 @@ import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
 import { JobState } from 'app/enums/job-state.enum';
 import { Role } from 'app/enums/role.enum';
+import { BusyRows } from 'app/helpers/busy-rows.helper';
 import { emptyConfigIcon } from 'app/helpers/empty-config.helper';
 import { tapOnce } from 'app/helpers/operators/tap-once.operator';
 import { translated } from 'app/helpers/translated.helper';
@@ -40,7 +45,9 @@ import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provi
 import { column } from 'app/modules/tn-table/column-configs';
 import { TableColumnPickerComponent } from 'app/modules/tn-table/components/table-column-picker/table-column-picker.component';
 import { TableDetailsRowComponent } from 'app/modules/tn-table/components/table-details-row/table-details-row.component';
-import { createTable, detailActionTestId, tnTableListHost } from 'app/modules/tn-table/utils';
+import {
+  createTable, detailActionTestId, tnTableListHost, withCardTitle,
+} from 'app/modules/tn-table/utils';
 import {
   TableRelativeDateCellComponent,
   formatRelativeDateValue,
@@ -75,6 +82,9 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TableColumnPickerComponent,
     RequiresRolesDirective,
     TnButtonComponent,
+    TnCardComponent,
+    TnCardHeaderActionsDirective,
+    TnTestIdDirective,
     UiSearchDirective,
     TnEmptyComponent,
     TnTableComponent,
@@ -111,6 +121,12 @@ export class ReplicationListComponent implements OnInit {
   protected readonly requiredRoles = [Role.ReplicationTaskWrite, Role.ReplicationTaskWritePull];
   protected readonly searchableElements = replicationListElements;
   protected readonly EmptyType = EmptyType;
+  protected readonly busyRows = new BusyRows<number>();
+  protected readonly enableIcon = tnIconMarker('toggle-switch-outline', 'mdi');
+  protected readonly disableIcon = tnIconMarker('toggle-switch-off-outline', 'mdi');
+
+  private readonly table = viewChild<TnTableComponent<ReplicationTask>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
 
   private readonly replicationTasks$ = this.api.query('replication.query', [], {
     extra: {
@@ -241,6 +257,22 @@ export class ReplicationListComponent implements OnInit {
     ]),
   });
 
+  protected readonly displayedColumns = computed(() => (
+    withCardTitle(this.list.displayedColumns(), 'name', this.isCardMode())
+  ));
+
+  // Leaves Name out of "Details" when `withCardTitle` has put it back as the card's title.
+  protected readonly hiddenColumns = computed(() => this.list.hiddenColumns().filter((hidden) => (
+    hidden.propertyName !== 'name' || !this.displayedColumns().includes('name')
+  )));
+
+  // A card checks `row['last-run']` and `row['last-snapshot']`, which no task has, so these answer for them.
+  protected readonly hasNeverRun = (row: ReplicationTask): boolean => !row.state?.datetime?.$date;
+  protected readonly isNeverEmpty = (): boolean => false;
+
+  /** Keeps a task's details open when the list reloads, as it does after Enable, Disable and Run Now. */
+  protected readonly taskKey = (row: ReplicationTask): number => row.id;
+
   protected readonly trackByTaskId = (_index: number, row: ReplicationTask): number => row.id;
 
   private rowTag(row: ReplicationTask): string {
@@ -365,16 +397,19 @@ export class ReplicationListComponent implements OnInit {
       .subscribe();
   }
 
-  protected onChangeEnabledState(replicationTask: ReplicationTask, toggle: TableToggleCellComponent): void {
+  protected onChangeEnabledState(replicationTask: ReplicationTask, toggle?: TableToggleCellComponent): void {
     this.api
       .call('replication.update', [replicationTask.id, { enabled: !replicationTask.enabled }])
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        this.busyRows.track(replicationTask.id),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: () => {
           this.getReplicationTasks();
         },
         error: (error: unknown) => {
-          toggle.revert();
+          toggle?.revert();
           this.getReplicationTasks();
           this.errorHandler.showErrorModal(error);
         },

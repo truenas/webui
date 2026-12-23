@@ -1,0 +1,9 @@
+@import '../../../sharing/components/tn-table-in-card';
+@import '../../../sharing/components/card-search-header';
+@import '../../../sharing/components/page-header-title-row';
+@import '../../../sharing/components/share-disabled-badge';
+
+@include tn-table-in-card;
+@include card-search-header;
+@include page-header-title-row;
+@include share-disabled-badge;
