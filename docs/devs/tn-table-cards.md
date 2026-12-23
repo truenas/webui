@@ -164,9 +164,10 @@ pages settled it. Copy from the page that matches yours:
     `sharing/utils/path-title.utils.ts` splits it, and `tn-table-card-rows` styles `.path-parent` and `.path-name`.
 - **The title column shows on a card even when the user hid it.** The column picker can hide it on desktop, and the
   choice is saved. On a phone the next column would then become the title, the "Disabled" badge would go with the
-  hidden cell, and there is no picker to bring it back. So on a list with a picker, put the title column back in
-  `[displayedColumns]` in card mode, and leave it out of the detail row's `[hiddenColumns]`. Copy `displayedColumns` and
-  `hiddenColumns` from `replication-list`. The sharing pages don't do this yet.
+  hidden cell, and there is no picker to bring it back. So on a list with a picker, pass the displayed columns through
+  `withCardTitle()` from `tn-table/utils.ts`, which puts the title column back in card mode. Every sharing list with a
+  picker does. If the list also has a detail row, leave the title column out of its `[hiddenColumns]`, or "Details"
+  repeats it. Copy `hiddenColumns` from `replication-list`.
 - **Fields are stacked**, each label above its value and left-aligned.
 - **Every table sets `[cardEmptyPlaceholder]="true"`.** It looks at `row[column]`, not at what the cell renders. So give
   the column a `[cardIsEmpty]` check when its cell shows anything else. Without one, a dash can replace a real value, or
@@ -216,9 +217,8 @@ protected readonly actions = computed(() => [
 
 Two traps:
 
-- **A row that is still saving.** `isUnavailable` must be true for it, or a second tap sends the change twice. The
-  sharing pages don't check this yet, so take that line from here, not from them. A button under "Details" needs the
-  same check, `[disabled]="busyRows.isBusy(row.id)"`, and so does the switch on desktop.
+- **A row that is still saving.** `isUnavailable` must be true for it, or a second tap sends the change twice. A button
+  under "Details" needs the same check, `[disabled]="busyRows.isBusy(row.id)"`, and so does the switch on desktop.
 - **There is no switch to put back.** The handler gets the switch only from the table, so take it as an optional
   argument and call `toggle?.revert()`, both when the call fails and when the user cancels a confirmation.
 
