@@ -6,7 +6,7 @@ import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory, mockProvider, SpectatorFactory } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
-  TnButtonHarness, TnChipHarness, TnSelectHarness, TnSlideToggleHarness, TnTableHarness,
+  TnButtonHarness, TnChipHarness, TnSelectHarness, TnSlideToggleHarness, TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { MockComponent, MockPipe } from 'ng-mocks';
 import { of } from 'rxjs';
@@ -45,6 +45,14 @@ describe('SnapshotTaskListComponent', () => {
   let spectator: Spectator<SnapshotTaskListComponent>;
   let loader: HarnessLoader;
   let table: TnTableHarness;
+  let restoreResizeObserver: () => void;
+
+  beforeEach(() => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
+  });
+
+  afterEach(() => restoreResizeObserver());
+
   const snapshotTasksList = [
     {
       id: 1,
@@ -226,6 +234,79 @@ describe('SnapshotTaskListComponent', () => {
       });
 
       expect(spectator.component.dataProvider.load).toHaveBeenCalled();
+    });
+  });
+
+  describe('in a narrow container', () => {
+    // Two tasks on one dataset, which only their naming schemas tell apart.
+    const createComponent = createFactory([
+      { ...snapshotTasksList[0], dataset: 'tank/a', naming_schema: 'hourly-%H' },
+      {
+        ...snapshotTasksList[0], id: 2, dataset: 'tank/a', naming_schema: 'nightly-%H', enabled: false,
+      },
+    ]);
+
+    beforeEach(async () => {
+      spectator = createComponent();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+      table = await loader.getHarness(TnTableHarness);
+    });
+
+    function narrow(): void {
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+    }
+
+    it('shows each task as a card titled by its dataset and naming schema', async () => {
+      narrow();
+
+      expect(await table.getCardCount()).toBe(2);
+      expect(await table.getCardTitle(0)).toBe('tank/ahourly-%H');
+      expect(await table.getCardTitle(1)).toBe('tank/anightly-%H');
+      expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['state', 'frequency', 'enabled']);
+      expect(await table.getCardFieldValue(0, 'frequency')).toBe('At 12:00 AM, every day');
+      expect(await table.getCardFieldValue(1, 'enabled')).toBe('No');
+    });
+
+    it('shows the remaining columns, the hidden columns and the row actions under Details', async () => {
+      narrow();
+      await table.toggleCardDetail(0);
+
+      expect(await table.getCardFieldValue(0, 'when')).toBe('At 00:00');
+      const details = spectator.query('ix-table-details-row');
+      expect(details).toHaveText('Keep snapshot for155 week(s)');
+      expect(details).toHaveText('Last RunN/A');
+
+      const deleteButton = await loader.getHarness(TnButtonHarness.with({ label: 'Delete' }));
+      await deleteButton.click();
+      expect(spectator.inject(ApiService).call)
+        .toHaveBeenCalledWith('pool.snapshottask.delete', [1, { fixate_removal_date: false }]);
+    });
+
+    it('keeps the details open when the list reloads', async () => {
+      narrow();
+      await table.toggleCardDetail(0);
+
+      spectator.component.dataProvider.load();
+      spectator.detectChanges();
+
+      expect(spectator.query('ix-table-details-row')).toExist();
+    });
+
+    it('keeps the title when the picker hid its columns, without repeating them under Details', async () => {
+      const picker = await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-table-column-picker' }));
+      await picker.open();
+      await picker.selectOption('Pool/Dataset');
+      await picker.selectOption('Naming Schema');
+      expect(await table.getHeaderTexts()).not.toContain('Pool/Dataset');
+
+      narrow();
+
+      expect(await table.getCardTitle(0)).toBe('tank/ahourly-%H');
+      await table.toggleCardDetail(0);
+      const details = spectator.query('ix-table-details-row');
+      expect(details).not.toHaveText('Pool/Dataset');
+      expect(details).not.toHaveText('Naming Schema');
     });
   });
 

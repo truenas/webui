@@ -1,6 +1,6 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, Type, inject, signal,
+  ChangeDetectionStrategy, Component, computed, DestroyRef, OnInit, Type, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -24,6 +24,7 @@ import { Observable, filter, map, switchMap } from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { Role } from 'app/enums/role.enum';
+import { BusyRows } from 'app/helpers/busy-rows.helper';
 import { helptextSnapshotForm } from 'app/helptext/data-protection/snapshot/snapshot-form';
 import { ConfirmOptionsWithSecondaryCheckbox, DialogWithSecondaryCheckboxResult } from 'app/interfaces/dialog.interface';
 import { PeriodicSnapshotTaskUi, toPeriodicSnapshotTask } from 'app/interfaces/periodic-snapshot-task.interface';
@@ -49,6 +50,7 @@ import {
 import { ApiService } from 'app/modules/websocket/api.service';
 import { snapshotTaskCardElements } from 'app/pages/data-protection/snapshot-task/snapshot-task-card/snapshot-task-card.elements';
 import { SnapshotTaskFormComponent } from 'app/pages/data-protection/snapshot-task/snapshot-task-form/snapshot-task-form.component';
+import { createShareEnabledActions } from 'app/pages/sharing/utils/share-enabled-actions.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { SnapshotTaskService } from 'app/services/snapshot-task.service';
 
@@ -103,19 +105,37 @@ export class SnapshotTaskCardComponent implements OnInit {
   protected readonly sortColumn = signal(this.defaultSort.column);
   protected readonly sortDirection = signal(this.defaultSort.direction);
 
-  protected readonly actions: IconActionConfig<PeriodicSnapshotTaskUi>[] = [
-    {
-      iconName: tnIconMarker('pencil', 'mdi'),
-      tooltip: this.translate.instant('Edit'),
-      onClick: (row) => this.openForm(row),
-    },
-    {
-      iconName: tnIconMarker('delete', 'mdi'),
-      tooltip: this.translate.instant('Delete'),
-      requiredRoles: this.requiredRoles,
-      onClick: (row) => this.doDelete(row),
-    },
-  ];
+  protected readonly busyRows = new BusyRows<number>();
+  private readonly table = viewChild<TnTableComponent<PeriodicSnapshotTaskUi>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  private readonly editAction: IconActionConfig<PeriodicSnapshotTaskUi> = {
+    iconName: tnIconMarker('pencil', 'mdi'),
+    tooltip: this.translate.instant('Edit'),
+    onClick: (row) => this.openForm(row),
+  };
+
+  private readonly deleteAction: IconActionConfig<PeriodicSnapshotTaskUi> = {
+    iconName: tnIconMarker('delete', 'mdi'),
+    tooltip: this.translate.instant('Delete'),
+    requiredRoles: this.requiredRoles,
+    onClick: (row) => this.doDelete(row),
+  };
+
+  private readonly enabledActions = createShareEnabledActions<PeriodicSnapshotTaskUi>({
+    translate: this.translate,
+    requiredRoles: this.requiredRoles,
+    isUnavailable: (row) => this.busyRows.isBusy(row.id),
+    unavailableReason: () => '',
+    onToggle: (row) => this.onChangeEnabledState(row),
+  });
+
+  /** A card has no Enabled switch, so it offers Enable or Disable here instead. */
+  protected readonly actions = computed(() => [
+    this.editAction,
+    ...(this.isCardMode() ? this.enabledActions : []),
+    this.deleteAction,
+  ]);
 
   protected readonly trackByTaskId = (_index: number, row: PeriodicSnapshotTaskUi): number => row.id;
 
@@ -213,16 +233,20 @@ export class SnapshotTaskCardComponent implements OnInit {
     }).onSuccess(() => this.getSnapshotTasks(), this.destroyRef);
   }
 
-  protected onChangeEnabledState(snapshotTask: PeriodicSnapshotTaskUi, toggle: TableToggleCellComponent): void {
+  /** `toggle` is the table's switch, put back if the change fails; a card's menu has none. */
+  protected onChangeEnabledState(snapshotTask: PeriodicSnapshotTaskUi, toggle?: TableToggleCellComponent): void {
     this.api
       .call('pool.snapshottask.update', [snapshotTask.id, { enabled: !snapshotTask.enabled }])
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        this.busyRows.track(snapshotTask.id),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: () => {
           this.getSnapshotTasks();
         },
         error: (error: unknown) => {
-          toggle.revert();
+          toggle?.revert();
           this.errorHandler.showErrorModal(error);
         },
       });
