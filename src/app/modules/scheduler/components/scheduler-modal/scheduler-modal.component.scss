@@ -1,3 +1,5 @@
+@import 'scss-imports/variables';
+
 ::ng-deep .scheduler-modal .mat-mdc-dialog-container {
   padding: 0;
 }
@@ -101,4 +103,20 @@
 ix-scheduler-preview-column {
   max-height: 90vh;
   overflow: hidden auto;
+}
+
+@media (max-width: $breakpoint-tablet) {
+  // Too narrow for both columns: stack them so all weekdays and months stay visible. Stacked, the dialog
+  // scrolls as a whole instead of each column scrolling on its own.
+  :host {
+    flex-direction: column;
+    max-height: 90vh;
+    overflow: hidden auto;
+  }
+
+  .settings-column,
+  ix-scheduler-preview-column {
+    max-height: none;
+    overflow: visible;
+  }
 }
