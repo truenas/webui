@@ -45,7 +45,9 @@ import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provi
 import { column } from 'app/modules/tn-table/column-configs';
 import { TableColumnPickerComponent } from 'app/modules/tn-table/components/table-column-picker/table-column-picker.component';
 import { TableDetailsRowComponent } from 'app/modules/tn-table/components/table-details-row/table-details-row.component';
-import { createTable, detailActionTestId, tnTableListHost } from 'app/modules/tn-table/utils';
+import {
+  createTable, detailActionTestId, tnTableListHost, withCardTitle,
+} from 'app/modules/tn-table/utils';
 import {
   TableRelativeDateCellComponent,
   formatRelativeDateValue,
@@ -255,18 +257,14 @@ export class ReplicationListComponent implements OnInit {
     ]),
   });
 
-  // Name titles a card and holds its "Disabled" badge, so a card shows it even when the picker hid it on desktop.
-  private readonly isNameRestored = computed(() => {
-    return this.isCardMode() && !this.list.displayedColumns().includes('name');
-  });
+  protected readonly displayedColumns = computed(() => (
+    withCardTitle(this.list.displayedColumns(), 'name', this.isCardMode())
+  ));
 
-  protected readonly displayedColumns = computed(() => {
-    return this.isNameRestored() ? ['name', ...this.list.displayedColumns()] : this.list.displayedColumns();
-  });
-
-  protected readonly hiddenColumns = computed(() => {
-    return this.list.hiddenColumns().filter((hidden) => !this.isNameRestored() || hidden.propertyName !== 'name');
-  });
+  // Leaves Name out of "Details" when `withCardTitle` has put it back as the card's title.
+  protected readonly hiddenColumns = computed(() => this.list.hiddenColumns().filter((hidden) => (
+    hidden.propertyName !== 'name' || !this.displayedColumns().includes('name')
+  )));
 
   // A card checks `row['last-run']` and `row['last-snapshot']`, which no task has, so these answer for them.
   protected readonly hasNeverRun = (row: ReplicationTask): boolean => !row.state?.datetime?.$date;
