@@ -117,6 +117,23 @@ describe('TruesearchStatusComponent', () => {
     );
   });
 
+  it('keeps the last pass problem in the tooltip while a pass refreshes the index', async () => {
+    const refreshingFailed = {
+      ...failed,
+      progress: {
+        type: TruesearchPassType.Full, entries: 5, total: 10, percent: 50,
+      },
+    } as TruesearchDatasetStatus;
+    setup({ dataset: 'tank/broken', status: { ...status, datasets: [refreshingFailed] } });
+
+    const icon = await loader.getHarness(TnIconHarness);
+    expect(await icon.getName()).toBe('mdi-alert');
+    expect(description()).toContain(
+      'tank/broken: 10 entries indexed. Last pass failed: Disk went away '
+      + 'Updating the index from all files: 5 of 10 entries (50%).',
+    );
+  });
+
   it('shows a stopped index', () => {
     const stopped = {
       ...ready, state: TruesearchState.Stopped, progress: null, last_pass: null,

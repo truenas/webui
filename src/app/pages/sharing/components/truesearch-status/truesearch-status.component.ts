@@ -13,7 +13,7 @@ import {
 } from 'app/interfaces/truesearch.interface';
 import { FormatDateTimePipe } from 'app/modules/dates/pipes/format-date-time/format-datetime.pipe';
 import {
-  findDatasetIndexes, findShareIndexes, summarizeIndexes, TruesearchSummaryKind,
+  findDatasetIndexes, findShareIndexes, hasLastPassProblem, summarizeIndexes, TruesearchSummaryKind,
 } from 'app/pages/sharing/components/truesearch-status/truesearch-status.utils';
 
 interface SummaryDisplay {
@@ -124,10 +124,13 @@ export class TruesearchStatusComponent {
     if (!progress) {
       return [this.describeState(row), ...this.describeLastPass(row)].join(' ');
     }
-    // The pass of an index being built says it all. One on a ready index refreshes it while searches keep using it.
-    return row.state === TruesearchState.Indexing
-      ? this.describePass(progress)
-      : `${this.describeState(row)} ${this.describePass(progress)}`;
+    // The pass of an index being built says it all. One on a ready index refreshes it while searches keep using it,
+    // and a problem with the last pass still explains the warning icon until the refresh ends.
+    if (row.state === TruesearchState.Indexing) {
+      return this.describePass(progress);
+    }
+    const problem = hasLastPassProblem(row) ? this.describeLastPass(row) : [];
+    return [this.describeState(row), ...problem, this.describePass(progress)].join(' ');
   }
 
   private describeState(row: TruesearchDatasetStatus): string {
