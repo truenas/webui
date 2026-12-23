@@ -124,6 +124,7 @@ describe('ReplicationListComponent', () => {
     // Run Now writes the job's state into the task it was given, which is this shared fixture.
     tasks[0].state = initialState;
     tasks[0].job = null;
+    tasks[0].enabled = false;
     fakeDate(new Date('2026-01-20T00:00:00Z'));
     restoreResizeObserver = TnTableTesting.installResizeObserver();
   });
@@ -293,6 +294,19 @@ describe('ReplicationListComponent', () => {
     );
   });
 
+  it('disables the slide-toggle while the change is saving', async () => {
+    const update$ = new Subject<CallResponse<WebUiApiDirectory, 'replication.update'>>();
+    jest.spyOn(spectator.inject(ApiService), 'call').mockReturnValue(update$);
+
+    const toggle = await loader.getHarness(TnSlideToggleHarness.with({ ancestor: 'tn-table' }));
+    await toggle.toggle();
+    expect(await toggle.isDisabled()).toBe(true);
+
+    update$.error(new Error('Update failed'));
+    expect(await toggle.isDisabled()).toBe(false);
+    expect(await toggle.isChecked()).toBe(false);
+  });
+
   // The visible `Enabled` column renders as a toggle from the template, but the picker can hide
   // it, and <ix-table-details-row> only prints text — so it falls back to plain yes/no there.
   it('renders the hidden Enabled column as text, not a toggle, in the detail row', async () => {
@@ -340,6 +354,20 @@ describe('ReplicationListComponent', () => {
       method: 'pool.dataset.export_keys_for_replication',
       mimeType: 'application/json',
     });
+  });
+
+  it('titles a card by name, with its badge, when the picker hid the Name column', async () => {
+    const picker = await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-table-column-picker' }));
+    await picker.open();
+    await picker.selectOption('Name');
+    expect(await table.getHeaderTexts()).not.toContain('Name');
+
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardTitle(0)).toBe('pewl - pewlDisabled');
+    await table.toggleCardDetail(0);
+    expect(spectator.query('ix-table-details-row')).not.toHaveText('Name');
   });
 
   describe('in a narrow container', () => {
@@ -390,6 +418,20 @@ describe('ReplicationListComponent', () => {
 
       update$.error(new Error('Update failed'));
       expect(await enableButton.isDisabled()).toBe(false);
+    });
+
+    it('disables an enabled task, which has no badge, from its details', async () => {
+      tasks[0].enabled = true;
+      spectator.component.dataProvider.load();
+      spectator.detectChanges();
+
+      expect(await table.getCardTitle(0)).toBe('pewl - pewl');
+
+      await table.toggleCardDetail(0);
+      const disableButton = await loader.getHarness(TnButtonHarness.with({ label: 'Disable' }));
+      await disableButton.click();
+
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('replication.update', [1, { enabled: false }]);
     });
   });
 });

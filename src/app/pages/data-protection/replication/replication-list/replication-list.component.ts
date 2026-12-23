@@ -255,6 +255,19 @@ export class ReplicationListComponent implements OnInit {
     ]),
   });
 
+  // Name titles a card and holds its "Disabled" badge, so a card shows it even when the picker hid it on desktop.
+  private readonly isNameRestored = computed(() => {
+    return this.isCardMode() && !this.list.displayedColumns().includes('name');
+  });
+
+  protected readonly displayedColumns = computed(() => {
+    return this.isNameRestored() ? ['name', ...this.list.displayedColumns()] : this.list.displayedColumns();
+  });
+
+  protected readonly hiddenColumns = computed(() => {
+    return this.list.hiddenColumns().filter((hidden) => !this.isNameRestored() || hidden.propertyName !== 'name');
+  });
+
   // A card checks `row['last-run']` and `row['last-snapshot']`, which no task has, so these answer for them.
   protected readonly hasNeverRun = (row: ReplicationTask): boolean => !row.state?.datetime?.$date;
   protected readonly isNeverEmpty = (): boolean => false;
