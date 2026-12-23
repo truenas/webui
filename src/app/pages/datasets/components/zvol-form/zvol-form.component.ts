@@ -7,13 +7,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   disabled, form, hidden, max, min, minLength, required, SchemaPath, validate,
 } from '@angular/forms/signals';
+import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   InputType, TnButtonToggleComponent, TnButtonToggleGroupComponent, TnCheckboxComponent, TnFormFieldComponent,
   TnFormSectionComponent, TnInputComponent, TnSelectComponent, TnTestIdDirective,
 } from '@truenas/ui-components';
 import {
-  finalize, forkJoin, map, Observable, switchMap, throwError,
+  finalize, forkJoin, map, Observable, of, switchMap, throwError,
 } from 'rxjs';
 import {
   minimumPbkdf2Iterations,
@@ -25,6 +26,7 @@ import {
   DatasetCaseSensitivity,
   DatasetRecordSize,
   DatasetSnapdev, datasetSnapdevLabels,
+  DatasetSync,
   datasetSyncLabels,
   DatasetType,
 } from 'app/enums/dataset.enum';
@@ -64,10 +66,12 @@ import { ZvolFormData, ZvolFormModel } from 'app/pages/datasets/components/zvol-
 import {
   getDatasetLabel, getUserProperty, transformSpecialSmallBlockSizeForPayload,
 } from 'app/pages/datasets/utils/dataset.utils';
+import { getNewZvolSync } from 'app/pages/datasets/utils/new-zvol-sync.utils';
 import { DatasetApiService } from 'app/services/dataset/dataset-api.service';
 import { toUpperCaseChoices } from 'app/services/dataset/zfs-resource.utils';
 import { EntitlementsService } from 'app/services/entitlements.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+import { AppState } from 'app/store';
 
 // volsize values round-trip through the file-size formatter, so a re-saved
 // edit can drift by a few bytes. Treat anything within 0.1% of the original
@@ -134,6 +138,7 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset, ZvolFormModel> im
   private errorHandler = inject(ErrorHandlerService);
   private entitlements = inject(EntitlementsService);
   private serverErrors = inject(SignalFormErrors);
+  private store$ = inject<Store<AppState>>(Store);
 
   private destroyRef = inject(DestroyRef);
 
@@ -166,6 +171,11 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset, ZvolFormModel> im
   private readonly originalReadonlyValue = signal<string | null>(null);
   private readonly inheritedReadonlyValue = signal<string | null>(null);
   private originalVolsize: number | null = null;
+  /** Sync the zvol loaded with and what Inherit resolves to, both as effective values. `null` until loaded. */
+  private readonly originalSync = signal<string | null>(null);
+  private readonly inheritedSync = signal<string | null>(null);
+  /** The Sync the user last kept, so a cancelled warning can put it back. */
+  private acceptedSync: string | null = null;
   protected readonly hasDeduplication = signal(false);
 
   private readonly model = signal<ZvolFormModel>(defaultZvolModel());
@@ -550,13 +560,14 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset, ZvolFormModel> im
       this.datasetApi.loadDatasets([this.parentOrZvolId()], { withChildren: this.isNew() }),
       this.loadRecommendedBlocksize(),
       this.api.call('zfs.resource.compression_choices').pipe(map(toUpperCaseChoices), choicesToOptions()),
+      this.isNew() ? getNewZvolSync(this.store$) : of(null),
     ])
       .pipe(
         finalize(() => this.setupLoading.set(false)),
         this.errorHandler.withErrorHandler(),
         takeUntilDestroyed(this.destroyRef),
       ).subscribe({
-        next: ([parents, recommendedBlocksize, compressionOptions]) => {
+        next: ([parents, recommendedBlocksize, compressionOptions, newZvolSync]) => {
           this.compressionOptions = compressionOptions;
           const parentOrZvol = parents[0];
           this.patchModel({ volblocksize: recommendedBlocksize });
@@ -571,6 +582,10 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset, ZvolFormModel> im
           if (parentOrZvol?.type === DatasetType.Filesystem) {
             this.setReadonlyField(parentOrZvol, parentOrZvol);
             this.inheritFileSystemProperties(parentOrZvol);
+            if (newZvolSync) {
+              this.patchModel({ sync: newZvolSync });
+            }
+            this.rememberLoadedSync();
             if (!this.isNew()) {
               this.formSnapshot.set(toFormModel(this.model()));
             }
@@ -587,6 +602,7 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset, ZvolFormModel> im
                 this.setReadonlyField(parentOrZvol, parentDataset[0]);
                 this.copyParentProperties(parentOrZvol);
                 this.inheritSyncSource(parentOrZvol, parentDataset);
+                this.rememberLoadedSync();
                 this.inheritCompression(parentOrZvol, parentDataset);
                 this.inheritDeduplication(parentOrZvol, parentDataset);
                 this.inheritSnapdev(parentOrZvol, parentDataset);
@@ -678,12 +694,14 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset, ZvolFormModel> im
       ? parentDataset[0].sync.value
       : inherit;
     this.syncOptions = [{ label: `${inheritTr} (${parentDataset[0].sync.rawvalue})`, value: inheritValue }, ...this.syncOptions];
+    this.inheritedSync.set(parentDataset[0].sync.value);
     this.patchModel({ sync: parent.sync.value });
   }
 
   private inheritFileSystemProperties(parent: Dataset): void {
     const inheritLabel = this.translate.instant('Inherit');
     this.syncOptions = [{ label: `${inheritLabel} (${parent.sync.rawvalue})`, value: inherit }, ...this.syncOptions];
+    this.inheritedSync.set(parent.sync.value);
     this.compressionOptions = [
       { label: `${inheritLabel} (${parent.compression.rawvalue})`, value: inherit },
       ...this.compressionOptions,
@@ -808,6 +826,56 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset, ZvolFormModel> im
 
   private getEffectiveReadonlyValue(readonlyValue: string | null): string | null {
     return readonlyValue === inherit ? this.inheritedReadonlyValue() : readonlyValue;
+  }
+
+  /**
+   * Asks before Sync leaves the value the zvol loaded with: a stronger warning for Disabled,
+   * a milder one when it leaves Always. Cancelling puts the previous choice back.
+   */
+  protected onSyncSelected(): void {
+    const sync = this.form.sync().value();
+    const previous = this.acceptedSync;
+    const warning = this.getSyncWarning(sync);
+    if (!warning || warning === this.getSyncWarning(previous)) {
+      this.acceptedSync = sync;
+      return;
+    }
+
+    const isDanger = warning === helptextZvol.syncDisabledWarning;
+    this.dialogService.confirm({
+      title: this.translate.instant('Warning'),
+      message: this.translate.instant(warning),
+      buttonText: this.translate.instant(isDanger ? 'Disable Sync' : 'Continue'),
+      buttonColor: isDanger ? 'warn' : 'primary',
+      hideCheckbox: true,
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((confirmed) => {
+      if (confirmed) {
+        this.acceptedSync = sync;
+      } else {
+        this.form.sync().value.set(previous);
+      }
+    });
+  }
+
+  private rememberLoadedSync(): void {
+    this.acceptedSync = this.model().sync;
+    this.originalSync.set(this.getEffectiveSync(this.acceptedSync));
+  }
+
+  private getSyncWarning(sync: string | null): string | null {
+    const original = this.originalSync();
+    const current = this.getEffectiveSync(sync);
+    if (original === null || current === original) {
+      return null;
+    }
+    if (current === DatasetSync.Disabled as string) {
+      return helptextZvol.syncDisabledWarning;
+    }
+    return original === DatasetSync.Always as string ? helptextZvol.syncNotAlwaysWarning : null;
+  }
+
+  private getEffectiveSync(sync: string | null): string | null {
+    return sync === inherit ? this.inheritedSync() : sync;
   }
 
   private alignVolsizeToBlocksize(volsize: number, blocksize: number): number {

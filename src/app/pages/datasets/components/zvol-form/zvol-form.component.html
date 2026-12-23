@@ -79,6 +79,7 @@
               [formField]="form.sync"
               [options]="syncOptions"
               [ariaLabel]="helptext.syncLabel | translate"
+              (selectionChange)="onSyncSelected()"
             ></tn-select>
           </div>
         </ix-editable>

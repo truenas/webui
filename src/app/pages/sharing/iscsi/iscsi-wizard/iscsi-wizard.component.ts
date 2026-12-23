@@ -51,6 +51,7 @@ import { newOption } from 'app/interfaces/option.interface';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { SidePanelHostCloseable } from 'app/modules/slide-ins/side-panel-form.directive';
 import { ApiService } from 'app/modules/websocket/api.service';
+import { getNewZvolSync } from 'app/pages/datasets/utils/new-zvol-sync.utils';
 import {
   fcPortRowValue, newFcPortRow,
 } from 'app/pages/sharing/iscsi/fibre-channel-ports/fc-port-item-controls/fc-port-item-controls.component';
@@ -399,7 +400,8 @@ export class IscsiWizardComponent implements SidePanelHostCloseable<IscsiTarget>
     this.createdTargetExtent = undefined;
 
     if (this.isNewZvol()) {
-      await this.createZvol(this.zvolPayload).then(
+      const sync = await lastValueFrom(getNewZvolSync(this.store$));
+      await this.createZvol(sync ? { ...this.zvolPayload, sync } : this.zvolPayload).then(
         (createdZvol) => this.createdZvol = createdZvol,
         (err: unknown) => this.handleError(err),
       );

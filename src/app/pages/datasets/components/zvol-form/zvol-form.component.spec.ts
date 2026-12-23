@@ -19,8 +19,10 @@ import { EncryptionKeyFormat } from 'app/enums/encryption-key-format.enum';
 import { EntitlementFeature } from 'app/enums/entitlement-feature.enum';
 import { EntitlementReason } from 'app/enums/entitlement-reason.enum';
 import { OnOff } from 'app/enums/on-off.enum';
+import { ProductType } from 'app/enums/product-type.enum';
 import { ZfsPropertySource } from 'app/enums/zfs-property-source.enum';
 import { Dataset } from 'app/interfaces/dataset.interface';
+import { EntitlementFacts } from 'app/interfaces/entitlement.interface';
 import { SystemInfo } from 'app/interfaces/system-info.interface';
 import { DetailsTableHarness } from 'app/modules/details-table/details-table.harness';
 import { DialogService } from 'app/modules/dialog/dialog.service';
@@ -32,6 +34,7 @@ import { ZvolFormComponent } from 'app/pages/datasets/components/zvol-form/zvol-
 import { DatasetApiService } from 'app/services/dataset/dataset-api.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { selectEntitlements } from 'app/store/entitlements/entitlements.selectors';
+import { selectProductType } from 'app/store/system-info/system-info.selectors';
 
 async function setTnInput(loader: HarnessLoader, label: string, value: string): Promise<void> {
   const control = await loader.getHarness(TnFormControlHarness.with({ label }));
@@ -176,7 +179,8 @@ describe('ZvolFormComponent', () => {
         initialState: {
           entitlements: { entitlements: {} },
           systemInfo: {
-            entitlementFacts: null,
+            // A new zvol waits for the edition; no license reads as Community.
+            entitlementFacts: { license_type: null } as EntitlementFacts,
             systemInfo: {
               license: { features: [] },
             } as SystemInfo,
@@ -418,6 +422,132 @@ describe('ZvolFormComponent', () => {
       expect(spectator.inject(DatasetApiService).createDataset).toHaveBeenLastCalledWith(
         expect.not.objectContaining({ deduplication: expect.anything() }),
       );
+    });
+  });
+
+  describe('sync default and warnings', () => {
+    const syncProperty = (value: DatasetSync, source: ZfsPropertySource): Dataset['sync'] => ({
+      parsed: value.toLowerCase(),
+      rawvalue: value.toLowerCase(),
+      value,
+      source,
+    });
+
+    async function openForm(isNew: boolean, productType: ProductType, zvolSync?: Dataset['sync']): Promise<void> {
+      spectator = createComponent({
+        detectChanges: false,
+        props: { params: { isNew, parentOrZvolId: isNew ? 'parentId' : 'pool/zvolId' } },
+        providers: zvolSync
+          ? [mockDatasetApi((path) => {
+              if (path === 'pool') {
+                return [dataset];
+              }
+              return [{
+                ...dataset, id: 'pool/zvolId', name: 'pool/zvolId', type: DatasetType.Volume, sync: zvolSync,
+              }];
+            })]
+          : [],
+      });
+      spectator.inject(MockStore).overrideSelector(selectProductType, productType);
+      spectator.detectChanges();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+      await spectator.fixture.whenStable();
+      mainDetails = await loader.getHarness(DetailsTableHarness);
+    }
+
+    function answerSyncWarning(confirmed: boolean): jest.SpyInstance {
+      return jest.spyOn(spectator.inject(DialogService), 'confirm').mockReturnValue(of(confirmed));
+    }
+
+    const notAlwaysWarning = 'Writes may be faster, but a power or network failure can lose writes the client was told'
+      + ' are saved. Always is recommended for VM and iSCSI storage.';
+    const disabledWarning = expect.stringContaining('Disabled is not safe for production data.') as string;
+
+    afterEach(() => {
+      spectator.inject(MockStore).resetSelectors();
+    });
+
+    it('pre-selects Always for a new zvol on Enterprise and sends it', async () => {
+      await openForm(true, ProductType.Enterprise);
+      expect((await mainDetails.getValues())['Sync']).toBe('Always');
+      expect(spectator.inject(DialogService).confirm).not.toHaveBeenCalled();
+
+      await setTnInput(loader, 'Name', 'new zvol');
+      await setTnInput(loader, 'Size', '1 GiB');
+      spectator.component.submit();
+      await spectator.fixture.whenStable();
+
+      expect(spectator.inject(DatasetApiService).createDataset).toHaveBeenLastCalledWith(
+        expect.objectContaining({ sync: DatasetSync.Always }),
+      );
+    });
+
+    it('asks before Sync is moved off Always, more strongly for Disabled', async () => {
+      await openForm(true, ProductType.Enterprise);
+      const confirm = answerSyncWarning(true);
+
+      await setEditableSelect(mainDetails, 'Sync', 'Inherit (standard)');
+      expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({
+        message: notAlwaysWarning, buttonText: 'Continue', buttonColor: 'primary',
+      }));
+
+      await setEditableSelect(mainDetails, 'Sync', 'Standard');
+      expect(confirm).toHaveBeenCalledTimes(1);
+
+      await setEditableSelect(mainDetails, 'Sync', 'Disabled');
+      expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({
+        message: disabledWarning, buttonText: 'Disable Sync', buttonColor: 'warn',
+      }));
+
+      await setEditableSelect(mainDetails, 'Sync', 'Always');
+      expect(confirm).toHaveBeenCalledTimes(2);
+    });
+
+    it('puts the previous Sync back when the warning is cancelled', async () => {
+      await openForm(true, ProductType.Enterprise);
+      answerSyncWarning(false);
+
+      await setEditableSelect(mainDetails, 'Sync', 'Disabled');
+      await spectator.fixture.whenStable();
+
+      expect(await (await mainDetails.getHarnessForItem('Sync', TnSelectHarness)).getDisplayText()).toBe('Always');
+    });
+
+    it('keeps Inherit for a new zvol outside Enterprise, and asks only for Disabled', async () => {
+      await openForm(true, ProductType.CommunityEdition);
+      expect((await mainDetails.getValues())['Sync']).toBe('Inherit (standard)');
+      const confirm = answerSyncWarning(true);
+
+      await setEditableSelect(mainDetails, 'Sync', 'Standard');
+      expect(confirm).not.toHaveBeenCalled();
+
+      await setEditableSelect(mainDetails, 'Sync', 'Disabled');
+      expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ message: disabledWarning }));
+
+      await setTnInput(loader, 'Name', 'new zvol');
+      await setTnInput(loader, 'Size', '1 GiB');
+      await setEditableSelect(mainDetails, 'Sync', 'Inherit (standard)');
+      spectator.component.submit();
+      await spectator.fixture.whenStable();
+
+      expect(spectator.inject(DatasetApiService).createDataset).toHaveBeenLastCalledWith(
+        expect.not.objectContaining({ sync: expect.anything() }),
+      );
+    });
+
+    it('leaves the sync of an existing zvol alone on Enterprise', async () => {
+      await openForm(false, ProductType.Enterprise);
+      expect((await mainDetails.getValues())['Sync']).toBe('Inherit (standard)');
+      expect(spectator.inject(DialogService).confirm).not.toHaveBeenCalled();
+    });
+
+    it('asks when an existing zvol is moved off Always', async () => {
+      await openForm(false, ProductType.CommunityEdition, syncProperty(DatasetSync.Always, ZfsPropertySource.Local));
+      expect((await mainDetails.getValues())['Sync']).toBe('Always');
+      const confirm = answerSyncWarning(true);
+
+      await setEditableSelect(mainDetails, 'Sync', 'Standard');
+      expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ message: notAlwaysWarning }));
     });
   });
 
