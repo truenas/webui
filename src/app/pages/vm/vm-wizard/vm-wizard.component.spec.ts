@@ -256,6 +256,16 @@ describe('VmWizardComponent', () => {
     const imageSource = await loader.getHarness(TnFormFieldHarness.with({ label: 'Image Source' }));
     expect(await imageSource.getErrorMessage()).toContain('Image conversion failed');
     expect(closedSpy).not.toHaveBeenCalled();
+
+    // Any edit on Disks clears the failure, so the same image can be tried again.
+    await setField('Size', '20 GiB');
+    await new Promise((resolve) => {
+      setTimeout(resolve, 350);
+    });
+    await spectator.fixture.whenStable();
+    expect(await imageSource.hasError()).toBe(false);
+    await updateStepHarnesses();
+    expect(await nextButton.isDisabled()).toBe(false);
   });
 
   it('shows summary on the last step of the wizard', async () => {

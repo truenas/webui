@@ -233,15 +233,16 @@ describe('DiskStepComponent', () => {
       ]);
     });
 
-    it('shows a failed conversion under Image Source until the source changes', async () => {
+    it('shows a failed conversion under Image Source while the wizard holds it', async () => {
       const source = await getField('Image Source');
       await source.setValue('/mnt/pool/broken.qcow2');
 
-      conversionError.set({ source: '/mnt/pool/broken.qcow2', message: 'Image conversion failed: corrupt image' });
+      conversionError.set({ message: 'Image conversion failed: corrupt image' });
       spectator.detectChanges();
       expect(await source.getErrorMessage()).toBe('Image conversion failed: corrupt image');
 
-      await source.setValue('/mnt/pool/fixed.qcow2');
+      conversionError.set(null);
+      spectator.detectChanges();
       expect(diskForm.image_source().errors()).toEqual([]);
       expect(await source.hasError()).toBe(false);
     });

@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { FieldTree, form } from '@angular/forms/signals';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { TnButtonHarness, TnStepperComponent } from '@truenas/ui-components';
+import { throwError } from 'rxjs';
 import { provideTnFormFieldErrors } from 'app/core/providers/tn-form-field-errors.provider';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import {
@@ -12,6 +13,7 @@ import {
 } from 'app/enums/vm.enum';
 import { VirtualMachine } from 'app/interfaces/virtual-machine.interface';
 import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
+import { ApiService } from 'app/modules/websocket/api.service';
 import { OsStepComponent, osStepSchema } from 'app/pages/vm/vm-wizard/steps/1-os-step/os-step.component';
 import { newVmWizardModel, VmWizardOsModel } from 'app/pages/vm/vm-wizard/vm-wizard.model';
 
@@ -195,5 +197,15 @@ describe('OsStepComponent', () => {
         vnc_bind: '10.10.16.82',
       });
     });
+  });
+
+  it('skips the name check when the existing VM names cannot be loaded', () => {
+    jest.spyOn(TestBed.inject(ApiService), 'query').mockReturnValue(throwError(() => new Error('down')));
+    jest.spyOn(console, 'error').mockImplementation();
+    const failedForm = TestBed.runInInjectionContext(() => {
+      return form(signal({ ...newVmWizardModel().os, name: 'taken' }), osStepSchema);
+    });
+
+    expect(failedForm.name().errors()).toEqual([]);
   });
 });

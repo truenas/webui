@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, computed, output, signal, viewChild, inject,
+  ChangeDetectionStrategy, Component, DestroyRef, computed, linkedSignal, output, signal, viewChild, inject,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { apply, form } from '@angular/forms/signals';
@@ -100,10 +100,16 @@ export class VmWizardComponent implements SidePanelHostCloseable {
 
   protected readonly requiredRoles = [Role.VmWrite];
 
-  /** The image conversion that failed on the last Save, shown under Image Source until the source changes. */
-  private readonly conversionError = signal<ImageConversionError | null>(null);
-
   private readonly model = signal<VmWizardModel>(newVmWizardModel());
+
+  /**
+   * The image conversion that failed on the last Save, shown under Image Source. Any edit on the Disks step
+   * clears it, so the user can retry with another target, or with the same one.
+   */
+  private readonly conversionError = linkedSignal<VmWizardModel['disk'], ImageConversionError | null>({
+    source: () => this.model().disk,
+    computation: () => null,
+  });
 
   /** One form for every step. Each step renders its group and exports its rules, applied here. */
   protected readonly form = form(this.model, (path) => {
@@ -204,7 +210,7 @@ export class VmWizardComponent implements SidePanelHostCloseable {
 
           if (this.diskForm.import_image && error instanceof Error && error.message.includes('Image conversion failed')) {
             // Shown under Image Source, back on the Disks step.
-            this.conversionError.set({ source: this.diskForm.image_source, message: error.message });
+            this.conversionError.set({ message: error.message });
             this.form.disk.image_source().markAsTouched();
             this.stepper().selectedIndex.set(2);
           } else {

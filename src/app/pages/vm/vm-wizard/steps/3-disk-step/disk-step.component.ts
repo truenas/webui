@@ -50,9 +50,8 @@ const validImageExtensions = ['.qcow2', '.qed', '.raw', '.vdi', '.vhdx', '.vmdk'
 /** How long the image size checks wait for typing in Image Source to stop. */
 const imageCheckDebounceMs = 300;
 
-/** An image conversion that failed on Save: shown under Image Source until the source changes. */
+/** An image conversion that failed on Save: shown under Image Source until the Disks step is edited. */
 export interface ImageConversionError {
-  source: string;
   message: string;
 }
 
@@ -76,13 +75,14 @@ export function diskStepSchema(path: SchemaPathTree<VmWizardDiskModel>, context:
   const getVirtualSize = (imagePath: string): Observable<number | null> => {
     let virtualSize$ = virtualSizeCache.get(imagePath);
     if (!virtualSize$) {
+      // `shareReplay` before `catchError`: a failure resets the share, so a later edit asks again.
       virtualSize$ = api.call('vm.device.virtual_size', [{ path: imagePath }]).pipe(
+        shareReplay({ bufferSize: 1, refCount: false }),
         catchError((error: unknown) => {
           // By design: If the API call fails, allow proceeding and skip validation
           console.error('Failed to get virtual size for image:', error);
           return of(null);
         }),
-        shareReplay({ bufferSize: 1, refCount: false }),
       );
       virtualSizeCache.set(imagePath, virtualSize$);
     }
@@ -120,9 +120,9 @@ export function diskStepSchema(path: SchemaPathTree<VmWizardDiskModel>, context:
       ),
     };
   });
-  validate(path.image_source, ({ value }) => {
+  validate(path.image_source, () => {
     const error = context.conversionError();
-    return error?.source === value() ? { kind: 'conversionFailed', message: error.message } : null;
+    return error ? { kind: 'conversionFailed', message: error.message } : null;
   });
 
   freeSpaceValidator.validateFreeSpace({ datastore: path.datastore, volsize: path.volsize });

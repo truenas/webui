@@ -19,7 +19,7 @@ import {
   TnStepperNextDirective,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { catchError, map } from 'rxjs/operators';
 import {
   VmOs,
   vmOsLabels,
@@ -45,6 +45,11 @@ export function osStepSchema(path: SchemaPathTree<VmWizardOsModel>): void {
   const takenNames = toSignal(
     api.query('vm.query', [], { select: ['name'], order_by: ['name'] }).pipe(
       map((vms) => vms.map((vm) => vm.name)),
+      catchError((error: unknown) => {
+        // By design: if the names cannot be loaded, skip the check; middleware still refuses a duplicate.
+        console.error('Failed to load VM names:', error);
+        return of([] as string[]);
+      }),
     ),
     { initialValue: [] as string[] },
   );
