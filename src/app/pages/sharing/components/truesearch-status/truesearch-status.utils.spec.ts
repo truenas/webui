@@ -59,17 +59,29 @@ describe('summarizeIndexes', () => {
       .toEqual({ kind: TruesearchSummaryKind.Indexing, percent: 42 });
   });
 
-  it('combines several running passes into one percent', () => {
+  it('combines several running builds into one percent', () => {
     expect(summarizeIndexes([
-      row({ progress: progress(50, 100, 50) }),
-      row({ progress: progress(0, 300, 0) }),
+      row({ state: TruesearchState.Indexing, progress: progress(50, 100, 50) }),
+      row({ state: TruesearchState.Indexing, progress: progress(0, 300, 0) }),
     ])).toEqual({ kind: TruesearchSummaryKind.Indexing, percent: 12 });
+  });
+
+  it('reports a ready index as ready while a pass refreshes it', () => {
+    expect(summarizeIndexes([row({ progress: progress(50, 100, 50) })]))
+      .toEqual({ kind: TruesearchSummaryKind.Ready, percent: null });
+  });
+
+  it('leaves a refreshing ready index out of the percent of the builds', () => {
+    expect(summarizeIndexes([
+      row({ state: TruesearchState.Indexing, progress: progress(10, 100, 10) }),
+      row({ progress: progress(900, 1000, 90) }),
+    ])).toEqual({ kind: TruesearchSummaryKind.Indexing, percent: 10 });
   });
 
   it('leaves the percent unknown when a pass has no estimate', () => {
     expect(summarizeIndexes([
-      row({ progress: progress(50, 100, 50) }),
-      row({ progress: progress(10, null, null) }),
+      row({ state: TruesearchState.Indexing, progress: progress(50, 100, 50) }),
+      row({ state: TruesearchState.Indexing, progress: progress(10, null, null) }),
     ])).toEqual({ kind: TruesearchSummaryKind.Indexing, percent: null });
     expect(summarizeIndexes([row({ state: TruesearchState.Indexing })]))
       .toEqual({ kind: TruesearchSummaryKind.Indexing, percent: null });

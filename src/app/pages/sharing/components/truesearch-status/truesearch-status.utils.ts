@@ -41,8 +41,12 @@ export function findDatasetIndexes(status: TruesearchStatus | null, dataset: str
   return status?.datasets.filter((row) => row.dataset === dataset) ?? [];
 }
 
+/**
+ * Whether searches cannot use the index yet because its first build has not ended. A pass that refreshes an index
+ * searches already use leaves it `READY`, so `progress` alone does not mean indexing.
+ */
 export function isIndexing(row: TruesearchDatasetStatus): boolean {
-  return Boolean(row.progress) || row.state === TruesearchState.Indexing;
+  return row.state === TruesearchState.Indexing;
 }
 
 /** Whether the last pass over the index failed, stopped early or could not read some entries. */
@@ -75,8 +79,9 @@ export function summarizeIndexes(rows: TruesearchDatasetStatus[]): TruesearchSum
     return null;
   }
 
-  if (rows.some(isIndexing)) {
-    return { kind: TruesearchSummaryKind.Indexing, percent: overallPercent(rows) };
+  const indexing = rows.filter(isIndexing);
+  if (indexing.length) {
+    return { kind: TruesearchSummaryKind.Indexing, percent: overallPercent(indexing) };
   }
   if (rows.some((row) => row.state === TruesearchState.Unavailable)) {
     return { kind: TruesearchSummaryKind.Unavailable, percent: null };

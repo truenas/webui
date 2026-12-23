@@ -98,6 +98,35 @@ describe('TruesearchStatusComponent', () => {
     expect(description()).toContain('tank/media: 50,200 entries indexed. Last pass ended 2026-12-02');
   });
 
+  it('keeps a ready index ready while a pass refreshes it, with the pass in the tooltip', async () => {
+    const refreshing = {
+      ...ready,
+      progress: {
+        type: TruesearchPassType.Rebuild, entries: 900, total: 1000, percent: 90,
+      },
+    } as TruesearchDatasetStatus;
+    setup({ dataset: 'tank/media', status: { ...status, datasets: [refreshing] } });
+
+    const icon = await loader.getHarness(TnIconHarness);
+    expect(await icon.getName()).toBe('mdi-check-circle');
+    expect(spectator.query('tn-icon')).not.toHaveClass('spinning');
+    expect(spectator.query('.label')).toHaveText('Ready');
+    expect(description()).toContain(
+      'tank/media: 50,200 entries indexed. Rebuilding the index: 900 of 1,000 entries (90%). '
+      + 'Searches use the old index until it ends.',
+    );
+  });
+
+  it('shows a stopped index', () => {
+    const stopped = {
+      ...ready, state: TruesearchState.Stopped, progress: null, last_pass: null,
+    } as TruesearchDatasetStatus;
+    setup({ dataset: 'tank/media', status: { ...status, datasets: [stopped] } });
+
+    expect(spectator.query('.label')).toHaveText('Stopped');
+    expect(description()).toContain('tank/media: Stopped.');
+  });
+
   it('warns about a failed last pass', async () => {
     setup({ dataset: 'tank/broken' });
 

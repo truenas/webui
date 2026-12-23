@@ -8,7 +8,9 @@ import {
 } from '@truenas/ui-components';
 import { TruesearchPassType, TruesearchState } from 'app/enums/truesearch.enum';
 import { translated } from 'app/helpers/translated.helper';
-import { TruesearchDatasetStatus, TruesearchStatus } from 'app/interfaces/truesearch.interface';
+import {
+  TruesearchDatasetStatus, TruesearchIndexPassProgress, TruesearchStatus,
+} from 'app/interfaces/truesearch.interface';
 import { FormatDateTimePipe } from 'app/modules/dates/pipes/format-date-time/format-datetime.pipe';
 import {
   findDatasetIndexes, findShareIndexes, summarizeIndexes, TruesearchSummaryKind,
@@ -118,52 +120,49 @@ export class TruesearchStatusComponent {
   });
 
   private describe(row: TruesearchDatasetStatus): string {
-    const sentences: string[] = [];
     const progress = row.progress;
-
-    if (progress) {
-      const counts = progress.total
-        ? this.translate.instant(
-            '{entries, number} of {total, plural, =1 {# entry} other {# entries}} ({percent}%).',
-            { entries: progress.entries, total: progress.total, percent: progress.percent ?? 0 },
-          )
-        : this.translate.instant(
-            '{entries, plural, =1 {# entry read.} other {# entries read.}}',
-            { entries: progress.entries },
-          );
-      sentences.push(`${this.translate.instant(passLabels[progress.type])}: ${counts}`);
-      const hint = passHints[progress.type];
-      if (hint) {
-        sentences.push(this.translate.instant(hint));
-      }
-      return sentences.join(' ');
+    if (!progress) {
+      return [this.describeState(row), ...this.describeLastPass(row)].join(' ');
     }
+    // The pass of an index being built says it all. One on a ready index refreshes it while searches keep using it.
+    return row.state === TruesearchState.Indexing
+      ? this.describePass(progress)
+      : `${this.describeState(row)} ${this.describePass(progress)}`;
+  }
 
+  private describeState(row: TruesearchDatasetStatus): string {
     switch (row.state) {
       case TruesearchState.Indexing:
-        sentences.push(this.translate.instant('Indexing.'));
-        break;
+        return this.translate.instant('Indexing.');
       case TruesearchState.Unavailable:
-        sentences.push(row.reason
+        return row.reason
           ? this.translate.instant('Unavailable: {reason}', { reason: row.reason })
-          : this.translate.instant('Unavailable.'));
-        break;
+          : this.translate.instant('Unavailable.');
       case TruesearchState.Stopped:
-        sentences.push(row.reason
-          ? this.translate.instant('Stopped: {reason}', { reason: row.reason })
-          : this.translate.instant('Stopped.'));
-        break;
+        return this.translate.instant('Stopped.');
       default:
-        sentences.push(row.entries === null
+        return row.entries === null
           ? this.translate.instant('Ready.')
           : this.translate.instant(
               '{entries, plural, =1 {# entry indexed.} other {# entries indexed.}}',
               { entries: row.entries },
-            ));
+            );
     }
+  }
 
-    sentences.push(...this.describeLastPass(row));
-    return sentences.join(' ');
+  private describePass(progress: TruesearchIndexPassProgress): string {
+    const counts = progress.total
+      ? this.translate.instant(
+          '{entries, number} of {total, plural, =1 {# entry} other {# entries}} ({percent}%).',
+          { entries: progress.entries, total: progress.total, percent: progress.percent ?? 0 },
+        )
+      : this.translate.instant(
+          '{entries, plural, =1 {# entry read.} other {# entries read.}}',
+          { entries: progress.entries },
+        );
+    const hint = passHints[progress.type];
+    const pass = `${this.translate.instant(passLabels[progress.type])}: ${counts}`;
+    return hint ? `${pass} ${this.translate.instant(hint)}` : pass;
   }
 
   private describeLastPass(row: TruesearchDatasetStatus): string[] {
