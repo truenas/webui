@@ -1,3 +1,4 @@
+import { isEqual } from 'lodash-es';
 import { Observable, of } from 'rxjs';
 import { AuditService } from 'app/enums/audit.enum';
 import { ControllerType } from 'app/enums/controller-type.enum';
@@ -15,25 +16,23 @@ export class AuditApiDataProvider extends QueryFiltersAndOptionsApiDataProvider<
   selectedControllerType: ControllerType;
   service: AuditService = AuditService.Middleware;
 
+  private lastCountParams: ApiCallParams<'audit.query'> | null = null;
+
   constructor(api: ApiService) {
     super(api, 'audit.query');
   }
 
   protected override countRows(): Observable<number> {
-    if (this.avoidCountRowsRequest) {
+    const params = this.prepareCountParams();
+
+    // `service` and the controller are not part of `params`, so the inherited check alone would
+    // reuse the previous service's count after switching service or controller.
+    if (this.avoidCountRowsRequest && isEqual(this.lastCountParams, params)) {
       return of(this.totalRows);
     }
 
     this.lastParams = this.params;
-
-    const params: ApiCallParams<'audit.query'> = [{
-      'query-filters': (this.params[0] || []) as QueryFilters<AuditEntry>,
-      'query-options': { count: true },
-      services: [this.service],
-      ...(this.isHaLicensed && this.selectedControllerType && {
-        remote_controller: this.selectedControllerType === ControllerType.Standby,
-      }),
-    }];
+    this.lastCountParams = params;
 
     return this.api.call(this.method, params) as unknown as Observable<number>;
   }
@@ -54,5 +53,16 @@ export class AuditApiDataProvider extends QueryFiltersAndOptionsApiDataProvider<
     }];
 
     return apiCallParams;
+  }
+
+  private prepareCountParams(): ApiCallParams<'audit.query'> {
+    return [{
+      'query-filters': (this.params[0] || []) as QueryFilters<AuditEntry>,
+      'query-options': { count: true },
+      services: [this.service],
+      ...(this.isHaLicensed && this.selectedControllerType && {
+        remote_controller: this.selectedControllerType === ControllerType.Standby,
+      }),
+    }];
   }
 }
