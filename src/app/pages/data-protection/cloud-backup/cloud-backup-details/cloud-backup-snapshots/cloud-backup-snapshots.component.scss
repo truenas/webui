@@ -1,6 +1,18 @@
+@import '../../../../sharing/components/tn-table-card-rows';
+
+@include tn-table-card-rows(24px);
+
 .spinner-container {
   align-items: center;
   display: flex;
   justify-content: center;
   padding: 24px;
+}
+
+// Tells apart the cards of two snapshots taken on one day, which is why only a card shows it.
+.snapshot-date {
+  color: var(--tn-fg2);
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
 }

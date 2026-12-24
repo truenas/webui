@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Type, computed, effect, input, output, signal, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Type, computed, effect, input, output, signal, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
@@ -10,6 +10,7 @@ import {
   TnTableComponent,
   TnTablePagerComponent,
   TnTestIdDirective,
+  type TnSortEvent,
 } from '@truenas/ui-components';
 import {
   filter, of, switchMap, tap,
@@ -19,6 +20,7 @@ import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { EmptyType } from 'app/enums/empty-type.enum';
 import { JobState } from 'app/enums/job-state.enum';
 import { Role } from 'app/enums/role.enum';
+import { BusyRows } from 'app/helpers/busy-rows.helper';
 import { emptyConfigIcon } from 'app/helpers/empty-config.helper';
 import { tapOnce } from 'app/helpers/operators/tap-once.operator';
 import { translated } from 'app/helpers/translated.helper';
@@ -47,6 +49,7 @@ import { TableToggleCellComponent } from 'app/modules/tn-table-cells/toggle-cell
 import { ApiService } from 'app/modules/websocket/api.service';
 import { CloudBackupFormComponent } from 'app/pages/data-protection/cloud-backup/cloud-backup-form/cloud-backup-form.component';
 import { cloudBackupListElements } from 'app/pages/data-protection/cloud-backup/cloud-backup-list/cloud-backup-list.elements';
+import { createShareEnabledActions } from 'app/pages/sharing/utils/share-enabled-actions.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 
 @Component({
@@ -130,7 +133,19 @@ export class CloudBackupListComponent {
 
   protected readonly EmptyType = EmptyType;
 
-  protected readonly actions: IconActionConfig<CloudBackup>[] = [
+  // Mirrors the default sort `AllCloudBackupsComponent` gives the data provider, so the table shows it.
+  protected readonly sortColumn = signal<string>('description');
+  protected readonly sortDirection = signal<TnSortEvent['direction']>('asc');
+
+  protected readonly busyRows = new BusyRows<number>();
+  private readonly table = viewChild<TnTableComponent<CloudBackup>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  // A card checks `row[column]`, which a backup has only in its job, so these answer for State and Last Run.
+  protected readonly isNeverEmpty = (): boolean => false;
+  protected readonly hasNeverRun = (row: CloudBackup): boolean => !row.job?.time_finished?.$date;
+
+  private readonly rowActions: IconActionConfig<CloudBackup>[] = [
     {
       iconName: tnIconMarker('pencil', 'mdi'),
       tooltip: this.translate.instant('Edit'),
@@ -143,13 +158,29 @@ export class CloudBackupListComponent {
       onClick: (row) => this.runNow(row),
       requiredRoles: this.requiredRoles,
     },
-    {
-      iconName: tnIconMarker('delete', 'mdi'),
-      tooltip: this.translate.instant('Delete'),
-      onClick: (row) => this.doDelete(row),
-      requiredRoles: this.requiredRoles,
-    },
   ];
+
+  private readonly deleteAction: IconActionConfig<CloudBackup> = {
+    iconName: tnIconMarker('delete', 'mdi'),
+    tooltip: this.translate.instant('Delete'),
+    onClick: (row) => this.doDelete(row),
+    requiredRoles: this.requiredRoles,
+  };
+
+  private readonly enabledActions = createShareEnabledActions<CloudBackup>({
+    translate: this.translate,
+    requiredRoles: this.requiredRoles,
+    isUnavailable: (row) => this.busyRows.isBusy(row.id),
+    unavailableReason: () => '',
+    onToggle: (row) => this.onChangeEnabledState(row),
+  });
+
+  /** A card has no Enabled switch, so it offers Enable or Disable here instead. */
+  protected readonly actions = computed(() => [
+    ...this.rowActions,
+    ...(this.isCardMode() ? this.enabledActions : []),
+    this.deleteAction,
+  ]);
 
   protected readonly trackByBackupId = (_index: number, row: CloudBackup): number => row.id;
 
@@ -261,14 +292,19 @@ export class CloudBackupListComponent {
     ).subscribe(() => this.dataProvider().load());
   }
 
-  protected onChangeEnabledState(cloudBackup: CloudBackup, toggle: TableToggleCellComponent): void {
+  /** `toggle` is the table's switch, put back if the change does not go through; a card's menu has none. */
+  protected onChangeEnabledState(cloudBackup: CloudBackup, toggle?: TableToggleCellComponent): void {
     this.api
       .call('cloud_backup.update', [cloudBackup.id, { enabled: !cloudBackup.enabled }])
-      .pipe(this.loader.withLoader(), takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        this.loader.withLoader(),
+        this.busyRows.track(cloudBackup.id),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: () => this.dataProvider().load(),
         error: (error: unknown) => {
-          toggle.revert();
+          toggle?.revert();
           this.dataProvider().load();
           this.errorHandler.showErrorModal(error);
         },

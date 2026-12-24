@@ -1,3 +1,7 @@
+@import '../../../sharing/components/share-disabled-badge';
+
+@include share-disabled-badge;
+
 :host {
   height: 100%;
 
