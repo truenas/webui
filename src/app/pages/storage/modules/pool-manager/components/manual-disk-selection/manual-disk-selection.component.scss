@@ -39,10 +39,22 @@
         }
       }
 
+      // A vertical tn-divider is height: 100% of the pane, so once the panes stack it turns into
+      // a tall empty strip between the disk list and the VDEVs. Draw a horizontal line instead.
+      .divider {
+        @media (max-width: $breakpoint-tablet) {
+          display: none;
+        }
+      }
+
       .right-pane {
         display: flex;
         flex-direction: column;
         flex-grow: 1;
+
+        @media (max-width: $breakpoint-tablet) {
+          border-top: 1px solid var(--lines);
+        }
       }
     }
   }
