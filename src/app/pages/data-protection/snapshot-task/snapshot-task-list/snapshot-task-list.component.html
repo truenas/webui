@@ -1,36 +1,4 @@
 <ix-page-header>
-  @if (scopeDataset(); as scope) {
-    <tn-chip
-      color="secondary"
-      [label]="scope"
-      [testId]="'dataset-scope'"
-      (onClose)="clearScope()"
-    ></tn-chip>
-
-    <tn-slide-toggle
-      [formControl]="includeChildrenControl"
-      [testId]="'include-child-datasets'"
-      [label]="'Include child datasets' | translate"
-    ></tn-slide-toggle>
-  }
-
-  <ix-basic-search
-    [query]="searchQuery()"
-    (queryChange)="onListFiltered($event)"
-  ></ix-basic-search>
-
-  <tn-button
-    [testId]="'snapshots'"
-    [label]="'Snapshots' | translate"
-    [routerLink]="['/datasets', 'snapshots']"
-  ></tn-button>
-
-  <ix-table-column-picker
-    [columns]="list.columns()"
-    [columnPreferencesKey]="'snapshotTaskList'"
-    (columnsChange)="list.columnsChange($event)"
-  ></ix-table-column-picker>
-
   <tn-button
     *ixRequiresRoles="requiredRoles"
     color="primary"
@@ -41,7 +9,51 @@
   ></tn-button>
 </ix-page-header>
 
-<div class="table-container">
+<!-- A real anchor, typed `button` so that it keeps the `button-snapshots` test id. -->
+<ng-template #snapshotsLink>
+  <a
+    class="snapshots-link"
+    tnTestIdType="button"
+    [tnTestId]="'snapshots'"
+    [routerLink]="['/datasets', 'snapshots']"
+  >{{ 'Snapshots' | translate }}</a>
+</ng-template>
+
+<tn-card [padContent]="false">
+  <ng-template tnCardHeaderActions>
+    <div class="actions">
+      <ix-basic-search
+        [query]="searchQuery()"
+        (queryChange)="onListFiltered($event)"
+      ></ix-basic-search>
+
+      @if (scopeDataset(); as scope) {
+        <tn-chip
+          color="secondary"
+          [label]="scope"
+          [testId]="'dataset-scope'"
+          (onClose)="clearScope()"
+        ></tn-chip>
+
+        <tn-slide-toggle
+          [formControl]="includeChildrenControl"
+          [testId]="'include-child-datasets'"
+          [label]="'Include child datasets' | translate"
+        ></tn-slide-toggle>
+      }
+
+      @if (!isCardMode()) {
+        <ng-container [ngTemplateOutlet]="snapshotsLink"></ng-container>
+      }
+
+      <ix-table-column-picker
+        [columns]="list.columns()"
+        [columnPreferencesKey]="'snapshotTaskList'"
+        (columnsChange)="list.columnsChange($event)"
+      ></ix-table-column-picker>
+    </div>
+  </ng-template>
+
   @if (list.empty.type() === EmptyType.NoPageData && !list.empty.count()) {
     <tn-empty
       [icon]="emptyIcon.name"
@@ -50,18 +62,28 @@
       [title]="emptyConfig.message | translate | flattenEmptyMessage"
     ></tn-empty>
   } @else {
+    <!-- tn-table's card sort bar has no slot, so the link is laid over its right end. -->
+    @if (isCardMode()) {
+      <div class="sort-bar-link">
+        <ng-container [ngTemplateOutlet]="snapshotsLink"></ng-container>
+      </div>
+    }
+
     <tn-table
       class="table"
+      mobileLayout="cards"
+      [cardEmptyPlaceholder]="true"
       [expandOnRowClick]="true"
       [testId]="'table-table'"
       [ixUiSearch]="searchableElements.elements.tasks"
       [rowTestId]="uniqueRowTag"
       [dataSource]="list.rows()"
-      [displayedColumns]="list.displayedColumns()"
+      [displayedColumns]="displayedColumns()"
       [trackBy]="trackByTaskId"
       [loading]="list.isLoading()"
       [loadingMessage]="list.loadingMessage()"
       [expandable]="true"
+      [expansionKey]="taskKey"
       [clickable]="true"
       [emptyMessage]="list.empty.message()"
       [emptyDescription]="list.empty.description()"
@@ -76,6 +98,14 @@
             [uniqueRowTag]="uniqueRowTag(row)"
             [tooltip]="row.dataset || ''"
           ></ix-table-text-cell>
+          @if (isCardMode()) {
+            <ix-table-text-cell
+              class="naming-schema"
+              [value]="row.naming_schema"
+              [title]="titles().namingSchema"
+              [uniqueRowTag]="uniqueRowTag(row)"
+            ></ix-table-text-cell>
+          }
         </ng-template>
       </ng-container>
 
@@ -89,7 +119,8 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'naming_schema'" [label]="titles().namingSchema" [sortable]="true">
+      <!-- On a card it is in the title, where it tells apart two tasks on one dataset. -->
+      <ng-container [tnColumnDef]="'naming_schema'" [label]="titles().namingSchema" [sortable]="true" [cardHidden]="true">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.naming_schema"
@@ -99,7 +130,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'when'" [label]="titles().when" [sortable]="true">
+      <ng-container [tnColumnDef]="'when'" [label]="titles().when" [sortable]="true" [cardIsEmpty]="isNeverEmpty">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="getActiveHours(row)"
@@ -109,7 +140,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'frequency'" [label]="titles().frequency" [sortable]="true" [cardPriority]="2">
+      <ng-container [tnColumnDef]="'frequency'" [label]="titles().frequency" [sortable]="true" [cardPriority]="2" [cardIsEmpty]="isNeverEmpty">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             testIdSuffix="row-schedule"
@@ -121,7 +152,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'next-run'" [label]="titles().nextRun" [sortable]="true">
+      <ng-container [tnColumnDef]="'next-run'" [label]="titles().nextRun" [sortable]="true" [cardIsEmpty]="isNeverEmpty">
         <ng-template let-row tnCellDef>
           <ix-table-relative-date-cell
             [value]="getNextRun(row)"
@@ -131,7 +162,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'last-run'" [label]="titles().lastRun" [sortable]="true">
+      <ng-container [tnColumnDef]="'last-run'" [label]="titles().lastRun" [sortable]="true" [cardIsEmpty]="hasNeverRun">
         <ng-template let-row tnCellDef>
           <ix-table-relative-date-cell
             [value]="row.state?.datetime?.$date"
@@ -151,7 +182,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'legacy'" [label]="titles().legacy" [sortable]="true">
+      <ng-container [tnColumnDef]="'legacy'" [label]="titles().legacy" [sortable]="true" [cardIsEmpty]="isNeverEmpty">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.legacy | yesNo | translate"
@@ -171,7 +202,7 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'enabled'" [label]="titles().enabled" [sortable]="true" [width]="'70px'">
+      <ng-container [tnColumnDef]="'enabled'" [label]="titles().enabled" [sortable]="true" [width]="'70px'" [cardPriority]="1">
         <ng-template let-row tnCellDef>
           <ix-table-text-cell
             [value]="row.enabled | yesNo | translate"
@@ -193,7 +224,7 @@
 
       <ng-template let-task tnDetailRowDef>
         <ix-table-details-row
-          [hiddenColumns]="list.hiddenColumns()"
+          [hiddenColumns]="hiddenColumns()"
           [row]="task"
           [uniqueRowTag]="uniqueRowTag(task)"
         >
@@ -218,4 +249,4 @@
 
     <tn-table-pager [dataProvider]="dataProvider"></tn-table-pager>
   }
-</div>
+</tn-card>

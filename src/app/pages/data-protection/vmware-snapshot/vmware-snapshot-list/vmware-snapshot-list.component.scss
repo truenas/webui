@@ -1,5 +1,21 @@
+@import '../../../sharing/components/tn-table-in-card';
+@import '../../../sharing/components/card-search-header';
+@import '../../../sharing/components/page-header-title-row';
+
+@include tn-table-in-card;
+@include card-search-header;
+@include page-header-title-row;
+
 .table-details-row-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+// Tells apart the cards of two snapshots on one host, which is why only a card shows it.
+.title-filesystem {
+  color: var(--tn-fg2);
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
 }

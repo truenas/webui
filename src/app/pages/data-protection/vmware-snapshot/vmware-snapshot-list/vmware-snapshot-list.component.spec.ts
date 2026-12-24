@@ -1,7 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnButtonHarness, TnTableHarness } from '@truenas/ui-components';
+import { TnButtonHarness, TnTableHarness, TnTableTesting } from '@truenas/ui-components';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ConfirmDeleteCallOptions } from 'app/interfaces/dialog.interface';
@@ -18,6 +18,13 @@ describe('VmwareSnapshotListComponent', () => {
   let spectator: Spectator<VmwareSnapshotListComponent>;
   let loader: HarnessLoader;
   let table: TnTableHarness;
+  let restoreResizeObserver: () => void;
+
+  beforeEach(() => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
+  });
+
+  afterEach(() => restoreResizeObserver());
 
   const vmwareSnapshots = [
     {
@@ -102,6 +109,21 @@ describe('VmwareSnapshotListComponent', () => {
       call: expect.any(Function),
     });
 
+    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('vmware.delete', [1]);
+  });
+
+  it('shows each snapshot as a card, titled by host and filesystem, in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(1);
+    expect(await table.getCardTitle(0)).toBe('esxi-host-1tank/vm');
+    expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['state', 'datastore', 'username']);
+    expect(await table.getCardFieldValue(0, 'datastore')).toBe('datastore1');
+
+    await table.toggleCardDetail(0);
+    const deleteButton = await loader.getHarness(TnButtonHarness.with({ label: 'Delete' }));
+    await deleteButton.click();
     expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('vmware.delete', [1]);
   });
 });
