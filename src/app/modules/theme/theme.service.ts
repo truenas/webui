@@ -269,7 +269,7 @@ export class ThemeService {
    * Synchronizes the WebUI theme with the component library theme.
    * This compatibility layer ensures both theme systems stay in sync.
    */
-  private syncComponentLibraryTheme(webuiThemeName: string): void {
+  syncComponentLibraryTheme(webuiThemeName: string): void {
     const tnTheme = this.mapWebuiThemeToComponentLibraryTheme(webuiThemeName);
     if (tnTheme) {
       this.tnThemeService.setTheme(tnTheme);
