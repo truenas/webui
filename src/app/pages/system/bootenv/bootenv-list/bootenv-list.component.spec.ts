@@ -1,20 +1,26 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnIconButtonHarness, TnTableHarness } from '@truenas/ui-components';
+import { provideMockStore } from '@ngrx/store/testing';
+import { CallResponse } from '@truenas/api-client';
+import {
+  TnButtonHarness, TnDialog, TnIconButtonHarness, TnTableHarness,
+} from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
 import { of } from 'rxjs';
 import { FakeFormatDateTimePipe } from 'app/core/testing/classes/fake-format-datetime.pipe';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { BootEnvironment } from 'app/interfaces/boot-environment.interface';
+import { selectAlerts } from 'app/modules/alerts/store/alert.selectors';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SlideInResult } from 'app/modules/slide-ins/slide-in-result';
 import { ApiService } from 'app/modules/websocket/api.service';
-import { WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
+import { WebUiApiDirectory, WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
+import { BootPoolUsageComponent } from 'app/pages/system/bootenv/boot-pool-usage/boot-pool-usage.component';
 import { BootEnvironmentListComponent } from 'app/pages/system/bootenv/bootenv-list/bootenv-list.component';
 import { fakeBootEnvironmentsDataSource } from 'app/pages/system/bootenv/test/fake-boot-environments';
 
@@ -52,12 +58,23 @@ describe('BootEnvironmentListComponent', () => {
       mockApi([
         mockQuery('boot.environment.query', bootEnvironmentsWithKeep as unknown as WebUiQueryEntity<'boot.environment.query'>[]),
         mockCall('boot.environment.keep', null),
+        mockCall('boot.get_state', {
+          size: 20 * 1024 ** 3,
+          allocated: 6 * 1024 ** 3,
+          free: 14 * 1024 ** 3,
+        } as unknown as CallResponse<WebUiApiDirectory, 'boot.get_state'>),
       ]),
+      provideMockStore({
+        selectors: [{ selector: selectAlerts, value: [] }],
+      }),
       mockProvider(DialogService, {
         confirm: jest.fn(() => of(true)),
       }),
       mockProvider(FormSidePanelService, {
         openForm: jest.fn(() => SlideInResult.empty()),
+      }),
+      mockProvider(TnDialog, {
+        open: jest.fn(() => ({ closed: of(true) })),
       }),
       mockAuth(),
     ],
@@ -156,5 +173,32 @@ describe('BootEnvironmentListComponent', () => {
 
     expect(await table.isRowSelected(1)).toBe(true);
     expect(spectator.query('.batch-actions-toolbar')).toBeTruthy();
+  });
+
+  it('shows the boot pool usage summary', () => {
+    expect(spectator.query(BootPoolUsageComponent)).toBeTruthy();
+  });
+
+  it('reloads the boot pool usage, letting the pool settle, after boot environments are deleted', async () => {
+    const usage = spectator.query(BootPoolUsageComponent)!;
+    jest.spyOn(usage, 'load');
+
+    await table.toggleRowSelection(1);
+    const deleteButton = await loader.getHarness(TnButtonHarness.with({ label: 'Delete' }));
+    await deleteButton.click();
+
+    expect(spectator.inject(TnDialog).open).toHaveBeenCalled();
+    expect(usage.load).toHaveBeenCalledWith({ settle: true });
+  });
+
+  it('reloads the boot pool usage after a boot environment is cloned', async () => {
+    const usage = spectator.query(BootPoolUsageComponent)!;
+    jest.spyOn(usage, 'load');
+    jest.mocked(spectator.inject(FormSidePanelService).openForm).mockReturnValue(SlideInResult.success(true));
+
+    const [cloneButton] = await loader.getAllHarnesses(TnIconButtonHarness.with({ name: 'mdi-content-copy' }));
+    await cloneButton.click();
+
+    expect(usage.load).toHaveBeenCalled();
   });
 });
