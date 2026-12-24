@@ -1,6 +1,7 @@
 import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import { format } from 'date-fns';
+import { MockComponent } from 'ng-mocks';
 import { BehaviorSubject, of } from 'rxjs';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ReportingGraphName } from 'app/enums/reporting.enum';
@@ -38,6 +39,15 @@ describe('ReportComponent', () => {
 
   const createComponent = createComponentFactory({
     component: ReportComponent,
+    overrideComponents: [
+      [
+        ReportComponent,
+        {
+          remove: { imports: [LineChartComponent] },
+          add: { imports: [MockComponent(LineChartComponent)] },
+        },
+      ],
+    ],
     providers: [
       mockProvider(FormatDateTimePipe, {
         transform: jest.fn((date) => {
@@ -357,6 +367,43 @@ describe('ReportComponent', () => {
       spectator.component.ngOnInit();
 
       expect(spectator.component.timezone).toBe('America/New_York');
+    });
+  });
+
+  describe('range with no data', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+      spectator = createComponent({
+        props: {
+          report: {
+            name: 'cpu',
+            title: 'CPU Usage',
+            vertical_label: '%',
+          } as Report,
+        },
+      });
+      jest.advanceTimersByTime(1000);
+      spectator.detectComponentChanges();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('draws the chart and the legend while the range has data', () => {
+      expect(spectator.query('ix-linechart')).toExist();
+      expect(spectator.query('table.legend-table')).toExist();
+      expect(spectator.query('tn-empty')).not.toExist();
+    });
+
+    it('swaps the chart for an empty state and hides the legend when stepping to a range with no data', () => {
+      spectator.component.data = { ...mockReportingData, legend: [], data: [] } as ReportingData;
+      spectator.detectComponentChanges();
+
+      expect(spectator.query('ix-linechart')).not.toExist();
+      expect(spectator.query('table.legend-table')).not.toExist();
+      expect(spectator.query('tn-empty')).toHaveText('No Data');
+      expect(spectator.query('tn-empty')).toHaveText('Nothing was recorded for this time range.');
     });
   });
 });

@@ -45,7 +45,7 @@ import {
 } from 'app/pages/reports-dashboard/interfaces/report.interface';
 import { refreshInterval } from 'app/pages/reports-dashboard/reports.constants';
 import { ReportsService } from 'app/pages/reports-dashboard/reports.service';
-import { formatData } from 'app/pages/reports-dashboard/utils/report.utils';
+import { formatData, hasChartData } from 'app/pages/reports-dashboard/utils/report.utils';
 import { AppState } from 'app/store';
 import { waitForPreferences } from 'app/store/preferences/preferences.selectors';
 import { selectTimezone } from 'app/store/system-config/system-config.selectors';
@@ -167,6 +167,11 @@ export class ReportComponent implements OnInit, OnChanges, OnDestroy {
       ReportingGraphName.ZfsArcResult,
       ReportingGraphName.Memory,
     ].includes(this.data?.name as ReportingGraphName);
+  }
+
+  /** Data came back for this range, but there is nothing in it to plot. */
+  protected get isEmptyRange(): boolean {
+    return Boolean(this.data) && !hasChartData(this.data);
   }
 
   get shouldShowLegendValue(): boolean {

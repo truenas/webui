@@ -70,16 +70,27 @@
         <div class="card-content">
           <div class="chart-wrapper-outer">
             <div class="chart-wrapper">
-              <ix-linechart
-                [chartId]="chartId"
-                [chartColors]="chartColors"
-                [data]="data"
-                [stacked]="isStacked"
-                [timezone]="timezone"
-                [report]="report()"
-                [labelY]="report().vertical_label || ''"
-                (zoomChange)="onZoomChange($event)"
-              ></ix-linechart>
+              @if (isEmptyRange) {
+                <tn-empty
+                  class="empty-range"
+                  icon="chart-line"
+                  iconLibrary="mdi"
+                  iconSize="48px"
+                  [title]="'No Data' | translate"
+                  [description]="'Nothing was recorded for this time range.' | translate"
+                ></tn-empty>
+              } @else {
+                <ix-linechart
+                  [chartId]="chartId"
+                  [chartColors]="chartColors"
+                  [data]="data"
+                  [stacked]="isStacked"
+                  [timezone]="timezone"
+                  [report]="report()"
+                  [labelY]="report().vertical_label || ''"
+                  (zoomChange)="onZoomChange($event)"
+                ></ix-linechart>
+              }
             </div>
 
             <div class="legend-wrapper timestamps">
@@ -122,7 +133,7 @@
               </div>
             }
 
-            @if (report() && data?.legend) {
+            @if (report() && data?.legend?.length) {
               <div class="legend-group-wrapper">
                 <table class="legend-table" tnTestIdType="table" [tnTestId]="['reports-table', report().title]">
                   <!-- Table Header-->

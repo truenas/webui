@@ -278,3 +278,14 @@ export function isUpsRuntimeWithData(
     && Array.isArray(data)
     && data.length > 0;
 }
+
+/**
+ * Whether a reporting result has anything to plot. A range the box has no
+ * samples for comes back with no rows and, once `optimizeLegend` strips `time`,
+ * an empty legend.
+ */
+export function hasChartData(reportingData: ReportingData | undefined): boolean {
+  return Boolean(reportingData?.legend?.length)
+    && Array.isArray(reportingData?.data)
+    && reportingData.data.length > 0;
+}
