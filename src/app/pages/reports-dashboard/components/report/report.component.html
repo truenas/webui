@@ -73,16 +73,20 @@
         <mat-card-content class="card-content">
           <div class="chart-wrapper-outer">
             <div class="chart-wrapper">
-              <ix-linechart
-                [chartId]="chartId"
-                [chartColors]="chartColors"
-                [data]="data"
-                [stacked]="isStacked"
-                [timezone]="timezone"
-                [report]="report()"
-                [labelY]="report().vertical_label || ''"
-                (zoomChange)="onZoomChange($event)"
-              ></ix-linechart>
+              @if (isEmptyRange) {
+                <ix-empty class="empty-range" [conf]="emptyRangeConf"></ix-empty>
+              } @else {
+                <ix-linechart
+                  [chartId]="chartId"
+                  [chartColors]="chartColors"
+                  [data]="data"
+                  [stacked]="isStacked"
+                  [timezone]="timezone"
+                  [report]="report()"
+                  [labelY]="report().vertical_label || ''"
+                  (zoomChange)="onZoomChange($event)"
+                ></ix-linechart>
+              }
             </div>
 
             <div class="legend-wrapper timestamps">
@@ -106,75 +110,78 @@
           </div>
 
           <section #legendElement class="legend">
-            @if (report() && data?.legend) {
-              <div class="legend-timestamp">
-                @if (data && legendData.xHTML && shouldShowLegendValue) {
-                  <h4>
-                    <strong>{{ 'Time' | translate }}:</strong>
-                    @if (legendData.xHTML) {
-                      <span class="date">
-                        <ix-date [date]="getDateFromString(legendData.xHTML)"></ix-date>
-                      </span>
-                    }
-                  </h4>
-                }
-              </div>
-            }
-
-            @if (report() && data?.legend) {
-              <div class="legend-group-wrapper">
-                <table class="legend-table" [ixTest]="['reports-table', report().title]">
-                  <!-- Table Header-->
-                  <tr class="legend-group header" ixTest="table-header">
-                    <th class="legend-label">
-                      <strong>{{ 'Key' | translate }}</strong>
-                    </th>
-                    @if (data?.aggregations) {
-                      @for (item of data?.aggregations | keyvalue; track item) {
-                        <th class="legend-label">
-                          <strong>{{ item.key | translate }}</strong>
-                        </th>
-                      }
-                    }
-                  </tr>
-                  <!-- Table Rows -->
-                  @for (legendItem of data.legend; track legendItem; let i = $index) {
-                    <tr class="legend-group" [ixTest]="legendItem">
-                      <td class="legend-label">
-                        <!--Legend Label-->
-                        @if (chartColors && legendItem) {
-                          <div
-                            class="swatch"
-                            [style.background-color]="chartColors[i]"
-                          ></div>
-                        }
-                        <span class="legend-item">
-                          <strong>{{ legendItem | translate }}</strong>
+            <!-- Hover values belong to the chart, which an empty range removes. -->
+            @if (!isEmptyRange) {
+              @if (report() && data?.legend) {
+                <div class="legend-timestamp">
+                  @if (data && legendData.xHTML && shouldShowLegendValue) {
+                    <h4>
+                      <strong>{{ 'Time' | translate }}:</strong>
+                      @if (legendData.xHTML) {
+                        <span class="date">
+                          <ix-date [date]="getDateFromString(legendData.xHTML)"></ix-date>
                         </span>
-                        @if (legendData.series?.[i]?.yHTML && shouldShowLegendValue) {
-                          <span class="date">:
-                            {{ legendData.series[i].yHTML | translate }}
-                          </span>
-                        }
-                      </td>
-                      <!-- Aggregations -->
+                      }
+                    </h4>
+                  }
+                </div>
+              }
+
+              @if (report() && data?.legend) {
+                <div class="legend-group-wrapper">
+                  <table class="legend-table" [ixTest]="['reports-table', report().title]">
+                    <!-- Table Header-->
+                    <tr class="legend-group header" ixTest="table-header">
+                      <th class="legend-label">
+                        <strong>{{ 'Key' | translate }}</strong>
+                      </th>
                       @if (data?.aggregations) {
-                        @for (item of data.aggregations | keyvalue; track item) {
-                          <td class="report-analytics">
-                            <span>{{ item.value[i] ? item.value[i] : 'null' }}</span>
-                          </td>
+                        @for (item of data?.aggregations | keyvalue; track item) {
+                          <th class="legend-label">
+                            <strong>{{ item.key | translate }}</strong>
+                          </th>
                         }
                       }
                     </tr>
-                  }
-                </table>
-              </div>
-            }
-            @if (legendData.stackedTotalHTML && shouldShowTotal && shouldShowLegendValue) {
-              <h4 class="total-line">
-                <strong>{{ 'Total' | translate }}:</strong>
-                <span>{{ legendData.stackedTotalHTML | translate }}</span>
-              </h4>
+                    <!-- Table Rows -->
+                    @for (legendItem of data.legend; track legendItem; let i = $index) {
+                      <tr class="legend-group" [ixTest]="legendItem">
+                        <td class="legend-label">
+                          <!--Legend Label-->
+                          @if (chartColors && legendItem) {
+                            <div
+                              class="swatch"
+                              [style.background-color]="chartColors[i]"
+                            ></div>
+                          }
+                          <span class="legend-item">
+                            <strong>{{ legendItem | translate }}</strong>
+                          </span>
+                          @if (legendData.series?.[i]?.yHTML && shouldShowLegendValue) {
+                            <span class="date">:
+                              {{ legendData.series[i].yHTML | translate }}
+                            </span>
+                          }
+                        </td>
+                        <!-- Aggregations -->
+                        @if (data?.aggregations) {
+                          @for (item of data.aggregations | keyvalue; track item) {
+                            <td class="report-analytics">
+                              <span>{{ item.value[i] ? item.value[i] : 'null' }}</span>
+                            </td>
+                          }
+                        }
+                      </tr>
+                    }
+                  </table>
+                </div>
+              }
+              @if (legendData.stackedTotalHTML && shouldShowTotal && shouldShowLegendValue) {
+                <h4 class="total-line">
+                  <strong>{{ 'Total' | translate }}:</strong>
+                  <span>{{ legendData.stackedTotalHTML | translate }}</span>
+                </h4>
+              }
             }
           </section>
         </mat-card-content>
