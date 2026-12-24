@@ -518,6 +518,10 @@ export class ReportComponent implements OnInit, OnChanges, OnDestroy {
     ).subscribe({
       next: (event) => {
         this.data = formatData(cloneDeep(event));
+        if (!hasChartData(this.data)) {
+          // The chart that produced these hover values is gone.
+          this.legendData = {} as LegendDataWithStackedTotalHtml;
+        }
         this.cdr.markForCheck();
       },
       error: (err: unknown) => {
@@ -580,7 +584,8 @@ export class ReportComponent implements OnInit, OnChanges, OnDestroy {
 
     // Wait a tick to ensure DOM is updated
     setTimeout(() => {
-      this.lineChart().resize();
+      // An empty range can remove the chart before this tick.
+      this.lineChart()?.resize();
     }, 0);
   }
 }

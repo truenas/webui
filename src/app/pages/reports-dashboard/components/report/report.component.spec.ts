@@ -396,6 +396,31 @@ describe('ReportComponent', () => {
       expect(spectator.query('tn-empty')).not.toExist();
     });
 
+    it('drops the hover Time and Total once a fetched range comes back empty', () => {
+      spectator.component.legendData = {
+        chartId: spectator.component.chartId,
+        xHTML: '2026-12-17 01:00:00',
+        stackedTotalHTML: '5 GiB',
+      } as LegendDataWithStackedTotalHtml;
+      spectator.component.data = { ...mockReportingData, name: ReportingGraphName.Memory } as ReportingData;
+      spectator.detectComponentChanges();
+      expect(spectator.query('section.legend')).toHaveText('Total');
+
+      jest.mocked(spectator.inject(ReportsService).getNetData).mockReturnValue(of({
+        ...mockReportingData,
+        name: ReportingGraphName.Memory,
+        legend: [],
+        data: [],
+      } as ReportingData));
+      spectator.component.stepBack();
+      spectator.detectComponentChanges();
+
+      expect(spectator.query('tn-empty')).toHaveText('No Data');
+      expect(spectator.query('section.legend')).not.toHaveText('Time');
+      expect(spectator.query('section.legend')).not.toHaveText('Total');
+      expect(spectator.component.legendData).toEqual({});
+    });
+
     it('swaps the chart for an empty state and hides the legend when stepping to a range with no data', () => {
       spectator.component.data = { ...mockReportingData, legend: [], data: [] } as ReportingData;
       spectator.detectComponentChanges();
