@@ -17,7 +17,7 @@ import { ThemeService } from 'app/modules/theme/theme.service';
 import { Report, LegendDataWithStackedTotalHtml } from 'app/pages/reports-dashboard/interfaces/report.interface';
 import { ReportsService } from 'app/pages/reports-dashboard/reports.service';
 import { PlotterService } from 'app/pages/reports-dashboard/services/plotter.service';
-import { determineTimeUnit, isUpsRuntimeWithData } from '../../utils/report.utils';
+import { determineTimeUnit, hasChartData, isUpsRuntimeWithData } from '../../utils/report.utils';
 
 interface Conversion {
   value: number;
@@ -51,7 +51,7 @@ export class LineChartComponent implements AfterViewInit, OnDestroy, OnChanges {
   lastMinDate: number;
   lastMaxDate: number;
 
-  chart: Dygraph;
+  chart?: Dygraph;
 
   units = '';
   yLabelPrefix: string;
@@ -80,7 +80,12 @@ export class LineChartComponent implements AfterViewInit, OnDestroy, OnChanges {
   }
 
   private renderGraph(update: boolean, resetDateWindow: boolean): void {
-    if (!this.data()?.legend?.length) {
+    if (!hasChartData(this.data())) {
+      // Nothing to plot for this range. Drop the previous chart instead of
+      // leaving it up: it would keep showing the old range's series and axis
+      // under Start/End dates that no longer match it.
+      this.chart?.destroy();
+      this.chart = undefined;
       return;
     }
 
@@ -115,7 +120,7 @@ export class LineChartComponent implements AfterViewInit, OnDestroy, OnChanges {
       stackedGraph: this.stacked(),
     } as unknown as dygraphs.Options;
 
-    if (update) {
+    if (update && this.chart) {
       this.chart.updateOptions({
         ...options,
         // Without `file` the chart keeps plotting whatever it was built with,
@@ -411,7 +416,7 @@ export class LineChartComponent implements AfterViewInit, OnDestroy, OnChanges {
     const zoomRange = endDate - startDate;
 
     if (zoomRange < maxZoomLevel) {
-      this.chart.updateOptions({
+      this.chart?.updateOptions({
         dateWindow: [this.lastMinDate, this.lastMaxDate],
         animatedZooms: false,
       });
