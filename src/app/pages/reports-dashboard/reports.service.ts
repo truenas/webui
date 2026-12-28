@@ -94,6 +94,11 @@ export class ReportsService {
   }
 
   truncateData(data: number[][]): number[][] {
+    // A range with no samples comes back as `[]`. The loop below reads the last row before checking the length.
+    if (!data.length) {
+      return data;
+    }
+
     let finished = false;
     let index = data.length - 1;
     do {

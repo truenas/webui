@@ -1,10 +1,13 @@
-import { Injector, runInInjectionContext, signal } from '@angular/core';
+import {
+  ApplicationRef, Injector, runInInjectionContext, signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FieldTree, form } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { Observable, Subject, throwError } from 'rxjs';
 import {
-  requiredList, validateBwlimit, validateEmail, validateFutureDate, validateIpAddress, validateNamingSchema,
-  validateNotIn, validateRange, validateRegex,
+  requiredList, validateBwlimit, validateEmail, validateFileSize, validateFutureDate, validateIpAddress,
+  validateNamingSchema, validateNotIn, validateNotInAsync, validateNotPoolRoot, validateRange, validateRegex,
 } from 'app/modules/forms/signal-forms/signal-validators';
 
 interface Model {
@@ -22,6 +25,8 @@ interface Model {
   regex: string;
   limits: string[];
   expiresAt: Date | null;
+  file: File | null;
+  uploadPath: string;
 }
 
 describe('signal validators', () => {
@@ -48,9 +53,12 @@ describe('signal validators', () => {
       regex: '',
       limits: [],
       expiresAt: null,
+      file: null,
+      uploadPath: '',
       ...value,
     });
     return form(model, (path) => {
+      validateNotPoolRoot(path.uploadPath, 'Pick a dataset.');
       validateRange(path.tag, 1, 4094);
       validateIpAddress(path.ip);
       validateIpAddress(path.cidr, { cidr: true });
@@ -65,6 +73,7 @@ describe('signal validators', () => {
       validateRegex(path.regex);
       validateBwlimit(path.limits);
       validateFutureDate(path.expiresAt);
+      validateFileSize(path.file, 1024);
     });
   }
 
@@ -229,6 +238,29 @@ describe('signal validators', () => {
     expect(kinds(tree.limits)).toEqual(['invalidRcloneBandwidthLimit']);
   });
 
+  it('refuses a file larger than the limit', () => {
+    const tree = createForm({ file: new File(['x'.repeat(1024)], 'small.keytab') });
+    expect(kinds(tree.file)).toEqual([]);
+
+    tree.file().value.set(new File(['x'.repeat(1025)], 'big.keytab'));
+    expect(kinds(tree.file)).toEqual(['maxFileSize']);
+  });
+
+  it('validateNotPoolRoot refuses /mnt and a pool root, and passes an empty path and a dataset', () => {
+    const tree = createForm();
+    expect(kinds(tree.uploadPath)).toEqual([]);
+
+    ['/mnt', '/mnt/', '/mnt/tank', '/mnt/tank/'].forEach((path) => {
+      tree.uploadPath().value.set(path);
+      expect(tree.uploadPath().errors()).toEqual([
+        expect.objectContaining({ kind: 'poolRoot', message: 'Pick a dataset.' }),
+      ]);
+    });
+
+    tree.uploadPath().value.set('/mnt/tank/isos');
+    expect(kinds(tree.uploadPath)).toEqual([]);
+  });
+
   describe('validateFutureDate', () => {
     beforeEach(() => jest.useFakeTimers({ now: new Date(2026, 11, 15, 14, 30) }));
     afterEach(() => jest.useRealTimers());
@@ -249,6 +281,64 @@ describe('signal validators', () => {
 
       tree.expiresAt().value.set(new Date(2026, 11, 15));
       expect(kinds(tree.expiresAt)).toEqual(['futureDate']);
+    });
+  });
+
+  describe('validateNotInAsync', () => {
+    function createNameForm(
+      names$: Observable<string[]>,
+      options: { when?: () => boolean } = {},
+    ): FieldTree<{ name: string }> {
+      TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+      return runInInjectionContext(TestBed.inject(Injector), () => form(
+        signal({ name: '' }),
+        (path) => validateNotInAsync(path.name, names$, options),
+      ));
+    }
+
+    it('requests the names once, for the first value, and refuses the ones taken', async () => {
+      const names$ = new Subject<string[]>();
+      const tree = createNameForm(names$);
+      TestBed.tick();
+      expect(names$.observed).toBe(false);
+
+      tree.name().value.set('taken');
+      TestBed.tick();
+      expect(names$.observed).toBe(true);
+      expect(tree.name().pending()).toBe(true);
+      expect(tree.name().invalid()).toBe(false);
+
+      names$.next(['taken']);
+      names$.complete();
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(tree.name().errors()).toEqual([
+        expect.objectContaining({ kind: 'forbidden', message: 'The name "{value}" is already in use.' }),
+      ]);
+
+      tree.name().value.set('free');
+      TestBed.tick();
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(tree.name().valid()).toBe(true);
+    });
+
+    it('skips the check when the names cannot be loaded', async () => {
+      jest.spyOn(console, 'error').mockImplementation();
+      const tree = createNameForm(throwError(() => new Error('offline')));
+      tree.name().value.set('any');
+      TestBed.tick();
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      expect(tree.name().valid()).toBe(true);
+    });
+
+    it('requests nothing while it does not apply', () => {
+      const names$ = new Subject<string[]>();
+      const tree = createNameForm(names$, { when: () => false });
+      tree.name().value.set('taken');
+      TestBed.tick();
+
+      expect(names$.observed).toBe(false);
+      expect(tree.name().valid()).toBe(true);
     });
   });
 });

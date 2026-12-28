@@ -1,3 +1,20 @@
+<ix-page-header>
+  <span title-badge class="title-badges">
+    <span class="experimental-badge early-access">{{ 'Early Access' | translate }}</span>
+    <ix-service-state-button [service]="service()"></ix-service-state-button>
+  </span>
+
+  <tn-button
+    *ixRequiresRoles="requiredRoles"
+    color="primary"
+    [testId]="'add-webshare'"
+    [ixUiSearch]="searchableElements.elements.createWebShare"
+    [disabled]="!hasTruenasConnect()"
+    [label]="'Add' | translate"
+    (onClick)="doAdd()"
+  ></tn-button>
+</ix-page-header>
+
 @if (!hasTruenasConnect()) {
   <tn-banner
     class="clickable"
@@ -26,14 +43,6 @@
 }
 
 <tn-card [padContent]="false">
-  <div tnCardHeader class="header-title">
-    <h3 class="tn-card__title">{{ 'WebShare' | translate }}</h3>
-    <span class="experimental-badge early-access">{{ 'Early Access' | translate }}</span>
-    <ix-service-state-button
-      [service]="service()"
-    ></ix-service-state-button>
-  </div>
-
   <ng-template tnCardHeaderActions>
     <div class="actions">
       <ix-basic-search
@@ -46,16 +55,6 @@
         [columnPreferencesKey]="'webshareList'"
         (columnsChange)="onColumnsChange($event)"
       ></ix-table-column-picker>
-
-      <tn-button
-        *ixRequiresRoles="requiredRoles"
-        color="primary"
-        [testId]="'add-webshare'"
-        [ixUiSearch]="searchableElements.elements.createWebShare"
-        [disabled]="!hasTruenasConnect()"
-        [label]="'Add' | translate"
-        (onClick)="doAdd()"
-      ></tn-button>
     </div>
   </ng-template>
 
@@ -70,6 +69,8 @@
   } @else {
     <tn-table
       class="table"
+      mobileLayout="cards"
+      [cardEmptyPlaceholder]="true"
       [testId]="'table-table'"
       [ixUiSearch]="searchableElements.elements.webshareList"
       [rowTestId]="uniqueRowTag"

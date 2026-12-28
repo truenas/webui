@@ -170,6 +170,16 @@ export const s3LogLevelLabels = new Map<S3LogLevel, string>([
   [S3LogLevel.Debug, T('Debug')],
 ]);
 
+export enum S3TlsVersion {
+  Tls12 = 'TLSv1.2',
+  Tls13 = 'TLSv1.3',
+}
+
+export const s3TlsVersionLabels = new Map<S3TlsVersion, string>([
+  [S3TlsVersion.Tls12, T('TLS 1.2')],
+  [S3TlsVersion.Tls13, T('TLS 1.3')],
+]);
+
 export enum S3AccessKeyStatus {
   Enabled = 'ENABLED',
   Disabled = 'DISABLED',

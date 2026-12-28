@@ -6,7 +6,7 @@ import { provideMockStore } from '@ngrx/store/testing';
 import {
   TnButtonHarness, TnDialog, TnMenuHarness, TnSlideToggleHarness, TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { NfsSecurityProvider } from 'app/enums/nfs-security-provider.enum';
@@ -221,6 +221,22 @@ describe('NfsCardComponent', () => {
         [10, { enabled: false }, { force_path_conflicts: false }],
       );
       expect(spectator.inject(SnackbarService).success).toHaveBeenCalledWith('NFS share «/mnt/x» disabled');
+    });
+
+    it('sends the change once when Disable is pressed again while it saves', async () => {
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+      const update$ = new Subject<NfsShare>();
+      const call = jest.spyOn(spectator.inject(ApiService), 'call').mockReturnValue(update$ as never);
+
+      await (await openRowMenu()).clickItem({ label: 'Disable' });
+      const menu = await openRowMenu();
+      await menu.clickItem({ label: 'Disable' });
+      expect(call.mock.calls.filter(([method]) => method === 'sharing.nfs.update')).toHaveLength(1);
+      expect(await menu.isItemDisabled({ label: 'Disable' })).toBe(true);
+
+      update$.error(new Error('nope'));
+      expect(await menu.isItemDisabled({ label: 'Disable' })).toBe(false);
     });
   });
 

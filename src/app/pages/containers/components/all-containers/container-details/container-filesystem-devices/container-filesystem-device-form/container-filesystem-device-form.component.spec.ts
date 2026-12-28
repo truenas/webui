@@ -1,7 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnButtonHarness, TnInputHarness, TnFilePickerHarness } from '@truenas/ui-components';
+import { TnButtonHarness, TnFilePickerHarness } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
@@ -10,6 +10,7 @@ import { ContainerDeviceType, ContainerType } from 'app/enums/container.enum';
 import { Container, ContainerFilesystemDevice } from 'app/interfaces/container.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import {
@@ -44,16 +45,14 @@ describe('ContainerFilesystemDeviceFormComponent', () => {
     ],
   });
 
-  const getSourceExplorer = (): Promise<TnFilePickerHarness> => loader.getHarness(
-    TnFilePickerHarness.with({ selector: '[formControlName="source"]' }),
-  );
+  const getSourceExplorer = (): Promise<TnFilePickerHarness> => loader.getHarness(TnFilePickerHarness);
 
   const setSource = async (value: string): Promise<void> => {
     await (await getSourceExplorer()).setValue(value);
   };
 
-  const getTargetInput = (): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: '[formControlName="target"]' }),
+  const getTargetInput = (): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label: 'Container Mount Path' }),
   );
 
   describe('creating a filesystem device', () => {

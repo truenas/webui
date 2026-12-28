@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [editData]="editingRow()"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
@@ -13,7 +13,7 @@
     >
       <tn-input
         name="realm"
-        formControlName="realm"
+        [formField]="form.realm"
         [required]="true"
       ></tn-input>
     </tn-form-field>
@@ -24,7 +24,7 @@
     >
       <tn-input
         name="primary_kdc"
-        formControlName="primary_kdc"
+        [formField]="form.primary_kdc"
       ></tn-input>
     </tn-form-field>
 
@@ -33,7 +33,7 @@
       [tooltip]="tooltips.kdc | translate"
     >
       <tn-chip-input
-        formControlName="kdc"
+        [formField]="form.kdc"
         [allowCustomValue]="true"
         [placeholder]="'KDC' | translate"
       ></tn-chip-input>
@@ -44,7 +44,7 @@
       [tooltip]="tooltips.admin_server | translate"
     >
       <tn-chip-input
-        formControlName="admin_server"
+        [formField]="form.admin_server"
         [allowCustomValue]="true"
         [placeholder]="'Admin Servers' | translate"
       ></tn-chip-input>
@@ -55,7 +55,7 @@
       [tooltip]="tooltips.kpasswd_server | translate"
     >
       <tn-chip-input
-        formControlName="kpasswd_server"
+        [formField]="form.kpasswd_server"
         [allowCustomValue]="true"
         [placeholder]="'Password Servers' | translate"
       ></tn-chip-input>

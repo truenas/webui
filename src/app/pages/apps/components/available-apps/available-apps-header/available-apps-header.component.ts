@@ -1,9 +1,9 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject, linkedSignal, OnInit,
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject, linkedSignal, signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { form } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
@@ -12,7 +12,7 @@ import {
 } from '@truenas/ui-components';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
 import {
-  debounceTime, distinctUntilChanged, Observable, of,
+  debounceTime, distinctUntilChanged, Observable, of, skip,
 } from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { AppExtraCategory } from 'app/enums/app-extra-category.enum';
@@ -20,11 +20,18 @@ import { Role } from 'app/enums/role.enum';
 import { helptextApps } from 'app/helptext/apps/apps';
 import { AppsFiltersSort } from 'app/interfaces/apps-filters-values.interface';
 import { Option } from 'app/interfaces/option.interface';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { toFormModel } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { FilterSelectListComponent } from 'app/pages/apps/components/filter-select-list/filter-select-list.component';
 import { AppsFilterStore } from 'app/pages/apps/store/apps-filter-store.service';
 import { AppsStore } from 'app/pages/apps/store/apps-store.service';
 import { InstalledAppsStore } from 'app/pages/apps/store/installed-apps-store.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+
+interface AppsFilterModel {
+  sort: AppsFiltersSort | null;
+  categories: string[];
+}
 
 @Component({
   selector: 'ix-available-apps-header',
@@ -32,7 +39,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
   styleUrls: ['./available-apps-header.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     TnInputComponent,
     TnButtonComponent,
     TnIconComponent,
@@ -47,8 +54,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     RouterLink,
   ],
 })
-export class AvailableAppsHeaderComponent implements OnInit, AfterViewInit {
-  private fb = inject(FormBuilder);
+export class AvailableAppsHeaderComponent {
   private translate = inject(TranslateService);
   private cdr = inject(ChangeDetectorRef);
   protected applicationsStore = inject(AppsStore);
@@ -59,12 +65,17 @@ export class AvailableAppsHeaderComponent implements OnInit, AfterViewInit {
 
   protected readonly requiredRoles = [Role.AppsWrite, Role.CatalogWrite];
 
-  form = this.fb.group({
-    sort: [null as (AppsFiltersSort | null)],
-    categories: [[] as string[]],
+  /** Both forms start from what the store already applies, which survives a trip to a category and back. */
+  private readonly filters = signal<AppsFilterModel>({
+    sort: this.appsFilterStore.filterValues().sort || null,
+    categories: toFormModel(this.appsFilterStore.filterValues().categories || []),
   });
 
-  searchControl = this.fb.control('');
+  protected readonly form = form(this.filters);
+
+  private readonly searchQuery = signal(this.appsFilterStore.searchQuery());
+
+  protected readonly searchField = form(this.searchQuery);
 
   /** Opens by itself once a filter is applied, and stays open until the user closes it. */
   protected readonly showFilters = linkedSignal<boolean, boolean>({
@@ -87,29 +98,20 @@ export class AvailableAppsHeaderComponent implements OnInit, AfterViewInit {
 
   readonly AppExtraCategory = AppExtraCategory;
 
-  ngOnInit(): void {
-    this.searchControl.valueChanges.pipe(
+  constructor() {
+    toObservable(this.searchQuery).pipe(
       debounceTime(200),
       distinctUntilChanged(),
-      takeUntilDestroyed(this.destroyRef),
+      takeUntilDestroyed(),
     ).subscribe((searchQuery) => {
-      this.appsFilterStore.applySearchQuery(searchQuery || '');
+      this.appsFilterStore.applySearchQuery(searchQuery);
     });
-    const filterValues = this.appsFilterStore.filterValues();
-    if (filterValues.categories?.length) {
-      this.form.controls.categories.setValue(filterValues.categories, { emitEvent: false });
-    }
-    if (filterValues.sort) {
-      this.form.controls.sort.setValue(filterValues.sort, { emitEvent: false });
-    }
-    this.searchControl.setValue(this.appsFilterStore.searchQuery());
-  }
 
-  ngAfterViewInit(): void {
-    this.form.valueChanges.pipe(
+    // `skip(1)` passes over the values the form opened with, which the store has already applied.
+    toObservable(this.filters).pipe(
+      skip(1),
       debounceTime(400),
-      distinctUntilChanged(),
-      takeUntilDestroyed(this.destroyRef),
+      takeUntilDestroyed(),
     ).subscribe(() => {
       this.applyFilters();
     });
@@ -134,8 +136,8 @@ export class AvailableAppsHeaderComponent implements OnInit, AfterViewInit {
 
   applyFilters(): void {
     this.appsFilterStore.applyFilters({
-      sort: this.form.value.sort || null,
-      categories: this.form.value.categories || this.applicationsStore.appsCategories(),
+      sort: this.filters().sort,
+      categories: this.filters().categories,
     });
   }
 

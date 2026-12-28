@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, computed, inject, signal,
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, computed, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
@@ -20,6 +20,7 @@ import { column } from 'app/modules/tn-table/column-configs';
 import { TableColumnPickerComponent } from 'app/modules/tn-table/components/table-column-picker/table-column-picker.component';
 import {
   convertStringToId, createTable, dataProviderLoading, dataProviderRows, mapTnSortToTableSort, toDisplayedColumns,
+  withCardTitle,
 } from 'app/modules/tn-table/utils';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { SmbOpenFilesComponent } from 'app/pages/sharing/smb/smb-status/components/smb-open-files/smb-open-files.component';
@@ -103,7 +104,12 @@ export class SmbLockListComponent implements OnInit {
     }),
   ]));
 
-  protected readonly displayedColumns = computed(() => toDisplayedColumns(this.columns()));
+  private readonly table = viewChild<TnTableComponent<SmbLockInfo>>(TnTableComponent);
+  private readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  protected readonly displayedColumns = computed(() => (
+    withCardTitle(toDisplayedColumns(this.columns()), 'filename', this.isCardMode())
+  ));
 
   protected readonly trackByLock = (_index: number, row: SmbLockInfo): string => {
     return `${row.filename}-${row.fileid.devid}-${row.fileid.extid}`;

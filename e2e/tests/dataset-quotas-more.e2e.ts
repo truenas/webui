@@ -1,7 +1,8 @@
 /**
  * Stories: an admin clears a user or group quota from its edit form, lists and re-hides principals with no quota,
- * removes quotas a deleted principal left, and is refused a quota for a nonexistent name; each runs once per kind
- * and is checked on the page and through `pool.dataset.get_quota` (`dataset-quotas.e2e.ts` covers the rest).
+ * removes quotas a deleted principal left, is refused a quota for a nonexistent name, and can't save an add form
+ * without a principal and a quota; each runs once per kind and is checked on the page and through
+ * `pool.dataset.get_quota` (`dataset-quotas.e2e.ts` covers the rest).
  * Deleting the spec's dataset tears down the quotas; the target and bystander go after the file, and the principal
  * the invalid-quota story deletes is removed after every test, since a failed run can leave it.
  */
@@ -276,6 +277,27 @@ for (const kind of ['user', 'group'] as const) {
       // A backstop the ticket asks for: nothing above could have set a quota.
       const set = (await listQuotas(api, dataset, kind)).filter((quota) => quota.quota || quota.obj_quota);
       expect(set).toEqual([]);
+    });
+
+    test(`the add form needs a ${kind} and a quota before it saves`, async ({ page, pool }) => {
+      const dataset = `${pool}/${datasetLeaf}`;
+      const { form } = quotaLocators;
+
+      // An empty form used to save, send no quotas and still say "Quotas added".
+      await openQuotasPage(page, dataset, kind);
+      await page.locator(quotaLocators.list.add).click();
+      await expect(page.locator(form.save)).toBeDisabled();
+
+      // A principal with no quota would be dropped from the request, so it is not enough on its own.
+      const picker = page.locator(form.principals(kind));
+      await picker.fill(target);
+      await picker.press('Enter');
+      await page.locator(form.objectQuota).fill('0');
+      await expect(page.locator(form.save)).toBeDisabled();
+
+      await page.locator(form.objectQuota).fill('1000');
+      await expect(page.locator(form.save)).toBeEnabled();
+      expect(apiCallsTo(page, 'zfs.resource.userspace.set')).toEqual([]);
     });
   });
 }

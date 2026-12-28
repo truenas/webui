@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, input, OnInit, inject } from '@angular/core';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, input, inject, signal,
+} from '@angular/core';
+import { form, required } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnChipInputComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent,
@@ -11,14 +13,24 @@ import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix
 import {
   FormSubmitEvent, IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { ApiService } from 'app/modules/websocket/api.service';
+
+interface KerberosRealmFormModel {
+  realm: string;
+  kdc: string[];
+  primary_kdc: string | null;
+  admin_server: string[];
+  kpasswd_server: string[];
+}
 
 @Component({
   selector: 'ix-kerberos-realms-form',
   templateUrl: './kerberos-realms-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -26,24 +38,29 @@ import { ApiService } from 'app/modules/websocket/api.service';
     TnChipInputComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class KerberosRealmsFormComponent extends IxFormHostForm implements OnInit {
+export class KerberosRealmsFormComponent extends IxFormHostForm<boolean, KerberosRealmFormModel> {
   private api = inject(ApiService);
-  private fb = inject(FormBuilder);
   private translate = inject(TranslateService);
+  private serverErrors = inject(SignalFormErrors);
 
   /** Realm being edited; absent when adding. Supplied by the `<tn-side-panel>` host. */
   readonly editingRow = input<KerberosRealm | undefined>(undefined);
 
   readonly requiredRoles = [Role.DirectoryServiceWrite];
-  protected editingRealm: KerberosRealm | undefined;
 
-  protected readonly form = this.fb.group({
-    realm: ['', Validators.required],
-    kdc: [[] as string[]],
-    primary_kdc: [null as string],
-    admin_server: [[] as string[]],
-    kpasswd_server: [[] as string[]],
+  private readonly model = signal<KerberosRealmFormModel>({
+    realm: '',
+    kdc: [],
+    primary_kdc: null,
+    admin_server: [],
+    kpasswd_server: [],
+  });
+
+  protected readonly form = form(this.model, (path) => {
+    required(path.realm);
+    this.serverErrors.apply(path);
   });
 
   readonly tooltips = {
@@ -54,14 +71,10 @@ export class KerberosRealmsFormComponent extends IxFormHostForm implements OnIni
     primary_kdc: helptextKerberosRealms.primaryKdcTooltip,
   };
 
-  ngOnInit(): void {
-    // The inner `<ix-form>` patches the record through `[editData]`; kept here for the submit path.
-    this.editingRealm = this.editingRow();
-  }
-
-  protected handleSubmit = (event: FormSubmitEvent): SubmitResult => {
-    const values = this.form.value as KerberosRealmUpdate;
-    const editingRealm = this.editingRealm;
+  // The inner `<ix-form>` patches the record into the model through `[editData]`.
+  protected handleSubmit = (event: FormSubmitEvent<KerberosRealmFormModel>): SubmitResult => {
+    const values: KerberosRealmUpdate = this.model();
+    const editingRealm = this.editingRow();
 
     return {
       request$: editingRealm

@@ -1,3 +1,5 @@
+@import 'scss-imports/variables';
+
 :host {
   display: block;
   max-width: 800px;
@@ -14,6 +16,12 @@
   display: flex;
   gap: 40px;
   padding: 24px 25px;
+
+  @media (max-width: $breakpoint-tablet) {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 24px;
+  }
 
   > * {
     flex: 1;

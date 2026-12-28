@@ -231,6 +231,23 @@ describe('AuthService', () => {
       expect(loginCredentials()).toEqual(['123456']);
     });
 
+    // Middleware mints the token off the step that finishes the login. Without one, a page
+    // refresh has nothing to sign back in with and drops a two-factor user at the sign-in page.
+    it('asks the OTP step for a reconnect token and stores the one it returns', async () => {
+      armLogin({ reconnect_token: 'OTP_TOKEN_REPLY' });
+
+      await firstValueFrom(spectator.service.login('dummy', 'secret', '123456'));
+      await firstValueFrom(spectator.service.initializeSession());
+
+      const otpFrame = client.connection.sent.find((frame) => frame.method === 'auth.login_ex');
+      expect(otpFrame?.params).toEqual([{
+        mechanism: 'OTP_TOKEN',
+        otp_token: '123456',
+        login_options: { reconnect_token: true },
+      }]);
+      expect(await firstValueFrom(spectator.service.authToken$)).toBe('OTP_TOKEN_REPLY');
+    });
+
     // The authenticator reports a refused credential by throwing rather than by
     // answering, which would otherwise reach the sign-in form as an error modal.
     it('reads a refused password back as a failed login', async () => {

@@ -40,6 +40,10 @@ export const dashboardLocators = {
     panel: '[data-test="side-panel-widget-group-editor"]',
     /** A layout toggle, keyed by its label: `One large card` is the Full layout. */
     fullLayout: '[data-test="button-toggle-one-large-card"]',
+    /** `Two half cards, one below another`: two Half slots. */
+    halvesLayout: '[data-test="button-toggle-two-half-cards-one-below-another"]',
+    /** `Four quarter cards in a two-by-two grid`: four Quarter slots. */
+    quartersLayout: '[data-test="button-toggle-four-quarter-cards-in-a-two-by-two-grid"]',
     /** Slot 0 keeps the bare `button-slot`; later slots are `button-slot-<n>`. */
     firstSlot: '[data-test="button-slot"]',
     category: '[data-test="select-category"]',
@@ -48,6 +52,10 @@ export const dashboardLocators = {
     type: '[data-test="select-type"]',
     /** The option labelled with the CPU widget's name, `CPU Overview`. */
     typeCpuOverview: '[data-test="option-type-cpu-overview"]',
+    /** The Apps category, labelled `Apps`. */
+    categoryApps: '[data-test="option-category-apps"]',
+    /** The option labelled with the App Updates widget's name. */
+    typeAppUpdates: '[data-test="option-type-app-updates"]',
     /** The panel's own Save, `[testId]="'save'"` in form-side-panel-container. */
     save: '[data-test="side-panel-widget-group-editor"] [data-test="button-save"]',
   },
@@ -126,6 +134,33 @@ export const dashboardLocators = {
     name: (nic: string): string => `[data-test="text-interface-${kebabTestSegment(nic)}-name"]`,
     /** `linkStateLabelMap`'s label, rendered untranslated: `LINK STATE UP`. */
     linkState: (nic: string): string => `[data-test="text-interface-${kebabTestSegment(nic)}-link-state"]`,
+  },
+
+  /**
+   * The App Updates card, `widget-app-updates.component.html`: the installed apps with
+   * `upgrade_available`, by name. Full shows each app's row with its own Update; Half shows rows
+   * without one; Quarter shows only the count. Update All is in Full's footer, Half's header and
+   * Quarter's footer, under the one id. An app's ids go through the library's normalizer.
+   */
+  appUpdates: {
+    title: '[data-test="text-app-updates-title"]',
+    /** Beside the title at Full and Half: "<n> updates", or "Up to date". Absent while no app is installed. */
+    status: '[data-test="text-app-updates-status"]',
+    /** "All <n> apps are up to date" ("<n> app is …" for one) at Full and Half, "Up to date" at Quarter. */
+    upToDate: '[data-test="text-app-updates-up-to-date"]',
+    /** Quarter only: how many apps have an update, as a bare number. */
+    count: '[data-test="text-app-updates-count"]',
+    /** The header icon that opens Installed Apps. */
+    installedApps: '[data-test="link-go-to-installed-apps"]',
+    /** The no-apps state's link to Discover. */
+    discoverApps: '[data-test="link-discover-apps"]',
+    updateAll: '[data-test="button-app-updates-update-all"]',
+    /** An app's row: its name, a link to the app's details. */
+    app: (name: string): string => `[data-test="link-app-updates-${kebabTestSegment(name)}"]`,
+    /** "1.0.5 → 1.1.0", "Revision 1.0.5 → 1.0.6", or "New image for the same tag". */
+    change: (name: string): string => `[data-test="text-app-updates-${kebabTestSegment(name)}-change"]`,
+    /** Full only. Opens the app's Update dialog. */
+    update: (name: string): string => `[data-test="button-app-updates-${kebabTestSegment(name)}-update"]`,
   },
 
   /**

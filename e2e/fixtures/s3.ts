@@ -5,7 +5,7 @@
  * pool, the bucket's dataset, the owning account, and a stopped S3 service so the "Start S3 Service" prompt is
  * deterministic. Entry shapes are named off the directory, as `fixtures/storage.ts` does, to follow the types.
  */
-import type { CallResponse, QueryEntity } from '@truenas/api-client';
+import type { CallParams, CallResponse, QueryEntity } from '@truenas/api-client';
 import { firstValueFrom, timeout } from 'rxjs';
 import { ensureServiceRunning, ensureServiceStopped, queryService, type ServiceState } from './services';
 import type { E2eApiClient, E2eApiDirectory } from '../support/api/client';
@@ -15,7 +15,16 @@ export type S3BucketEntry = QueryEntity<E2eApiDirectory['call'], 'sharing.s3.que
 export type S3AccessKeyEntry = QueryEntity<E2eApiDirectory['call'], 's3.accesskey.query'>;
 /** What `s3.accesskey.create` answers: the entry plus its secret, which queries no longer return. */
 export type S3AccessKeyWithSecret = CallResponse<E2eApiDirectory, 's3.accesskey.create'>;
-export type S3ConfigEntry = CallResponse<E2eApiDirectory, 's3.config'>;
+/**
+ * The service's TLS requirement. `@truenas/api-client` 16.0.3 predates both fields (truenas/middleware#20505), so
+ * they are added here until a release declares them, as `src/app/interfaces/s3.interface.ts` does.
+ */
+interface S3TlsSettings {
+  require_tls?: boolean;
+  tls_min_version?: 'TLSv1.2' | 'TLSv1.3';
+}
+export type S3ConfigEntry = CallResponse<E2eApiDirectory, 's3.config'> & S3TlsSettings;
+type S3ConfigUpdate = CallParams<E2eApiDirectory, 's3.update'>[0] & S3TlsSettings;
 
 /**
  * Middleware's name for the service; the UI calls it "S3". Renamed from
@@ -211,6 +220,15 @@ export async function resetS3ListenersAndCertificate(client: E2eApiClient): Prom
   );
 }
 
+/**
+ * Lets the service serve plaintext, so that with no listeners it serves plain HTTP on port 9000. Middleware turns
+ * the requirement on for a new install.
+ */
+export async function allowS3Plaintext(client: E2eApiClient): Promise<void> {
+  const update: S3ConfigUpdate = { require_tls: false };
+  await firstValueFrom(client.api.call('s3.update', [update]).pipe(timeout(slowCallTimeoutMs)));
+}
+
 /** The service configuration as middleware holds it. */
 export async function readS3Config(client: E2eApiClient): Promise<S3ConfigEntry> {
   return firstValueFrom(client.api.call('s3.config').pipe(timeout(readTimeoutMs)));
@@ -234,18 +252,19 @@ export async function setS3ManagedRootDataset(client: E2eApiClient, dataset: str
  * it is trimmed; audit settings are licence-gated and left alone.
  */
 export async function restoreS3Config(client: E2eApiClient, config: S3ConfigEntry): Promise<void> {
-  await firstValueFrom(
-    client.api.call('s3.update', [{
-      listeners: config.listeners ?? [],
-      servers: config.servers,
-      certificate: config.certificate ?? null,
-      region: config.region,
-      log_level: config.log_level,
-      global_grants: (config.global_grants ?? []).map((grant) => ({
-        principal_type: grant.principal_type,
-        xid: grant.xid,
-        access: grant.access,
-      })),
-    }]).pipe(timeout(slowCallTimeoutMs)),
-  );
+  const update: S3ConfigUpdate = {
+    require_tls: config.require_tls,
+    tls_min_version: config.tls_min_version,
+    listeners: config.listeners ?? [],
+    servers: config.servers,
+    certificate: config.certificate ?? null,
+    region: config.region,
+    log_level: config.log_level,
+    global_grants: (config.global_grants ?? []).map((grant) => ({
+      principal_type: grant.principal_type,
+      xid: grant.xid,
+      access: grant.access,
+    })),
+  };
+  await firstValueFrom(client.api.call('s3.update', [update]).pipe(timeout(slowCallTimeoutMs)));
 }

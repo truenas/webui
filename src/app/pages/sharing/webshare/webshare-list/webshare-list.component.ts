@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, DestroyRef,
+  ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild, DestroyRef,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
@@ -7,7 +7,7 @@ import { Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   tnIconMarker, TnBannerComponent, TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective,
-  TnCardHeaderDirective, TnCellDefDirective, TnEmptyComponent, TnIconComponent,
+  TnCellDefDirective, TnEmptyComponent, TnIconComponent,
   TnRowActionsDefDirective,
   TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective, TnTooltipDirective,
   type TnSortEvent,
@@ -24,6 +24,7 @@ import { helptextSharingWebshare } from 'app/helptext/sharing/webshare/webshare'
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { EmptyService } from 'app/modules/empty/empty.service';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
+import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
 import { column } from 'app/modules/tn-table/column-configs';
@@ -31,6 +32,7 @@ import { TableColumnPickerComponent } from 'app/modules/tn-table/components/tabl
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
 import {
   createTable, dataProviderLoading, dataProviderRows, mapTnSortToTableSort, toDisplayedColumns, toUniqueRowTag,
+  withCardTitle,
 } from 'app/modules/tn-table/utils';
 import { TableActionsCellComponent } from 'app/modules/tn-table-cells/actions-cell/table-actions-cell.component';
 import { TruenasConnectService } from 'app/modules/truenas-connect/services/truenas-connect.service';
@@ -52,9 +54,9 @@ import { selectService } from 'app/store/services/services.selectors';
   standalone: true,
   imports: [
     TnCardComponent,
-    TnCardHeaderDirective,
     TnCardHeaderActionsDirective,
     ServiceStateButtonComponent,
+    PageHeaderComponent,
     BasicSearchComponent,
     TableColumnPickerComponent,
     RequiresRolesDirective,
@@ -149,7 +151,12 @@ export class WebShareListComponent implements OnInit {
     }),
   ]));
 
-  protected readonly displayedColumns = computed(() => toDisplayedColumns(this.columns()));
+  private readonly table = viewChild<TnTableComponent<WebShareTableRow>>(TnTableComponent);
+  private readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  protected readonly displayedColumns = computed(() => (
+    withCardTitle(toDisplayedColumns(this.columns()), 'name', this.isCardMode())
+  ));
 
   // Seeds both the data provider and the table's sort bindings, so the header arrow and the
   // card sort menu show the sort the list opens with.

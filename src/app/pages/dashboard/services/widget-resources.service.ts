@@ -3,10 +3,11 @@ import { Store } from '@ngrx/store';
 import { CallResponse } from '@truenas/api-client';
 import { subHours } from 'date-fns';
 import {
-  Observable, OperatorFunction, Subject, catchError, debounceTime,
+  Observable, OperatorFunction, Subject, catchError, debounceTime, distinct,
   filter,
-  forkJoin, map, NEVER, of, repeat, shareReplay, startWith, throttleTime, timer,
+  forkJoin, map, NEVER, of, repeat, shareReplay, startWith, switchMap, throttleTime, timer,
 } from 'rxjs';
+import { JobState } from 'app/enums/job-state.enum';
 import { detectStaleData, StaleDataState } from 'app/helpers/operators/detect-stale-data.operator';
 import { LoadingState, toLoadingState } from 'app/helpers/operators/to-loading-state.helper';
 import { App, AppStartQueryParams, AppStats } from 'app/interfaces/app.interface';
@@ -114,7 +115,22 @@ export class WidgetResourcesService {
     shareReplay({ bufferSize: 1, refCount: true }),
   );
 
-  readonly installedApps$ = this.api.queryAndSubscribe('app.query').pipe(
+  /**
+   * Finishing `catalog.sync` changes which apps have updates without sending an `app.query` event,
+   * so each successful sync queries the apps again.
+   */
+  private readonly catalogSynced$ = this.api.subscribe('core.get_jobs').pipe(
+    filter((event) => event.msg === 'changed'),
+    // The generated entry types `state` as a string (gap 15).
+    map((event) => event.fields as unknown as Job),
+    filter((job) => job.method === 'catalog.sync' && job.state === JobState.Success),
+    distinct((job) => job.id),
+    catchError(() => NEVER),
+  );
+
+  readonly installedApps$ = this.catalogSynced$.pipe(
+    startWith(null),
+    switchMap(() => this.api.queryAndSubscribe('app.query')),
     asUiInterface<App[]>(),
     shareReplay({ bufferSize: 1, refCount: true }),
   );

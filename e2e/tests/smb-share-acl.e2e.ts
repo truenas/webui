@@ -1,8 +1,8 @@
 /**
  * Stories: the two ACL actions in an SMB share's row menu. Edit Share ACL adds and removes an entry, checked via
- * `sharing.smb.getacl`; Edit Filesystem ACL saves one entry on the share's path, checked via `filesystem.getacl`
- * (the editor itself is another story). The dataset uses the SMB preset so its NFSv4 ACL is non-trivial; a trivial
- * one would open the editor on a preset picker instead of the entries.
+ * `sharing.smb.getacl`, and won't save an incomplete one; Edit Filesystem ACL saves one entry on the share's path,
+ * checked via `filesystem.getacl` (the editor itself is another story). The dataset uses the SMB preset so its NFSv4
+ * ACL is non-trivial; a trivial one would open the editor on a preset picker instead of the entries.
  */
 import { findUserAclEntries } from '../fixtures/permissions';
 import {
@@ -142,6 +142,35 @@ test('an entry removed in Edit Share ACL is gone from what the appliance stores'
   // The other entry has to survive. Removing the wrong row, or saving an empty
   // list, would also leave the user out.
   expect(after.map((entry) => entry.ae_who_sid)).toContain(everyoneSid);
+});
+
+test('Edit Share ACL keeps Save disabled until a new entry is complete', async ({ page, api }) => {
+  const before = await readSmbShareAcl(api, share);
+  const form = smbLocators.shareAcl;
+
+  await openShareAclForm(page, share);
+  await expect(page.locator(form.who)).toHaveCount(before.length);
+  await expect(page.locator(form.save)).toBeEnabled();
+
+  // An empty entry used to save and fail with a raw "ACE entry requires a user/group identifier" error.
+  await page.locator(form.add).click();
+  await expect(page.locator(form.save)).toBeDisabled();
+
+  // A User entry with Permission and Type but no user is still incomplete.
+  await page.locator(form.who).last().click();
+  await page.locator(form.whoOption('User')).click();
+  await page.locator(form.permission).last().click();
+  await page.locator(form.permissionOption('READ')).click();
+  await page.locator(form.type).last().click();
+  await page.locator(form.typeOption('ALLOWED')).click();
+  await expect(page.locator(form.save)).toBeDisabled();
+
+  await page.locator(form.user).last().fill(smbUser.username);
+  await page.locator(form.userOption(smbUser.username)).click();
+  await expect(page.locator(form.save)).toBeEnabled();
+
+  // Nothing was saved along the way.
+  expect(await readSmbShareAcl(api, share)).toEqual(before);
 });
 
 test('Edit Filesystem ACL opens the share path and saves an entry to it', async ({ page, api, pool }) => {

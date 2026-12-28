@@ -9,20 +9,14 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TnButtonComponent, TnCardComponent, TnCardFooterActionsDirective, TnCardHeaderDirective, TnDialog, TnIconButtonComponent, TnMenuComponent, TnMenuItemComponent, TnMenuTriggerDirective, TnTestIdDirective, TnTooltipDirective } from '@truenas/ui-components';
 import ipRegex from 'ip-regex';
 import { ImgFallbackModule } from 'ngx-img-fallback';
-import {
-  catchError, EMPTY, filter, switchMap, tap,
-} from 'rxjs';
+import { filter, switchMap, tap } from 'rxjs';
 import { appImagePlaceholder } from 'app/constants/catalog.constants';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { RoleLockPipe } from 'app/directives/requires-roles/role-lock.pipe';
-import { ApiErrorName } from 'app/enums/api.enum';
 import { AppState } from 'app/enums/app-state.enum';
-import { JobExceptionType } from 'app/enums/response-error-type.enum';
 import { Role } from 'app/enums/role.enum';
-import { isFailedJobError } from 'app/helpers/api.helper';
 import { WINDOW } from 'app/helpers/window.helper';
 import { helptextApps } from 'app/helptext/apps/apps';
-import { AppUpdateDialogConfig } from 'app/interfaces/app-upgrade-dialog-config.interface';
 import { App } from 'app/interfaces/app.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { LoaderService } from 'app/modules/loader/loader.service';
@@ -34,7 +28,7 @@ import { AppDeleteDialog } from 'app/pages/apps/components/app-delete-dialog/app
 import { AppDeleteDialogInputData, AppDeleteDialogOutputData } from 'app/pages/apps/components/app-delete-dialog/app-delete-dialog.interface';
 import { CustomAppFormComponent } from 'app/pages/apps/components/custom-app-form/custom-app-form.component';
 import { AppRollbackModalComponent } from 'app/pages/apps/components/installed-apps/app-rollback-modal/app-rollback-modal.component';
-import { AppUpdateDialog } from 'app/pages/apps/components/installed-apps/app-update-dialog/app-update-dialog.component';
+import { AppUpgradeService } from 'app/pages/apps/services/app-upgrade.service';
 import { ApplicationsService } from 'app/pages/apps/services/applications.service';
 import { InstalledAppsStore } from 'app/pages/apps/store/installed-apps-store.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
@@ -72,6 +66,7 @@ export class AppInfoCardComponent {
   private redirect = inject(RedirectService);
   private errorHandler = inject(ErrorHandlerService);
   private appService = inject(ApplicationsService);
+  private appUpgrade = inject(AppUpgradeService);
   private tnDialog = inject(TnDialog);
   private dialogService = inject(DialogService);
   private translate = inject(TranslateService);
@@ -145,46 +140,7 @@ export class AppInfoCardComponent {
   }
 
   updateButtonPressed(): void {
-    const name = this.app().name;
-    this.appService.getAppUpgradeSummary(name).pipe(
-      this.loader.withLoader(),
-      switchMap(
-        (summary) => this.tnDialog.open(AppUpdateDialog, {
-          width: '50vw',
-          minWidth: '500px',
-          maxWidth: '750px',
-          data: {
-            appInfo: this.app(),
-            upgradeSummary: summary,
-          } as AppUpdateDialogConfig,
-        }).closed,
-      ),
-      filter(Boolean),
-      switchMap(
-        (version: string) => this.dialogService.jobDialog(
-          this.api.job('app.upgrade', [name, { app_version: version }]),
-          { title: this.translate.instant(helptextApps.apps.upgrading) },
-        ).afterClosed(),
-      ),
-      catchError((error: unknown) => {
-        // A migration refusing the upgrade (ENOTSUP) or the app library rejecting the values (EINVAL)
-        // fails with just the reason. Any other exception that escapes the job is reported as EINVAL too,
-        // so only a CallError counts.
-        const apiError = isFailedJobError(error) && error.job.exc_info?.type === JobExceptionType.CallError
-          ? error.apiErrorDetails
-          : undefined;
-        if (apiError?.errname === ApiErrorName.NotSupported || apiError?.errname === ApiErrorName.Validation) {
-          this.dialogService.warn(
-            this.translate.instant('Cannot Upgrade App'),
-            apiError.reason.replace(`[${apiError.errname}] `, ''),
-          );
-        } else {
-          this.errorHandler.showErrorModal(error);
-        }
-        return EMPTY;
-      }),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe();
+    this.appUpgrade.upgrade(this.app()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
 
   editButtonPressed(): void {

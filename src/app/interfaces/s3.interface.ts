@@ -10,6 +10,7 @@ import {
   S3ObjectOwnership,
   S3PermissionsModel,
   S3PrincipalType,
+  S3TlsVersion,
   S3Versioning,
 } from 'app/enums/s3.enum';
 import { ApiTimestamp } from 'app/interfaces/api-date.interface';
@@ -40,10 +41,19 @@ export interface S3GrantEntry extends S3Grant {
   name: string;
 }
 
-/** The S3 service's settings, as `s3.config` returns them. */
-export type S3Config = CallResponse<WebUiApiDirectory, 's3.config'>;
+/**
+ * The service's TLS requirement. `@truenas/api-client` 16.0.3 predates both fields (truenas/middleware#20505), so
+ * they are added here until a release declares them. Optional, as the generated types leave defaulted fields.
+ */
+interface S3TlsSettings {
+  require_tls?: boolean;
+  tls_min_version?: S3TlsVersion;
+}
 
-export type S3ConfigUpdate = CallParams<WebUiApiDirectory, 's3.update'>[0];
+/** The S3 service's settings, as `s3.config` returns them. */
+export type S3Config = CallResponse<WebUiApiDirectory, 's3.config'> & S3TlsSettings;
+
+export type S3ConfigUpdate = CallParams<WebUiApiDirectory, 's3.update'>[0] & S3TlsSettings;
 
 export type S3Listener = NonNullable<S3Config['listeners']>[number];
 

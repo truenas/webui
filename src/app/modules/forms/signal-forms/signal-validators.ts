@@ -1,15 +1,21 @@
 import { inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import {
-  requiredError, required, SchemaPath, validate,
+  requiredError, required, SchemaPath, validate, validateAsync,
 } from '@angular/forms/signals';
 import { TranslateService } from '@ngx-translate/core';
 import ipRegex from 'ip-regex';
 import * as isCidr from 'is-cidr';
+import {
+  catchError, map, Observable, of, shareReplay,
+} from 'rxjs';
+import { buildNormalizedFileSize } from 'app/helpers/file-size.utils';
 import { findInvalidBwlimit } from 'app/modules/forms/ix-forms/validators/bwlimit-validation/bwlimit-validation';
 import { isEmailAddress } from 'app/modules/forms/ix-forms/validators/email-validation/email-validation';
 import {
   findNamingSchemaProblem,
 } from 'app/modules/forms/ix-forms/validators/naming-schema-validation/naming-schema-validation';
+import { isPoolRootPath } from 'app/modules/forms/ix-forms/validators/validators';
 
 interface IpAddressOptions {
   /** `true` requires a netmask, `'optional'` takes an address with or without one (`ipv4or6OptionalCidrValidator`). */
@@ -107,7 +113,7 @@ export function requiredList(path: SchemaPath<unknown[]>): void {
 }
 
 /**
- * `forbiddenValues` / `forbiddenAsyncValues`: the value may not be one of `values()`, which is read on every
+ * `forbiddenValues`: the value may not be one of `values()`, which is read on every
  * check, so a list that loads later (or changes) applies as soon as it arrives. Same message as the
  * Reactive `forbidden` error. While `caseInsensitive()` holds, names are compared trimmed and lowercased, and the
  * message quotes the name already taken, as `forbiddenValues(values, true)` did.
@@ -133,6 +139,37 @@ export function validateNotIn(
       kind: 'forbidden',
       message: translate.instant('The name "{value}" is already in use.', { value: taken }),
     };
+  });
+}
+
+/**
+ * `forbiddenAsyncValues`: {@link validateNotIn} for names that come from a request. `values$` is read once, when the
+ * first name needs checking, and the field is pending until it answers. If the names cannot be loaded the check is
+ * skipped, and the API refuses a duplicate itself. While `when()` is false nothing is requested or checked.
+ */
+export function validateNotInAsync(
+  path: SchemaPath<string>,
+  values$: Observable<string[]>,
+  options: { when?: () => boolean } = {},
+): void {
+  const translate = inject(TranslateService);
+  const taken$ = values$.pipe(
+    shareReplay({ refCount: false, bufferSize: 1 }),
+    catchError((error: unknown) => {
+      console.error(error);
+      return of([] as string[]);
+    }),
+  );
+  validateAsync(path, {
+    params: ({ value }) => (value() && (options.when?.() ?? true) ? value() : undefined),
+    factory: (name) => rxResource({
+      params: name,
+      stream: ({ params }) => taken$.pipe(map((names) => names.includes(params))),
+    }),
+    onSuccess: (isTaken, { value }) => (isTaken
+      ? { kind: 'forbidden', message: translate.instant('The name "{value}" is already in use.', { value: value() }) }
+      : null),
+    onError: () => null,
   });
 }
 
@@ -200,4 +237,29 @@ export function validateBwlimit(path: SchemaPath<string[]>): void {
       message: translate.instant('Invalid Rclone bandwidth limit: {value}', { value: invalid }),
     };
   });
+}
+
+/** `FileValidatorService.maxSize`: no picked file may be larger than `maxBytes`. Same message. */
+export function validateFileSize(path: SchemaPath<File | File[] | null>, maxBytes: number): void {
+  const translate = inject(TranslateService);
+  validate(path, ({ value }) => {
+    const files = value() ? [value()].flat() : [];
+    if (files.every((file) => file.size <= maxBytes)) {
+      return null;
+    }
+    return {
+      kind: 'maxFileSize',
+      message: translate.instant('Maximum file size is limited to {maxSize}.', {
+        maxSize: buildNormalizedFileSize(maxBytes),
+      }),
+    };
+  });
+}
+
+/**
+ * `validateNotPoolRoot`: not `/mnt` or a pool root like `/mnt/pool`, where middleware will not write an upload or
+ * an export. Pass an already translated `message`.
+ */
+export function validateNotPoolRoot(path: SchemaPath<string>, message: string): void {
+  validate(path, ({ value }) => (value()?.trim() && isPoolRootPath(value()) ? { kind: 'poolRoot', message } : null));
 }

@@ -1,7 +1,7 @@
 import {
-  ChangeDetectionStrategy, Component, OnInit, computed, inject, input,
+  ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal,
 } from '@angular/core';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import { form, required } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnFileInputComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnTestIdDirective,
@@ -13,8 +13,16 @@ import { helptextKerberosKeytabs } from 'app/helptext/directory-service/kerberos
 import { KerberosKeytab } from 'app/interfaces/kerberos-config.interface';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { FileValidatorService } from 'app/modules/forms/ix-forms/validators/file-validator/file-validator.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { validateFileSize } from 'app/modules/forms/signal-forms/signal-validators';
 import { ApiService } from 'app/modules/websocket/api.service';
+
+interface KerberosKeytabFormModel {
+  name: string;
+  // `tn-file-input` in single mode holds one `File`, where the legacy file input always held a `File[]`.
+  file: File | null;
+}
 
 /**
  * `FileReader` rather than `File.arrayBuffer()`: the latter is absent from jsdom, and the read has
@@ -38,7 +46,7 @@ function readFileAsArrayBuffer(file: File): Observable<ArrayBuffer> {
   templateUrl: './kerberos-keytabs-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -47,12 +55,12 @@ function readFileAsArrayBuffer(file: File): Observable<ArrayBuffer> {
     TnTestIdDirective,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class KerberosKeytabsFormComponent extends IxFormHostForm implements OnInit {
-  private formBuilder = inject(FormBuilder);
+export class KerberosKeytabsFormComponent extends IxFormHostForm<boolean, KerberosKeytabFormModel> implements OnInit {
   private api = inject(ApiService);
-  private fileValidator = inject(FileValidatorService);
   private translate = inject(TranslateService);
+  private serverErrors = inject(SignalFormErrors);
 
   readonly editingRow = input<KerberosKeytab | undefined>(undefined);
 
@@ -60,13 +68,13 @@ export class KerberosKeytabsFormComponent extends IxFormHostForm implements OnIn
 
   protected readonly isEditMode = computed(() => Boolean(this.editingRow()));
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    name: ['', Validators.required],
-    // `tn-file-input` in single mode holds one `File`, where the legacy file input always held a `File[]`.
-    file: [null as File | null, Validators.compose([
-      Validators.required,
-      this.fileValidator.maxSize(40 * KiB),
-    ])],
+  private readonly model = signal<KerberosKeytabFormModel>({ name: '', file: null });
+
+  protected readonly form = form(this.model, (path) => {
+    required(path.name);
+    required(path.file);
+    validateFileSize(path.file, 40 * KiB);
+    this.serverErrors.apply(path);
   });
 
   protected readonly helptext = helptextKerberosKeytabs;
@@ -74,12 +82,12 @@ export class KerberosKeytabsFormComponent extends IxFormHostForm implements OnIn
   ngOnInit(): void {
     const row = this.editingRow();
     if (row) {
-      this.form.patchValue({ name: row.name });
+      this.model.update((model) => ({ ...model, name: row.name }));
     }
   }
 
   protected handleSubmit = (): SubmitResult => {
-    const values = this.form.getRawValue();
+    const values = this.model();
     const editingKeytab = this.editingRow();
 
     const request$ = readFileAsArrayBuffer(values.file).pipe(

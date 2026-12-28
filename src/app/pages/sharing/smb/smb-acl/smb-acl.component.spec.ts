@@ -225,6 +225,48 @@ describe('SmbAclComponent', () => {
     expect(await userAutocomplete.getInputValue()).toBe('myuser');
   });
 
+  describe('incomplete entries', () => {
+    const addEntry = async (): Promise<number> => {
+      await entriesList.add();
+      return (await getSelects('ae_who')).length - 1;
+    };
+
+    it('blocks Save until a new entry has Who, Permission and Type', async () => {
+      expect(spectator.component.canSubmit()).toBe(true);
+
+      const index = await addEntry();
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      await (await getSelect('ae_who', index)).selectOption('everyone@');
+      await (await getSelect('ae_perm', index)).selectOption('READ');
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      await (await getSelect('ae_type', index)).selectOption('ALLOWED');
+      expect(spectator.component.canSubmit()).toBe(true);
+    });
+
+    it('blocks Save until a User entry names a user', async () => {
+      const index = await addEntry();
+      await (await getSelect('ae_who', index)).selectOption('User');
+      await (await getSelect('ae_perm', index)).selectOption('FULL');
+      await (await getSelect('ae_type', index)).selectOption('ALLOWED');
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      // The loaded entry has its own User field; the new entry's is the last one.
+      const userFields = await loader.getAllHarnesses(TnAutocompleteHarness.with({ placeholder: 'User' }));
+      await typeNameAndCommit(userFields[userFields.length - 1], 'root');
+      expect(spectator.component.canSubmit()).toBe(true);
+    });
+
+    it('lets Save through again once the empty entry is removed', async () => {
+      await addEntry();
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      spectator.component.removeAce(2);
+      expect(spectator.component.canSubmit()).toBe(true);
+    });
+  });
+
   it('saves updated acl when form is submitted', async () => {
     await entriesList.add();
     const lastIndex = (await getSelects('ae_who')).length - 1;

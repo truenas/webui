@@ -1,3 +1,8 @@
+@import '../../../components/tn-table-card-rows';
+
+// The dialog pads its content, so the rows run to that padding rather than adding their own.
+@include tn-table-card-rows(0);
+
 .header {
   align-items: center;
 

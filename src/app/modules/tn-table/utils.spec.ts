@@ -12,7 +12,7 @@ import type { TableSort } from 'app/modules/tn-table/interfaces/table-sort.inter
 import {
   createTable, dataProviderEmptyState, dataProviderLoading, dataProviderRows, detailActionTestId, filterTableRows,
   mapTnSortToProviderSorting, mapTnSortToTableSort, memoizedRowTag,
-  tnTableListHost, toDisplayedColumns, toUniqueRowTag,
+  tnTableListHost, toDisplayedColumns, toUniqueRowTag, withCardTitle,
 } from './utils';
 
 describe('dataProviderRows / dataProviderLoading', () => {
@@ -406,6 +406,20 @@ describe('createTable', () => {
 
     expect(createTable<Row>(columns)).toBe(columns);
     expect(reported).not.toHaveBeenCalled();
+  });
+});
+
+describe('withCardTitle', () => {
+  it('puts a hidden title column first on a card', () => {
+    expect(withCardTitle(['path', 'comment'], 'name', true)).toEqual(['name', 'path', 'comment']);
+  });
+
+  it('leaves a displayed title column where it is', () => {
+    expect(withCardTitle(['id', 'name'], 'name', true)).toEqual(['id', 'name']);
+  });
+
+  it('leaves the title column hidden in a wide table', () => {
+    expect(withCardTitle(['path', 'comment'], 'name', false)).toEqual(['path', 'comment']);
   });
 });
 

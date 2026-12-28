@@ -4,7 +4,7 @@ import { Spectator, byText, createComponentFactory, mockProvider } from '@ngneat
 import { provideMockStore } from '@ngrx/store/testing';
 import {
   TnButtonHarness, TnIconButtonHarness, TnMenuHarness, TnMenuTesting,
-  TnSlideToggleHarness, TnTableHarness, TnTableTesting,
+  TnSelectHarness, TnSlideToggleHarness, TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { Subject, of } from 'rxjs';
 import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
@@ -220,6 +220,21 @@ describe('NfsListComponent', () => {
     expect(await table.getCardTitle(1)).toBe('switched-off-pathDisabled');
   });
 
+  it('titles a card by its path, with its badge, when the picker hid the Path column', async () => {
+    const picker = await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-table-column-picker' }));
+    await picker.open();
+    await picker.selectOption('Path');
+    expect(await table.getHeaderTexts()).not.toContain('Path');
+
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+    expect(await table.getCardTitle(1)).toBe('switched-off-pathDisabled');
+
+    TnTableTesting.emitContainerWidth(1200);
+    spectator.detectChanges();
+    expect(await table.getHeaderTexts()).not.toContain('Path');
+  });
+
   it('turns a share off and on from its card\'s ⋮ menu', async () => {
     TnTableTesting.emitContainerWidth(320);
     spectator.detectChanges();
@@ -240,6 +255,22 @@ describe('NfsListComponent', () => {
       'sharing.nfs.update',
       [2, { enabled: true }, { force_path_conflicts: false }],
     );
+  });
+
+  it('sends the change once when Disable is pressed again while it saves', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+    const update$ = new Subject<NfsShare>();
+    const call = jest.spyOn(spectator.inject(ApiService), 'call').mockReturnValue(update$ as never);
+
+    await (await openRowMenu()).clickItem({ label: 'Disable' });
+    const menu = await openRowMenu();
+    await menu.clickItem({ label: 'Disable' });
+    expect(call.mock.calls.filter(([method]) => method === 'sharing.nfs.update')).toHaveLength(1);
+    expect(await menu.isItemDisabled({ label: 'Disable' })).toBe(true);
+
+    update$.error(new Error('nope'));
+    expect(await menu.isItemDisabled({ label: 'Disable' })).toBe(false);
   });
 
   it('moves the NFS Sessions link from the card header to the sort bar in a narrow container', () => {

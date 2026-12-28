@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import { TnButtonToggleHarness, TnTableHarness, TnTableTesting } from '@truenas/ui-components';
+import { TnButtonToggleHarness, TnSelectHarness, TnTableHarness, TnTableTesting } from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockQuery } from 'app/core/testing/utils/mock-api.utils';
@@ -94,6 +94,21 @@ describe('NfsSessionListComponent', () => {
       expect(await table.getCardTitle(0)).toBe('10.238.238.162');
       expect(await table.getCardFieldValue(0, 'export')).toBe('10.238.238.162:/mnt/tank/nfs');
     });
+
+    it('titles a card by its IP when the picker hid the IP column', async () => {
+      const picker = await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-table-column-picker' }));
+      await picker.open();
+      await picker.selectOption('IP');
+      expect(await table.getHeaderTexts()).not.toContain('IP');
+
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+      expect(await table.getCardTitle(0)).toBe('10.238.238.162');
+
+      TnTableTesting.emitContainerWidth(1200);
+      spectator.detectChanges();
+      expect(await table.getHeaderTexts()).not.toContain('IP');
+    });
   });
 
   describe('with no client mounted', () => {
@@ -151,6 +166,21 @@ describe('NfsSessionListComponent', () => {
       expect(await table.getCardCount()).toBe(1);
       expect(await table.getCardTitle(0)).toBe('Linux NFSv4.2 debian12-hv');
       expect(await table.getCardFieldValue(0, 'status')).toBe('Confirmed');
+    });
+
+    it('titles a card by its name when the picker hid the Name column', async () => {
+      const picker = await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-table-column-picker' }));
+      await picker.open();
+      await picker.selectOption('Name');
+      expect(await table.getHeaderTexts()).not.toContain('Name');
+
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+      expect(await table.getCardTitle(0)).toBe('Linux NFSv4.2 debian12-hv');
+
+      TnTableTesting.emitContainerWidth(1200);
+      spectator.detectChanges();
+      expect(await table.getHeaderTexts()).not.toContain('Name');
     });
   });
 });

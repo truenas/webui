@@ -34,3 +34,28 @@
     margin-top: 6px;
   }
 }
+
+// Matches a card's own fields, which `tn-table-card-rows` lays out: a small label over its value.
+.table-hidden-columns.on-card {
+  margin-top: 0;
+
+  div {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0;
+    padding: 6px 0;
+  }
+
+  dt {
+    color: var(--tn-fg2);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.3;
+  }
+
+  dd {
+    color: var(--tn-fg1);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+}

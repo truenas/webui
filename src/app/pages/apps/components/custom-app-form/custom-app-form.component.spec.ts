@@ -1,6 +1,5 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { TnInputHarness } from '@truenas/ui-components';
@@ -60,7 +59,6 @@ describe('CustomAppFormComponent', () => {
     imports: [
       IxCodeEditorComponent,
       MockComponent(PageHeaderComponent),
-      ReactiveFormsModule,
     ],
     providers: [
       ...ixFormTestingProviders(),
@@ -132,6 +130,12 @@ describe('CustomAppFormComponent', () => {
   describe('edit app', () => {
     beforeEach(() => {
       setupTest(fakeApp);
+    });
+
+    it('shows the name read-only and accepts it, although an installed app has it', async () => {
+      expect(await (await loader.getHarness(TnInputHarness)).getValue()).toBe('test-app-one');
+      expect(spectator.query<HTMLInputElement>('input[name="release_name"]')!.readOnly).toBe(true);
+      expect(spectator.component.canSubmit()).toBe(true);
     });
 
     it('checks save and closes slide in when successfully submitted', async () => {

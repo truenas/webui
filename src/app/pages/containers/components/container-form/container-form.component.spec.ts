@@ -1,11 +1,10 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import {
-  TnBannerHarness, TnButtonHarness, TnCheckboxGroupHarness, TnCheckboxHarness, TnFormFieldHarness, TnInputHarness,
-  TnSelectHarness, TnDialog,
+  TnBannerHarness, TnButtonHarness, TnCheckboxGroupHarness, TnCheckboxHarness, TnDialog, TnFormFieldHarness,
+  TnInputHarness,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { provideTnFormFieldErrors } from 'app/core/providers/tn-form-field-errors.provider';
@@ -22,13 +21,12 @@ import {
   AvailableUsb, ContainerGlobalConfig, toContainer,
 } from 'app/interfaces/container.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
 import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
-import { ContainerFormComponent } from 'app/pages/containers/components/container-form/container-form.component';
+import { ContainerFormComponent, ContainerFormModel } from 'app/pages/containers/components/container-form/container-form.component';
 import { ContainersStore } from 'app/pages/containers/stores/containers.store';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 
@@ -73,9 +71,6 @@ describe('ContainerFormComponent', () => {
 
   const createComponent = createComponentFactory({
     component: ContainerFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockAuth(),
       mockApi([
@@ -107,6 +102,7 @@ describe('ContainerFormComponent', () => {
       mockProvider(TnDialog, {
         open: jest.fn(() => ({
           closed: of({
+            id: 'ubuntu:22.04',
             name: 'ubuntu',
             version: '22.04',
           }),
@@ -129,13 +125,15 @@ describe('ContainerFormComponent', () => {
     ],
   });
 
-  const getInput = (formControlName: string): Promise<TnInputHarness> => loader.getHarness(
-    TnInputHarness.with({ selector: `[formControlName="${formControlName}"]` }),
+  const getField = (label: string): Promise<TnFormControlHarness> => loader.getHarness(
+    TnFormControlHarness.with({ label }),
   );
 
-  const getSelect = (formControlName: string): Promise<TnSelectHarness> => loader.getHarness(
-    TnSelectHarness.with({ selector: `[formControlName="${formControlName}"]` }),
-  );
+  /** Fills what the form does not let a test type into: Image comes from a dialog, and Pool may not be on screen. */
+  const patchModel = (values: Partial<ContainerFormModel>): void => {
+    // eslint-disable-next-line @typescript-eslint/dot-notation
+    spectator.component['form']().value.update((model) => ({ ...model, ...values }));
+  };
 
   /**
    * The Advanced/Basic toggle and Save live in the `<tn-side-panel>` footer, not in the form,
@@ -188,15 +186,13 @@ describe('ContainerFormComponent', () => {
       await browseButton.click();
 
       expect(spectator.inject(TnDialog).open).toHaveBeenCalled();
+      expect(await (await loader.getHarness(TnInputHarness.with({ ancestor: '.image-field' }))).getValue()).toBe('ubuntu:22.04');
     });
   });
 
   describe('editing existing container', () => {
     const createEditComponent = createComponentFactory({
       component: ContainerFormComponent,
-      imports: [
-        ReactiveFormsModule,
-      ],
       providers: [
         mockAuth(),
         mockApi([
@@ -219,6 +215,7 @@ describe('ContainerFormComponent', () => {
         mockProvider(TnDialog, {
           open: jest.fn(() => ({
             closed: of({
+              id: 'ubuntu:22.04',
               name: 'ubuntu',
               version: '22.04',
             }),
@@ -245,13 +242,13 @@ describe('ContainerFormComponent', () => {
 
     it('does not show pool field when editing', async () => {
       await expect(
-        loader.getHarness(TnSelectHarness.with({ selector: '[formControlName="pool"]' })),
+        getField('Pool'),
       ).rejects.toThrow();
     });
 
     it('does not show image field when editing', async () => {
       await expect(
-        loader.getHarness(TnInputHarness.with({ selector: '[formControlName="image"]' })),
+        getField('Image'),
       ).rejects.toThrow();
     });
 
@@ -262,7 +259,7 @@ describe('ContainerFormComponent', () => {
     // Middleware refuses to rename a container that is not stopped - since 26.0 SUSPENDED
     // counts as active too - so the form doesn't offer a rename it would reject.
     it('disables the Name field, because this container is running', async () => {
-      const nameInput = await getInput('name');
+      const nameInput = await getField('Name');
       expect(await nameInput.isDisabled()).toBe(true);
     });
   });
@@ -278,7 +275,6 @@ describe('ContainerFormComponent', () => {
 
       const createStateComponent = createComponentFactory({
         component: ContainerFormComponent,
-        imports: [ReactiveFormsModule],
         providers: [
           mockAuth(),
           mockApi([
@@ -307,7 +303,7 @@ describe('ContainerFormComponent', () => {
         await spectator.fixture.whenStable();
         spectator.detectChanges();
 
-        const nameInput = await getInput('name');
+        const nameInput = await getField('Name');
         expect(await nameInput.isDisabled()).toBe(state !== ContainerStatus.Stopped);
       });
     },
@@ -321,14 +317,14 @@ describe('ContainerFormComponent', () => {
 
     it('hides CPU Set field in basic view', async () => {
       await expect(
-        getInput('cpuset'),
+        getField('CPU Set'),
       ).rejects.toThrow();
     });
 
     it('shows CPU Set field in Advanced Settings', async () => {
       await toggleAdvanced();
 
-      const cpusetInput = await getInput('cpuset');
+      const cpusetInput = await getField('CPU Set');
       expect(cpusetInput).toBeTruthy();
     });
   });
@@ -347,17 +343,15 @@ describe('ContainerFormComponent', () => {
       const closedSpy = jest.fn();
       spectator.component.closed.subscribe(closedSpy);
 
-      const nameInput = await getInput('name');
+      const nameInput = await getField('Name');
       await nameInput.setValue('new-container');
 
-      const descriptionInput = await getInput('description');
+      const descriptionInput = await getField('Description');
       await descriptionInput.setValue('Test container');
 
       const autostartCheckbox = await loader.getHarness(TnCheckboxHarness.with({ label: 'Autostart' }));
       await autostartCheckbox.uncheck();
-
-      // eslint-disable-next-line @typescript-eslint/dot-notation
-      spectator.component['form'].patchValue({
+      patchModel({
         pool: 'pool1',
         image: 'ubuntu:22.04',
       });
@@ -393,14 +387,12 @@ describe('ContainerFormComponent', () => {
     });
 
     it('creates an isolated container without a NIC when Connect to network is unchecked', async () => {
-      const nameInput = await getInput('name');
+      const nameInput = await getField('Name');
       await nameInput.setValue('isolated');
 
       const connect = await loader.getHarness(TnCheckboxHarness.with({ label: 'Connect to network' }));
       await connect.uncheck();
-
-      // eslint-disable-next-line @typescript-eslint/dot-notation
-      spectator.component['form'].patchValue({
+      patchModel({
         pool: 'pool1',
         image: 'ubuntu:22.04',
       });
@@ -412,11 +404,9 @@ describe('ContainerFormComponent', () => {
     });
 
     it('attaches selected USB devices by physical port after the container is created', async () => {
-      const nameInput = await getInput('name');
+      const nameInput = await getField('Name');
       await nameInput.setValue('new-container');
-
-      // eslint-disable-next-line @typescript-eslint/dot-notation
-      spectator.component['form'].patchValue({
+      patchModel({
         pool: 'pool1',
         image: 'ubuntu:22.04',
       });
@@ -441,11 +431,9 @@ describe('ContainerFormComponent', () => {
 
     describe('start prompt', () => {
       const createContainer = async (): Promise<void> => {
-        const nameInput = await getInput('name');
+        const nameInput = await getField('Name');
         await nameInput.setValue('new-container');
-
-        // eslint-disable-next-line @typescript-eslint/dot-notation
-        spectator.component['form'].patchValue({
+        patchModel({
           pool: 'pool1',
           image: 'ubuntu:22.04',
         });
@@ -498,16 +486,14 @@ describe('ContainerFormComponent', () => {
     });
 
     const fillRequiredFields = async (): Promise<void> => {
-      await (await getInput('name')).setValue('limited');
-
-      // eslint-disable-next-line @typescript-eslint/dot-notation
-      spectator.component['form'].patchValue({ pool: 'pool1', image: 'ubuntu:22.04' });
+      await (await getField('Name')).setValue('limited');
+      patchModel({ pool: 'pool1', image: 'ubuntu:22.04' });
       await toggleAdvanced();
     };
 
     it('sends the memory limit in MiB', async () => {
       await fillRequiredFields();
-      await (await getInput('memory')).setValue('1024');
+      await (await getField('Memory Limit (MiB)')).setValue('1024');
 
       await submit();
 
@@ -529,9 +515,6 @@ describe('ContainerFormComponent', () => {
   describe('updating a container', () => {
     const createEditComponent = createComponentFactory({
       component: ContainerFormComponent,
-      imports: [
-        ReactiveFormsModule,
-      ],
       providers: [
         mockAuth(),
         mockApi([
@@ -555,6 +538,7 @@ describe('ContainerFormComponent', () => {
         mockProvider(TnDialog, {
           open: jest.fn(() => ({
             closed: of({
+              id: 'ubuntu:22.04',
               name: 'ubuntu',
               version: '22.04',
             }),
@@ -582,7 +566,7 @@ describe('ContainerFormComponent', () => {
       const closedSpy = jest.fn();
       spectator.component.closed.subscribe(closedSpy);
 
-      const nameInput = await getInput('name');
+      const nameInput = await getField('Name');
       await nameInput.setValue('updated-container');
 
       await submit();
@@ -605,7 +589,6 @@ describe('ContainerFormComponent', () => {
   describe('memory limit on edit', () => {
     const createEditComponent = createComponentFactory({
       component: ContainerFormComponent,
-      imports: [ReactiveFormsModule],
       providers: [
         mockAuth(),
         mockApi([
@@ -620,8 +603,6 @@ describe('ContainerFormComponent', () => {
         mockProvider(DialogService),
         mockProvider(Router),
         ...ixFormTestingProviders(),
-        // Real handler, so the API's validation error reaches the field.
-        FormErrorHandlerService,
         mockProvider(ErrorHandlerService),
         provideTnFormFieldErrors(),
       ],
@@ -636,7 +617,7 @@ describe('ContainerFormComponent', () => {
     });
 
     it('shows the configured memory limit', async () => {
-      expect(await (await getInput('memory')).getValue()).toBe('512');
+      expect(await (await getField('Memory Limit (MiB)')).getValue()).toBe('512');
     });
 
     it('sends null when the memory limit is cleared', async () => {
@@ -649,7 +630,7 @@ describe('ContainerFormComponent', () => {
     });
 
     it('does not send the memory limit when it is unchanged', async () => {
-      await (await getInput('description')).setValue('Changed');
+      await (await getField('Description')).setValue('Changed');
 
       await submit();
 
@@ -665,7 +646,7 @@ describe('ContainerFormComponent', () => {
         extra: [['container_update.memory', 'Input should be greater than or equal to 20', 22]],
         trace: { class: 'ValidationErrors', formatted: '', frames: [] },
       });
-      await (await getInput('memory')).setValue('10');
+      await (await getField('Memory Limit (MiB)')).setValue('10');
 
       await submit();
 
@@ -684,7 +665,7 @@ describe('ContainerFormComponent', () => {
     it('hides pool selector in basic view when preferred pool is configured', async () => {
       await spectator.fixture.whenStable();
       await expect(
-        loader.getHarness(TnSelectHarness.with({ selector: '[formControlName="pool"]' })),
+        getField('Pool'),
       ).rejects.toThrow();
     });
 
@@ -707,18 +688,16 @@ describe('ContainerFormComponent', () => {
       spectator.detectChanges();
 
       await spectator.fixture.whenStable();
-      const poolSelect = await loader.getHarness(TnSelectHarness.with({ selector: '[formControlName="pool"]' }));
+      const poolSelect = await getField('Pool');
       expect(poolSelect).toBeTruthy();
     });
 
     it('sends empty string for pool when no pool is selected (uses preferred pool)', async () => {
       const dialogService = spectator.inject(DialogService);
 
-      const nameInput = await getInput('name');
+      const nameInput = await getField('Name');
       await nameInput.setValue('new-container');
-
-      // eslint-disable-next-line @typescript-eslint/dot-notation
-      spectator.component['form'].patchValue({
+      patchModel({
         image: 'ubuntu:22.04',
       });
       spectator.detectChanges();
@@ -738,9 +717,6 @@ describe('ContainerFormComponent', () => {
   describe('preferred pool functionality without configured pool', () => {
     const createComponentWithoutPreferredPool = createComponentFactory({
       component: ContainerFormComponent,
-      imports: [
-        ReactiveFormsModule,
-      ],
       providers: [
         mockAuth(),
         mockApi([
@@ -764,6 +740,7 @@ describe('ContainerFormComponent', () => {
         mockProvider(TnDialog, {
           open: jest.fn(() => ({
             closed: of({
+              id: 'ubuntu:22.04',
               name: 'ubuntu',
               version: '22.04',
             }),
@@ -792,7 +769,7 @@ describe('ContainerFormComponent', () => {
 
     it('shows pool selector in basic view when no preferred pool is configured', async () => {
       await spectator.fixture.whenStable();
-      const poolSelect = await loader.getHarness(TnSelectHarness.with({ selector: '[formControlName="pool"]' }));
+      const poolSelect = await getField('Pool');
       expect(poolSelect).toBeTruthy();
     });
 
@@ -801,7 +778,7 @@ describe('ContainerFormComponent', () => {
 
       await toggleAdvanced();
 
-      const poolSelects = await loader.getAllHarnesses(TnSelectHarness.with({ selector: '[formControlName="pool"]' }));
+      const poolSelects = await loader.getAllHarnesses(TnFormControlHarness.with({ label: 'Pool' }));
       expect(poolSelects).toHaveLength(1);
     });
   });
@@ -815,26 +792,26 @@ describe('ContainerFormComponent', () => {
     it('shows ID Map Type in advanced mode for create', async () => {
       await toggleAdvanced();
 
-      const idmapSelect = await getSelect('idmap_type');
+      const idmapSelect = await getField('ID Map Type');
       expect(idmapSelect).toBeTruthy();
     });
 
     it('shows slice input when Isolated is selected', async () => {
       await toggleAdvanced();
 
-      const idmapSelect = await getSelect('idmap_type');
-      await idmapSelect.selectOption('Isolated');
+      const idmapSelect = await getField('ID Map Type');
+      await idmapSelect.setValue('Isolated');
       spectator.detectChanges();
 
-      const sliceInput = await getInput('idmap_slice');
+      const sliceInput = await getField('ID Map Slice');
       expect(sliceInput).toBeTruthy();
     });
 
     it('shows privileged warning when Privileged is selected', async () => {
       await toggleAdvanced();
 
-      const idmapSelect = await getSelect('idmap_type');
-      await idmapSelect.selectOption('Privileged');
+      const idmapSelect = await getField('ID Map Type');
+      await idmapSelect.setValue('Privileged');
       spectator.detectChanges();
 
       const warning = await loader.getHarness(TnBannerHarness);
@@ -845,7 +822,7 @@ describe('ContainerFormComponent', () => {
       await toggleAdvanced();
 
       await expect(
-        getInput('idmap_slice'),
+        getField('ID Map Slice'),
       ).rejects.toThrow();
     });
   });
@@ -853,7 +830,6 @@ describe('ContainerFormComponent', () => {
   describe('idmap fields in edit mode', () => {
     const createEditComponent = createComponentFactory({
       component: ContainerFormComponent,
-      imports: [ReactiveFormsModule],
       providers: [
         mockAuth(),
         mockApi([
@@ -890,8 +866,68 @@ describe('ContainerFormComponent', () => {
       await toggleAdvanced();
 
       await expect(
-        getSelect('idmap_type'),
+        getField('ID Map Type'),
       ).rejects.toThrow();
+    });
+  });
+
+  describe('rules that depend on other fields', () => {
+    beforeEach(async () => {
+      spectator = createComponent();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+      await (await getField('Name')).setValue('rules');
+      patchModel({ image: 'ubuntu:22.04' });
+      await toggleAdvanced();
+    });
+
+    it('keeps the Image field read-only, although it is required', () => {
+      expect(spectator.query<HTMLInputElement>('.image-field input')!.readOnly).toBe(true);
+
+      expect(spectator.component.canSubmit()).toBe(true);
+      patchModel({ image: '' });
+      expect(spectator.component.canSubmit()).toBe(false);
+    });
+
+    it('clears the ID map slice when another ID map type is picked', async () => {
+      await (await getField('ID Map Type')).setValue('Isolated');
+      await (await getField('ID Map Slice')).setValue('1000');
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      await (await getField('ID Map Type')).setValue('Default');
+      expect(spectator.component.canSubmit()).toBe(true);
+
+      await (await getField('ID Map Type')).setValue('Isolated');
+      expect(await (await getField('ID Map Slice')).getValue()).toBe('');
+    });
+
+    it('drops the picked pool when the preferred pool is used again', async () => {
+      const usePreferred = await loader.getHarness(TnCheckboxHarness.with({ label: 'Use Preferred Pool' }));
+      await usePreferred.uncheck();
+      await (await getField('Pool')).setValue('pool2');
+      await usePreferred.check();
+      await usePreferred.uncheck();
+
+      expect(await (await getField('Pool')).getValue()).toBe('pool1');
+    });
+
+    it('requires a name and a value on every environment variable, and sends the rows that are left', async () => {
+      const add = await loader.getHarness(TnButtonHarness.with({ label: 'Add' }));
+      await add.click();
+      await add.click();
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      const inputs = await loader.getAllHarnesses(TnInputHarness.with({ ancestor: '.environment-variable' }));
+      await inputs[2].setValue('KEY');
+      await inputs[3].setValue('value');
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      spectator.click(spectator.query('[aria-label="Remove Environment Variable item"]')!);
+      expect(spectator.component.canSubmit()).toBe(true);
+
+      await submit();
+      expect(spectator.inject(ApiService).job).toHaveBeenCalledWith('container.create', [
+        expect.objectContaining({ initenv: { KEY: 'value' } }),
+      ]);
     });
   });
 
@@ -904,8 +940,8 @@ describe('ContainerFormComponent', () => {
     it('has only Default and Allow All options', async () => {
       await toggleAdvanced();
 
-      const capabilitiesSelect = await getSelect('capabilities_policy');
-      const options = await capabilitiesSelect.getOptions();
+      const capabilitiesSelect = await getField('Capabilities Policy');
+      const options = await capabilitiesSelect.getSelectOptions();
       expect(options).toEqual(['Default', 'Allow All']);
     });
   });
@@ -917,11 +953,9 @@ describe('ContainerFormComponent', () => {
     });
 
     async function submitWithIdmap(idmapType: ContainerIdmapType, idmapSlice?: number | null): Promise<void> {
-      const nameInput = await getInput('name');
+      const nameInput = await getField('Name');
       await nameInput.setValue('idmap-test');
-
-      // eslint-disable-next-line @typescript-eslint/dot-notation
-      spectator.component['form'].patchValue({
+      patchModel({
         pool: 'pool1',
         image: 'ubuntu:22.04',
         idmap_type: idmapType,

@@ -1,5 +1,6 @@
-import { signal } from '@angular/core';
+import { Injector, runInInjectionContext, signal } from '@angular/core';
 import { FormControl, ValidatorFn } from '@angular/forms';
+import { FieldTree, form } from '@angular/forms/signals';
 import { createServiceFactory, SpectatorService } from '@ngneat/spectator/jest';
 import { FileSystemItem } from '@truenas/ui-components';
 import { MiB } from 'app/constants/bytes.constant';
@@ -9,10 +10,8 @@ import { FileValidatorService } from 'app/modules/forms/ix-forms/validators/file
 
 describe('FileValidatorService', () => {
   const maxSizeInBytes = 10 * MiB;
-  const fileIsSelectedErr = { selectionMustBeFile: true };
   let spectator: SpectatorService<FileValidatorService>;
   let maxSizeValidatorFn: ValidatorFn;
-  let fileIsSelectedValidatorFn: ValidatorFn;
   const selectedItem = signal<FileSystemItem | null>(null);
 
   const createService = createServiceFactory({
@@ -25,7 +24,6 @@ describe('FileValidatorService', () => {
     selectedItem.set(null);
 
     maxSizeValidatorFn = spectator.service.maxSize(maxSizeInBytes);
-    fileIsSelectedValidatorFn = spectator.service.fileIsSelected(selectedItem);
   });
 
   it('should return null if value is null', () => {
@@ -56,59 +54,57 @@ describe('FileValidatorService', () => {
     });
   });
 
-  describe('fileIsSelected', () => {
-    it('should return null when the form is empty', () => {
-      const control = new FormControl('');
-      expect(fileIsSelectedValidatorFn(control)).toBeNull();
+  describe('validateFileIsSelected', () => {
+    function pathField(path: string): FieldTree<string> {
+      const model = signal({ path });
+      return runInInjectionContext(spectator.inject(Injector), () => form(model, (schema) => {
+        spectator.service.validateFileIsSelected(schema.path, selectedItem);
+      })).path;
+    }
+
+    it('passes when the field is empty', () => {
+      expect(pathField('')().errors()).toEqual([]);
     });
 
-    it('should return null when no node is selected but the form contains a value', () => {
-      const control = new FormControl('/mnt/dozer/dataset');
-      expect(fileIsSelectedValidatorFn(control)).toBeNull();
+    it('passes when no node is selected but the field holds a value', () => {
+      expect(pathField('/mnt/dozer/dataset')().errors()).toEqual([]);
     });
 
-    it('should return null when control value does not match last selected path', () => {
-      selectedItem.set({
-        path: '/mnt/dozer/dataset',
-        name: 'dataset',
-        type: 'folder',
-      } as FileSystemItem);
+    it('passes when the value does not match the last selected path', () => {
+      selectedItem.set({ path: '/mnt/dozer/dataset', name: 'dataset', type: 'folder' } as FileSystemItem);
 
-      const control = new FormControl('/mnt/pool/other');
-      expect(fileIsSelectedValidatorFn(control)).toBeNull();
+      expect(pathField('/mnt/pool/other')().errors()).toEqual([]);
     });
 
-    it('should return null when selected node is a file', () => {
-      selectedItem.set({
-        path: '/mnt/dozer/myfile.dat',
-        name: 'myfile.dat',
-        type: 'file',
-      } as FileSystemItem);
+    it('passes when the selected node is a file', () => {
+      selectedItem.set({ path: '/mnt/dozer/myfile.dat', name: 'myfile.dat', type: 'file' } as FileSystemItem);
 
-      const control = new FormControl('/mnt/dozer/myfile.dat');
-      expect(fileIsSelectedValidatorFn(control)).toBeNull();
+      expect(pathField('/mnt/dozer/myfile.dat')().errors()).toEqual([]);
     });
 
-    it('should return an error when selected node is a directory', () => {
-      selectedItem.set({
-        path: '/mnt/dozer/dataset',
-        name: 'dataset',
-        type: 'folder',
-      } as FileSystemItem);
+    it('fails when the selected node is a directory', () => {
+      selectedItem.set({ path: '/mnt/dozer/dataset', name: 'dataset', type: 'folder' } as FileSystemItem);
 
-      const control = new FormControl('/mnt/dozer/dataset');
-      expect(fileIsSelectedValidatorFn(control)).toEqual(fileIsSelectedErr);
+      expect(pathField('/mnt/dozer/dataset')().errors()).toEqual([
+        expect.objectContaining({ kind: 'selectionMustBeFile' }),
+      ]);
     });
 
-    it('should return an error when selected node is a dataset', () => {
-      selectedItem.set({
-        path: '/mnt/dozer',
-        name: 'dozer',
-        type: 'dataset',
-      } as FileSystemItem);
+    it('fails when the selected node is a dataset', () => {
+      selectedItem.set({ path: '/mnt/dozer', name: 'dozer', type: 'dataset' } as FileSystemItem);
 
-      const control = new FormControl('/mnt/dozer');
-      expect(fileIsSelectedValidatorFn(control)).toEqual(fileIsSelectedErr);
+      expect(pathField('/mnt/dozer')().errors()).toEqual([
+        expect.objectContaining({ kind: 'selectionMustBeFile' }),
+      ]);
+    });
+
+    it('re-checks when another item is picked', () => {
+      const field = pathField('/mnt/dozer/dataset');
+      expect(field().errors()).toEqual([]);
+
+      selectedItem.set({ path: '/mnt/dozer/dataset', name: 'dataset', type: 'folder' } as FileSystemItem);
+
+      expect(field().errors()).toEqual([expect.objectContaining({ kind: 'selectionMustBeFile' })]);
     });
   });
 });

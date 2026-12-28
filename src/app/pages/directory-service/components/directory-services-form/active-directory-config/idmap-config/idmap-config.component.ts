@@ -1,182 +1,113 @@
-import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, input, output, OnInit, inject } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators, FormBuilder } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, computed, input,
+} from '@angular/core';
+import {
+  FieldTree, hidden, max, min, pattern, required, SchemaPath, SchemaPathTree,
+} from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   InputType,
   TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnSelectComponent,
 } from '@truenas/ui-components';
-import {
-  map, of, startWith, tap,
-} from 'rxjs';
 import { ActiveDirectorySchemaMode, IdmapBackend } from 'app/enums/directory-services.enum';
 import { helptextIdmap } from 'app/helptext/directory-service/idmap';
 import { helptextLdap } from 'app/helptext/directory-service/ldap';
-import { DomainIdmap, domainIdmapTypeOptions, PrimaryDomainIdmap } from 'app/interfaces/active-directory-config.interface';
+import { domainIdmapTypeOptions } from 'app/interfaces/active-directory-config.interface';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import {
+  IdmapDomainModel, IdmapModel,
+} from 'app/pages/directory-service/components/directory-services-form/directory-services-form.model';
+
+/** A NetBIOS-style short domain name, as middleware checks it. */
+const idmapNamePattern = /^(?![0-9]*$)[a-zA-Z0-9._\-!@#$%^&()'{}~]{1,15}$/;
+const idmapRangeMin = 1000;
+const idmapRangeMax = 2147000000;
+
+/**
+ * Rules for one IDMAP domain, the primary one or a trusted domain row. The fields of the other backends are
+ * hidden, so they neither validate nor block a save. With `strict`, the primary domain also checks the name's
+ * shape and the range bounds.
+ */
+export function idmapDomainSchema(path: SchemaPathTree<IdmapDomainModel>, options: { strict?: boolean } = {}): void {
+  const backendFields: [IdmapBackend[], SchemaPath<unknown>[]][] = [
+    [[IdmapBackend.Ad], [path.schema_mode, path.unix_primary_group, path.unix_nss_info]],
+    [
+      [IdmapBackend.Ldap, IdmapBackend.Rfc2307],
+      [path.ldap_url, path.ldap_user_dn, path.ldap_user_dn_password, path.validate_certificates],
+    ],
+    [[IdmapBackend.Ldap], [path.ldap_base_dn, path.readonly]],
+    [[IdmapBackend.Rfc2307], [path.bind_path_user, path.bind_path_group, path.user_cn, path.ldap_realm]],
+    [[IdmapBackend.Rid], [path.sssd_compat]],
+  ];
+  backendFields.forEach(([backends, fields]) => {
+    fields.forEach((field) => {
+      hidden(field, { when: ({ valueOf }) => !backends.includes(valueOf(path.idmap_backend)) });
+    });
+  });
+
+  required(path.idmap_backend);
+  required(path.name);
+  required(path.range_low);
+  required(path.range_high);
+  required(path.schema_mode);
+  required(path.ldap_url);
+  required(path.ldap_user_dn);
+  required(path.ldap_user_dn_password);
+  required(path.ldap_base_dn);
+  required(path.bind_path_user);
+  required(path.bind_path_group);
+
+  if (options.strict) {
+    pattern(path.name, idmapNamePattern);
+    min(path.range_low, idmapRangeMin);
+    max(path.range_low, idmapRangeMax);
+    min(path.range_high, idmapRangeMin);
+    max(path.range_high, idmapRangeMax);
+  }
+}
+
+/** Rules for the IDMAP group. Nothing below the checkbox counts while the server defaults are used. */
+export function idmapSchema(path: SchemaPathTree<IdmapModel>): void {
+  hidden(path.builtin, { when: ({ valueOf }) => valueOf(path.use_default_idmap) });
+  hidden(path.idmap_domain, { when: ({ valueOf }) => valueOf(path.use_default_idmap) });
+
+  pattern(path.builtin.name, idmapNamePattern);
+  required(path.builtin.range_low);
+  required(path.builtin.range_high);
+  idmapDomainSchema(path.idmap_domain, { strict: true });
+}
 
 @Component({
   selector: 'ix-idmap-config',
   templateUrl: './idmap-config.component.html',
-  standalone: true,
   imports: [
-    AsyncPipe,
+    signalFormImports,
     TranslateModule,
     TnFormFieldComponent,
     TnFormSectionComponent,
     TnInputComponent,
     TnSelectComponent,
     TnCheckboxComponent,
-    ReactiveFormsModule,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class IdmapConfigComponent implements OnInit {
-  private fb = inject(FormBuilder);
-  private destroyRef = inject(DestroyRef);
-
-  idmap = input.required<PrimaryDomainIdmap>();
-  idmapUpdated = output<[useDefaultIdmap: boolean, primaryDomainIdmap: PrimaryDomainIdmap]>();
-  isValid = output<boolean>();
+export class IdmapConfigComponent {
+  /** The IDMAP group of the Active Directory configuration; its rules are {@link idmapSchema}. */
+  readonly form = input.required<FieldTree<IdmapModel>>();
 
   protected readonly helptext = helptextIdmap.idmap;
   protected readonly helptextLdap = helptextLdap;
 
-  protected form = this.fb.group({
-    use_default_idmap: [true],
-    builtin: this.fb.group({
-      name: [null as string, [
-        Validators.pattern(/^(?![0-9]*$)[a-zA-Z0-9._\-!@#$%^&()'{}~]{1,15}$/),
-      ]],
-      range_low: [90000001 as number, Validators.required],
-      range_high: [100000000 as number, Validators.required],
-    }, { validators: [Validators.required] }),
-    idmap_domain: this.fb.group({
-      idmap_backend: [null as IdmapBackend, Validators.required],
-      name: [null as string, [
-        Validators.required,
-        Validators.pattern(/^(?![0-9]*$)[a-zA-Z0-9._\-!@#$%^&()'{}~]{1,15}$/),
-      ]],
-      range_low: [100000001 as number, [
-        Validators.required,
-        Validators.min(1000),
-        Validators.max(2147000000),
-      ]],
-      range_high: [200000000 as number, [
-        Validators.required,
-        Validators.min(1000),
-        Validators.max(2147000000),
-      ]],
-    }),
-  });
+  protected readonly useDefaultIdmap = computed(() => this.form().use_default_idmap().value());
+  protected readonly idmapType = computed(() => this.form().idmap_domain.idmap_backend().value());
 
-  protected readonly idmapType = toSignal(
-    this.form.controls.idmap_domain.controls.idmap_backend.valueChanges.pipe(
-      startWith(this.form.controls.idmap_domain.controls.idmap_backend.value),
-    ),
-  );
-
-  protected IdmapBackend = IdmapBackend;
+  protected readonly IdmapBackend = IdmapBackend;
   protected readonly InputType = InputType;
 
-  protected readonly domainIdmapTypeOptions$ = of(domainIdmapTypeOptions);
-  protected readonly schemaModeOptions$ = of([
+  protected readonly domainIdmapTypeOptions = domainIdmapTypeOptions;
+  protected readonly schemaModeOptions = [
     { label: ActiveDirectorySchemaMode.Rfc2307, value: ActiveDirectorySchemaMode.Rfc2307 },
     { label: ActiveDirectorySchemaMode.Sfu, value: ActiveDirectorySchemaMode.Sfu },
     { label: ActiveDirectorySchemaMode.Sfu20, value: ActiveDirectorySchemaMode.Sfu20 },
-  ]);
-
-  ngOnInit(): void {
-    this.listenToTypeChanges();
-    this.fillFormWithIdmapConfig();
-    this.form.valueChanges.pipe(
-      startWith(null),
-      map(() => this.form.getRawValue()),
-      tap((value: PrimaryDomainIdmap & { use_default_idmap: boolean }) => {
-        this.isValid.emit(this.form.controls.use_default_idmap.value || this.form.valid);
-
-        // Filter out use_default_idmap from the payload as it's UI-only
-        const { use_default_idmap: useDefaultIdmap, ...idmapPayload } = value;
-        this.idmapUpdated.emit([useDefaultIdmap, idmapPayload as PrimaryDomainIdmap]);
-      }),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe();
-  }
-
-  private fillFormWithIdmapConfig(): void {
-    this.form.patchValue({
-      use_default_idmap: this.idmap() == null,
-    });
-    if (this.idmap()) {
-      this.form.patchValue({
-        ...this.idmap(),
-      });
-    }
-  }
-
-  private listenToTypeChanges(): void {
-    const backendControl = this.form.controls.idmap_domain.controls.idmap_backend;
-    backendControl.valueChanges.pipe(
-      startWith(backendControl.value),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe({
-      next: (type: IdmapBackend) => {
-        this.setupFromIdmapBackend(type);
-      },
-    });
-  }
-
-  private setupFromIdmapBackend(type: IdmapBackend): void {
-    const idmapFg = this.form.controls.idmap_domain as FormGroup;
-
-    const preservedControls = new Set(['name', 'range_low', 'range_high', 'idmap_backend']);
-
-    Object.keys(idmapFg.controls).forEach((control) => {
-      if (!preservedControls.has(control)) {
-        idmapFg.removeControl(control);
-      }
-    });
-
-    if (type === IdmapBackend.Ad) {
-      const adInput = this.getInputAs(IdmapBackend.Ad);
-      idmapFg.addControl('schema_mode', new FormControl(adInput?.schema_mode ?? null, Validators.required));
-      idmapFg.addControl('unix_primary_group', new FormControl(adInput?.unix_primary_group ?? false, Validators.required));
-      idmapFg.addControl('unix_nss_info', new FormControl(adInput?.unix_nss_info ?? false, Validators.required));
-    } else if (type === IdmapBackend.Rfc2307 || type === IdmapBackend.Ldap) {
-      const ldapInput = this.getInputAs(IdmapBackend.Ldap);
-      const rfc2307Input = this.getInputAs(IdmapBackend.Rfc2307);
-
-      idmapFg.addControl('ldap_url', new FormControl(ldapInput?.ldap_url ?? rfc2307Input?.ldap_url ?? null, Validators.required));
-      idmapFg.addControl('ldap_user_dn', new FormControl(ldapInput?.ldap_user_dn ?? rfc2307Input?.ldap_user_dn ?? null, Validators.required));
-      idmapFg.addControl('ldap_user_dn_password', new FormControl(ldapInput?.ldap_user_dn_password ?? rfc2307Input?.ldap_user_dn_password ?? null, Validators.required));
-      idmapFg.addControl('validate_certificates', new FormControl(ldapInput?.validate_certificates ?? rfc2307Input?.validate_certificates ?? false, Validators.required));
-
-      if (type === IdmapBackend.Rfc2307) {
-        idmapFg.addControl('bind_path_user', new FormControl(rfc2307Input?.bind_path_user ?? null, Validators.required));
-        idmapFg.addControl('bind_path_group', new FormControl(rfc2307Input?.bind_path_group ?? null, Validators.required));
-        idmapFg.addControl('user_cn', new FormControl(rfc2307Input?.user_cn ?? false, Validators.required));
-        idmapFg.addControl('ldap_realm', new FormControl(rfc2307Input?.ldap_realm ?? false, Validators.required));
-      }
-
-      if (type === IdmapBackend.Ldap) {
-        idmapFg.addControl('ldap_base_dn', new FormControl(ldapInput?.ldap_base_dn ?? null, Validators.required));
-        idmapFg.addControl('readonly', new FormControl(ldapInput?.readonly ?? false, Validators.required));
-      }
-    } else if (type === IdmapBackend.Rid) {
-      const ridInput = this.getInputAs(IdmapBackend.Rid);
-      idmapFg.addControl('sssd_compat', new FormControl(ridInput?.sssd_compat ?? false));
-    }
-  }
-
-  /**
-   * Returns the input idmap_domain typed as the specified backend, or undefined if it doesn't match.
-   */
-  private getInputAs<T extends IdmapBackend>(
-    backend: T,
-  ): Extract<DomainIdmap, { idmap_backend: T }> | undefined {
-    const domain = this.idmap()?.idmap_domain;
-    return domain?.idmap_backend === backend
-      ? domain as Extract<DomainIdmap, { idmap_backend: T }>
-      : undefined;
-  }
+  ];
 }
