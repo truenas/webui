@@ -1,15 +1,5 @@
 {
-  "src/app/helpers/step-completed-signal.helper.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
-    }
-  },
   "src/app/interfaces/app-schema.interface.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/interfaces/container.interface.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }
@@ -149,27 +139,7 @@
       "count": 1
     }
   },
-  "src/app/pages/apps/components/available-apps/available-apps-header/available-apps-header.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/apps/components/available-apps/category-view/category-view.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/apps/components/custom-app-form/custom-app-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/apps/components/docker-images/docker-image-delete-dialog/docker-image-delete-dialog.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/apps/components/docker-registries/docker-registry-form/docker-registry-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }
@@ -194,17 +164,7 @@
       "count": 1
     }
   },
-  "src/app/pages/containers/components/all-containers/all-containers-header/global-config-form/global-config-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/containers/components/all-containers/all-containers-header/map-user-group-ids-dialog/new-mapping-form/new-mapping-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/containers/components/all-containers/container-details/container-filesystem-devices/container-filesystem-device-form/container-filesystem-device-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }
@@ -222,11 +182,6 @@
   "src/app/pages/containers/components/common/delete-container-dialog/delete-container-dialog.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
-    }
-  },
-  "src/app/pages/containers/components/container-form/container-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
     }
   },
   "src/app/pages/containers/components/container-wizard/select-image-dialog/select-image-dialog.component.ts": {

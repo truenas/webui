@@ -1,15 +1,17 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, inject, input, OnInit,
+  ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import {
+  debounce, form, metadata, pattern, REQUIRED, required, requiredError, validate,
+} from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   InputType,
   TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnSelectComponent,
 } from '@truenas/ui-components';
-import { of } from 'rxjs';
+import { of, skip } from 'rxjs';
 import { Role } from 'app/enums/role.enum';
 import { dockerHubRegistry, DockerRegistry, DockerRegistryPayload } from 'app/interfaces/docker-registry.interface';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
@@ -17,8 +19,20 @@ import {
   FormSubmitEvent, IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
 import { UrlValidationService } from 'app/modules/forms/ix-forms/validators/url-validation.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { patchModelValue, toFormModel } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { ignoreTranslation } from 'app/modules/translate/translate.helper';
 import { ApiService } from 'app/modules/websocket/api.service';
+
+interface DockerRegistryFormModel {
+  /** Docker Hub's URI, or empty for Other Registry. Picks what `uri` and `name` start from, and is not saved. */
+  registry: string;
+  name: string;
+  username: string;
+  password: string;
+  uri: string;
+}
 
 @Component({
   selector: 'ix-docker-registry-form',
@@ -26,7 +40,7 @@ import { ApiService } from 'app/modules/websocket/api.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     TranslateModule,
     IxFormComponent,
     TnFormFieldComponent,
@@ -34,13 +48,13 @@ import { ApiService } from 'app/modules/websocket/api.service';
     TnInputComponent,
     TnSelectComponent,
   ],
+  providers: [SignalFormErrors],
 })
-export class DockerRegistryFormComponent extends IxFormHostForm implements OnInit {
+export class DockerRegistryFormComponent extends IxFormHostForm<boolean, DockerRegistryFormModel> implements OnInit {
   private api = inject(ApiService);
-  private fb = inject(FormBuilder);
+  private serverErrors = inject(SignalFormErrors);
   private urlValidationService = inject(UrlValidationService);
   private translate = inject(TranslateService);
-  private destroyRef = inject(DestroyRef);
 
   /** Provided by the `<tn-side-panel>` host. */
   readonly registry = input<DockerRegistry | undefined>(undefined);
@@ -49,9 +63,6 @@ export class DockerRegistryFormComponent extends IxFormHostForm implements OnIni
   readonly requiredRoles = [Role.AppsWrite];
   protected readonly InputType = InputType;
 
-  protected existingDockerRegistry: DockerRegistry | undefined;
-  /** Resolved from the input; read by the template. */
-  protected loggedInToDockerHub = false;
   protected readonly dockerHubRegistry = ignoreTranslation(dockerHubRegistry);
 
   protected registriesOptions$ = of([
@@ -59,43 +70,70 @@ export class DockerRegistryFormComponent extends IxFormHostForm implements OnIni
     { label: this.translate.instant('Other Registry'), value: '' },
   ]);
 
-  protected readonly form = this.fb.group({
-    registry: [dockerHubRegistry],
-    name: ['', Validators.required],
-    username: ['', Validators.required],
-    password: ['', Validators.required],
-    uri: ['', {
-      validators: Validators.pattern(this.urlValidationService.urlRegex),
-      updateOn: 'blur',
-    }],
+  private readonly model = signal<DockerRegistryFormModel>({
+    registry: dockerHubRegistry,
+    name: '',
+    username: '',
+    password: '',
+    uri: '',
   });
 
-  ngOnInit(): void {
-    this.existingDockerRegistry = this.registry();
-    this.loggedInToDockerHub = this.isLoggedInToDockerHub();
+  /** Docker Hub or Other Registry is only a choice when adding, and only while Docker Hub is not signed in to. */
+  protected readonly isRegistryChoiceShown = computed(() => !this.registry() && !this.isLoggedInToDockerHub());
 
-    if (!this.loggedInToDockerHub && !this.existingDockerRegistry) {
-      this.setNameForDockerHub();
-    }
+  protected readonly isUriShown = computed(() => !this.isRegistryChoiceShown() || !this.model().registry);
 
-    if (this.existingDockerRegistry) {
-      this.setRegistryForEdit();
-    }
+  protected readonly form = form(this.model, (path) => {
+    required(path.name);
+    required(path.username);
+    required(path.password);
+    // The URI is taken and checked on blur, not as it is typed.
+    debounce(path.uri, 'blur');
+    pattern(path.uri, this.urlValidationService.urlRegex);
+    // `required()`, except that a first URI still being typed is not reported as missing: the form itself is
+    // invalid until it is taken, so Save stays disabled without an error under the field.
+    metadata(path.uri, REQUIRED, () => this.isUriShown());
+    validate(path.uri, () => (this.isUriMissing() && !this.isFirstUriBeingTyped() ? requiredError() : null));
+    validate(path, () => (this.isUriMissing() && this.isFirstUriBeingTyped() ? { kind: 'uriNotTaken' } : null));
+    this.serverErrors.apply(path);
+  });
 
-    this.form.controls.registry.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
-      this.form.patchValue({ uri: value });
+  private readonly isUriMissing = computed(() => this.isUriShown() && !this.model().uri);
 
-      if (value === dockerHubRegistry) {
-        this.setNameForDockerHub();
-      } else {
-        this.form.controls.name.patchValue('');
-      }
+  private readonly isFirstUriBeingTyped = computed(() => {
+    const uri = this.form.uri();
+    return !uri.touched() && Boolean(uri.controlValue());
+  });
+
+  constructor() {
+    super();
+
+    toObservable(computed(() => this.model().registry)).pipe(skip(1), takeUntilDestroyed()).subscribe((registry) => {
+      this.model.update((model) => ({
+        ...model,
+        uri: registry,
+        name: registry === dockerHubRegistry ? this.dockerHubName : '',
+      }));
     });
   }
 
-  protected handleSubmit = (event: FormSubmitEvent): SubmitResult => {
+  ngOnInit(): void {
+    const existingRegistry = this.registry();
+
+    if (existingRegistry) {
+      this.model.update((model) => patchModelValue(model, toFormModel(existingRegistry)));
+    } else if (this.isRegistryChoiceShown()) {
+      this.model.update((model) => ({ ...model, name: this.dockerHubName }));
+    }
+  }
+
+  private get dockerHubName(): string {
+    return this.translate.instant('Docker Hub');
+  }
+
+  protected handleSubmit = (event: FormSubmitEvent<DockerRegistryFormModel>): SubmitResult => {
     const payload = this.getPayload();
-    const existingDockerRegistry = this.existingDockerRegistry;
+    const existingDockerRegistry = this.registry();
 
     return {
       request$: existingDockerRegistry
@@ -108,23 +146,12 @@ export class DockerRegistryFormComponent extends IxFormHostForm implements OnIni
   };
 
   private getPayload(): DockerRegistryPayload {
-    const payload = {
-      ...this.form.value,
-      uri: this.form.value.uri || dockerHubRegistry,
+    const {
+      name, username, password, uri,
+    } = this.model();
+
+    return {
+      name, username, password, uri: uri || dockerHubRegistry,
     };
-
-    delete payload.registry;
-
-    return payload as DockerRegistryPayload;
-  }
-
-  private setRegistryForEdit(): void {
-    this.form.patchValue({
-      ...this.existingDockerRegistry,
-    });
-  }
-
-  private setNameForDockerHub(): void {
-    this.form.controls.name.patchValue(this.translate.instant('Docker Hub'));
   }
 }

@@ -1,10 +1,13 @@
-import { Injector, runInInjectionContext, signal } from '@angular/core';
+import {
+  ApplicationRef, Injector, runInInjectionContext, signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FieldTree, form } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { Observable, Subject, throwError } from 'rxjs';
 import {
   requiredList, validateBwlimit, validateEmail, validateFileSize, validateFutureDate, validateIpAddress,
-  validateNamingSchema, validateNotIn, validateNotPoolRoot, validateRange, validateRegex,
+  validateNamingSchema, validateNotIn, validateNotInAsync, validateNotPoolRoot, validateRange, validateRegex,
 } from 'app/modules/forms/signal-forms/signal-validators';
 
 interface Model {
@@ -278,6 +281,64 @@ describe('signal validators', () => {
 
       tree.expiresAt().value.set(new Date(2026, 11, 15));
       expect(kinds(tree.expiresAt)).toEqual(['futureDate']);
+    });
+  });
+
+  describe('validateNotInAsync', () => {
+    function createNameForm(
+      names$: Observable<string[]>,
+      options: { when?: () => boolean } = {},
+    ): FieldTree<{ name: string }> {
+      TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+      return runInInjectionContext(TestBed.inject(Injector), () => form(
+        signal({ name: '' }),
+        (path) => validateNotInAsync(path.name, names$, options),
+      ));
+    }
+
+    it('requests the names once, for the first value, and refuses the ones taken', async () => {
+      const names$ = new Subject<string[]>();
+      const tree = createNameForm(names$);
+      TestBed.tick();
+      expect(names$.observed).toBe(false);
+
+      tree.name().value.set('taken');
+      TestBed.tick();
+      expect(names$.observed).toBe(true);
+      expect(tree.name().pending()).toBe(true);
+      expect(tree.name().invalid()).toBe(false);
+
+      names$.next(['taken']);
+      names$.complete();
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(tree.name().errors()).toEqual([
+        expect.objectContaining({ kind: 'forbidden', message: 'The name "{value}" is already in use.' }),
+      ]);
+
+      tree.name().value.set('free');
+      TestBed.tick();
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(tree.name().valid()).toBe(true);
+    });
+
+    it('skips the check when the names cannot be loaded', async () => {
+      jest.spyOn(console, 'error').mockImplementation();
+      const tree = createNameForm(throwError(() => new Error('offline')));
+      tree.name().value.set('any');
+      TestBed.tick();
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      expect(tree.name().valid()).toBe(true);
+    });
+
+    it('requests nothing while it does not apply', () => {
+      const names$ = new Subject<string[]>();
+      const tree = createNameForm(names$, { when: () => false });
+      tree.name().value.set('taken');
+      TestBed.tick();
+
+      expect(names$.observed).toBe(false);
+      expect(tree.name().valid()).toBe(true);
     });
   });
 });

@@ -1,9 +1,9 @@
 import { AsyncPipe, TitleCasePipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, OnInit, computed, inject,
+  ChangeDetectionStrategy, Component, DestroyRef, Injector, OnDestroy, OnInit, computed, inject, signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { form } from '@angular/forms/signals';
 import {
   ActivatedRoute,
   Router,
@@ -15,11 +15,12 @@ import {
 } from '@truenas/ui-components';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
 import {
-  BehaviorSubject, debounceTime, distinctUntilChanged, map,
+  BehaviorSubject, debounceTime, distinctUntilChanged, map, skip,
 } from 'rxjs';
 import { noSearchResultsConfig } from 'app/constants/empty-configs';
 import { AvailableApp } from 'app/interfaces/available-app.interface';
 import { EmptyComponent } from 'app/modules/empty/empty.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { AppCardComponent } from 'app/pages/apps/components/available-apps/app-card/app-card.component';
 import {
@@ -42,7 +43,7 @@ const searchDebounceMs = 200;
     CustomAppButtonComponent,
     NgxSkeletonLoaderModule,
     AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     TnTestIdDirective,
     AppCardComponent,
     EmptyComponent,
@@ -58,8 +59,8 @@ export class CategoryViewComponent implements OnInit, OnDestroy {
   private activatedRoute = inject(ActivatedRoute);
   private applicationsStore = inject(AppsStore);
   private appsFilterStore = inject(AppsFilterStore);
-  private fb = inject(FormBuilder);
   private destroyRef = inject(DestroyRef);
+  private injector = inject(Injector);
 
   protected readonly category = toSignal(this.activatedRoute.params.pipe(map((params) => params['category'] as string)));
   protected pageTitle$ = new BehaviorSubject('Category');
@@ -75,7 +76,10 @@ export class CategoryViewComponent implements OnInit, OnDestroy {
     return this.applicationsStore.isLoading() || this.appsFilterStore.isFiltering();
   });
 
-  protected searchControl = this.fb.nonNullable.control('');
+  /** What the search box holds. {@link searchQuery} follows it, debounced. */
+  private readonly typedQuery = signal('');
+
+  protected readonly searchField = form(this.typedQuery);
 
   ngOnInit(): void {
     const category = this.category();
@@ -114,14 +118,16 @@ export class CategoryViewComponent implements OnInit, OnDestroy {
     const paramQuery = this.activatedRoute.snapshot.queryParamMap.get(categorySearchParam);
     const searchQuery = paramQuery ?? this.appsFilterStore.searchQuery();
 
-    this.searchControl.setValue(searchQuery, { emitEvent: false });
+    this.typedQuery.set(searchQuery);
     this.appsFilterStore.applySearchQuery(searchQuery);
 
     if (paramQuery === null && searchQuery) {
       this.writeSearchQueryToUrl(searchQuery);
     }
 
-    this.searchControl.valueChanges.pipe(
+    // `skip(1)` passes over the term set above, which is already applied.
+    toObservable(this.typedQuery, { injector: this.injector }).pipe(
+      skip(1),
       debounceTime(searchDebounceMs),
       distinctUntilChanged(),
       takeUntilDestroyed(this.destroyRef),

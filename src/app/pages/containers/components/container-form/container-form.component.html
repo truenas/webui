@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="isEditMode()"
   [addTitle]="'Add Container' | translate"
   [editTitle]="'Edit Container' | translate"
@@ -14,18 +14,18 @@
       [required]="true"
       [tooltip]="nameTooltip()"
     >
-      <tn-input formControlName="name"></tn-input>
+      <tn-input [formField]="form.name"></tn-input>
     </tn-form-field>
 
     <tn-form-field
       [label]="'Description' | translate"
       [tooltip]="'Container description' | translate"
     >
-      <tn-input formControlName="description"></tn-input>
+      <tn-input [formField]="form.description"></tn-input>
     </tn-form-field>
 
     <tn-form-field [tooltip]="'Automatically start the container on boot' | translate">
-      <tn-checkbox formControlName="autostart" [label]="'Autostart' | translate"></tn-checkbox>
+      <tn-checkbox [formField]="form.autostart" [label]="'Autostart' | translate"></tn-checkbox>
     </tn-form-field>
 
     @if (!isEditMode()) {
@@ -34,7 +34,7 @@
         [required]="true"
       >
         <div class="image-field">
-          <tn-input formControlName="image" [readonly]="true"></tn-input>
+          <tn-input ixReadonly [formField]="form.image"></tn-input>
 
           <tn-button
             testId="browse-images"
@@ -51,13 +51,13 @@
         [required]="true"
         [tooltip]="'Pool to use for this container' | translate"
       >
-        <tn-select formControlName="pool" [options]="(poolOptions$ | async) ?? []"></tn-select>
+        <tn-select [formField]="form.pool" [options]="(poolOptions$ | async) ?? []"></tn-select>
       </tn-form-field>
     }
 
     @if (!isEditMode()) {
       <tn-form-field [tooltip]="helptext.network.addNicTooltip | translate: { bridge: defaultBridge() }">
-        <tn-checkbox formControlName="add_nic" [label]="helptext.network.addNicLabel | translate"></tn-checkbox>
+        <tn-checkbox [formField]="form.add_nic" [label]="helptext.network.addNicLabel | translate"></tn-checkbox>
       </tn-form-field>
     }
   </tn-form-section>
@@ -66,16 +66,16 @@
     @if (!isEditMode() && hasPreferredPool()) {
       <tn-form-section [heading]="'Storage' | translate">
         <tn-form-field [tooltip]="'Use the system preferred pool for this container' | translate">
-          <tn-checkbox formControlName="use_preferred_pool" [label]="'Use Preferred Pool' | translate"></tn-checkbox>
+          <tn-checkbox [formField]="form.use_preferred_pool" [label]="'Use Preferred Pool' | translate"></tn-checkbox>
         </tn-form-field>
 
-        @if (!form.controls.use_preferred_pool.value) {
+        @if (!form.use_preferred_pool().value()) {
           <tn-form-field
             [label]="'Pool' | translate"
             [required]="true"
             [tooltip]="'Pool to use for this container' | translate"
           >
-            <tn-select formControlName="pool" [options]="(poolOptions$ | async) ?? []"></tn-select>
+            <tn-select [formField]="form.pool" [options]="(poolOptions$ | async) ?? []"></tn-select>
           </tn-form-field>
         }
       </tn-form-section>
@@ -86,7 +86,7 @@
         [label]="'CPU Set' | translate"
         [tooltip]="'List of physical CPU numbers to bind container to (e.g., 0-3,5)' | translate"
       >
-        <tn-input formControlName="cpuset"></tn-input>
+        <tn-input [formField]="form.cpuset"></tn-input>
       </tn-form-field>
     </tn-form-section>
 
@@ -96,7 +96,7 @@
         [hint]="helptext.memoryHint | translate"
         [tooltip]="helptext.memoryTooltip | translate"
       >
-        <tn-input formControlName="memory" [inputType]="InputType.Number"></tn-input>
+        <tn-input [formField]="form.memory" [inputType]="InputType.Number"></tn-input>
       </tn-form-field>
     </tn-form-section>
 
@@ -105,7 +105,7 @@
         [label]="'Container Time' | translate"
         [tooltip]="'Whether container time should be local time or UTC time' | translate"
       >
-        <tn-select formControlName="time" [options]="(timeOptions$ | async) ?? []"></tn-select>
+        <tn-select [formField]="form.time" [options]="(timeOptions$ | async) ?? []"></tn-select>
       </tn-form-field>
 
       <tn-form-field
@@ -113,7 +113,7 @@
         [label]="'Shutdown Timeout (seconds)' | translate"
         [tooltip]="'How many seconds to wait for container to shut down before killing it' | translate"
       >
-        <tn-input formControlName="shutdown_timeout" [inputType]="InputType.Number"></tn-input>
+        <tn-input [formField]="form.shutdown_timeout" [inputType]="InputType.Number"></tn-input>
       </tn-form-field>
     </tn-form-section>
 
@@ -123,7 +123,7 @@
           [label]="'Init Process' | translate"
           [tooltip]="'Init process command line' | translate"
         >
-          <tn-input formControlName="init"></tn-input>
+          <tn-input [formField]="form.init"></tn-input>
         </tn-form-field>
       }
 
@@ -131,37 +131,36 @@
         [label]="'Init Working Directory' | translate"
         [tooltip]="'Init process working directory' | translate"
       >
-        <tn-input formControlName="initdir"></tn-input>
+        <tn-input [formField]="form.initdir"></tn-input>
       </tn-form-field>
 
       <tn-form-field
         [label]="'Init User' | translate"
         [tooltip]="'Init process username' | translate"
       >
-        <tn-input formControlName="inituser"></tn-input>
+        <tn-input [formField]="form.inituser"></tn-input>
       </tn-form-field>
 
       <tn-form-field
         [label]="'Init Group' | translate"
         [tooltip]="'Init process group' | translate"
       >
-        <tn-input formControlName="initgroup"></tn-input>
+        <tn-input [formField]="form.initgroup"></tn-input>
       </tn-form-field>
     </tn-form-section>
 
     <tn-form-section [heading]="'Environment Variables' | translate">
       <tn-form-list
-        formArrayName="environment_variables"
-        [control]="form.controls.environment_variables"
+        [control]="form.environment_variables"
+        [empty]="form.environment_variables().value().length === 0"
         [label]="'Environment Variables' | translate"
         [addLabel]="'Add' | translate"
         [emptyMessage]="'No items to show' | translate"
         (add)="addEnvironmentVariable()"
       >
-        @for (envControl of form.controls.environment_variables.controls; track envControl; let i = $index) {
+        @for (row of form.environment_variables; track row; let i = $index) {
           <tn-form-list-item
             testId="remove-from-list"
-            [formGroupName]="i"
             [label]="'Environment Variable' | translate"
             [removeAriaLabel]="'Remove {label} item' | translate: { label: 'Environment Variable' | translate }"
             (delete)="removeEnvironmentVariable(i)"
@@ -170,11 +169,11 @@
                  container's own Name is `input-name` too. -->
             <div class="environment-variable" tnTestIdType="row" [tnTestId]="['environment-variable', i]">
               <tn-form-field [label]="'Name' | translate" [required]="true">
-                <tn-input formControlName="name"></tn-input>
+                <tn-input [formField]="row.name"></tn-input>
               </tn-form-field>
 
               <tn-form-field [label]="'Value' | translate" [required]="true">
-                <tn-input formControlName="value"></tn-input>
+                <tn-input [formField]="row.value"></tn-input>
               </tn-form-field>
             </div>
           </tn-form-list-item>
@@ -193,7 +192,7 @@
             [tooltip]="helptext.usbDevicesTooltip | translate"
           >
             <tn-checkbox-group
-              formControlName="usb_devices"
+              [formField]="form.usb_devices"
               [options]="usbOptions"
             ></tn-checkbox-group>
           </tn-form-field>
@@ -207,7 +206,7 @@
           [label]="'ID Map Type' | translate"
           [tooltip]="'Controls how user/group IDs are mapped between the container and the host' | translate"
         >
-          <tn-select formControlName="idmap_type" [options]="(idmapTypeOptions$ | async) ?? []"></tn-select>
+          <tn-select [formField]="form.idmap_type" [options]="(idmapTypeOptions$ | async) ?? []"></tn-select>
         </tn-form-field>
 
         @if (isIsolatedIdmap()) {
@@ -215,7 +214,7 @@
             [label]="'ID Map Slice' | translate"
             [tooltip]="'Optional slice number (1-999) for isolated ID mapping. Leave empty to let the system auto-assign a unique slice.' | translate"
           >
-            <tn-input formControlName="idmap_slice" [inputType]="InputType.Number"></tn-input>
+            <tn-input [formField]="form.idmap_slice" [inputType]="InputType.Number"></tn-input>
           </tn-form-field>
         }
 
@@ -236,7 +235,7 @@
         [label]="'Capabilities Policy' | translate"
         [tooltip]="'Default rules for capabilities: Default (allow most capabilities but drop dangerous ones) or Allow All (keep all capabilities)' | translate"
       >
-        <tn-select formControlName="capabilities_policy" [options]="(capabilitiesPolicyOptions$ | async) ?? []"></tn-select>
+        <tn-select [formField]="form.capabilities_policy" [options]="(capabilitiesPolicyOptions$ | async) ?? []"></tn-select>
       </tn-form-field>
     </tn-form-section>
   }
