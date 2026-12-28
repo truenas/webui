@@ -73,6 +73,8 @@ describe('SnapshotTaskListComponent', () => {
     } as PeriodicSnapshotTaskUi,
   ];
 
+  let tasks: PeriodicSnapshotTaskUi[];
+
   const slideInRef: SlideInRef<PeriodicSnapshotTaskUi | undefined, unknown> = {
     close: jest.fn(),
     requireConfirmationWhen: jest.fn(),
@@ -101,7 +103,7 @@ describe('SnapshotTaskListComponent', () => {
       mockProvider(ApiService, {
         call: jest.fn((method) => {
           if (method === 'pool.snapshottask.query') {
-            return of(snapshotTasksList);
+            return of(tasks);
           }
           if (method === 'pool.snapshottask.delete_will_change_retention_for') {
             return of({});
@@ -136,6 +138,7 @@ describe('SnapshotTaskListComponent', () => {
   });
 
   beforeEach(async () => {
+    tasks = snapshotTasksList;
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(IxTableHarness);
@@ -148,7 +151,7 @@ describe('SnapshotTaskListComponent', () => {
         'm60pool/manual-2024-02-05_11-19-clone',
         'No',
         'auto-%Y-%m-%d_%H-%M',
-        'From 00:00 to 23:59',
+        'At 00:00',
         'At 12:00 AM, every day',
         'Yes',
         'Pending',
@@ -210,5 +213,20 @@ describe('SnapshotTaskListComponent', () => {
     });
 
     expect(spectator.component.dataProvider.load).toHaveBeenCalled();
+  });
+
+  it('shows the Begin and End of an hourly task in When', async () => {
+    tasks = [{
+      ...snapshotTasksList[0],
+      schedule: {
+        minute: '0', hour: '*', dom: '*', month: '*', dow: '*', begin: '10:00', end: '08:00',
+      },
+    } as PeriodicSnapshotTaskUi];
+    spectator = createComponent();
+    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    table = await loader.getHarness(IxTableHarness);
+
+    const cells = await table.getCellTexts();
+    expect(cells[1][3]).toBe('From 10:00 to 08:00');
   });
 });

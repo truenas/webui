@@ -41,7 +41,7 @@ import { Column, ColumnComponent } from 'app/modules/ix-table/interfaces/column-
 import { createTable } from 'app/modules/ix-table/utils';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
-import { extractActiveHoursFromCron, scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
+import { getScheduleActiveHours, scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
 import { SlideIn } from 'app/modules/slide-ins/slide-in';
 import { TestDirective } from 'app/modules/test-id/test.directive';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -121,8 +121,10 @@ export class SnapshotTaskListComponent implements OnInit {
       title: this.translate.instant('When'),
       propertyName: 'when',
       getValue: (row) => {
-        const cronSchedule = scheduleToCrontab(row.schedule);
-        const activeHours = extractActiveHoursFromCron(cronSchedule);
+        const activeHours = getScheduleActiveHours(row.schedule);
+        if (activeHours.start === activeHours.end) {
+          return this.translate.instant('At {time}', { time: activeHours.start });
+        }
         return this.translate.instant('From {task_begin} to {task_end}', {
           task_begin: activeHours.start,
           task_end: activeHours.end,
