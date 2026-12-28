@@ -176,6 +176,11 @@ export class SnapshotTaskListComponent implements OnInit {
         title: this.titles().when,
         propertyName: 'when',
         getValue: (row) => this.activeHours(row),
+        // The text follows the user's Time Format, so in 12-hour text it does not sort by time.
+        sortBy: (row) => {
+          const { start, end } = getScheduleActiveHours(row.schedule);
+          return `${start}-${end}`;
+        },
       }),
       column({
         title: this.titles().frequency,

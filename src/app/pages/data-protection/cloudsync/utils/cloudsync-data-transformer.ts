@@ -2,7 +2,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { TaskState } from 'app/enums/task-state.enum';
 import { CloudSyncTask, CloudSyncTaskUi } from 'app/interfaces/cloud-sync-task.interface';
 import { DataProtectionTaskState } from 'app/interfaces/data-protection-task-state.interface';
-import { scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
+import { getScheduleSortKey, scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
 import { TaskService } from 'app/services/task.service';
 
 export class CloudSyncDataTransformer {
@@ -12,30 +12,6 @@ export class CloudSyncDataTransformer {
     translate: TranslateService,
   ): CloudSyncTaskUi {
     const formattedCronSchedule = scheduleToCrontab(task.schedule);
-
-    // Create sort key for frequency sorting
-    let frequencySortKey = '';
-    if (task.schedule) {
-      try {
-        const hour = String(task.schedule.hour || '0');
-        const minute = String(task.schedule.minute || '0');
-        const dom = String(task.schedule.dom || '*');
-        const month = String(task.schedule.month || '*');
-        const dow = String(task.schedule.dow || '*');
-
-        // Primary sort: frequency pattern (dom, month, dow)
-        const frequencyKey = `${dom}|${month}|${dow}`;
-
-        // Secondary sort: time (hour:minute)
-        const timeKey = `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`;
-
-        // Combine both for sorting: frequency first, then time
-        frequencySortKey = `${frequencyKey}|${timeKey}`;
-      } catch (error) {
-        console.error('Schedule sorting error:', error, task.schedule);
-        frequencySortKey = '';
-      }
-    }
 
     // Create transformed task with all required UI fields
     const nextRunTime = task.enabled ? taskService.getTaskNextTime(formattedCronSchedule) : null;
@@ -93,7 +69,7 @@ export class CloudSyncDataTransformer {
       next_run_sort_key: nextRunSortKey,
       last_run: lastRunTime?.toString() || '',
       last_run_sort_key: lastRunSortKey,
-      frequency_sort_key: frequencySortKey,
+      frequency_sort_key: getScheduleSortKey(task.schedule),
       state,
     };
 

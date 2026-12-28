@@ -268,6 +268,28 @@ describe('SnapshotTaskListComponent', () => {
     });
   });
 
+  describe('sorting When with the 12-hour time format preferred', () => {
+    const daily = (id: number, hour: string, minute: string): PeriodicSnapshotTaskUi => ({
+      ...snapshotTasksList[0],
+      id,
+      schedule: {
+        minute, hour, dom: '*', month: '*', dow: '*', begin: '00:00', end: '23:59',
+      },
+    } as PeriodicSnapshotTaskUi);
+    const createComponent = createFactory([daily(1, '13', '15'), daily(2, '2', '0')]);
+
+    it('orders tasks by time of day, not by the 12-hour text', async () => {
+      spectator = createComponent({
+        providers: [mockProvider(LocaleService, { getShortTimeFormat: () => 'hh:mm aa' })],
+      });
+      table = await TestbedHarnessEnvironment.loader(spectator.fixture).getHarness(TnTableHarness);
+
+      await table.clickSortHeader('when');
+
+      expect((await table.getAllRowTexts()).map((row) => row[3])).toEqual(['At 02:00 AM', 'At 01:15 PM']);
+    });
+  });
+
   describe('opened for a dataset', () => {
     // The route names `tank/a`. Its child is in scope; a sibling whose name starts with it is
     // not, and neither is a task elsewhere whose naming schema holds it.
