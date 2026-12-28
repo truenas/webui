@@ -4592,12 +4592,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@truenas/api-client@npm:~16.0.0":
-  version: 16.0.0
-  resolution: "@truenas/api-client@npm:16.0.0"
+"@truenas/api-client@npm:~16.0.4":
+  version: 16.0.4
+  resolution: "@truenas/api-client@npm:16.0.4"
   peerDependencies:
     rxjs: ^7.8.0
-  checksum: 10/bfcb924366fefc62edb075448f3e7afb483d5ecfe00ae1e913bc1068da5ec7792cb19463581beb4500c3143fe6df5253d6bd3729affb5e324da557ddb6d6d393
+  checksum: 10/198722aa8309906978b791edcf1c39c7b243f116e8acf22bd4f937350ba1e3b10b3af483592467f6a21e471d8e3c1dd71be677f82c6a3943935ab6253ea48cf8
   languageName: node
   linkType: hard
 
@@ -15490,7 +15490,7 @@ __metadata:
     "@shopify/eslint-plugin": "npm:~50.0.0"
     "@smarttools/eslint-plugin-rxjs": "npm:~1.0.22"
     "@stylistic/eslint-plugin": "npm:~2.9.0"
-    "@truenas/api-client": "npm:~16.0.0"
+    "@truenas/api-client": "npm:~16.0.4"
     "@truenas/common-typescript": "github:truenas/tn-common-typescript#master"
     "@truenas/ui-components": "npm:~0.10.12"
     "@types/cheerio": "npm:~0.22.35"

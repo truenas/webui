@@ -95,6 +95,16 @@ test('the password is followed by a code step, and the right code signs the user
     () => twoFactorSessionUsernames(api),
     { timeout: signInTimeoutMs, message: `no LOGIN_TWOFACTOR session for "${username}"` },
   ).toContain(username);
+
+  // The OTP step is what has to ask for the reconnect token: without one the reload has nothing
+  // to sign back in with and lands on the password form (NAS-146125).
+  await test.step('a page refresh keeps them signed in, with no password or code asked again', async () => {
+    await page.reload();
+
+    await awaitAdminShell(page, username);
+    await expectSignedInAs(page, username);
+    await expect(page.locator(signinLocators.username)).toBeHidden();
+  });
 });
 
 /*
