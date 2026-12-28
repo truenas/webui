@@ -115,7 +115,7 @@ export class WebShareListComponent implements OnInit {
   protected readonly currentPageCount = toSignal(this.dataProvider.currentPageCount$);
 
   /** Live TrueSearch indexing status. The column shows while an index covers a share on the page. */
-  protected readonly truesearchStatus = toSignal(this.truesearchService.status$, { initialValue: null });
+  protected readonly truesearchStatus = toSignal(this.truesearchService.webshareStatus$, { initialValue: null });
   private readonly hasTruesearchIndexes = computed(() => {
     const status = this.truesearchStatus();
     return this.rows().some((row) => !row.isHomeBase && findShareIndexes(status, row.path).length > 0);

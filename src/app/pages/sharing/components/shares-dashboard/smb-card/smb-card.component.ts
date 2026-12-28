@@ -195,7 +195,7 @@ export class SmbCardComponent implements OnInit {
   ];
 
   /** Live TrueSearch indexing status, shown as an icon beside the name of each indexed share. */
-  protected readonly truesearchStatus = toSignal(this.truesearchService.status$, { initialValue: null });
+  protected readonly truesearchStatus = toSignal(this.truesearchService.smbStatus$, { initialValue: null });
 
   /** A card has no Enabled switch, so it offers Enable or Disable here instead. */
   protected readonly actions = computed(() => [

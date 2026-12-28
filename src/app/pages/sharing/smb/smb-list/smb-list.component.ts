@@ -236,7 +236,7 @@ export class SmbListComponent implements OnInit {
   protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
 
   /** Live TrueSearch indexing status. The column shows while an index covers a share on the page. */
-  protected readonly truesearchStatus = toSignal(this.truesearchService.status$, { initialValue: null });
+  protected readonly truesearchStatus = toSignal(this.truesearchService.smbStatus$, { initialValue: null });
   private readonly hasTruesearchIndexes = computed(() => {
     const status = this.truesearchStatus();
     return this.rows().some((row) => findShareIndexes(status, row.path).length > 0);

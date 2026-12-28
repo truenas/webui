@@ -113,7 +113,7 @@ export class WebShareCardComponent implements OnInit {
   protected actionsMenu = inject(ServiceActionsMenuService);
 
   /** Live TrueSearch indexing status, shown as an icon beside the name of each indexed share. */
-  protected readonly truesearchStatus = toSignal(this.truesearchService.status$, { initialValue: null });
+  protected readonly truesearchStatus = toSignal(this.truesearchService.webshareStatus$, { initialValue: null });
 
   service$ = this.store$.select(selectService(ServiceName.WebShare));
   protected service = toSignal(this.service$);
