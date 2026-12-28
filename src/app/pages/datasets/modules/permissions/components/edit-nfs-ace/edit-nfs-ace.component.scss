@@ -1,3 +1,5 @@
+@import 'scss-imports/variables';
+
 :host {
   display: block;
   max-width: 800px;
@@ -14,6 +16,10 @@
   display: flex;
   padding-left: 5px;
   padding-right: 25px;
+
+  @media (max-width: $breakpoint-tablet) {
+    flex-direction: column;
+  }
 
   > * {
     flex: 1;
