@@ -129,8 +129,9 @@ export class TruesearchStatusComponent {
     if (row.state === TruesearchState.Indexing) {
       return this.describePass(progress);
     }
+    // The problem goes last: a failed pass ends with middleware's error text, which may have no closing period.
     const problem = hasLastPassProblem(row) ? this.describeLastPass(row) : [];
-    return [this.describeState(row), ...problem, this.describePass(progress)].join(' ');
+    return [this.describeState(row), this.describePass(progress), ...problem].join(' ');
   }
 
   private describeState(row: TruesearchDatasetStatus): string {
@@ -175,20 +176,22 @@ export class TruesearchStatusComponent {
     }
 
     const sentences: string[] = [];
-    if (!lastPass.finished) {
-      sentences.push(lastPass.error
-        ? this.translate.instant('Last pass failed: {error}', { error: lastPass.error })
-        : this.translate.instant('Last pass stopped before the end.'));
-    } else {
+    if (lastPass.finished) {
       sentences.push(this.translate.instant('Last pass ended {time}.', {
         time: this.formatDateTime.transform(lastPass.ended.$date),
       }));
+    } else if (!lastPass.error) {
+      sentences.push(this.translate.instant('Last pass stopped before the end.'));
     }
     if (lastPass.errors > 0) {
       sentences.push(this.translate.instant(
         '{count, plural, =1 {# entry could not be read.} other {# entries could not be read.}}',
         { count: lastPass.errors },
       ));
+    }
+    // Last, because middleware's error text may have no closing period.
+    if (!lastPass.finished && lastPass.error) {
+      sentences.push(this.translate.instant('Last pass failed: {error}', { error: lastPass.error }));
     }
     return sentences;
   }

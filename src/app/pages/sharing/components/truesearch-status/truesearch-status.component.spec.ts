@@ -129,8 +129,8 @@ describe('TruesearchStatusComponent', () => {
     const icon = await loader.getHarness(TnIconHarness);
     expect(await icon.getName()).toBe('mdi-alert');
     expect(description()).toContain(
-      'tank/broken: 10 entries indexed. Last pass failed: Disk went away '
-      + 'Updating the index from all files: 5 of 10 entries (50%).',
+      'tank/broken: 10 entries indexed. Updating the index from all files: 5 of 10 entries (50%). '
+      + 'Last pass failed: Disk went away',
     );
   });
 
@@ -150,6 +150,18 @@ describe('TruesearchStatusComponent', () => {
     const icon = await loader.getHarness(TnIconHarness);
     expect(await icon.getName()).toBe('mdi-alert');
     expect(description()).toContain('Last pass failed: Disk went away');
+  });
+
+  it('puts the error of a failed pass after the count of entries it could not read', () => {
+    const failedWithUnreadable = {
+      ...failed,
+      last_pass: { ...failed.last_pass, errors: 3 },
+    } as TruesearchDatasetStatus;
+    setup({ dataset: 'tank/broken', status: { ...status, datasets: [failedWithUnreadable] } });
+
+    expect(description()).toContain(
+      'tank/broken: 10 entries indexed. 3 entries could not be read. Last pass failed: Disk went away',
+    );
   });
 
   it('counts single entries in the singular', () => {

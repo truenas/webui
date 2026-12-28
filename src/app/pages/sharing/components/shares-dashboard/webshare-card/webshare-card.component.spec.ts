@@ -6,19 +6,23 @@ import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectat
 import { provideMockStore } from '@ngrx/store/testing';
 import { CallResponse } from '@truenas/api-client';
 import {
-  TnBannerHarness, TnButtonHarness, TnIconButtonHarness, TnSlideToggleHarness, TnTableHarness, TnTableTesting,
+  TnBannerHarness, TnButtonHarness, TnIconButtonHarness, TnIconHarness, TnSlideToggleHarness, TnTableHarness,
+  TnTableTesting,
   TnTooltipHarness, type TnMenuItem,
 } from '@truenas/ui-components';
 import { EMPTY, of } from 'rxjs';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ServiceName } from 'app/enums/service-name.enum';
 import { ServiceStatus } from 'app/enums/service-status.enum';
 import { TruenasConnectStatus } from 'app/enums/truenas-connect-status.enum';
+import { TruesearchState } from 'app/enums/truesearch.enum';
 import { WINDOW } from 'app/helpers/window.helper';
 import { ConfirmDeleteCallOptions } from 'app/interfaces/dialog.interface';
 import { Service } from 'app/interfaces/service.interface';
 import { TruenasConnectConfig } from 'app/interfaces/truenas-connect-config.interface';
+import { TruesearchDatasetStatus, TruesearchStatus } from 'app/interfaces/truesearch.interface';
 import { WebShare } from 'app/interfaces/webshare-config.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
@@ -52,6 +56,8 @@ describe('WebShareCardComponent', () => {
       protocol: 'http:',
     } as Location,
     open: jest.fn(),
+    // The TrueSearch badge's date pipe reads the user's date format from here.
+    localStorage: { getItem: jest.fn(() => null) } as unknown as Storage,
   } as unknown as Window;
 
   // Out of name order, so the card's default sort is what puts `documents` first.
@@ -156,6 +162,39 @@ describe('WebShareCardComponent', () => {
     const rows = await table.getAllRowTexts();
     expect(rows[0]).toContain('documents');
     expect(rows[0]).toContain('/mnt/tank/documents');
+  });
+
+  it('shows the TrueSearch state beside an indexed share name, and the home icon instead on a home share', async () => {
+    const api = spectator.inject(MockApiService);
+    api.mockQuery('sharing.webshare.query', [
+      ...mockWebShares,
+      {
+        id: 3, name: 'homes', path: '/mnt/tank/homes', is_home_base: true,
+      },
+    ] as WebUiQueryEntity<'sharing.webshare.query'>[]);
+    spectator = createComponent();
+    await spectator.fixture.whenStable();
+    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+
+    const ready = (dataset: string, path: string): TruesearchDatasetStatus => ({
+      dataset, path, state: TruesearchState.Ready, entries: 10, progress: null, last_pass: null,
+    } as TruesearchDatasetStatus);
+    api.emitEvent('truesearch.status', {
+      msg: 'added',
+      collection: 'truesearch.status',
+      fields: {
+        running: true,
+        datasets: [ready('tank/documents', '/mnt/tank/documents'), ready('tank/homes', '/mnt/tank/homes')],
+      } as TruesearchStatus,
+    });
+    await spectator.fixture.whenStable();
+
+    const badges = spectator.queryAll('.webshare-name-container .truesearch-status');
+    expect(badges).toHaveLength(1);
+    expect(badges[0].getAttribute('aria-label')).toContain('Ready');
+    expect(badges[0].closest('.webshare-name-container')).toHaveText('documents');
+    const homeIcon = await loader.getHarness(TnIconHarness.with({ selector: '.home-icon' }));
+    expect(await homeIcon.getName()).toBe('folder-account');
   });
 
   it('sorts rows by name by default and shows it in the header', async () => {

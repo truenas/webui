@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import {
-  catchError, defer, filter, forkJoin, map, Observable, of, ReplaySubject, share, shareReplay, switchMap,
+  catchError, combineLatest, defer, distinctUntilChanged, filter, forkJoin, map, merge, Observable, of,
+  ReplaySubject, share, Subject, switchMap,
 } from 'rxjs';
 import { smbSearchSpotlight } from 'app/interfaces/smb-config.interface';
 import { TruesearchStatus } from 'app/interfaces/truesearch.interface';
@@ -22,6 +23,7 @@ interface TruesearchSnapshot {
 })
 export class TruesearchStatusService {
   private api = inject(ApiService);
+  private readonly settingsChanged$ = new Subject<void>();
 
   /**
    * TrueSearch indexing status, live, with the search settings it was read with. Middleware sends the whole status
@@ -29,23 +31,21 @@ export class TruesearchStatusService {
    * reads this one subscription. Emits `null` when the subscription fails — e.g. a user without the role to read
    * services — so the indexing status is hidden rather than breaking the page. Released when the last reader leaves.
    */
-  // The settings are read again only when the service or a dataset changes state, not on every progress tick:
-  // turning a setting on or off starts, reloads or stops TrueSearch, which changes those states.
+  // The settings are read again when the service or a dataset changes state, and when a form says it saved one
+  // (`reloadSettings`): a save does not have to change any state. Not on every progress tick.
   private readonly snapshot$: Observable<TruesearchSnapshot | null> = defer(() => {
-    let settingsKey: string | null = null;
-    let settings$: Observable<TruesearchSearchSettings> = of({ smb: true, webshare: true });
-
-    return this.api.subscribe('truesearch.status').pipe(
+    const status$ = this.api.subscribe('truesearch.status').pipe(
       filter((event) => event.msg === 'added'),
       map((event) => event.fields as TruesearchStatus),
-      switchMap((status) => {
-        const key = stateKey(status);
-        if (key !== settingsKey) {
-          settingsKey = key;
-          settings$ = this.loadSearchSettings().pipe(shareReplay({ bufferSize: 1, refCount: false }));
-        }
-        return settings$.pipe(map((settings) => ({ status, settings })));
-      }),
+      share(),
+    );
+    const settings$ = merge(
+      status$.pipe(map(stateKey), distinctUntilChanged()),
+      this.settingsChanged$,
+    ).pipe(switchMap(() => this.loadSearchSettings()));
+
+    return combineLatest([status$, settings$]).pipe(
+      map(([status, settings]) => ({ status, settings })),
       catchError(() => of(null)),
     );
   }).pipe(
@@ -75,6 +75,11 @@ export class TruesearchStatusService {
   readonly webshareStatus$: Observable<TruesearchStatus | null> = this.snapshot$.pipe(
     map((snapshot) => (snapshot?.settings.webshare ? snapshot.status : null)),
   );
+
+  /** Call after `smb.update` or `webshare.update` succeeds: neither has to change the state of an index. */
+  reloadSettings(): void {
+    this.settingsChanged$.next();
+  }
 
   /**
    * A setting that cannot be read counts as on, e.g. for a user who may read shares of one protocol only: an index

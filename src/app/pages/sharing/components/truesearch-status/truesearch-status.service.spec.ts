@@ -126,6 +126,21 @@ describe('TruesearchStatusService', () => {
     expect(jest.mocked(api.call).mock.calls.filter(([method]) => method === 'smb.config')).toHaveLength(2);
   });
 
+  it('reads the settings again when a form saves one, though no state changes', async () => {
+    setSearch(true, true);
+    const smbStatuses: (TruesearchStatus | null)[] = [];
+    const subscription = spectator.service.smbStatus$.subscribe((value) => smbStatuses.push(value));
+    emit(stopped);
+    await next(spectator.service.smbStatus$.pipe(filter((value) => value === stopped)));
+
+    setSearch(false, true);
+    spectator.service.reloadSettings();
+    await next(spectator.service.smbStatus$.pipe(filter((value) => value === null)));
+    subscription.unsubscribe();
+
+    expect(smbStatuses).toEqual([stopped, null]);
+  });
+
   it('shares one subscription between readers', () => {
     const subscriptions = [
       spectator.service.status$.subscribe(),
