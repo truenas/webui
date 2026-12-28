@@ -1,3 +1,6 @@
+import {
+  ChangeDetectionStrategy, Component, input, output,
+} from '@angular/core';
 import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { format } from 'date-fns';
@@ -32,12 +35,35 @@ const mockReportingData: ReportingData = {
 
 const mockThemeColors = ['#ff0000', '#00ff00', '#0000ff'];
 
+// The real chart needs PlotterService and Dygraph; these specs only care whether it is rendered.
+@Component({ selector: 'ix-linechart', template: '', changeDetection: ChangeDetectionStrategy.OnPush })
+class LineChartStubComponent {
+  readonly chartId = input<string>();
+  readonly chartColors = input<string[]>([]);
+  readonly data = input<ReportingData>();
+  readonly report = input<Report>();
+  readonly timezone = input<string>();
+  readonly stacked = input(false);
+  readonly labelY = input('');
+  readonly zoomChange = output<number[]>();
+  resize = jest.fn();
+}
+
 describe('ReportComponent', () => {
   let spectator: Spectator<ReportComponent>;
   let mockLineChart: jest.Mocked<LineChartComponent>;
 
   const createComponent = createComponentFactory({
     component: ReportComponent,
+    overrideComponents: [
+      [
+        ReportComponent,
+        {
+          remove: { imports: [LineChartComponent] },
+          add: { imports: [LineChartStubComponent] },
+        },
+      ],
+    ],
     providers: [
       mockProvider(FormatDateTimePipe, {
         transform: jest.fn((date) => {
@@ -377,6 +403,68 @@ describe('ReportComponent', () => {
       spectator.component.ngOnInit();
 
       expect(spectator.component.timezone).toBe('America/New_York');
+    });
+  });
+
+  describe('range with no data', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+      spectator = createComponent({
+        props: {
+          report: {
+            name: 'cpu',
+            title: 'CPU Usage',
+            vertical_label: '%',
+          } as Report,
+        },
+      });
+      jest.advanceTimersByTime(1000);
+      spectator.detectComponentChanges();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('draws the chart and the legend while the range has data', () => {
+      expect(spectator.query('ix-linechart')).toExist();
+      expect(spectator.query('table.legend-table')).toExist();
+      expect(spectator.query('ix-empty')).not.toExist();
+    });
+
+    it('drops the hover Time and Total once a fetched range comes back empty', () => {
+      spectator.component.legendData = {
+        chartId: spectator.component.chartId,
+        xHTML: '2026-12-17 01:00:00',
+        stackedTotalHTML: '5 GiB',
+      } as LegendDataWithStackedTotalHtml;
+      spectator.component.data = { ...mockReportingData, name: ReportingGraphName.Memory } as ReportingData;
+      spectator.detectComponentChanges();
+      expect(spectator.query('section.legend')).toHaveText('Total');
+
+      jest.mocked(spectator.inject(ReportsService).getNetData).mockReturnValue(of({
+        ...mockReportingData,
+        name: ReportingGraphName.Memory,
+        legend: [],
+        data: [],
+      } as ReportingData));
+      spectator.component.stepBack();
+      spectator.detectComponentChanges();
+
+      expect(spectator.query('ix-empty')).toHaveText('No Data');
+      expect(spectator.query('section.legend')).not.toHaveText('Time');
+      expect(spectator.query('section.legend')).not.toHaveText('Total');
+      expect(spectator.component.legendData).toEqual({});
+    });
+
+    it('swaps the chart for an empty state and hides the legend when stepping to a range with no data', () => {
+      spectator.component.data = { ...mockReportingData, legend: [], data: [] } as ReportingData;
+      spectator.detectComponentChanges();
+
+      expect(spectator.query('ix-linechart')).not.toExist();
+      expect(spectator.query('table.legend-table')).not.toExist();
+      expect(spectator.query('ix-empty')).toHaveText('No Data');
+      expect(spectator.query('ix-empty')).toHaveText('Nothing was recorded for this time range.');
     });
   });
 });

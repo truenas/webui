@@ -82,6 +82,27 @@ describe('ReportsService', () => {
         data: [[1735281261, 382], [1735281262, 381], [1735281263, 380], [1735281264, 384]],
       });
     });
+    it('returns an empty result for a range with no samples when truncating', async () => {
+      api.mockCall('reporting.netdata_get_data', [{
+        name: 'cpu',
+        identifier: 'cpu',
+        legend: ['time'],
+        start: 1735284410,
+        end: 1735284411,
+        data: [],
+        aggregations: { min: {}, mean: {}, max: {} },
+      }]);
+
+      const data = await firstValueFrom(spectator.service.getNetData({
+        params: { name: 'cpu' },
+        truncate: true,
+        timeFrame: { start: 1735284410000, end: 1735284411000 },
+        report: { vertical_label: '%' } as Report,
+      }));
+
+      expect(data.legend).toEqual([]);
+      expect(data.data).toEqual([]);
+    });
   });
 
   describe('getReportTabs', () => {

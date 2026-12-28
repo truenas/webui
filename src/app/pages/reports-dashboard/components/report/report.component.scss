@@ -418,6 +418,14 @@ div.line-chart-tools ul {
   height: 200px;
 }
 
+// Fills the chart's slot so the Start/End row stays where the chart left it.
+.empty-range {
+  align-items: center;
+  display: flex;
+  height: 100%;
+  justify-content: center;
+}
+
 .card-bg {
   background-position: 50%;
   background-repeat: no-repeat;

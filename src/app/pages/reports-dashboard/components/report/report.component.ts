@@ -25,6 +25,7 @@ import { toggleMenuDuration } from 'app/constants/toggle-menu-duration';
 import { EmptyType } from 'app/enums/empty-type.enum';
 import { ReportingGraphName } from 'app/enums/reporting.enum';
 import { extractApiErrorDetails } from 'app/helpers/api.helper';
+import { EmptyConfig } from 'app/interfaces/empty-config.interface';
 import { ReportingData, ReportingDatabaseError } from 'app/interfaces/reporting.interface';
 import { IxSimpleChanges } from 'app/interfaces/simple-changes.interface';
 import { FormatDateTimePipe } from 'app/modules/dates/pipes/format-date-time/format-datetime.pipe';
@@ -43,7 +44,7 @@ import {
 } from 'app/pages/reports-dashboard/interfaces/report.interface';
 import { refreshInterval } from 'app/pages/reports-dashboard/reports.constants';
 import { ReportsService } from 'app/pages/reports-dashboard/reports.service';
-import { formatData } from 'app/pages/reports-dashboard/utils/report.utils';
+import { formatData, hasChartData } from 'app/pages/reports-dashboard/utils/report.utils';
 import { AppState } from 'app/store';
 import { selectTheme, waitForPreferences } from 'app/store/preferences/preferences.selectors';
 import { selectTimezone } from 'app/store/system-config/system-config.selectors';
@@ -167,6 +168,17 @@ export class ReportComponent implements OnInit, OnChanges, OnDestroy {
       ReportingGraphName.ZfsArcResult,
       ReportingGraphName.Memory,
     ].includes(this.data?.name as ReportingGraphName);
+  }
+
+  protected readonly emptyRangeConf: EmptyConfig = {
+    type: EmptyType.NoPageData,
+    title: this.translate.instant('No Data'),
+    message: this.translate.instant('Nothing was recorded for this time range.'),
+  };
+
+  /** Data came back for this range, but there is nothing in it to plot. */
+  protected get isEmptyRange(): boolean {
+    return Boolean(this.data) && !hasChartData(this.data);
   }
 
   get shouldShowLegendValue(): boolean {
@@ -512,6 +524,10 @@ export class ReportComponent implements OnInit, OnChanges, OnDestroy {
     ).subscribe({
       next: (event) => {
         this.data = formatData(cloneDeep(event));
+        if (!hasChartData(this.data)) {
+          // The chart that produced these hover values is gone.
+          this.legendData = {} as LegendDataWithStackedTotalHtml;
+        }
         this.cdr.markForCheck();
       },
       error: (err: unknown) => {
@@ -574,7 +590,8 @@ export class ReportComponent implements OnInit, OnChanges, OnDestroy {
 
     // Wait a tick to ensure DOM is updated
     setTimeout(() => {
-      this.lineChart().resize();
+      // An empty range can remove the chart before this tick.
+      this.lineChart()?.resize();
     }, 0);
   }
 }
