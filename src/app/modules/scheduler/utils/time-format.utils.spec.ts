@@ -1,44 +1,35 @@
-import { addTwelveHourTimeFormat, formatTimeWith12Hour } from 'app/modules/scheduler/utils/time-format.utils';
+import { applyScheduleTimeFormat, formatScheduleTime } from 'app/modules/scheduler/utils/time-format.utils';
 
-describe('formatTimeWith12Hour', () => {
-  it('formats midnight correctly', () => {
-    expect(formatTimeWith12Hour('00:00')).toBe('00:00 (12:00 AM)');
+describe('formatScheduleTime', () => {
+  it('keeps 24-hour times when the 24-hour format is preferred', () => {
+    expect(formatScheduleTime('00:00', 'HH:mm')).toBe('00:00');
+    expect(formatScheduleTime('13:12', 'HH:mm')).toBe('13:12');
   });
 
-  it('formats noon correctly', () => {
-    expect(formatTimeWith12Hour('12:00')).toBe('12:00 (12:00 PM)');
+  it('converts to 12-hour times when a 12-hour format is preferred', () => {
+    expect(formatScheduleTime('00:00', 'hh:mm aa')).toBe('12:00 AM');
+    expect(formatScheduleTime('12:00', 'hh:mm aa')).toBe('12:00 PM');
+    expect(formatScheduleTime('23:59', 'hh:mm aa')).toBe('11:59 PM');
+    expect(formatScheduleTime('13:12', 'hh:mm aaaaa\'m\'')).toBe('01:12 pm');
   });
 
-  it('formats afternoon times correctly', () => {
-    expect(formatTimeWith12Hour('13:12')).toBe('13:12 (01:12 PM)');
-    expect(formatTimeWith12Hour('23:59')).toBe('23:59 (11:59 PM)');
-  });
-
-  it('handles invalid time format gracefully', () => {
+  it('returns invalid input unchanged and logs a warning', () => {
     jest.spyOn(console, 'warn').mockImplementation();
-    expect(formatTimeWith12Hour('invalid')).toBe('invalid');
+    expect(formatScheduleTime('invalid', 'hh:mm aa')).toBe('invalid');
+    expect(formatScheduleTime('25:00', 'hh:mm aa')).toBe('25:00');
     expect(console.warn).toHaveBeenCalledWith('Invalid time format: invalid');
-    jest.restoreAllMocks();
-  });
-
-  it('handles edge cases', () => {
-    jest.spyOn(console, 'warn').mockImplementation();
-    expect(formatTimeWith12Hour('25:00')).toBe('25:00');
-    expect(formatTimeWith12Hour('12:99')).toBe('12:99');
-    expect(formatTimeWith12Hour('1:30')).toBe('1:30 (01:30 AM)');
     expect(console.warn).toHaveBeenCalledTimes(2);
     jest.restoreAllMocks();
   });
 });
 
-describe('addTwelveHourTimeFormat', () => {
-  it('replaces all time patterns in description', () => {
-    expect(addTwelveHourTimeFormat('At 02:00, every day'))
-      .toBe('At 02:00 (02:00 AM), every day');
+describe('applyScheduleTimeFormat', () => {
+  it('leaves a description untouched with the 24-hour format', () => {
+    expect(applyScheduleTimeFormat('At 02:00, every day', 'HH:mm')).toBe('At 02:00, every day');
   });
 
-  it('handles multiple times in one string', () => {
-    expect(addTwelveHourTimeFormat('From 09:00 to 17:30'))
-      .toBe('From 09:00 (09:00 AM) to 17:30 (05:30 PM)');
+  it('rewrites every time in a description with a 12-hour format', () => {
+    expect(applyScheduleTimeFormat('From 09:00 to 17:30', 'hh:mm aa'))
+      .toBe('From 09:00 AM to 05:30 PM');
   });
 });

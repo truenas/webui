@@ -14,6 +14,7 @@ import * as cronParser from 'cron-parser';
 import { DayOfTheWeekRange, MonthRange } from 'cron-parser/types';
 import { distinctUntilChanged, map, startWith } from 'rxjs';
 import { helptextGlobal } from 'app/helptext/global-helptext';
+import { LocaleService } from 'app/modules/language/locale.service';
 import {
   SchedulerModalConfig,
 } from 'app/modules/scheduler/components/scheduler-modal/scheduler-modal-config.interface';
@@ -49,6 +50,7 @@ export class SchedulerModalComponent implements OnInit {
   private dialogRef = inject<DialogRef<string, SchedulerModalComponent>>(DialogRef);
   private formBuilder = inject(FormBuilder);
   private translate = inject(TranslateService);
+  private locale = inject(LocaleService);
   private validators = inject(CrontabPartValidatorService);
   private store$ = inject<Store<AppState>>(Store);
   config = inject<SchedulerModalConfig>(DIALOG_DATA);
@@ -105,7 +107,7 @@ export class SchedulerModalComponent implements OnInit {
     { label: this.translate.instant('Sat'), value: 'sat' },
   ];
 
-  readonly presets = getDefaultCrontabPresets(this.translate);
+  readonly presets = getDefaultCrontabPresets(this.translate, this.locale.getShortTimeFormat());
   readonly presetSelectOptions: TnSelectOption<string>[] = this.presets.map((preset) => ({
     label: preset.label,
     value: preset.value,

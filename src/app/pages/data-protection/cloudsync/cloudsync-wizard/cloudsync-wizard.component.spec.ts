@@ -9,6 +9,7 @@ import { TransferMode } from 'app/enums/transfer-mode.enum';
 import { CloudSyncCredentialEntry } from 'app/interfaces/cloudsync-credential.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { StorjProviderFormComponent } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/storj-provider-form/storj-provider-form.component';
@@ -25,6 +26,7 @@ describe('CloudSyncWizardComponent', () => {
       StorjProviderFormComponent,
     ],
     providers: [
+      mockProvider(LocaleService),
       mockAuth(),
       mockApi([
         mockCall('cloudsync.path_compatibility_checks', {}),

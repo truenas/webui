@@ -16,6 +16,7 @@ import { RsyncTask } from 'app/interfaces/rsync-task.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
 import { selectJobs } from 'app/modules/jobs/store/job.selectors';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SlideInResult } from 'app/modules/slide-ins/slide-in-result';
@@ -89,6 +90,7 @@ describe('RsyncTaskListComponent', () => {
       TableColumnPickerComponent,
     ],
     providers: [
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
       mockProvider(FormSidePanelService, {
         open: jest.fn(() => SlideInResult.empty()),
       }),
@@ -182,7 +184,7 @@ describe('RsyncTaskListComponent', () => {
         'server.com',
         '',
         'PUSH',
-        'At 00:00 (12:00 AM), on day 1 of the month',
+        'At 00:00, on day 1 of the month',
         'Disabled',
         'Second task',
         'peter',

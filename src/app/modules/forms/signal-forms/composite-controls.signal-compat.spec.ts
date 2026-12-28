@@ -38,6 +38,7 @@ import {
 import { IxFormService } from 'app/modules/forms/ix-forms/services/ix-form.service';
 import { IxUserComboboxHarness } from 'app/modules/forms/ix-forms/testing/user-group-picker.harnesses';
 import { validatePrincipalExists } from 'app/modules/forms/signal-forms/validate-principal-exists';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { OrderedListboxComponent } from 'app/modules/lists/ordered-list/ordered-list.component';
 import { SchedulerComponent } from 'app/modules/scheduler/components/scheduler/scheduler.component';
 import { SchedulerHarness } from 'app/modules/scheduler/components/scheduler/scheduler.harness';
@@ -457,6 +458,7 @@ describe('webui composite ControlValueAccessors under [formField] (NAS-145112)',
   describe('ix-scheduler', () => {
     const providers = [
       mockProvider(TnDialog),
+      mockProvider(LocaleService),
       { provide: CrontabExplanationPipe, useValue: { transform: (crontab: string) => crontab } },
     ];
     const createSignal = createComponentFactory({ component: SignalSchedulerHostComponent, providers });

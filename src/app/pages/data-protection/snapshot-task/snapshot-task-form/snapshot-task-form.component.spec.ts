@@ -57,6 +57,7 @@ describe('SnapshotTaskComponent', () => {
     mockAuth(),
     mockProvider(LocaleService, {
       timezone: 'America/New_York',
+      getShortTimeFormat: () => 'HH:mm',
     }),
     mockApi([
       mockCall('pool.snapshottask.update_will_change_retention_for', {}),
@@ -198,7 +199,7 @@ describe('SnapshotTaskComponent', () => {
       expect(await (await getControl('lifetime_value')).getValue()).toBe('2');
       expect(await (await getControl('lifetime_unit')).getValue()).toBe(LifetimeUnit.Week);
       expect(await (await getControl('naming_schema')).getValue()).toBe('auto-%Y-%m-%d_%H-%M');
-      expect(await (await getScheduler()).getValue()).toBe('Daily At 00:00 (12:00 AM)');
+      expect(await (await getScheduler()).getValue()).toBe('Daily At 00:00');
       expect(await (await getCheckbox('allow_empty')).isChecked()).toBe(true);
       expect(await (await getCheckbox('enabled')).isChecked()).toBe(true);
     });

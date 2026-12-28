@@ -250,6 +250,24 @@ describe('SnapshotTaskListComponent', () => {
     });
   });
 
+  describe('with an hourly task and the 12-hour time format preferred', () => {
+    const createComponent = createFactory([{
+      ...snapshotTasksList[0],
+      schedule: {
+        minute: '0', hour: '*', dom: '*', month: '*', dow: '*', begin: '10:00', end: '17:30',
+      },
+    } as PeriodicSnapshotTaskUi]);
+
+    it('shows the Begin and End of the task in When in the 12-hour format', async () => {
+      spectator = createComponent({
+        providers: [mockProvider(LocaleService, { getShortTimeFormat: () => 'hh:mm aa' })],
+      });
+      table = await TestbedHarnessEnvironment.loader(spectator.fixture).getHarness(TnTableHarness);
+
+      expect(await table.getCellText(0, 'when')).toBe('From 10:00 AM to 05:30 PM');
+    });
+  });
+
   describe('opened for a dataset', () => {
     // The route names `tank/a`. Its child is in scope; a sibling whose name starts with it is
     // not, and neither is a task elsewhere whose naming schema holds it.

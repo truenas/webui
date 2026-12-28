@@ -7,20 +7,29 @@ import { format, parse } from 'date-fns';
  */
 const timeReferenceDate = new Date(2000, 0, 1);
 
-export function formatTimeWith12Hour(time24h: string): string {
+const defaultShortTimeFormat = 'HH:mm';
+
+/**
+ * Formats a 24-hour `HH:mm` time with a date-fns short time format,
+ * normally `LocaleService.getShortTimeFormat()` (the user's Time Format preference).
+ * An empty format falls back to the 24-hour `HH:mm`.
+ */
+export function formatScheduleTime(time24h: string, shortTimeFormat: string): string {
   try {
     const parsed = parse(time24h, 'HH:mm', timeReferenceDate);
-    const time12h = format(parsed, 'hh:mm aa');
-    return `${time24h} (${time12h})`;
+    return format(parsed, shortTimeFormat || defaultShortTimeFormat);
   } catch {
     console.warn(`Invalid time format: ${time24h}`);
     return time24h;
   }
 }
 
-export function addTwelveHourTimeFormat(description: string): string {
-  // Match 24-hour time patterns like "02:00", "14:30", etc.
-  return description.replace(/\b(\d{2}):(\d{2})\b/g, (match, hours, minutes) => {
-    return formatTimeWith12Hour(`${hours}:${minutes}`);
+/**
+ * Rewrites every 24-hour `HH:mm` time in a description (e.g. cronstrue output produced with
+ * `use24HourTimeFormat: true`) into the given date-fns short time format.
+ */
+export function applyScheduleTimeFormat(description: string, shortTimeFormat: string): string {
+  return description.replace(/\b(\d{2}):(\d{2})\b/g, (_, hours: string, minutes: string) => {
+    return formatScheduleTime(`${hours}:${minutes}`, shortTimeFormat);
   });
 }

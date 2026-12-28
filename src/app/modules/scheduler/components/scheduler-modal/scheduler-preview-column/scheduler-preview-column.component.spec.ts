@@ -5,6 +5,7 @@ import { TnCalendarHarness, TnIconButtonHarness } from '@truenas/ui-components';
 import { parse } from 'date-fns';
 import { MockComponent } from 'ng-mocks';
 import { LanguageService } from 'app/modules/language/language.service';
+import { LocaleService } from 'app/modules/language/locale.service';
 import {
   SchedulerDateExamplesComponent,
 } from 'app/modules/scheduler/components/scheduler-modal/scheduler-date-examples/scheduler-date-examples.component';
@@ -22,6 +23,7 @@ describe('SchedulerPreviewColumnComponent', () => {
       CrontabExplanationPipe,
     ],
     providers: [
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
       mockProvider(LanguageService, {
         currentLanguage: 'en',
       }),
@@ -72,7 +74,7 @@ describe('SchedulerPreviewColumnComponent', () => {
     setup();
 
     expect(spectator.query('.crontab-explanation'))
-      .toHaveExactText('At 02:00 (02:00 AM), between day 24 and 25 of the month, and on Monday');
+      .toHaveExactText('At 02:00, between day 24 and 25 of the month, and on Monday');
   });
 
   it('shows calendar for current month with dates highlighted when task will be run', async () => {

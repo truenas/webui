@@ -21,6 +21,7 @@ import {
 } from 'app/modules/forms/custom-selects/cloud-credentials-select/cloud-credentials-select.component';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
 import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SlideInResult } from 'app/modules/slide-ins/slide-in-result';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -95,6 +96,7 @@ describe('CloudBackupFormComponent', () => {
       TransferModeExplanationComponent,
     ],
     providers: [
+      mockProvider(LocaleService),
       mockAuth(),
       mockProvider(DialogService),
       mockApi([
