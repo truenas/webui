@@ -1,7 +1,6 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { SpectatorRouting } from '@ngneat/spectator';
 import { createRoutingFactory, mockProvider } from '@ngneat/spectator/jest';
@@ -63,7 +62,6 @@ const sharedOptions = {
   component: CategoryViewComponent,
   imports: [
     LazyLoadImageDirective,
-    ReactiveFormsModule,
     MockComponent(PageHeaderComponent),
     MockComponent(AppCardComponent),
     MockComponent(CustomAppButtonComponent),

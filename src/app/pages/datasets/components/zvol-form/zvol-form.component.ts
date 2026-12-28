@@ -46,6 +46,7 @@ import { Option } from 'app/interfaces/option.interface';
 import { DetailsItemComponent } from 'app/modules/details-table/details-item/details-item.component';
 import { DetailsTableComponent } from 'app/modules/details-table/details-table.component';
 import { DialogService } from 'app/modules/dialog/dialog.service';
+import { EditableSaveOnEnterDirective } from 'app/modules/forms/editable/editable-save-on-enter/editable-save-on-enter.directive';
 import { EditableComponent } from 'app/modules/forms/editable/editable.component';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { FormSubmitEvent, IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
@@ -100,6 +101,11 @@ function defaultZvolModel(): ZvolFormModel {
   };
 }
 
+/** ZFS property names in `zfs.resource` errors → zvol form fields. See `handleSaveError`. */
+const zvolErrorFields: Record<string, string> = {
+  'freenas:description': 'comments',
+};
+
 @Component({
   selector: 'ix-zvol-form',
   templateUrl: './zvol-form.component.html',
@@ -117,6 +123,7 @@ function defaultZvolModel(): ZvolFormModel {
     TnButtonToggleComponent,
     TranslateModule,
     EditableComponent,
+    EditableSaveOnEnterDirective,
     DetailsTableComponent,
     DetailsItemComponent,
     FileSizePipe,
@@ -353,6 +360,7 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset, ZvolFormModel> im
       }),
       // The opener needs the record to switch to the new zvol.
       closeWith: (result) => result,
+      onError: (error: unknown) => this.handleSaveError(error),
     };
   }
 
@@ -380,9 +388,20 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset, ZvolFormModel> im
           });
           return true;
         }
-        return false;
+        return this.handleSaveError(error);
       },
     };
+  }
+
+  /**
+   * `zfs.resource` reports Comments by its ZFS name (`user_properties.org.freenas:description`), so map it
+   * onto the form's own field, which can show the message. Only Comments: the other ZFS names in
+   * `zfsResourceErrorFields` land on fields that can't show an error here (bare selects in `ix-editable`,
+   * Name disabled on edit), so those must keep reaching the error modal.
+   */
+  private handleSaveError(error: unknown): boolean {
+    this.serverErrors.handleValidationErrors(error, zvolErrorFields);
+    return true;
   }
 
   /**

@@ -1,9 +1,7 @@
 import {
-  ChangeDetectionStrategy, Component, OnInit, inject, input,
+  ChangeDetectionStrategy, Component, OnInit, inject, input, signal,
 } from '@angular/core';
-import {
-  FormBuilder, ReactiveFormsModule, Validators,
-} from '@angular/forms';
+import { form, required } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnFormFieldComponent, TnFormSectionComponent, TnInputComponent, TnFilePickerComponent,
@@ -23,13 +21,20 @@ import {
 import {
   IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import {
-  containerPathValidator,
-  poolPathValidator,
+  validateContainerPath,
+  validatePoolPath,
 } from 'app/pages/containers/utils/storage-device-validators';
 import { FilesystemService } from 'app/services/filesystem.service';
 import { PathConflictOptions, PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
+
+interface FilesystemDeviceFormModel {
+  source: string;
+  target: string;
+}
 
 @Component({
   selector: 'ix-container-filesystem-device-form',
@@ -42,14 +47,16 @@ import { PathConflictOptions, PathConflictsService } from 'app/services/path-con
     CreateDatasetActionPipe,
     IxFormComponent,
     TnInputComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     TranslateModule,
     TnFormSectionComponent,
     TnFormFieldComponent,
   ],
+  providers: [SignalFormErrors],
 })
-export class ContainerFilesystemDeviceFormComponent extends IxFormHostForm implements OnInit {
-  private formBuilder = inject(FormBuilder);
+export class ContainerFilesystemDeviceFormComponent
+  extends IxFormHostForm<boolean, FilesystemDeviceFormModel> implements OnInit {
+  private serverErrors = inject(SignalFormErrors);
   private api = inject(ApiService);
   private pathConflicts = inject(PathConflictsService);
   private translate = inject(TranslateService);
@@ -65,16 +72,21 @@ export class ContainerFilesystemDeviceFormComponent extends IxFormHostForm imple
 
   readonly fileProvider = this.filesystem.getFilesystemNodeProvider();
 
-  protected form = this.formBuilder.nonNullable.group({
-    source: ['', [Validators.required, poolPathValidator()]],
-    target: ['', [Validators.required, containerPathValidator()]],
+  private readonly model = signal<FilesystemDeviceFormModel>({ source: '', target: '' });
+
+  protected readonly form = form(this.model, (path) => {
+    required(path.source);
+    validatePoolPath(path.source);
+    required(path.target);
+    validateContainerPath(path.target);
+    this.serverErrors.apply(path);
   });
 
   ngOnInit(): void {
     const disk = this.disk();
 
     if (disk) {
-      this.form.patchValue({
+      this.model.set({
         source: disk.source || '',
         target: disk.target || '',
       });
@@ -89,7 +101,7 @@ export class ContainerFilesystemDeviceFormComponent extends IxFormHostForm imple
   };
 
   private prepareRequest(): Observable<unknown> {
-    const formValue = this.form.getRawValue();
+    const formValue = this.model();
 
     const payload: ContainerFilesystemDevice = {
       dtype: ContainerDeviceType.Filesystem,

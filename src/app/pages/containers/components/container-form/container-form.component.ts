@@ -1,14 +1,11 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, computed, DestroyRef, effect, OnInit, signal, inject, input, untracked,
+  ChangeDetectionStrategy, Component, computed, DestroyRef, OnInit, signal, inject, input,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import {
-  FormArray,
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+  applyEach, disabled, form, hidden, max, maxLength, min, pattern, required,
+} from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
@@ -27,7 +24,7 @@ import {
   TnTestIdDirective,
 } from '@truenas/ui-components';
 import {
-  catchError, filter, forkJoin, map, Observable, of, shareReplay, switchMap, tap,
+  catchError, filter, forkJoin, map, Observable, of, shareReplay, skip, switchMap, tap,
 } from 'rxjs';
 import { slashRootNode } from 'app/constants/basic-root-nodes.constant';
 import {
@@ -48,7 +45,6 @@ import { containersHelptext } from 'app/helptext/containers/containers';
 import {
   Container,
   ContainerDevice,
-  ContainerEnvVariablesFormGroup,
   ContainerUsbDevice,
   CreateContainer,
   toContainer,
@@ -62,9 +58,10 @@ import {
   IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
 import { IxFormatterService } from 'app/modules/forms/ix-forms/services/ix-formatter.service';
-import {
-  forbiddenAsyncValues,
-} from 'app/modules/forms/ix-forms/validators/forbidden-values-validation/forbidden-values-validation';
+import { IxReadonlyInputDirective } from 'app/modules/forms/signal-forms/ix-readonly-input.directive';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { validateNotInAsync } from 'app/modules/forms/signal-forms/signal-validators';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import {
   advancedModeFooterAction, SidePanelFooterAction,
@@ -80,6 +77,34 @@ import { isContainerActive } from 'app/pages/containers/utils/container-status.u
 import { defaultNicAttributes, getDefaultNicBridge } from 'app/pages/containers/utils/default-nic-bridge.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 
+interface EnvironmentVariableRow {
+  name: string;
+  value: string;
+}
+
+export interface ContainerFormModel {
+  name: string;
+  pool: string;
+  use_preferred_pool: boolean;
+  description: string;
+  autostart: boolean;
+  image: string;
+  cpuset: string;
+  memory: number | null;
+  time: ContainerTime;
+  shutdown_timeout: number | null;
+  init: string | null;
+  initdir: string | null;
+  inituser: string | null;
+  initgroup: string | null;
+  idmap_type: ContainerIdmapType;
+  idmap_slice: number | null;
+  capabilities_policy: ContainerCapabilitiesPolicy;
+  environment_variables: EnvironmentVariableRow[];
+  usb_devices: string[];
+  add_nic: boolean;
+}
+
 @Component({
   selector: 'ix-container-form',
   templateUrl: './container-form.component.html',
@@ -88,7 +113,8 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
   imports: [
     AsyncPipe,
     IxFormComponent,
-    ReactiveFormsModule,
+    IxReadonlyInputDirective,
+    signalFormImports,
     TnBannerComponent,
     TnButtonComponent,
     TnCheckboxComponent,
@@ -102,14 +128,14 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TnTestIdDirective,
     TranslateModule,
   ],
-  providers: [ContainerConfigStore],
+  providers: [ContainerConfigStore, SignalFormErrors],
   host: {
     '(window:beforeunload)': 'onBeforeUnload($event)',
   },
 })
-export class ContainerFormComponent extends IxFormHostForm implements OnInit {
+export class ContainerFormComponent extends IxFormHostForm<boolean, ContainerFormModel> implements OnInit {
   private api = inject(ApiService);
-  private formBuilder = inject(NonNullableFormBuilder);
+  private serverErrors = inject(SignalFormErrors);
   private tnDialog = inject(TnDialog);
   private translate = inject(TranslateService);
   private dialogService = inject(DialogService);
@@ -132,8 +158,8 @@ export class ContainerFormComponent extends IxFormHostForm implements OnInit {
   protected readonly capabilitiesPolicyOptions$ = of(mapToOptions(containerCapabilitiesPolicyLabels, this.translate));
 
   protected readonly idmapTypeOptions$ = of(mapToOptions(containerIdmapTypeLabels, this.translate));
-  protected readonly isPrivilegedIdmap = signal(false);
-  protected readonly isIsolatedIdmap = signal(false);
+  protected readonly isPrivilegedIdmap = computed(() => this.model().idmap_type === ContainerIdmapType.Privileged);
+  protected readonly isIsolatedIdmap = computed(() => this.model().idmap_type === ContainerIdmapType.Isolated);
 
   protected readonly forbiddenNames$ = this.api.query('container.query', [], {
     select: ['name'], order_by: ['name'],
@@ -188,17 +214,14 @@ export class ContainerFormComponent extends IxFormHostForm implements OnInit {
   protected readonly defaultBridge = computed(() => getDefaultNicBridge(this.containerConfigStore.config()));
 
   /**
-   * Once the global config loads, require a pool unless a preferred one is set. Runs once and only
-   * for Add: the per-component config store starts empty, so this cannot fire before `ngOnInit`
-   * has decided whether the form is editing.
+   * A new container needs a pool, unless it goes to the preferred one. Only once the global config has loaded:
+   * until then the form does not know whether there is a preferred pool.
    */
-  private readonly setupValidatorsOnConfig = effect(() => {
-    const config = this.containerConfigStore.config();
-    if (config === null || this.isEditMode() || this.hasSetupValidators) {
-      return;
+  private readonly isPoolRequired = computed(() => {
+    if (this.isEditMode() || this.containerConfigStore.config() === null) {
+      return false;
     }
-    this.hasSetupValidators = true;
-    untracked(() => this.setupValidatorsForCreation());
+    return !this.hasPreferredPool() || !this.model().use_preferred_pool;
   });
 
   protected readonly helptext = containersHelptext;
@@ -219,43 +242,77 @@ export class ContainerFormComponent extends IxFormHostForm implements OnInit {
   poolOptions$ = this.api.call('container.pool_choices').pipe(
     choicesToOptions(),
     tap((options) => {
-      if (options.length && !this.form.controls.pool.value && !this.isEditMode()) {
-        this.form.controls.pool.setValue(`${options[0].value}`);
+      if (options.length && !this.model().pool && !this.isEditMode()) {
+        this.form.pool().value.set(`${options[0].value}`);
       }
     }),
   );
 
-  protected readonly form = this.formBuilder.group({
-    name: [
-      '',
-      [Validators.required, Validators.minLength(1), Validators.maxLength(200), Validators.pattern(/^[a-zA-Z0-9-]+$/)],
-      [forbiddenAsyncValues(this.forbiddenNames$)],
-    ],
-    pool: [''],
-    use_preferred_pool: [true],
-    description: [''],
-    autostart: [true],
-    image: [''],
-    cpuset: [''],
-    memory: [null as number | null],
-    time: [ContainerTime.Local],
-    shutdown_timeout: [30, [Validators.min(5), Validators.max(300)]],
-    init: [null as string | null],
-    initdir: [null as string | null],
-    inituser: [null as string | null],
-    initgroup: [null as string | null],
-    idmap_type: [ContainerIdmapType.Default],
-    idmap_slice: [null as number | null],
-    capabilities_policy: [ContainerCapabilitiesPolicy.Default],
-    environment_variables: new FormArray<ContainerEnvVariablesFormGroup>([]),
-    usb_devices: [[] as string[]],
-    add_nic: [true],
+  private readonly model = signal<ContainerFormModel>({
+    name: '',
+    pool: '',
+    use_preferred_pool: true,
+    description: '',
+    autostart: true,
+    image: '',
+    cpuset: '',
+    memory: null,
+    time: ContainerTime.Local,
+    shutdown_timeout: 30,
+    init: null,
+    initdir: null,
+    inituser: null,
+    initgroup: null,
+    idmap_type: ContainerIdmapType.Default,
+    idmap_slice: null,
+    capabilities_policy: ContainerCapabilitiesPolicy.Default,
+    environment_variables: [],
+    usb_devices: [],
+    add_nic: true,
   });
 
-  private hasSetupValidators = false;
+  protected readonly form = form(this.model, (path) => {
+    disabled(path.name, { when: () => this.isRenameBlocked() });
+    required(path.name);
+    maxLength(path.name, 200);
+    pattern(path.name, /^[a-zA-Z0-9-]+$/);
+    validateNotInAsync(path.name, this.forbiddenNames$);
+    required(path.pool, { when: () => this.isPoolRequired() });
+    // The image and the ID mapping are only chosen when adding.
+    required(path.image, { when: () => !this.isEditMode() });
+    maxLength(path.image, 200);
+    min(path.shutdown_timeout, 5);
+    max(path.shutdown_timeout, 300);
+    hidden(path.idmap_slice, { when: () => !this.isIsolatedIdmap() });
+    min(path.idmap_slice, 1);
+    max(path.idmap_slice, 999);
+    applyEach(path.environment_variables, (row) => {
+      required(row.name);
+      required(row.value);
+    });
+    this.serverErrors.apply(path);
+  });
+
+  constructor() {
+    super();
+
+    // Going back to the preferred pool drops the one picked instead of it.
+    toObservable(computed(() => this.model().use_preferred_pool)).pipe(
+      skip(1),
+      filter((usePreferredPool) => usePreferredPool && this.hasPreferredPool() && !this.isEditMode()),
+      takeUntilDestroyed(),
+    ).subscribe(() => this.form.pool().value.set(''));
+
+    // The slice only goes with the isolated type, and starts over when that type is picked again.
+    toObservable(this.isIsolatedIdmap).pipe(
+      skip(1),
+      filter((isIsolated) => !isIsolated),
+      takeUntilDestroyed(),
+    ).subscribe(() => this.form.idmap_slice().value.set(null));
+  }
 
   onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (this.form.dirty) {
+    if (this.form().dirty()) {
       event.preventDefault();
     }
   }
@@ -265,86 +322,13 @@ export class ContainerFormComponent extends IxFormHostForm implements OnInit {
 
     this.containerConfigStore.initialize();
 
-    if (!this.editingContainer) {
-      this.setupForCreation();
-    }
-
-    this.form.controls.use_preferred_pool.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((usePreferredPool) => {
-      if (this.hasPreferredPool() && !this.isEditMode()) {
-        if (usePreferredPool) {
-          this.form.controls.pool.clearValidators();
-          this.form.controls.pool.setValue('');
-        } else {
-          this.form.controls.pool.setValidators(Validators.required);
-        }
-        this.form.controls.pool.updateValueAndValidity();
-      }
-    });
-
-    this.form.controls.idmap_type.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((idmapType) => {
-      this.isPrivilegedIdmap.set(idmapType === ContainerIdmapType.Privileged);
-      this.isIsolatedIdmap.set(idmapType === ContainerIdmapType.Isolated);
-
-      if (idmapType === ContainerIdmapType.Isolated) {
-        this.form.controls.idmap_slice.setValidators([Validators.min(1), Validators.max(999)]);
-      } else {
-        this.form.controls.idmap_slice.clearValidators();
-        this.form.controls.idmap_slice.setValue(null);
-      }
-      this.form.controls.idmap_slice.updateValueAndValidity();
-    });
-
-    // Loaded last: `loadFormConfig`'s patch replays on retry, so every subscription and validator
-    // above has to be wired exactly once, outside it.
     if (this.editingContainer) {
       this.loadContainerForEditing(this.editingContainer.id);
     }
   }
 
-  private setupForCreation(): void {
-    this.isEditMode.set(false);
-    this.editingContainer = null;
-
-    this.form.controls.image.setValidators([Validators.required, Validators.minLength(1), Validators.maxLength(200)]);
-
-    this.form.reset({
-      autostart: true,
-      use_preferred_pool: true,
-      memory: null,
-      time: ContainerTime.Local,
-      shutdown_timeout: 30,
-      init: null,
-      initdir: null,
-      inituser: null,
-      initgroup: null,
-      idmap_type: ContainerIdmapType.Default,
-      idmap_slice: null,
-      capabilities_policy: ContainerCapabilitiesPolicy.Default,
-      usb_devices: [],
-      add_nic: true,
-    });
-  }
-
-  private setupValidatorsForCreation(): void {
-    if (this.hasPreferredPool()) {
-      this.form.controls.pool.clearValidators();
-    } else {
-      this.form.controls.pool.setValidators(Validators.required);
-    }
-    this.form.controls.pool.updateValueAndValidity();
-  }
-
   private loadContainerForEditing(containerId: number): void {
     this.isEditMode.set(true);
-
-    this.form.controls.pool.clearValidators();
-    this.form.controls.pool.updateValueAndValidity();
-    this.form.controls.image.clearValidators();
-    this.form.controls.image.updateValueAndValidity();
 
     this.loadFormConfig(this.api.call('container.get_instance', [containerId]).pipe(map(toContainer)), (container) => {
       this.editingContainer = container;
@@ -355,17 +339,11 @@ export class ContainerFormComponent extends IxFormHostForm implements OnInit {
   private populateFormForEdit(container: Container): void {
     // Middleware refuses to rename a container that is not stopped - since 26.0 that
     // covers SUSPENDED as well as RUNNING - so don't offer a rename it would reject.
-    // `getRawValue()` still reports the disabled control, so the payload diff is unaffected.
-    const isRenameBlocked = isContainerActive(container);
-    this.isRenameBlocked.set(isRenameBlocked);
+    // The model still holds the disabled name, so the payload diff is unaffected.
+    this.isRenameBlocked.set(isContainerActive(container));
 
-    if (isRenameBlocked) {
-      this.form.controls.name.disable();
-    } else {
-      this.form.controls.name.enable();
-    }
-
-    this.form.patchValue({
+    this.model.update((model) => ({
+      ...model,
       name: container.name,
       description: container.description || '',
       autostart: container.autostart,
@@ -378,17 +356,11 @@ export class ContainerFormComponent extends IxFormHostForm implements OnInit {
       inituser: container.inituser || '',
       initgroup: container.initgroup || '',
       capabilities_policy: container.capabilities_policy,
-    });
-
-    // `loadFormConfig` replays its patch on retry, so drop the rows a previous attempt pushed
-    // before adding them again.
-    this.form.controls.environment_variables.clear();
-
-    if (container.initenv && Object.keys(container.initenv).length > 0) {
-      for (const [name, value] of Object.entries(container.initenv)) {
-        this.addEnvironmentVariableWithValue(name, String(value));
-      }
-    }
+      environment_variables: Object.entries(container.initenv || {}).map(([name, value]) => ({
+        name,
+        value: String(value),
+      })),
+    }));
   }
 
   protected onBrowseCatalogImages(): void {
@@ -403,7 +375,7 @@ export class ContainerFormComponent extends IxFormHostForm implements OnInit {
       .closed
       .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
       .subscribe((image: ContainerImageWithId) => {
-        this.form.controls.image.setValue(image.id);
+        this.form.image().value.set(image.id);
       });
   }
 
@@ -413,7 +385,7 @@ export class ContainerFormComponent extends IxFormHostForm implements OnInit {
         request$: this.updateContainer(),
         successMessage: this.translate.instant('Container updated'),
         onSuccess: (updatedInstance) => {
-          this.form.markAsPristine();
+          this.form().reset();
           if (this.containersStore && updatedInstance) {
             this.containersStore.containerUpdated(updatedInstance);
           }
@@ -425,7 +397,7 @@ export class ContainerFormComponent extends IxFormHostForm implements OnInit {
       request$: this.createContainer(),
       successMessage: this.translate.instant('Container created'),
       onSuccess: (container) => {
-        this.form.markAsPristine();
+        this.form().reset();
         this.containersStore?.reload();
         if (container?.id) {
           this.router.navigate(['/containers', 'view', container.id]);
@@ -435,25 +407,11 @@ export class ContainerFormComponent extends IxFormHostForm implements OnInit {
   };
 
   protected addEnvironmentVariable(): void {
-    const control = this.formBuilder.group({
-      name: ['', Validators.required],
-      value: ['', Validators.required],
-    });
-
-    this.form.controls.environment_variables.push(control);
-  }
-
-  private addEnvironmentVariableWithValue(name: string, value: string): void {
-    const control = this.formBuilder.group({
-      name: [name, Validators.required],
-      value: [value, Validators.required],
-    });
-
-    this.form.controls.environment_variables.push(control);
+    this.form.environment_variables().value.update((rows) => [...rows, { name: '', value: '' }]);
   }
 
   protected removeEnvironmentVariable(index: number): void {
-    this.form.controls.environment_variables.removeAt(index);
+    this.form.environment_variables().value.update((rows) => rows.filter((_, i) => i !== index));
   }
 
   private createContainer(): Observable<Container> {
@@ -516,7 +474,7 @@ export class ContainerFormComponent extends IxFormHostForm implements OnInit {
    * USB devices are recorded by physical port - the default identification method.
    */
   private createDevices(container: Container): Observable<Container> {
-    const { add_nic: addNic, usb_devices: usbDevices } = this.form.getRawValue();
+    const { add_nic: addNic, usb_devices: usbDevices } = this.model();
     const devices: ContainerDevice[] = usbDevices.map((devicePath) => ({
       dtype: ContainerDeviceType.Usb,
       device: devicePath,
@@ -550,29 +508,29 @@ export class ContainerFormComponent extends IxFormHostForm implements OnInit {
   }
 
   private getCreatePayload(): CreateContainer {
-    const form = this.form.getRawValue();
+    const values = this.model();
 
     const payload: CreateContainer = {
-      name: form.name,
-      pool: (this.hasPreferredPool() && form.use_preferred_pool) ? '' : form.pool,
-      image: this.parseImageField(form.image),
-      autostart: form.autostart,
+      name: values.name,
+      pool: (this.hasPreferredPool() && values.use_preferred_pool) ? '' : values.pool,
+      image: this.parseImageField(values.image),
+      autostart: values.autostart,
     };
 
-    if (form.description) payload.description = form.description;
+    if (values.description) payload.description = values.description;
 
-    if (form.cpuset) payload.cpuset = form.cpuset;
-    if (form.memory !== null) payload.memory = form.memory;
+    if (values.cpuset) payload.cpuset = values.cpuset;
+    if (values.memory !== null) payload.memory = values.memory;
 
-    if (form.time) payload.time = form.time;
-    if (form.shutdown_timeout) payload.shutdown_timeout = form.shutdown_timeout;
+    if (values.time) payload.time = values.time;
+    if (values.shutdown_timeout) payload.shutdown_timeout = values.shutdown_timeout;
 
-    if (form.init !== null && form.init !== '') payload.init = form.init;
-    if (form.initdir !== null && form.initdir !== '') payload.initdir = form.initdir;
-    if (form.inituser !== null && form.inituser !== '') payload.inituser = form.inituser;
-    if (form.initgroup !== null && form.initgroup !== '') payload.initgroup = form.initgroup;
+    if (values.init !== null && values.init !== '') payload.init = values.init;
+    if (values.initdir !== null && values.initdir !== '') payload.initdir = values.initdir;
+    if (values.inituser !== null && values.inituser !== '') payload.inituser = values.inituser;
+    if (values.initgroup !== null && values.initgroup !== '') payload.initgroup = values.initgroup;
 
-    payload.capabilities_policy = form.capabilities_policy;
+    payload.capabilities_policy = values.capabilities_policy;
 
     payload.idmap = this.buildIdmapPayload();
 
@@ -585,28 +543,28 @@ export class ContainerFormComponent extends IxFormHostForm implements OnInit {
   }
 
   private getUpdatePayload(): UpdateContainer {
-    const form = this.form.getRawValue();
+    const values = this.model();
     const payload: UpdateContainer = {};
 
-    if (form.name !== this.editingContainer.name) payload.name = form.name;
-    if (form.description !== (this.editingContainer.description || '')) payload.description = form.description;
-    if (form.autostart !== this.editingContainer.autostart) payload.autostart = form.autostart;
+    if (values.name !== this.editingContainer.name) payload.name = values.name;
+    if (values.description !== (this.editingContainer.description || '')) payload.description = values.description;
+    if (values.autostart !== this.editingContainer.autostart) payload.autostart = values.autostart;
 
-    if (form.cpuset !== (this.editingContainer.cpuset || '')) payload.cpuset = form.cpuset || null;
-    if (form.memory !== (this.editingContainer.memory ?? null)) payload.memory = form.memory;
+    if (values.cpuset !== (this.editingContainer.cpuset || '')) payload.cpuset = values.cpuset || null;
+    if (values.memory !== (this.editingContainer.memory ?? null)) payload.memory = values.memory;
 
-    if (form.time !== (this.editingContainer.time as ContainerTime)) payload.time = form.time;
-    if (form.shutdown_timeout !== this.editingContainer.shutdown_timeout) {
-      payload.shutdown_timeout = form.shutdown_timeout;
+    if (values.time !== (this.editingContainer.time as ContainerTime)) payload.time = values.time;
+    if (values.shutdown_timeout !== this.editingContainer.shutdown_timeout) {
+      payload.shutdown_timeout = values.shutdown_timeout;
     }
 
-    if (form.init !== this.editingContainer.init) payload.init = form.init;
-    if (form.initdir !== (this.editingContainer.initdir || '')) payload.initdir = form.initdir || null;
-    if (form.inituser !== (this.editingContainer.inituser || '')) payload.inituser = form.inituser || null;
-    if (form.initgroup !== (this.editingContainer.initgroup || '')) payload.initgroup = form.initgroup || null;
+    if (values.init !== this.editingContainer.init) payload.init = values.init;
+    if (values.initdir !== (this.editingContainer.initdir || '')) payload.initdir = values.initdir || null;
+    if (values.inituser !== (this.editingContainer.inituser || '')) payload.inituser = values.inituser || null;
+    if (values.initgroup !== (this.editingContainer.initgroup || '')) payload.initgroup = values.initgroup || null;
 
-    if (form.capabilities_policy !== this.editingContainer.capabilities_policy) {
-      payload.capabilities_policy = form.capabilities_policy;
+    if (values.capabilities_policy !== this.editingContainer.capabilities_policy) {
+      payload.capabilities_policy = values.capabilities_policy;
     }
 
     const envVars = this.getEnvironmentVariablesPayload();
@@ -633,10 +591,10 @@ export class ContainerFormComponent extends IxFormHostForm implements OnInit {
   }
 
   private buildIdmapPayload(): CreateContainer['idmap'] {
-    const idmapType = this.form.controls.idmap_type.value;
+    const { idmap_type: idmapType, idmap_slice: slice } = this.model();
     switch (idmapType) {
       case ContainerIdmapType.Isolated:
-        return { type: ContainerIdmapType.Isolated, slice: this.form.controls.idmap_slice.value };
+        return { type: ContainerIdmapType.Isolated, slice };
       case ContainerIdmapType.Privileged:
         return null;
       default:
@@ -645,10 +603,7 @@ export class ContainerFormComponent extends IxFormHostForm implements OnInit {
   }
 
   private getEnvironmentVariablesPayload(): Record<string, string> {
-    return this.form.controls.environment_variables.controls.reduce((env: Record<string, string>, control) => {
-      const name = control.get('name')?.value;
-      const value = control.get('value')?.value;
-
+    return this.model().environment_variables.reduce((env: Record<string, string>, { name, value }) => {
       if (name && value) {
         env[name] = value;
       }
