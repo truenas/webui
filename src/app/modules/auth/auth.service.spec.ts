@@ -225,6 +225,26 @@ describe('AuthService', () => {
       expect(api.call).not.toHaveBeenCalledWith('auth.me');
     });
 
+    it('asks the OTP step for a reconnect token and stores the one it returns', async () => {
+      spectator.inject(MockApiService).mockCall('auth.login_ex_continue', {
+        authenticator: AuthenticatorLoginLevel.Level2,
+        response_type: LoginExResponseType.Success,
+        reconnect_token: 'OTP_TOKEN_REPLY',
+        user_info: {
+          privilege: { webui_access: true },
+        },
+      } as LoginExResponse);
+
+      await firstValueFrom(spectator.service.login('dummy', 'dummy', '123456'));
+      await firstValueFrom(spectator.service.initializeSession());
+
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith(
+        'auth.login_ex_continue',
+        [{ mechanism: 'OTP_TOKEN', otp_token: '123456', login_options: { reconnect_token: true } }],
+      );
+      expect(await firstValueFrom(spectator.service.authToken$)).toBe('OTP_TOKEN_REPLY');
+    });
+
     it('initializes auth session with LEVEL_2 with no token support.', () => {
       // Mock the auth.login_ex response for LEVEL_2 authentication
       spectator.inject(MockApiService).mockCall('auth.login_ex', {

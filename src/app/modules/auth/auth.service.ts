@@ -175,7 +175,11 @@ export class AuthService implements OnDestroy {
     otp: string | null = null,
   ): Observable<{ loginResult: LoginResult; loginResponse: LoginExResponse }> {
     const loginCall$ = otp
-      ? this.api.call('auth.login_ex_continue', [{ mechanism: LoginExMechanism.OtpToken, otp_token: otp }])
+      // Middleware mints the reconnect token off the step that finishes the login, so the OTP
+      // step has to ask for one too, or a page refresh signs a two-factor user out.
+      ? this.api.call('auth.login_ex_continue', [{
+          mechanism: LoginExMechanism.OtpToken, otp_token: otp, login_options: { reconnect_token: true },
+        }])
       : this.api.call('auth.login_ex', [{
           mechanism: LoginExMechanism.PasswordPlain, username, password, login_options: { reconnect_token: true },
         }]);

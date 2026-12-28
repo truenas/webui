@@ -78,6 +78,7 @@ export interface LoginExPasswordQuery {
 export interface LoginExOtpTokenQuery {
   mechanism: LoginExMechanism.OtpToken;
   otp_token: string;
+  login_options?: LoginExLoginOptions;
 }
 
 export interface LoginExAuthTokenQuery {
