@@ -7106,12 +7106,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"cron-parser@npm:~4.9.0":
-  version: 4.9.0
-  resolution: "cron-parser@npm:4.9.0"
+"cron-parser@npm:~5.10.1":
+  version: 5.10.1
+  resolution: "cron-parser@npm:5.10.1"
   dependencies:
-    luxon: "npm:^3.2.1"
-  checksum: 10/ffca5e532a5ee0923412ee6e4c7f9bbceacc6ddf8810c16d3e9fb4fe5ec7e2de1b6896d7956f304bb6bc96b0ce37ad7e3935304179d52951c18d84107184faa7
+    luxon: "npm:^3.7.2"
+  checksum: 10/11b330f15001e4905689bcad8091d707d2a4abb17c661f84664967c955aeae53f8cb0677998de90f183f3b8f3136525929ace6843fe93b4b0b7d0c068e1907d6
   languageName: node
   linkType: hard
 
@@ -11328,14 +11328,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"js-yaml@npm:~5.6.0":
-  version: 5.6.0
-  resolution: "js-yaml@npm:5.6.0"
+"js-yaml@npm:~5.6.1":
+  version: 5.6.1
+  resolution: "js-yaml@npm:5.6.1"
   dependencies:
     argparse: "npm:^3.0.3"
   bin:
     js-yaml: bin/js-yaml.mjs
-  checksum: 10/0bbf8ba6010b3e9c0ab78ce13894487c5c8998d6ce3374e5e76d2d3a80f6f8cf994089eee57ba8646b266d093a0b09d0b6993538b3f0f08f8894c8c9b65319df
+  checksum: 10/a2d9d8fb61c9d169b998631db10437a71c8825b9ab769ce445b5edb5733223258992e332de2291d35f2d7b59b543a548ebce4e62942ca3c6057d1ca55b41d36f
   languageName: node
   linkType: hard
 
@@ -11962,10 +11962,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"luxon@npm:^3.2.1":
-  version: 3.7.1
-  resolution: "luxon@npm:3.7.1"
-  checksum: 10/3582460c0e2d4a88f6f0c11df30cac70c7e09a3d595b66b1d04543759a38afe6e5be28c601c4d81ee73d2e8602c65f825e2c8a8542392cc564624f2bf7d6301f
+"luxon@npm:^3.7.2":
+  version: 3.7.2
+  resolution: "luxon@npm:3.7.2"
+  checksum: 10/b24cd205ed306ce7415991687897dcc4027921ae413c9116590bc33a95f93b86ce52cf74ba72b4f5c5ab1c10090517f54ac8edfb127c049e0bf55b90dc2260be
   languageName: node
   linkType: hard
 
@@ -15519,7 +15519,7 @@ __metadata:
     codemirror: "npm:~6.0.1"
     commander: "npm:~12.1.0"
     core-js: "npm:~3.46.0"
-    cron-parser: "npm:~4.9.0"
+    cron-parser: "npm:~5.10.1"
     croner: "npm:~8.1.1"
     cronstrue: "npm:~2.50.0"
     d3: "npm:~7.9.0"
@@ -15543,7 +15543,7 @@ __metadata:
     jest-junit: "npm:~16.0.0"
     jest-preset-angular: "npm:~17.0.2"
     jest-when: "npm:~3.6.0"
-    js-yaml: "npm:~5.6.0"
+    js-yaml: "npm:~5.6.1"
     lint-staged: "npm:^15.2.10"
     lmdb: "npm:^3.3.0"
     lodash: "npm:~4.18.1"

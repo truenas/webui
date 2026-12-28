@@ -120,6 +120,11 @@ export const cronLocators = {
       `[data-test="text-description-${listRowTag(command, description)}-row-text"]`
     ),
 
+    /** The Next Run cell: how long until the job runs, `Disabled`, or `Invalid Date` for an unreadable schedule. */
+    nextRun: (command: string, description: string): string => (
+      `[data-test="text-next-run-${listRowTag(command, description)}-row-text"]`
+    ),
+
     /** Edit in the detail row, `[testId]="[cronjob.id, 'edit']"`. */
     edit: (id: number): string => `[data-test="button-${id}-edit"]`,
   },
