@@ -112,12 +112,11 @@ export const helptextAlertService = {
   telegram: {
     botTokenTooltip: T('Telegram Bot API Token (<a href="https://core.telegram.org/bots#3-how-do-i-create-a-bot"\
  target="_blank">How to create a Telegram Bot</a>)'),
-    chatIdsTooltip: T('Enter a list of chat IDs separated by space, comma or semicolon.\
- To find your chat ID send a message to the bot, group or channel and visit\
+    chatIdsTooltip: T('Add one or more Telegram chats to send alerts to.\
+ To find a chat ID send a message to the bot, group or channel and visit\
  <a href="https://api.telegram.org/bot(BOT_TOKEN)/getUpdates"\
  target="_blank">https://api.telegram.org/bot(BOT_TOKEN)/getUpdates</a>.'),
-    messageThreadIdTooltip: T('Optional message thread ID of a Telegram forum topic to send alerts to.\
- Can only be used when a single chat ID is specified.\
+    threadIdTooltip: T('Optional message thread ID of a Telegram forum topic for this chat.\
  Leave empty to send alerts to the chat itself.'),
   },
 

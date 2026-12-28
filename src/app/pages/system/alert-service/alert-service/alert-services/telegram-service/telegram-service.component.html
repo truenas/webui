@@ -6,21 +6,38 @@
   <tn-input [formField]="form.bot_token"></tn-input>
 </tn-form-field>
 
-<tn-form-field
-  [label]="'List of chat IDs' | translate"
+<tn-form-list
+  [empty]="form.chats().value().length === 0"
+  [label]="'Chats' | translate"
+  [control]="form.chats"
   [tooltip]="helptext.telegram.chatIdsTooltip | translate"
-  [required]="true"
+  [addLabel]="'Add' | translate"
+  [emptyMessage]="'No items to show' | translate"
+  (add)="addChat()"
 >
-  <tn-chip-input [formField]="form.chat_ids" [allowCustomValue]="true" [addOnBlur]="true"></tn-chip-input>
-</tn-form-field>
-
-<tn-form-field
-  [label]="'Message Thread ID' | translate"
-  [tooltip]="helptext.telegram.messageThreadIdTooltip | translate"
->
-  <tn-input
-    [formField]="form.message_thread_id"
-    [inputType]="InputType.Number"
-    [allowDecimals]="false"
-  ></tn-input>
-</tn-form-field>
+  @for (row of form.chats; track row; let i = $index) {
+    <tn-form-list-item
+      [label]="'Chat' | translate"
+      [removeAriaLabel]="'Remove {label} item' | translate: { label: 'Chat' | translate }"
+      (delete)="removeChat(i)"
+    >
+      <tn-form-field [label]="'Chat ID' | translate" [required]="true">
+        <tn-input
+          [formField]="row.id"
+          [inputType]="InputType.Number"
+          [allowDecimals]="false"
+        ></tn-input>
+      </tn-form-field>
+      <tn-form-field
+        [label]="'Thread ID' | translate"
+        [tooltip]="helptext.telegram.threadIdTooltip | translate"
+      >
+        <tn-input
+          [formField]="row.thread_id"
+          [inputType]="InputType.Number"
+          [allowDecimals]="false"
+        ></tn-input>
+      </tn-form-field>
+    </tn-form-list-item>
+  }
+</tn-form-list>

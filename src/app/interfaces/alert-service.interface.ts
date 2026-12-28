@@ -3,13 +3,18 @@ import { AlertLevel } from 'app/enums/alert-level.enum';
 import { AlertServiceType } from 'app/enums/alert-service-type.enum';
 import { WebUiApiDirectory, WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
 
+export interface AlertServiceChat {
+  id: number | string;
+  thread_id?: number | string | null;
+}
+
 export interface AlertServiceEdit {
   enabled?: boolean;
   level?: AlertLevel;
   name?: string;
   attributes?: {
     type?: AlertServiceType;
-    [key: string]: string | number | boolean | string[] | number[] | null | undefined;
+    [key: string]: string | number | boolean | string[] | number[] | AlertServiceChat[] | null | undefined;
   };
 }
 
