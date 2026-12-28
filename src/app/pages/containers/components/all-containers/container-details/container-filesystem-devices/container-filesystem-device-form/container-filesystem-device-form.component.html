@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="!!disk()"
   [addTitle]="'Add Disk' | translate"
   [editTitle]="'Edit Disk' | translate"
@@ -16,7 +16,7 @@
     >
       @let sourceSource = fileProvider | filePickerSource;
       <tn-file-picker
-        formControlName="source"
+        [formField]="form.source"
         [source]="sourceSource"
         [createActions]="[sourceSource | createDatasetAction]"
         [openOnClick]="true"
@@ -29,7 +29,7 @@
       [tooltip]="'Path where the directory will be mounted inside the container (e.g., /data)' | translate"
       [required]="true"
     >
-      <tn-input formControlName="target"></tn-input>
+      <tn-input [formField]="form.target"></tn-input>
     </tn-form-field>
   </tn-form-section>
 </ix-form>

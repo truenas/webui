@@ -89,7 +89,7 @@ What each piece does:
 | `toFormModel()` | same | An unfrozen copy, for store or API data going into a model. |
 | `errorTarget()` | same | The cast a field-targeted error needs under `strict: false`. |
 | `validatePrincipalExists()` | `signal-forms/validate-principal-exists.ts` | The existence check a user or group picker runs on its own under `formControlName`. Under `[formField]` the picker has no control to attach it to, so the schema calls this. |
-| `validateRange()`, `validateIpAddress()`, `validateEmail()`, `validateNotIn()`, `validateBwlimit()`, `validateNamingSchema()`, `validateRegex()`, `requiredList()` | `signal-forms/signal-validators.ts` | `rangeValidator`, `ipv4or6Validator` / `ipv4or6cidrValidator` (or `ipv4Validator` / `ipv6Validator` with `{ version }`), `emailValidator`, `forbiddenValues` / `forbiddenAsyncValues`, `bwlimitValidator`, `namingSchemaValidator` and `regexValidator` with the same messages, and `required()` for a list field (below). |
+| `validateRange()`, `validateIpAddress()`, `validateEmail()`, `validateNotIn()`, `validateNotInAsync()`, `validateBwlimit()`, `validateNamingSchema()`, `validateRegex()`, `requiredList()` | `signal-forms/signal-validators.ts` | `rangeValidator`, `ipv4or6Validator` / `ipv4or6cidrValidator` (or `ipv4Validator` / `ipv6Validator` with `{ version }`), `emailValidator`, `forbiddenValues` (a list at hand), `forbiddenAsyncValues` (names from a request), `bwlimitValidator`, `namingSchemaValidator` and `regexValidator` with the same messages, and `required()` for a list field (below). |
 
 ## A form split into sections
 
@@ -171,6 +171,11 @@ modal to under that row's field: E2E that waited for the modal must look in the 
 `formControlName`, and under `[formField]` from the last segment of the field's path, so
 `[formField]="mirror.insecure"` still renders `checkbox-insecure`. Add a `testId` only when the model key differs
 from the old `formControlName`.
+
+**A template `[readonly]` does nothing next to `[formField]`.** Angular writes the control's `readonly` from the field
+state, so the input stays editable. Use the `readonly(path.x)` rule. It also skips the field's validation and hides its
+server errors, so for a value that is required but only picked elsewhere (the container's Image), put `ixReadonly`
+(`signal-forms/ix-readonly-input.directive.ts`) on the `tn-input` instead.
 
 **Use `{ when }`.** `hidden(path, fn)` and `disabled(path, fn)` are deprecated in 22.2; write
 `hidden(path, { when: fn })`.

@@ -1,7 +1,8 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, inject, DestroyRef } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, computed, OnInit, inject, signal,
+} from '@angular/core';
+import { form, hidden, required } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnFormFieldComponent, TnFormSectionComponent, TnSelectComponent,
@@ -15,8 +16,20 @@ import {
 import {
   IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { ipv4or6cidrValidator } from 'app/modules/forms/ix-forms/validators/ip-validation';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { validateIpAddress } from 'app/modules/forms/signal-forms/signal-validators';
 import { ApiService } from 'app/modules/websocket/api.service';
+
+/** What the Bridge select calls the bridge middleware manages, which it stores as an empty value. */
+const autoBridge = '[AUTO]';
+
+interface GlobalConfigFormModel {
+  bridge: string;
+  v4_network: string;
+  v6_network: string;
+  preferred_pool: string | null;
+}
 
 @Component({
   selector: 'ix-global-config-form',
@@ -28,15 +41,15 @@ import { ApiService } from 'app/modules/websocket/api.service';
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnSelectComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     TranslateModule,
     AsyncPipe,
     IxIpInputWithNetmaskComponent,
   ],
+  providers: [SignalFormErrors],
 })
-export class GlobalConfigFormComponent extends IxFormHostForm implements OnInit {
-  private destroyRef = inject(DestroyRef);
-  private formBuilder = inject(FormBuilder);
+export class GlobalConfigFormComponent extends IxFormHostForm<boolean, GlobalConfigFormModel> implements OnInit {
+  private serverErrors = inject(SignalFormErrors);
   private api = inject(ApiService);
   private translate = inject(TranslateService);
 
@@ -45,13 +58,28 @@ export class GlobalConfigFormComponent extends IxFormHostForm implements OnInit 
    * Public because the `<tn-side-panel>` host reads it to gate its footer Save.
    */
   readonly requiredRoles = [Role.LxcConfigWrite];
-  protected readonly autoBridge = '[AUTO]';
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    bridge: [this.autoBridge],
-    v4_network: [''],
-    v6_network: [''],
-    preferred_pool: [null as string | null],
+  private readonly model = signal<GlobalConfigFormModel>({
+    bridge: autoBridge,
+    v4_network: '',
+    v6_network: '',
+    preferred_pool: null,
+  });
+
+  protected readonly isAutoBridge = computed(() => this.model().bridge === autoBridge);
+
+  /**
+   * The automatic bridge is built from both networks. `lxc.update` takes each as a CIDR string and
+   * refuses `null`, so neither can be cleared. Another bridge does not use them, and they are sent
+   * back as they stand.
+   */
+  protected readonly form = form(this.model, (path) => {
+    [path.v4_network, path.v6_network].forEach((network) => {
+      hidden(network, { when: () => !this.isAutoBridge() });
+      required(network);
+      validateIpAddress(network, { cidr: true });
+    });
+    this.serverErrors.apply(path);
   });
 
   protected bridgeOptions$ = this.api.call('lxc.bridge_choices').pipe(
@@ -62,66 +90,28 @@ export class GlobalConfigFormComponent extends IxFormHostForm implements OnInit 
     choicesToOptions(),
   );
 
-  get isAutoBridge(): boolean {
-    return this.form.controls.bridge.value === this.autoBridge;
-  }
-
   ngOnInit(): void {
-    // Wired before the load: `loadFormConfig`'s patch replays on retry, so a subscription set up
-    // there would be registered twice.
-    this.setUpValidatorWiring();
-
     // Fetch fresh config from API to ensure we have the latest values.
     this.loadFormConfig(this.api.call('lxc.config'), (config) => {
-      this.form.patchValue({
+      this.model.set({
         // Transform empty string from API to [AUTO] for the form
-        bridge: config.bridge || this.autoBridge,
+        bridge: config.bridge || autoBridge,
         v4_network: config.v4_network,
         v6_network: config.v6_network,
         preferred_pool: config.preferred_pool,
       });
-
-      // Set initial validators based on bridge value
-      this.updateNetworkValidators();
-      this.form.markAsUntouched();
     });
-  }
-
-  private setUpValidatorWiring(): void {
-    this.form.controls.bridge.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe(() => {
-      this.updateNetworkValidators();
-    });
-  }
-
-  /**
-   * The automatic bridge is built from both networks. `lxc.update` takes each as a CIDR string and
-   * refuses `null`, so neither can be cleared. Another bridge does not use them, and they are sent
-   * back as loaded.
-   */
-  private updateNetworkValidators(): void {
-    const networkControls = [this.form.controls.v4_network, this.form.controls.v6_network];
-
-    networkControls.forEach((control) => {
-      control.clearValidators();
-      if (this.isAutoBridge) {
-        // A fresh instance per control: the validator keeps the control it first sees.
-        control.addValidators([Validators.required, ipv4or6cidrValidator()]);
-      }
-      control.updateValueAndValidity({ emitEvent: false });
-    });
-    this.form.updateValueAndValidity({ emitEvent: false });
   }
 
   protected handleSubmit = (): SubmitResult => {
-    const controls = this.form.controls;
+    // The whole model on purpose, not `activeValue()`: the networks are sent even while they are hidden.
+    const config = this.model();
     const values = {
       // Transform [AUTO] back to empty string for the API
-      bridge: controls.bridge.value === this.autoBridge ? '' : controls.bridge.value,
-      v4_network: controls.v4_network.value.trim(),
-      v6_network: controls.v6_network.value.trim(),
-      preferred_pool: controls.preferred_pool.value,
+      bridge: this.isAutoBridge() ? '' : config.bridge,
+      v4_network: config.v4_network.trim(),
+      v6_network: config.v6_network.trim(),
+      preferred_pool: config.preferred_pool,
     };
 
     return {
