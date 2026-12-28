@@ -11,6 +11,7 @@ import { isEmailAddress } from 'app/modules/forms/ix-forms/validators/email-vali
 import {
   findNamingSchemaProblem,
 } from 'app/modules/forms/ix-forms/validators/naming-schema-validation/naming-schema-validation';
+import { isPoolRootPath } from 'app/modules/forms/ix-forms/validators/validators';
 
 interface IpAddressOptions {
   /** `true` requires a netmask, `'optional'` takes an address with or without one (`ipv4or6OptionalCidrValidator`). */
@@ -218,4 +219,12 @@ export function validateFileSize(path: SchemaPath<File | File[] | null>, maxByte
       }),
     };
   });
+}
+
+/**
+ * `validateNotPoolRoot`: not `/mnt` or a pool root like `/mnt/pool`, where middleware will not write an upload or
+ * an export. Pass an already translated `message`.
+ */
+export function validateNotPoolRoot(path: SchemaPath<string>, message: string): void {
+  validate(path, ({ value }) => (value()?.trim() && isPoolRootPath(value()) ? { kind: 'poolRoot', message } : null));
 }

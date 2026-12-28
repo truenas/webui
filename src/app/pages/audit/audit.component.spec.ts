@@ -348,6 +348,34 @@ describe('AuditComponent', () => {
           service: 'SMB', sort: 'username', page: '2', size: '100',
         });
       });
+
+      // 500 rows on page 2 of 5 is a page the cached count would be reused for, had the
+      // count not been keyed on the service and controller too.
+      it('counts the new service\'s rows when the service changes', async () => {
+        jest.clearAllMocks();
+
+        const serviceSelect = await loader.getHarness(TnSelectHarness);
+        await serviceSelect.selectOption('Middleware');
+        await spectator.fixture.whenStable();
+
+        expect(getAuditQueryParams()).toEqual([
+          expect.objectContaining({ 'query-options': { count: true }, services: ['MIDDLEWARE'] }),
+          expect.objectContaining({ 'query-options': expect.objectContaining({ limit: 100 }), services: ['MIDDLEWARE'] }),
+        ]);
+      });
+
+      it('counts the other controller\'s rows when the controller changes', async () => {
+        jest.clearAllMocks();
+
+        const standbyToggle = await loader.getHarness(TnButtonToggleHarness.with({ label: 'Standby' }));
+        await standbyToggle.check();
+        await spectator.fixture.whenStable();
+
+        expect(getAuditQueryParams()).toEqual([
+          expect.objectContaining({ 'query-options': { count: true }, remote_controller: true }),
+          expect.objectContaining({ 'query-options': expect.objectContaining({ limit: 100 }), remote_controller: true }),
+        ]);
+      });
     });
 
     describe('with filters holding a value with a slash', () => {

@@ -5,7 +5,7 @@ import { ReportingGraphName } from 'app/enums/reporting.enum';
 import { ReportingData } from 'app/interfaces/reporting.interface';
 import {
   formatValue, maxDecimals, inferUnits, convertKmgt, convertByKilobits,
-  convertByThousands, formatData, convertAggregations, optimizeLegend, determineTimeUnit,
+  convertByThousands, formatData, hasChartData, convertAggregations, optimizeLegend, determineTimeUnit,
   isUpsRuntimeWithData,
 } from 'app/pages/reports-dashboard/utils/report.utils';
 
@@ -477,5 +477,17 @@ describe('isUpsRuntimeWithData', () => {
     // and still get the value of it via the `&&` operator.
     expect(typeNarrowResult && data[0][0]).toBe(0);
     expect(typeNarrowResult && data[0][1]).toBe(100);
+  });
+});
+
+describe('hasChartData', () => {
+  it('is true when there are series and rows to plot', () => {
+    expect(hasChartData({ legend: ['cpu0'], data: [[1, 2]] } as ReportingData)).toBe(true);
+  });
+
+  it('is false for a range with no samples', () => {
+    expect(hasChartData({ legend: [], data: [] } as ReportingData)).toBe(false);
+    expect(hasChartData({ legend: ['cpu0'], data: [] } as ReportingData)).toBe(false);
+    expect(hasChartData(undefined)).toBe(false);
   });
 });

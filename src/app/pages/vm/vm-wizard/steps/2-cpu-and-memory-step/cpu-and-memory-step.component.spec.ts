@@ -1,26 +1,28 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
+import { signal, WritableSignal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FieldTree, form } from '@angular/forms/signals';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import {
-  TnCheckboxHarness, TnFormFieldHarness, TnInputHarness, TnSelectHarness, TnStepperComponent,
-} from '@truenas/ui-components';
+import { TnCheckboxHarness, TnFormFieldHarness, TnStepperComponent } from '@truenas/ui-components';
 import { provideTnFormFieldErrors } from 'app/core/providers/tn-form-field-errors.provider';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { VmCpuMode } from 'app/enums/vm.enum';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { CpuValidatorService } from 'app/pages/vm/utils/cpu-validator.service';
 import {
-  CpuAndMemoryStepComponent,
+  CpuAndMemoryStepComponent, cpuAndMemoryStepSchema,
 } from 'app/pages/vm/vm-wizard/steps/2-cpu-and-memory-step/cpu-and-memory-step.component';
+import { newVmWizardModel, VmWizardCpuAndMemoryModel } from 'app/pages/vm/vm-wizard/vm-wizard.model';
 
 describe('CpuAndMemoryStepComponent', () => {
   let spectator: Spectator<CpuAndMemoryStepComponent>;
   let loader: HarnessLoader;
+  let model: WritableSignal<VmWizardCpuAndMemoryModel>;
+  let cpuForm: FieldTree<VmWizardCpuAndMemoryModel>;
+
   const createComponent = createComponentFactory({
     component: CpuAndMemoryStepComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockProvider(TnStepperComponent),
       mockApi([
@@ -30,43 +32,45 @@ describe('CpuAndMemoryStepComponent', () => {
           EPYC: 'EPYC',
         }),
       ]),
-      mockProvider(CpuValidatorService),
+      // The wizard provides it; its schema and the step's warning share it.
+      CpuValidatorService,
       provideTnFormFieldErrors(),
     ],
   });
 
-  async function setInput(controlName: string, value: string): Promise<void> {
-    const input = await loader.getHarness(TnInputHarness.with({ selector: `[formControlName="${controlName}"]` }));
-    await input.setValue(value);
+  async function setField(label: string, value: unknown): Promise<void> {
+    const control = await loader.getHarness(TnFormControlHarness.with({ label }));
+    await control.setValue(value);
   }
 
-  async function setSelect(controlName: string, optionLabel: string): Promise<void> {
-    const select = await loader.getHarness(TnSelectHarness.with({ selector: `[formControlName="${controlName}"]` }));
-    await select.selectOption(optionLabel);
+  async function getPinVcpus(): Promise<TnCheckboxHarness> {
+    return loader.getHarness(TnCheckboxHarness.with({ label: 'Pin vcpus' }));
   }
 
-  beforeEach(() => {
-    spectator = createComponent();
+  beforeEach(async () => {
+    model = signal({ ...newVmWizardModel().cpuAndMemory });
+    cpuForm = TestBed.runInInjectionContext(() => form(model, cpuAndMemoryStepSchema));
+    spectator = createComponent({ props: { form: cpuForm } });
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    await spectator.fixture.whenStable();
   });
 
   async function fillForm(): Promise<void> {
-    await setInput('vcpus', '2');
-    await setInput('cores', '1');
-    await setInput('threads', '1');
-    await setInput('cpuset', '2');
-    const pinVcpus = await loader.getHarness(TnCheckboxHarness.with({ selector: '[formControlName="pin_vcpus"]' }));
-    await pinVcpus.check();
-    await setSelect('cpu_mode', 'Custom');
-    await setSelect('cpu_model', 'EPYC');
-    await setInput('memory', '1 GiB');
-    await setInput('min_memory', '512 MiB');
-    await setInput('nodeset', '2');
+    await setField('Virtual CPUs', '2');
+    await setField('Cores', '1');
+    await setField('Threads', '1');
+    await setField('Optional: CPU Set (Examples: 0-3,8-11)', '2');
+    await (await getPinVcpus()).check();
+    await setField('CPU Mode', 'Custom');
+    await setField('CPU Model', 'EPYC');
+    await setField('Memory Size', '1 GiB');
+    await setField('Minimum Memory Size', '512 MiB');
+    await setField('Optional: NUMA nodeset (Example: 0-1)', '2');
   }
 
   it('shows a form with fields for CPU and Memory settings', async () => {
     await fillForm();
-    expect(spectator.component.form.value).toEqual({
+    expect(model()).toEqual({
       vcpus: 2,
       cores: 1,
       threads: 1,
@@ -80,12 +84,30 @@ describe('CpuAndMemoryStepComponent', () => {
     });
   });
 
+  it('disables Pin vcpus while CPU Set is empty', async () => {
+    expect(await (await getPinVcpus()).isDisabled()).toBe(true);
+    expect(cpuForm.pin_vcpus().disabled()).toBe(true);
+
+    await setField('Optional: CPU Set (Examples: 0-3,8-11)', '0-1');
+    expect(await (await getPinVcpus()).isDisabled()).toBe(false);
+
+    await setField('Optional: CPU Set (Examples: 0-3,8-11)', '');
+    expect(await (await getPinVcpus()).isDisabled()).toBe(true);
+  });
+
   it('rejects a minimum memory below the 20 MiB middleware allows', async () => {
-    await setInput('min_memory', '10 MiB');
+    await setField('Minimum Memory Size', '10 MiB');
 
     const field = await loader.getHarness(TnFormFieldHarness.with({ label: 'Minimum Memory Size' }));
     expect(await field.getErrorMessage()).toBe('Allocate at least 20 MiB.');
-    expect(spectator.component.form.controls.min_memory.valid).toBe(false);
+    expect(cpuForm.min_memory().valid()).toBe(false);
+  });
+
+  it('rejects CPU settings whose product is over the host maximum', async () => {
+    await setField('Virtual CPUs', '28');
+
+    expect(cpuForm.vcpus().errors()).toEqual([expect.objectContaining({ kind: 'invalidCpus' })]);
+    expect(cpuForm().valid()).toBe(false);
   });
 
   it('returns summary when getSummary() is called', async () => {
@@ -115,7 +137,6 @@ describe('CpuAndMemoryStepComponent', () => {
   });
 
   it('loads maximum number of vcpus and shows a message about it', async () => {
-    // The typed double answers on a microtask.
     await spectator.fixture.whenStable();
     spectator.detectChanges();
 

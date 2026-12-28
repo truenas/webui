@@ -24,6 +24,7 @@ import { TableColumnPickerComponent } from 'app/modules/tn-table/components/tabl
 import { IconActionConfig } from 'app/modules/tn-table/interfaces/icon-action-config.interface';
 import {
   createTable, dataProviderLoading, dataProviderRows, mapTnSortToTableSort, toDisplayedColumns, toUniqueRowTag,
+  withCardTitle,
 } from 'app/modules/tn-table/utils';
 import { TableActionsCellComponent } from 'app/modules/tn-table-cells/actions-cell/table-actions-cell.component';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -127,7 +128,9 @@ export class PortalListComponent implements OnInit {
   private readonly table = viewChild<TnTableComponent<IscsiPortal>>(TnTableComponent);
   protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
 
-  protected readonly displayedColumns = computed<string[]>(() => toDisplayedColumns(this.columns()));
+  protected readonly displayedColumns = computed(() => (
+    withCardTitle(toDisplayedColumns(this.columns()), 'comment', this.isCardMode())
+  ));
 
   protected readonly trackByPortalId = (_index: number, row: IscsiPortal): number => row.id;
 

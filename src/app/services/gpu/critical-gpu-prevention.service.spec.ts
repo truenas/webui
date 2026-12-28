@@ -1,5 +1,4 @@
 import { DestroyRef } from '@angular/core';
-import { FormControl } from '@angular/forms';
 import { createServiceFactory, SpectatorService } from '@ngneat/spectator/jest';
 import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
@@ -41,16 +40,14 @@ describe('CriticalGpuPreventionService', () => {
     spectator = createService();
   });
 
-  describe('setupCriticalGpuPrevention', () => {
-    let control: FormControl<string[]>;
+  describe('loadCriticalGpus', () => {
     let destroyRef: DestroyRef;
 
     beforeEach(() => {
-      control = new FormControl<string[]>([]);
       destroyRef = spectator.inject(DestroyRef);
     });
 
-    it('should use provided observable when available', () => {
+    it('uses the provided choices when given', () => {
       const customChoices$ = of({
         'Custom GPU': {
           pci_slot: '0000:03:00.0',
@@ -59,94 +56,18 @@ describe('CriticalGpuPreventionService', () => {
         },
       });
 
-      const criticalGpus = spectator.service.setupCriticalGpuPrevention(
-        control,
-        destroyRef,
-        'Test Title',
-        'Test Message',
-        customChoices$,
-      );
+      const criticalGpus = spectator.service.loadCriticalGpus(destroyRef, customChoices$);
 
-      // The service should not call getRawGpuPciChoices when custom observable is provided
       expect(spectator.inject(GpuService).getRawGpuPciChoices).not.toHaveBeenCalled();
-
-      // Map should be empty initially since the custom GPU is not critical
       expect(criticalGpus.size).toBe(0);
     });
 
-    it('should fall back to GpuService when no observable is provided', () => {
-      const criticalGpus = spectator.service.setupCriticalGpuPrevention(
-        control,
-        destroyRef,
-        'Test Title',
-        'Test Message',
-      );
+    it('falls back to GpuService and maps critical GPUs to their reasons', () => {
+      const criticalGpus = spectator.service.loadCriticalGpus(destroyRef);
 
-      // The service should call getRawGpuPciChoices when no custom observable is provided
       expect(spectator.inject(GpuService).getRawGpuPciChoices).toHaveBeenCalled();
-
-      // Map should contain the critical GPU from mock data
       expect(criticalGpus.size).toBe(1);
-      expect(criticalGpus.has('0000:02:00.0')).toBe(true);
       expect(criticalGpus.get('0000:02:00.0')).toBe('Uses system critical devices');
-    });
-
-    it('should prevent selection of critical GPUs', () => {
-      const dialogService = spectator.inject(DialogService);
-      const translateService = spectator.inject(TranslateService);
-      jest.spyOn(translateService, 'instant').mockImplementation((key: string) => key as TranslatedString);
-
-      spectator.service.setupCriticalGpuPrevention(
-        control,
-        destroyRef,
-        'Cannot Select GPU',
-        'System critical GPUs cannot be used',
-      );
-
-      // Try to select a critical GPU
-      control.setValue(['0000:01:00.0', '0000:02:00.0']);
-
-      // The control should only have the safe GPU
-      expect(control.value).toEqual(['0000:01:00.0']);
-
-      // Dialog should have been shown
-      expect(dialogService.error).toHaveBeenCalledWith({
-        title: 'Cannot Select GPU',
-        message: expect.stringContaining('Uses system critical devices'),
-      });
-    });
-
-    it('should handle empty critical_reason', () => {
-      const dialogService = spectator.inject(DialogService);
-      const translateService = spectator.inject(TranslateService);
-      jest.spyOn(translateService, 'instant').mockImplementation((key: string) => key as TranslatedString);
-
-      const choicesWithEmptyReason$ = of({
-        'Critical GPU': {
-          pci_slot: '0000:03:00.0',
-          uses_system_critical_devices: true,
-          critical_reason: '',
-        },
-      });
-
-      const criticalGpus = spectator.service.setupCriticalGpuPrevention(
-        control,
-        destroyRef,
-        'Cannot Select GPU',
-        'Default message for critical GPU',
-        choicesWithEmptyReason$,
-      );
-
-      expect(criticalGpus.get('0000:03:00.0')).toBe('');
-
-      // Try to select the critical GPU
-      control.setValue(['0000:03:00.0']);
-
-      // Should use the default message when critical_reason is empty
-      expect(dialogService.error).toHaveBeenCalledWith({
-        title: 'Cannot Select GPU',
-        message: expect.stringContaining('Default message for critical GPU'),
-      });
     });
   });
 
@@ -167,6 +88,22 @@ describe('CriticalGpuPreventionService', () => {
       expect(spectator.inject(DialogService).error).toHaveBeenCalledWith({
         title: 'Cannot Select GPU',
         message: expect.stringContaining('Uses system critical devices'),
+      });
+    });
+
+    it('falls back to the default message when the GPU has no critical reason', () => {
+      jest.spyOn(spectator.inject(TranslateService), 'instant').mockImplementation((key: string) => key as TranslatedString);
+
+      spectator.service.rejectCriticalGpus(
+        ['0000:03:00.0'],
+        new Map([['0000:03:00.0', '']]),
+        'Cannot Select GPU',
+        'Default message for critical GPU',
+      );
+
+      expect(spectator.inject(DialogService).error).toHaveBeenCalledWith({
+        title: 'Cannot Select GPU',
+        message: expect.stringContaining('Default message for critical GPU'),
       });
     });
 

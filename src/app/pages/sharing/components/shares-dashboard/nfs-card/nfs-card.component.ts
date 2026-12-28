@@ -151,7 +151,7 @@ export class NfsCardComponent implements OnInit {
   private readonly enabledActions = createShareEnabledActions<NfsShare>({
     translate: this.translate,
     requiredRoles: this.requiredRoles,
-    isUnavailable: (row) => this.isToggleDisabled(row),
+    isUnavailable: (row) => this.isToggleDisabled(row) || this.isRowLoading(row),
     unavailableReason: (row) => this.getEnabledTooltip(row),
     onToggle: (row) => this.onChangeEnabledState(row),
   });

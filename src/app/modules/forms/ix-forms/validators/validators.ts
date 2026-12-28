@@ -51,6 +51,12 @@ export function greaterThanFg(
   };
 }
 
+/** Whether `path` is `/mnt` or a pool root like `/mnt/pool`, trailing slashes ignored. */
+export function isPoolRootPath(path: string): boolean {
+  const normalizedPath = path.trim().replace(/\/+$/, '');
+  return normalizedPath === '/mnt' || /^\/mnt\/[^/]+$/.test(normalizedPath);
+}
+
 /**
  * Rejects `/mnt` and pool roots like `/mnt/pool`: middleware requires a child dataset for operations
  * like ISO uploads and disk exports, since writing to a pool root is unsafe. Pass an already
@@ -63,12 +69,7 @@ export function validateNotPoolRoot(errorMessage: string): ValidatorFn {
       return null; // Let required validator handle empty values
     }
 
-    // Normalize path by removing trailing slashes for consistent validation
-    const normalizedPath = path.replace(/\/+$/, '');
-
-    // Reject /mnt itself or pool root pattern: /mnt/poolname (no subdirectories)
-    const poolRootPattern = /^\/mnt\/[^/]+$/;
-    if (normalizedPath === '/mnt' || poolRootPattern.test(normalizedPath)) {
+    if (isPoolRootPath(path)) {
       return {
         poolRoot: {
           message: errorMessage,

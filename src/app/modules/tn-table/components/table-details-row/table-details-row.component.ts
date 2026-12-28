@@ -1,8 +1,8 @@
 import {
-  Component, ChangeDetectionStrategy, input, isDevMode,
+  Component, ChangeDetectionStrategy, computed, inject, input, isDevMode,
 } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
-import { TnDividerComponent, TnTestIdDirective } from '@truenas/ui-components';
+import { TnDividerComponent, TnTableComponent, TnTestIdDirective } from '@truenas/ui-components';
 import { TableColumn } from 'app/modules/tn-table/interfaces/table-column.interface';
 
 /**
@@ -26,10 +26,16 @@ import { TableColumn } from 'app/modules/tn-table/interfaces/table-column.interf
   ],
 })
 export class TableDetailsRowComponent<T> {
+  /** The table this row renders in, if any; reached through the `tnDetailRowDef` template. */
+  private table = inject(TnTableComponent, { optional: true });
+
   readonly hiddenColumns = input<TableColumn<T>[]>([]);
   readonly row = input<T>();
   /** Row tag the printed values carry in their test ids, matching the list's own cells. */
   readonly uniqueRowTag = input<string>('');
+
+  /** On a card the hidden columns follow the card's own fields, so they are laid out the same way. */
+  protected readonly isOnCard = computed(() => this.table?.isCardMode() ?? false);
 
   /**
    * Column titles the dev-mode guard below has already reported. Keyed on the title rather than

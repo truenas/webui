@@ -4,8 +4,8 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
-  TnButtonHarness, TnCardComponent, TnDialog, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnTableHarness,
-  TnTableTesting,
+  TnButtonHarness, TnCardComponent, TnDialog, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnSelectHarness,
+  TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
@@ -156,5 +156,20 @@ describe('ExtentListComponent', () => {
     expect(spectator.inject(TnDialog).open).toHaveBeenCalledWith(DeleteExtentDialog, {
       data: extents[0],
     });
+  });
+
+  it('titles a card by its name when the picker hid the Extent Name column', async () => {
+    const picker = await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-table-column-picker' }));
+    await picker.open();
+    await picker.selectOption('Extent Name');
+    expect(await table.getHeaderTexts()).not.toContain('Extent Name');
+
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+    expect(await table.getCardTitle(0)).toBe('test-iscsi-extent');
+
+    TnTableTesting.emitContainerWidth(1200);
+    spectator.detectChanges();
+    expect(await table.getHeaderTexts()).not.toContain('Extent Name');
   });
 });

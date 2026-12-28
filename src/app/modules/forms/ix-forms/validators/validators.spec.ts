@@ -1,5 +1,7 @@
 import { FormControl, FormGroup } from '@angular/forms';
-import { exactLength, greaterThanFg, validateNotPoolRoot } from 'app/modules/forms/ix-forms/validators/validators';
+import {
+  exactLength, greaterThanFg, isPoolRootPath, validateNotPoolRoot,
+} from 'app/modules/forms/ix-forms/validators/validators';
 
 describe('ValidationService', () => {
   describe('greaterThanFg', () => {
@@ -151,6 +153,16 @@ describe('ValidationService', () => {
           message: errorMessage,
         },
       });
+    });
+  });
+
+  describe('isPoolRootPath', () => {
+    it('is true for /mnt and pool roots, trailing slashes and spaces ignored', () => {
+      expect(['/mnt', '/mnt/', '/mnt/tank', ' /mnt/tank// '].map(isPoolRootPath)).toEqual([true, true, true, true]);
+    });
+
+    it('is false for datasets and paths outside /mnt', () => {
+      expect(['/mnt/tank/isos', '/tmp', '/mntx/tank', ''].map(isPoolRootPath)).toEqual([false, false, false, false]);
     });
   });
 
