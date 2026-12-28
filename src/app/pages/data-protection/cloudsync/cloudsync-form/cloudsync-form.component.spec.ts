@@ -150,7 +150,7 @@ describe('CloudSyncFormComponent', () => {
       TransferModeExplanationComponent,
     ],
     providers: [
-      mockProvider(LocaleService),
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
       mockAuth(),
       mockProvider(DialogService, {
         jobDialog: jest.fn(() => ({

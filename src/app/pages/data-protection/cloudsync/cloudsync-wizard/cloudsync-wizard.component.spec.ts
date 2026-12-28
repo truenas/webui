@@ -26,7 +26,7 @@ describe('CloudSyncWizardComponent', () => {
       StorjProviderFormComponent,
     ],
     providers: [
-      mockProvider(LocaleService),
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
       mockAuth(),
       mockApi([
         mockCall('cloudsync.path_compatibility_checks', {}),

@@ -37,7 +37,7 @@ describe('CloudSyncWhatAndWhenComponent', () => {
       TransferModeExplanationComponent,
     ],
     providers: [
-      mockProvider(LocaleService),
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
       mockProvider(TnStepperComponent),
       mockProvider(FormSidePanelService),
       mockAuth(),

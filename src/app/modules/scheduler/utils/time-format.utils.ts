@@ -7,17 +7,14 @@ import { format, parse } from 'date-fns';
  */
 const timeReferenceDate = new Date(2000, 0, 1);
 
-const defaultShortTimeFormat = 'HH:mm';
-
 /**
  * Formats a 24-hour `HH:mm` time with a date-fns short time format,
  * normally `LocaleService.getShortTimeFormat()` (the user's Time Format preference).
- * An empty format falls back to the 24-hour `HH:mm`.
  */
 export function formatScheduleTime(time24h: string, shortTimeFormat: string): string {
   try {
     const parsed = parse(time24h, 'HH:mm', timeReferenceDate);
-    return format(parsed, shortTimeFormat || defaultShortTimeFormat);
+    return format(parsed, shortTimeFormat);
   } catch {
     console.warn(`Invalid time format: ${time24h}`);
     return time24h;

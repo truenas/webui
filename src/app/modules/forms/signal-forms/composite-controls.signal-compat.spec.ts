@@ -458,7 +458,7 @@ describe('webui composite ControlValueAccessors under [formField] (NAS-145112)',
   describe('ix-scheduler', () => {
     const providers = [
       mockProvider(TnDialog),
-      mockProvider(LocaleService),
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
       { provide: CrontabExplanationPipe, useValue: { transform: (crontab: string) => crontab } },
     ];
     const createSignal = createComponentFactory({ component: SignalSchedulerHostComponent, providers });

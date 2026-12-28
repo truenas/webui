@@ -4,6 +4,7 @@ describe('formatScheduleTime', () => {
   it('keeps 24-hour times when the 24-hour format is preferred', () => {
     expect(formatScheduleTime('00:00', 'HH:mm')).toBe('00:00');
     expect(formatScheduleTime('13:12', 'HH:mm')).toBe('13:12');
+    expect(formatScheduleTime('1:30', 'HH:mm')).toBe('01:30');
   });
 
   it('converts to 12-hour times when a 12-hour format is preferred', () => {
@@ -17,8 +18,9 @@ describe('formatScheduleTime', () => {
     jest.spyOn(console, 'warn').mockImplementation();
     expect(formatScheduleTime('invalid', 'hh:mm aa')).toBe('invalid');
     expect(formatScheduleTime('25:00', 'hh:mm aa')).toBe('25:00');
+    expect(formatScheduleTime('12:99', 'hh:mm aa')).toBe('12:99');
     expect(console.warn).toHaveBeenCalledWith('Invalid time format: invalid');
-    expect(console.warn).toHaveBeenCalledTimes(2);
+    expect(console.warn).toHaveBeenCalledTimes(3);
     jest.restoreAllMocks();
   });
 });
