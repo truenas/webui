@@ -230,6 +230,7 @@ export class VmEditFormComponent implements OnInit {
 
   private listenForFormValueChanges(): void {
     this.setPinVcpusRelation();
+    this.cpuValidator.revalidateTogether(this.form.controls, this.destroyRef);
     this.form.controls.cpu_mode.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => {
