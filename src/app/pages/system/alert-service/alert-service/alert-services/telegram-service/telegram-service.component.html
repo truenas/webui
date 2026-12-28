@@ -13,3 +13,14 @@
 >
   <tn-chip-input [formField]="form.chat_ids" [allowCustomValue]="true" [addOnBlur]="true"></tn-chip-input>
 </tn-form-field>
+
+<tn-form-field
+  [label]="'Message Thread ID' | translate"
+  [tooltip]="helptext.telegram.messageThreadIdTooltip | translate"
+>
+  <tn-input
+    [formField]="form.message_thread_id"
+    [inputType]="InputType.Number"
+    [allowDecimals]="false"
+  ></tn-input>
+</tn-form-field>

@@ -20,6 +20,7 @@ describe('TelegramServiceComponent', () => {
 
   const labels: Record<string, string> = {
     bot_token: 'Bot API Token',
+    message_thread_id: 'Message Thread ID',
   };
   const getInput = (name: string): Promise<TnFormControlHarness> => loader.getHarness(
     TnFormControlHarness.with({ label: labels[name] }),
@@ -36,10 +37,12 @@ describe('TelegramServiceComponent', () => {
     spectator.component.setValues({
       bot_token: 'token1',
       chat_ids: [1111, 2222],
+      message_thread_id: 42,
     });
 
     expect(await (await getInput('bot_token')).getValue()).toBe('token1');
     expect(await (await getChips()).getChips()).toEqual(['1111', '2222']);
+    expect(await (await getInput('message_thread_id')).getValue()).toBe('42');
   });
 
   it('takes frozen attributes, as they come from the store', async () => {
@@ -53,6 +56,7 @@ describe('TelegramServiceComponent', () => {
     expect(spectator.component.getSubmitAttributes()).toEqual({
       bot_token: 'token1',
       chat_ids: [1111, 2222],
+      message_thread_id: null,
     });
   });
 
@@ -67,7 +71,48 @@ describe('TelegramServiceComponent', () => {
     expect(submittedValues).toEqual({
       bot_token: 'token2',
       chat_ids: [2222, 3333],
+      message_thread_id: null,
     });
+  });
+
+  it('returns message thread ID when it is set for a single chat ID', async () => {
+    await (await getInput('bot_token')).setValue('token2');
+    await (await getChips()).addChip('1111');
+    await (await getInput('message_thread_id')).setValue('42');
+
+    expect(spectator.component.getSubmitAttributes()).toEqual({
+      bot_token: 'token2',
+      chat_ids: [1111],
+      message_thread_id: 42,
+    });
+  });
+
+  it('shows a validation error when message thread ID is used with multiple chat IDs', async () => {
+    const chips = await getChips();
+    await chips.addChip('1111');
+    await chips.addChip('2222');
+    await (await getInput('message_thread_id')).setValue('42');
+
+    const field = await loader.getHarness(TnFormFieldHarness.with({ label: 'Message Thread ID' }));
+    expect(await field.getErrorMessage()).toBe('Message thread ID can only be used with a single chat ID.');
+  });
+
+  it('allows message thread ID with a single chat ID', async () => {
+    await (await getChips()).addChip('1111');
+    await (await getInput('message_thread_id')).setValue('42');
+
+    const field = await loader.getHarness(TnFormFieldHarness.with({ label: 'Message Thread ID' }));
+    expect(await field.hasError()).toBe(false);
+  });
+
+  it('shows a validation error when a second chat ID is added after setting message thread ID', async () => {
+    const chips = await getChips();
+    await chips.addChip('1111');
+    await (await getInput('message_thread_id')).setValue('42');
+    await chips.addChip('2222');
+
+    const field = await loader.getHarness(TnFormFieldHarness.with({ label: 'Message Thread ID' }));
+    expect(await field.getErrorMessage()).toBe('Message thread ID can only be used with a single chat ID.');
   });
 
   it('shows a validation error when a non-numeric value is entered in List of chat IDs', async () => {

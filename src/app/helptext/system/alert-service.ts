@@ -116,6 +116,9 @@ export const helptextAlertService = {
  To find your chat ID send a message to the bot, group or channel and visit\
  <a href="https://api.telegram.org/bot(BOT_TOKEN)/getUpdates"\
  target="_blank">https://api.telegram.org/bot(BOT_TOKEN)/getUpdates</a>.'),
+    messageThreadIdTooltip: T('Optional message thread ID of a Telegram forum topic to send alerts to.\
+ Can only be used when a single chat ID is specified.\
+ Leave empty to send alerts to the chat itself.'),
   },
 
   splunkOnCall: {

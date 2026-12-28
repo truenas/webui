@@ -3,7 +3,9 @@ import {
 } from '@angular/core';
 import { form, required, validate } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
-import { TnChipInputComponent, TnFormFieldComponent, TnInputComponent } from '@truenas/ui-components';
+import {
+  InputType, TnChipInputComponent, TnFormFieldComponent, TnInputComponent,
+} from '@truenas/ui-components';
 import { AlertServiceEdit } from 'app/interfaces/alert-service.interface';
 import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { requiredList } from 'app/modules/forms/signal-forms/signal-validators';
@@ -13,6 +15,7 @@ interface TelegramServiceModel {
   bot_token: string;
   /** Numbers as loaded, strings as typed into the chip input. */
   chat_ids: (number | string)[];
+  message_thread_id: number | null;
 }
 
 @Component({
@@ -31,9 +34,12 @@ interface TelegramServiceModel {
 export class TelegramServiceComponent extends BaseAlertServiceForm<TelegramServiceModel> {
   private translate = inject(TranslateService);
 
+  protected readonly InputType = InputType;
+
   protected readonly model = signal<TelegramServiceModel>({
     bot_token: '',
     chat_ids: [],
+    message_thread_id: null,
   });
 
   protected readonly form = form(this.model, (path) => {
@@ -44,6 +50,16 @@ export class TelegramServiceComponent extends BaseAlertServiceForm<TelegramServi
       return allNumeric
         ? null
         : { kind: 'numericChatIds', message: this.translate.instant('Only numeric ids are allowed.') };
+    });
+    validate(path.message_thread_id, ({ value, valueOf }) => {
+      const threadId = value();
+      if (threadId !== null && threadId !== undefined && valueOf(path.chat_ids).length > 1) {
+        return {
+          kind: 'singleChatIdRequired',
+          message: this.translate.instant('Message thread ID can only be used with a single chat ID.'),
+        };
+      }
+      return null;
     });
   });
 
