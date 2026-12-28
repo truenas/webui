@@ -66,7 +66,7 @@ import {
   getDatasetLabel, getUserProperty, transformSpecialSmallBlockSizeForPayload,
 } from 'app/pages/datasets/utils/dataset.utils';
 import { DatasetApiService } from 'app/services/dataset/dataset-api.service';
-import { toUpperCaseChoices, zfsResourceErrorFields } from 'app/services/dataset/zfs-resource.utils';
+import { toUpperCaseChoices } from 'app/services/dataset/zfs-resource.utils';
 import { EntitlementsService } from 'app/services/entitlements.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 
@@ -100,6 +100,11 @@ function defaultZvolModel(): ZvolFormModel {
     pbkdf2iters: minimumPbkdf2Iterations,
   };
 }
+
+/** ZFS property names in `zfs.resource` errors → zvol form fields. See `handleSaveError`. */
+const zvolErrorFields: Record<string, string> = {
+  'freenas:description': 'comments',
+};
 
 @Component({
   selector: 'ix-zvol-form',
@@ -389,11 +394,13 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset, ZvolFormModel> im
   }
 
   /**
-   * `zfs.resource` reports a field by its ZFS name (`user_properties.org.freenas:description`), so map it
-   * onto the form's own field. Without the map the error lands in a generic modal, away from the field.
+   * `zfs.resource` reports Comments by its ZFS name (`user_properties.org.freenas:description`), so map it
+   * onto the form's own field, which can show the message. Only Comments: the other ZFS names in
+   * `zfsResourceErrorFields` land on fields that can't show an error here (bare selects in `ix-editable`,
+   * Name disabled on edit), so those must keep reaching the error modal.
    */
   private handleSaveError(error: unknown): boolean {
-    this.serverErrors.handleValidationErrors(error, zfsResourceErrorFields);
+    this.serverErrors.handleValidationErrors(error, zvolErrorFields);
     return true;
   }
 
