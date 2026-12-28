@@ -1,11 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { CronExpressionParser } from 'cron-parser';
 import { invalidDate } from 'app/constants/invalid-date';
 import { formatDistanceToNowShortened } from 'app/helpers/format-distance-to-now-shortened';
 import { Option } from 'app/interfaces/option.interface';
 import { LanguageService } from 'app/modules/language/language.service';
 import { LocaleService } from 'app/modules/language/locale.service';
+import { parseCrontab } from 'app/modules/scheduler/utils/parse-crontab.utils';
 
 @Injectable({ providedIn: 'root' })
 export class TaskService {
@@ -119,7 +119,7 @@ export class TaskService {
 
   getTaskNextRun(scheduleExpression: string): string {
     try {
-      const schedule = CronExpressionParser.parse(scheduleExpression, {
+      const schedule = parseCrontab(scheduleExpression, {
         tz: this.localeService.timezone,
       });
 
@@ -131,7 +131,7 @@ export class TaskService {
 
   getTaskNextTime(scheduleExpression: string): Date | string {
     try {
-      const schedule = CronExpressionParser.parse(scheduleExpression, {
+      const schedule = parseCrontab(scheduleExpression, {
         tz: this.localeService.timezone,
       });
 

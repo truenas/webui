@@ -1,4 +1,4 @@
-import { CronExpressionParser } from 'cron-parser';
+import { parseCrontab } from 'app/modules/scheduler/utils/parse-crontab.utils';
 
 // A Jenkins-style "H" (hash) at the start of a field or list item, e.g. "H", "H/5", "1,H(0-29)".
 const hashedValue = /(?:^|[\s,])H(?=$|[\s,/(])/;
@@ -6,7 +6,7 @@ const hashedValue = /(?:^|[\s,])H(?=$|[\s,/(])/;
 /**
  * Whether `crontab` is a standard five-field crontab: minute, hour, day of month, month, day of week.
  *
- * `CronExpressionParser.parse` alone is too lenient for that: it fills in missing fields, expands
+ * `parseCrontab` alone is too lenient for that: it fills in missing fields, expands
  * macros such as `@daily` and accepts "H" hashes. The middleware and `crontabToSchedule` expect none of them.
  */
 export function isValidCrontab(crontab: string): boolean {
@@ -16,7 +16,7 @@ export function isValidCrontab(crontab: string): boolean {
   }
 
   try {
-    CronExpressionParser.parse(crontab);
+    parseCrontab(crontab);
     return true;
   } catch {
     return false;

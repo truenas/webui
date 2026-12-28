@@ -10,6 +10,8 @@ describe('isValidCrontab', () => {
     '0 0 * * THU',
     '0 0 * MAR *',
     '  0  * * * * ',
+    '*/15,30 * * * *',
+    '0 0 * * 0,7',
   ])('accepts "%s"', (crontab) => {
     expect(isValidCrontab(crontab)).toBe(true);
   });
@@ -26,6 +28,8 @@ describe('isValidCrontab', () => {
     '0 0 * 13 *',
     '0 0 * * 8',
     'abc',
+    '1,,2 * * * *',
+    '1,60 * * * *',
     '@daily',
     '0 0 H * *',
     'H/5 * * * *',

@@ -10,7 +10,7 @@ import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnCheckboxComponent, TnFormFieldComponent, TnInputComponent, TnSelectComponent, TnSelectOption,
 } from '@truenas/ui-components';
-import { CronExpressionParser, DayOfWeekRange, MonthRange } from 'cron-parser';
+import { DayOfWeekRange, MonthRange } from 'cron-parser';
 import { distinctUntilChanged, map, startWith } from 'rxjs';
 import { helptextGlobal } from 'app/helptext/global-helptext';
 import {
@@ -21,6 +21,7 @@ import {
   CrontabPartValidatorService,
 } from 'app/modules/scheduler/services/crontab-part-validator.service';
 import { getDefaultCrontabPresets } from 'app/modules/scheduler/utils/get-default-crontab-presets.utils';
+import { parseCrontab } from 'app/modules/scheduler/utils/parse-crontab.utils';
 import { TooltipComponent } from 'app/modules/tooltip/tooltip.component';
 import { AppState } from 'app/store';
 import { selectTimezone } from 'app/store/system-config/system-config.selectors';
@@ -188,7 +189,7 @@ export class SchedulerModalComponent implements OnInit {
     const [minutes, hours, days] = crontab.split(' ');
     this.form.patchValue({ minutes, hours, days });
     try {
-      const parsed = CronExpressionParser.parse(crontab);
+      const parsed = parseCrontab(crontab);
 
       const monthValues: Record<string, boolean> = {};
       this.months.forEach((month) => {
