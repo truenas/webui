@@ -1,10 +1,10 @@
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, computed, inject, signal,
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, computed, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
-  TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective, TnCardHeaderDirective, TnCellDefDirective,
+  TnCardComponent, TnCardHeaderActionsDirective, TnCellDefDirective,
   TnDetailRowDefDirective, TnTableColumnDirective, TnTableComponent, TnTablePagerComponent,
   TnTestIdDirective,
   type TnSortEvent,
@@ -20,9 +20,11 @@ import { column } from 'app/modules/tn-table/column-configs';
 import { TableColumnPickerComponent } from 'app/modules/tn-table/components/table-column-picker/table-column-picker.component';
 import {
   convertStringToId, createTable, dataProviderLoading, dataProviderRows, mapTnSortToTableSort, toDisplayedColumns,
+  withCardTitle,
 } from 'app/modules/tn-table/utils';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { SmbOpenFilesComponent } from 'app/pages/sharing/smb/smb-status/components/smb-open-files/smb-open-files.component';
+import { splitPath } from 'app/pages/sharing/utils/path-title.utils';
 
 @Component({
   selector: 'ix-smb-lock-list',
@@ -31,11 +33,9 @@ import { SmbOpenFilesComponent } from 'app/pages/sharing/smb/smb-status/componen
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TnCardComponent,
-    TnCardHeaderDirective,
     TnCardHeaderActionsDirective,
     BasicSearchComponent,
     TableColumnPickerComponent,
-    TnButtonComponent,
     TnTestIdDirective,
     TnTableComponent,
     TnTableColumnDirective,
@@ -66,6 +66,7 @@ export class SmbLockListComponent implements OnInit {
   );
 
   dataProvider = new AsyncDataProvider<SmbLockInfo>(this.smbStatus$);
+  protected readonly splitPath = splitPath;
   protected readonly rows = dataProviderRows(this.dataProvider);
   protected readonly isLoading = dataProviderLoading(this.dataProvider);
   protected readonly emptyType = toSignal(this.dataProvider.emptyType$);
@@ -103,7 +104,12 @@ export class SmbLockListComponent implements OnInit {
     }),
   ]));
 
-  protected readonly displayedColumns = computed(() => toDisplayedColumns(this.columns()));
+  private readonly table = viewChild<TnTableComponent<SmbLockInfo>>(TnTableComponent);
+  private readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  protected readonly displayedColumns = computed(() => (
+    withCardTitle(toDisplayedColumns(this.columns()), 'filename', this.isCardMode())
+  ));
 
   protected readonly trackByLock = (_index: number, row: SmbLockInfo): string => {
     return `${row.filename}-${row.fileid.devid}-${row.fileid.extid}`;
@@ -116,7 +122,8 @@ export class SmbLockListComponent implements OnInit {
     });
   }
 
-  protected loadData(): void {
+  /** Also called by the SMB Status page's Refresh, which sits above the tabs. */
+  loadData(): void {
     this.dataProvider.load();
   }
 

@@ -4,7 +4,8 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
-  TnButtonHarness, TnCardComponent, TnDialog, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnTableHarness,
+  TnButtonHarness, TnCardComponent, TnDialog, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnSelectHarness,
+  TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockQuery, mockCall } from 'app/core/testing/utils/mock-api.utils';
@@ -76,15 +77,20 @@ describe('ExtentListComponent', () => {
     return TnMenuTesting.rootLoader(spectator.fixture).getHarness(TnMenuHarness);
   }
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
   });
 
-  it('shows accurate page title', () => {
+  afterEach(() => restoreResizeObserver());
+
+  it('gives the card no heading of its own, since the active tab names the list', () => {
     // White-box: no TnCardHarness in @truenas/ui-components yet.
-    expect(spectator.query(TnCardComponent)!.title()).toBe('Extents');
+    expect(spectator.query(TnCardComponent)!.title()).toBeFalsy();
   });
 
   it('opens extent form when "Add" button is pressed', async () => {
@@ -135,5 +141,35 @@ describe('ExtentListComponent', () => {
         'Yes',
       ],
     ]);
+  });
+
+  it('shows each extent as a card in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(1);
+    expect(await table.getCardTitle(0)).toBe('test-iscsi-extent');
+    expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['path', 'enabled', 'comment']);
+
+    const menu = await openRowMenu();
+    await menu.clickItem({ label: 'Delete' });
+    expect(spectator.inject(TnDialog).open).toHaveBeenCalledWith(DeleteExtentDialog, {
+      data: extents[0],
+    });
+  });
+
+  it('titles a card by its name when the picker hid the Extent Name column', async () => {
+    const picker = await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-table-column-picker' }));
+    await picker.open();
+    await picker.selectOption('Extent Name');
+    expect(await table.getHeaderTexts()).not.toContain('Extent Name');
+
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+    expect(await table.getCardTitle(0)).toBe('test-iscsi-extent');
+
+    TnTableTesting.emitContainerWidth(1200);
+    spectator.detectChanges();
+    expect(await table.getHeaderTexts()).not.toContain('Extent Name');
   });
 });

@@ -5,6 +5,16 @@
   (middle-click/open-in-new-tab) are lost — accepted trade-off of the tn-tabs mapping.
   The div supplies the tabpanel role mat-tab-nav-panel used to provide; a projected
   tn-tab-panel can't host this switch (panels are index-matched to selectedIndex). -->
+<ix-page-header>
+  <!-- One Refresh for the page, above the tabs: it reloads whichever tab's list is showing. -->
+  <tn-button
+    color="primary"
+    [testId]="'refresh-data'"
+    [label]="'Refresh' | translate"
+    (onClick)="refresh()"
+  ></tn-button>
+</ix-page-header>
+
 <tn-tabs [selectedIndex]="activeTabIndex()" (tabChange)="onTabChange($event)">
   @for (link of navLinks; track link.slug) {
     <tn-tab [label]="link.label" [testId]="link.slug" />

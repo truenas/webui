@@ -1,6 +1,5 @@
 <tn-card
   [padContent]="false"
-  [title]="'Targets' | translate"
   [ixUiSearch]="searchableElements.elements.list"
 >
   <ng-template tnCardHeaderActions>
@@ -20,6 +19,8 @@
 
   <tn-table
     class="table"
+    mobileLayout="cards"
+    [cardEmptyPlaceholder]="true"
     [testId]="'table-table'"
     [rowTestId]="uniqueRowTag"
     [dataSource]="rows()"

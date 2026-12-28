@@ -281,6 +281,17 @@ export function toDisplayedColumns<T>(columns: TableColumn<T>[]): string[] {
   return columns.filter((column) => !column.hidden).map(tnColumnName);
 }
 
+/**
+ * Puts a card's title column back when the user hid it in the column picker on desktop: `tn-table` takes the
+ * title from `displayedColumns` alone, and cards have no picker to bring it back. It goes first because,
+ * with no `[cardTitle]` column, the first one displayed is the title. A wide table keeps the user's choice.
+ */
+export function withCardTitle(displayedColumns: string[], titleColumn: string, isCardMode: boolean): string[] {
+  return isCardMode && !displayedColumns.includes(titleColumn)
+    ? [titleColumn, ...displayedColumns]
+    : displayedColumns;
+}
+
 function tnColumnName<T>(column: TableColumn<T>): string {
   if (column.propertyName) {
     return String(column.propertyName);

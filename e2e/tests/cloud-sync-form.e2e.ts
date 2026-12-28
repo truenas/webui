@@ -32,6 +32,7 @@ import {
   writeFileOnAppliance,
 } from '../fixtures/cloud-sync';
 import {
+  allowS3Plaintext,
   ensureS3AccessKeysAbsent,
   ensureS3BucketAbsent,
   ensureS3BucketPresent,
@@ -114,8 +115,9 @@ async function requireRoomOnCard(api: E2eApiClient, adding: number): Promise<voi
 
 /**
  * Everything the S3 tests stand on, over the API: a user who owns a bucket and an access key, and
- * the service running with no listeners, which is what makes it serve plain HTTP on port 9000.
- * Started only once the bucket exists — see `ensureS3ServiceRunning`. Returns the key's two halves.
+ * the service running with no listeners and TLS not required, which is what makes it serve plain HTTP
+ * on port 9000. Started only once the bucket exists — see `ensureS3ServiceRunning`. Returns the key's
+ * two halves.
  */
 async function setUpS3(api: E2eApiClient, pool: string): Promise<{ accessKeyId: string; secretAccessKey: string }> {
   await ensureUserPresent(api, s3Owner);
@@ -127,6 +129,7 @@ async function setUpS3(api: E2eApiClient, pool: string): Promise<{ accessKeyId: 
     throw new Error('middleware returned no secret for the access key, so no credential can sign in with it.');
   }
   await resetS3ListenersAndCertificate(api);
+  await allowS3Plaintext(api);
   await ensureS3ServiceRunning(api);
 
   return { accessKeyId: key.access_key, secretAccessKey: key.secret };

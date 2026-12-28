@@ -319,56 +319,6 @@
       "count": 1
     }
   },
-  "src/app/pages/directory-service/components/directory-services-form/active-directory-config/active-directory-config.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/directory-service/components/directory-services-form/active-directory-config/idmap-config/idmap-config.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
-    }
-  },
-  "src/app/pages/directory-service/components/directory-services-form/active-directory-config/trusted-domains-config/trusted-domains-config.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 3
-    }
-  },
-  "src/app/pages/directory-service/components/directory-services-form/credential-config/credential-config.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/directory-service/components/directory-services-form/directory-services-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/directory-service/components/directory-services-form/ipa-config/ipa-config.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/directory-service/components/directory-services-form/ldap-config/ldap-config.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/directory-service/components/directory-services-form/services/directory-service-validation.service.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/directory-service/components/kerberos-keytabs/kerberos-keytabs-form/kerberos-keytabs-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/directory-service/components/kerberos-realms-form/kerberos-realms-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/directory-service/components/leave-domain-dialog/leave-domain-dialog.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
@@ -519,11 +469,6 @@
       "count": 1
     }
   },
-  "src/app/pages/vm/devices/device-form/device-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
-    }
-  },
   "src/app/pages/vm/devices/device-list/device-delete-modal/device-delete-modal.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
@@ -534,62 +479,7 @@
       "count": 1
     }
   },
-  "src/app/pages/vm/utils/cpu-validator.service.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/vm/utils/free-space-validator.service.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/vm/utils/image-virtual-size-validator.service.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/vm/vm-edit-form/vm-edit-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/vm/vm-list/delete-vm-dialog/delete-vm-dialog.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/vm/vm-wizard/steps/1-os-step/os-step.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/vm/vm-wizard/steps/2-cpu-and-memory-step/cpu-and-memory-step.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/vm/vm-wizard/steps/3-disk-step/disk-step.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/vm/vm-wizard/steps/4-network-interface-step/network-interface-step.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/vm/vm-wizard/steps/5-installation-media-step/installation-media-step.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/vm/vm-wizard/steps/6-gpu-step/gpu-step.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/vm/vm-wizard/upload-iso-dialog/upload-iso-dialog.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }

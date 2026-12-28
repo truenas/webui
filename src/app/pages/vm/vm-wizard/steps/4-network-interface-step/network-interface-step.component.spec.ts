@@ -1,26 +1,27 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
+import { signal, WritableSignal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { form } from '@angular/forms/signals';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import {
-  TnCheckboxHarness, TnFormFieldHarness, TnInputHarness, TnSelectHarness, TnStepperComponent,
-} from '@truenas/ui-components';
+import { TnCheckboxHarness, TnFormFieldHarness, TnStepperComponent } from '@truenas/ui-components';
 import { provideTnFormFieldErrors } from 'app/core/providers/tn-form-field-errors.provider';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { VmNicType } from 'app/enums/vm.enum';
+import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { ApiService } from 'app/modules/websocket/api.service';
 import {
-  NetworkInterfaceStepComponent,
+  NetworkInterfaceStepComponent, networkInterfaceStepSchema,
 } from 'app/pages/vm/vm-wizard/steps/4-network-interface-step/network-interface-step.component';
+import { newVmWizardModel, VmWizardNicModel } from 'app/pages/vm/vm-wizard/vm-wizard.model';
 
 describe('NetworkInterfaceStepComponent', () => {
   let spectator: Spectator<NetworkInterfaceStepComponent>;
   let loader: HarnessLoader;
+  let model: WritableSignal<VmWizardNicModel>;
+
   const createComponent = createComponentFactory({
     component: NetworkInterfaceStepComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       // Mirrors main.ts: tn-form-field resolves validator messages through this app-wide resolver.
       provideTnFormFieldErrors(),
@@ -35,31 +36,31 @@ describe('NetworkInterfaceStepComponent', () => {
     ],
   });
 
-  beforeEach(() => {
-    spectator = createComponent();
+  async function setField(label: string, value: unknown): Promise<void> {
+    const control = await loader.getHarness(TnFormControlHarness.with({ label }));
+    await control.setValue(value);
+  }
+
+  beforeEach(async () => {
+    model = signal({ ...newVmWizardModel().nic });
+    const nicForm = TestBed.runInInjectionContext(() => form(model, networkInterfaceStepSchema));
+    spectator = createComponent({ props: { form: nicForm } });
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    await spectator.fixture.whenStable();
   });
 
   async function fillForm(): Promise<void> {
-    const nicType = await loader.getHarness(TnSelectHarness.with({ selector: '[formControlName="nic_type"]' }));
-    await nicType.selectOption('VirtIO');
-
-    const macAddress = await loader.getHarness(TnInputHarness.with({ selector: '[formControlName="nic_mac"]' }));
-    await macAddress.setValue('00:00:00:00:00:AA');
-
-    const nicAttach = await loader.getHarness(TnSelectHarness.with({ selector: '[formControlName="nic_attach"]' }));
-    await nicAttach.selectOption('eno1');
-
-    const trustGuestFilters = await loader.getHarness(
-      TnCheckboxHarness.with({ selector: '[formControlName="trust_guest_rx_filters"]' }),
-    );
+    await setField('Adapter Type', 'VirtIO');
+    await setField('Mac Address', '00:00:00:00:00:AA');
+    await setField('Attach NIC', 'eno1');
+    const trustGuestFilters = await loader.getHarness(TnCheckboxHarness.with({ label: 'Trust Guest Filters' }));
     await trustGuestFilters.check();
   }
 
   it('shows form with fields related to NIC', async () => {
     await fillForm();
 
-    expect(spectator.component.form.value).toEqual({
+    expect(model()).toEqual({
       nic_attach: 'eno1',
       nic_mac: '00:00:00:00:00:AA',
       nic_type: VmNicType.Virtio,
@@ -70,8 +71,7 @@ describe('NetworkInterfaceStepComponent', () => {
   // Middleware validates custom MACs as colon-separated only; the dash-separated form this
   // field used to accept saved fine and then failed at VM start.
   it('rejects a dash-separated MAC address with a message naming the expected format', async () => {
-    const macAddress = await loader.getHarness(TnInputHarness.with({ selector: '[formControlName="nic_mac"]' }));
-    await macAddress.setValue('10-66-6a-1f-f1-b1');
+    await setField('Mac Address', '10-66-6a-1f-f1-b1');
 
     const macField = await loader.getHarness(TnFormFieldHarness.with({ label: 'Mac Address' }));
     expect(await macField.getErrorMessage())
@@ -92,7 +92,8 @@ describe('NetworkInterfaceStepComponent', () => {
   it('generates random MAC when form is initialized', async () => {
     expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('vm.random_mac');
 
-    const macAddress = await loader.getHarness(TnInputHarness.with({ selector: '[formControlName="nic_mac"]' }));
+    const macAddress = await loader.getHarness(TnFormControlHarness.with({ label: 'Mac Address' }));
     expect(await macAddress.getValue()).toBe('00:00:00:00:00:01');
+    expect(model().nic_mac).toBe('00:00:00:00:00:01');
   });
 });

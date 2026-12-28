@@ -1,10 +1,10 @@
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, computed, inject, signal,
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, computed, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
-  TnButtonComponent, TnCardComponent, TnCardHeaderActionsDirective, TnCardHeaderDirective, TnCellDefDirective,
+  TnCardComponent, TnCardHeaderActionsDirective, TnCellDefDirective,
   TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective,
   type TnSortEvent,
 } from '@truenas/ui-components';
@@ -19,6 +19,7 @@ import { column } from 'app/modules/tn-table/column-configs';
 import { TableColumnPickerComponent } from 'app/modules/tn-table/components/table-column-picker/table-column-picker.component';
 import {
   createTable, dataProviderLoading, dataProviderRows, mapTnSortToTableSort, toDisplayedColumns, toUniqueRowTag,
+  withCardTitle,
 } from 'app/modules/tn-table/utils';
 import { ApiService } from 'app/modules/websocket/api.service';
 
@@ -29,11 +30,9 @@ import { ApiService } from 'app/modules/websocket/api.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TnCardComponent,
-    TnCardHeaderDirective,
     TnCardHeaderActionsDirective,
     BasicSearchComponent,
     TableColumnPickerComponent,
-    TnButtonComponent,
     TnTestIdDirective,
     TnTableComponent,
     TnTableColumnDirective,
@@ -63,6 +62,8 @@ export class SmbSessionListComponent implements OnInit {
   );
 
   dataProvider = new AsyncDataProvider<SmbSession>(this.smbStatus$);
+  protected readonly hasNoEncryption = (row: SmbSession): boolean => !row.encryption?.cipher;
+  protected readonly hasNoSigning = (row: SmbSession): boolean => !row.signing?.cipher;
   protected readonly rows = dataProviderRows(this.dataProvider);
   protected readonly isLoading = dataProviderLoading(this.dataProvider);
   protected readonly emptyType = toSignal(this.dataProvider.emptyType$);
@@ -89,7 +90,12 @@ export class SmbSessionListComponent implements OnInit {
     }),
   ]));
 
-  protected readonly displayedColumns = computed(() => toDisplayedColumns(this.columns()));
+  private readonly table = viewChild<TnTableComponent<SmbSession>>(TnTableComponent);
+  private readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  protected readonly displayedColumns = computed(() => (
+    withCardTitle(toDisplayedColumns(this.columns()), 'username', this.isCardMode())
+  ));
 
   protected readonly trackBySession = (_index: number, row: SmbSession): string => row.session_id;
 
@@ -100,7 +106,8 @@ export class SmbSessionListComponent implements OnInit {
     });
   }
 
-  protected loadData(): void {
+  /** Also called by the SMB Status page's Refresh, which sits above the tabs. */
+  loadData(): void {
     this.dataProvider.load();
   }
 

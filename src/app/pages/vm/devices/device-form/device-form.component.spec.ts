@@ -1,9 +1,10 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { CallResponse } from '@truenas/api-client';
-import { TnButtonHarness, TnFormFieldHarness, TnRadioHarness, TnFilePickerHarness } from '@truenas/ui-components';
+import {
+  FileSystemItem, TnButtonHarness, TnFormFieldHarness, TnRadioHarness, TnFilePickerHarness,
+} from '@truenas/ui-components';
 import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { provideTnFormFieldErrors } from 'app/core/providers/tn-form-field-errors.provider';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
@@ -25,12 +26,12 @@ import {
   VmRawFileDevice,
 } from 'app/interfaces/vm-device.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
 import {
   fillControlValues, getControlValues, indexFormControls, IxFormBasicValueType,
 } from 'app/modules/forms/ix-forms/testing/control-harnesses.helpers';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
 import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory, WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { DeviceFormComponent, DeviceFormData } from 'app/pages/vm/devices/device-form/device-form.component';
@@ -79,7 +80,7 @@ describe('DeviceFormComponent', () => {
   const explorerFieldLabels = ['CD-ROM Path', 'Raw File'];
 
   async function getPathExplorer(): Promise<TnFilePickerHarness | null> {
-    return loader.getHarnessOrNull(TnFilePickerHarness.with({ selector: '[formControlName="path"]' }));
+    return loader.getHarnessOrNull(TnFilePickerHarness);
   }
 
   /**
@@ -134,9 +135,6 @@ describe('DeviceFormComponent', () => {
 
   const createComponent = createComponentFactory({
     component: DeviceFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       ...ixFormTestingProviders(),
       // Mirrors main.ts: tn-form-field resolves validator messages through this app-wide
@@ -209,9 +207,6 @@ describe('DeviceFormComponent', () => {
       mockProvider(VmService, {
         hasVirtualizationSupport$: of(true),
       }),
-      // we can only detect whether or not validation errors are being handled
-      // correctly if we mock the `FormErrorHandlerService`
-      mockProvider(FormErrorHandlerService),
     ],
   });
 
@@ -226,6 +221,16 @@ describe('DeviceFormComponent', () => {
     spectator.component.closed.subscribe(closedSpy);
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     api = spectator.inject(ApiService);
+  }
+
+  /** The form's own `SignalFormErrors`, provided on the component. */
+  function formErrors(): SignalFormErrors {
+    return spectator.debugElement.injector.get(SignalFormErrors);
+  }
+
+  function clearDeviceType(): void {
+    spectator.component.form.dtype().value.set(null);
+    spectator.detectChanges();
   }
 
   // The form is opened only through `FormSidePanelService`, so this whole surface is driven by
@@ -254,9 +259,9 @@ describe('DeviceFormComponent', () => {
     it('gates the panel Save on the standalone controls too, not just the type-specific form', () => {
       expect(spectator.component.canSubmit()).toBe(true);
 
-      // Device Type lives outside `typeSpecificForm` but is required, so clearing it must
+      // Device Type lives outside the type-specific groups but is required, so clearing it must
       // disable Save rather than leaving it enabled over an invalid form.
-      spectator.component.typeControl.setValue(null);
+      clearDeviceType();
       expect(spectator.component.canSubmit()).toBe(false);
     });
 
@@ -295,11 +300,10 @@ describe('DeviceFormComponent', () => {
     });
 
     it('still answers hasUnsavedChanges() with no device type selected', () => {
-      // `typeSpecificForm` is keyed off the type and resolves to undefined once it is cleared.
-      // The host calls this from its close guard, so a throw here would leave the panel stuck open.
-      // Left pristine so the answer depends on the cleared-type branch rather than
-      // short-circuiting on a dirty control before it.
-      spectator.component.typeControl.setValue(null);
+      // Every type-specific group is hidden once the type is cleared. The host calls this from its
+      // close guard, so a throw here would leave the panel stuck open. Left pristine so the answer
+      // depends on the cleared-type state rather than short-circuiting on a dirty field.
+      clearDeviceType();
 
       expect(() => spectator.component.hasUnsavedChanges()).not.toThrow();
       expect(spectator.component.hasUnsavedChanges()).toBe(false);
@@ -308,7 +312,7 @@ describe('DeviceFormComponent', () => {
     it('ignores an implicit (Enter-key) submit while canSubmit() is false', () => {
       // The footer Save is disabled over an invalid form, but Enter in a field reaches the
       // <form> regardless — it has to honour the same gate or it submits behind the disabled button.
-      spectator.component.typeControl.setValue(null);
+      clearDeviceType();
 
       spectator.query('form').dispatchEvent(new Event('submit'));
 
@@ -383,8 +387,6 @@ describe('DeviceFormComponent', () => {
         await fillForm({
           'CD-ROM Path': '/mnt/newcdrom',
         });
-        spectator.component.cdromForm.markAsDirty();
-        spectator.detectChanges();
         await saveButton.click();
 
         expect(api.call).toHaveBeenLastCalledWith('vm.device.update', [5, {
@@ -516,9 +518,9 @@ describe('DeviceFormComponent', () => {
         });
       });
 
-      // The Type picker is hidden when editing, so the root group's type-specific slot is only
-      // ever seeded from the value `setDeviceForEdit()` set. Left on the default `cdromForm`
-      // (always valid, never dirty) Save would stay enabled over an invalid NIC form.
+      // The Type picker is hidden when editing, so which group is shown (and validated) comes only
+      // from the type `setDeviceForEdit()` set. Left on the default CD-ROM group (always valid,
+      // never dirty) Save would stay enabled over an invalid NIC form.
       it('gates Save on the edited NIC form rather than the default CD-ROM one', async () => {
         expect(spectator.component.canSubmit()).toBe(true);
 
@@ -780,7 +782,7 @@ describe('DeviceFormComponent', () => {
       });
 
       it('sets exists field to true when editing existing raw file device', () => {
-        expect(spectator.component.rawFileForm.value.exists).toBe(true);
+        expect(spectator.component.form.raw.exists().value()).toBe(true);
       });
 
       it('still submits null when size box contains whitespace', async () => {
@@ -820,7 +822,7 @@ describe('DeviceFormComponent', () => {
         );
 
         // Manually trigger path change to simulate file selection
-        spectator.component.rawFileForm.patchValue({ path: '/mnt/bassein/existingfile.raw' });
+        spectator.component.form.raw.path().value.set('/mnt/bassein/existingfile.raw');
         spectator.detectChanges();
 
         await saveButton.click();
@@ -838,6 +840,31 @@ describe('DeviceFormComponent', () => {
           order: 7,
           vm: 45,
         }]);
+      });
+    });
+
+    describe('picks a raw file from the listing', () => {
+      beforeEach(() => setup({ virtualMachineId: 45, vmName: 'test-vm' }));
+
+      it('refuses a directory picked as the raw file', async () => {
+        await fillForm({
+          Type: 'Raw File',
+          'Raw File': '/mnt/bassein/folder',
+          Mode: 'AHCI',
+        });
+        expect(spectator.component.canSubmit()).toBe(true);
+
+        // What the picker's `itemSelectionChange` reports for a directory picked from the tree.
+        // eslint-disable-next-line @typescript-eslint/dot-notation
+        spectator.component['onRawFileSelection']({
+          value: '/mnt/bassein/folder',
+          items: [{ path: '/mnt/bassein/folder', name: 'folder', type: 'folder' } as FileSystemItem],
+        });
+        spectator.detectChanges();
+
+        const field = await loader.getHarness(TnFormFieldHarness.with({ label: 'Raw File' }));
+        expect(await field.getErrorMessage()).toBe('Selected path must be a file and not a directory');
+        expect(spectator.component.canSubmit()).toBe(false);
       });
     });
 
@@ -909,6 +936,7 @@ describe('DeviceFormComponent', () => {
       beforeEach(() => setup({ virtualMachineId: 45, vmName: 'test-vm' }));
 
       it('properly transforms and displays an error', async () => {
+        const handleErrors = jest.spyOn(formErrors(), 'handleValidationErrors');
         const spy = spectator.inject(MockApiService);
         spy.call.mockImplementation(mockApiCall(apiErrorToGetTransformed, spy.call));
 
@@ -939,15 +967,12 @@ describe('DeviceFormComponent', () => {
           vm: 45,
         }]);
 
-        // we can't actually detect any form changes, but detecting whether or not
-        // `handleValidationErrors` was called is sufficient to ensure that the errors
-        // *are* actually being handled.
-        // see `change-password-form.component.spec.ts`.
-        expect(spectator.inject(FormErrorHandlerService).handleValidationErrors)
-          .toHaveBeenCalledWith(transformedApiError, expect.any(FormGroup));
+        // Routed to the raw file group's fields, by leaf name.
+        expect(handleErrors).toHaveBeenCalledWith(transformedApiError, expect.objectContaining({ path: 'raw.path' }));
       });
 
       it('still handles an error that is not transformed', async () => {
+        const handleErrors = jest.spyOn(formErrors(), 'handleValidationErrors');
         const spy = spectator.inject(MockApiService);
         spy.call.mockImplementation(mockApiCall(apiErrorWontGetTransformed, spy.call));
 
@@ -978,11 +1003,12 @@ describe('DeviceFormComponent', () => {
           vm: 45,
         }]);
 
-        expect(spectator.inject(FormErrorHandlerService).handleValidationErrors)
-          .toHaveBeenCalledWith(apiErrorWontGetTransformed, expect.any(FormGroup));
+        expect(handleErrors)
+          .toHaveBeenCalledWith(apiErrorWontGetTransformed, expect.objectContaining({ path: 'raw.path' }));
       });
 
       it('handles errors *not* in the raw file form', async () => {
+        const handleErrors = jest.spyOn(formErrors(), 'handleValidationErrors');
         const spy = spectator.inject(MockApiService);
         spy.call.mockImplementation(mockApiCall(apiErrorWontGetTransformed, spy.call));
 
@@ -994,8 +1020,34 @@ describe('DeviceFormComponent', () => {
 
         await saveButton.click();
 
-        expect(spectator.inject(FormErrorHandlerService).handleValidationErrors)
-          .toHaveBeenCalledWith(apiErrorWontGetTransformed, expect.any(FormGroup));
+        expect(handleErrors).toHaveBeenCalledWith(apiErrorWontGetTransformed, { path: 'cdrom.path' });
+      });
+
+      it('shows a field error from the API under the field it names', async () => {
+        const fieldError = new ApiCallError({
+          code: JsonRpcErrorCode.InvalidParams,
+          message: 'something',
+          data: { ...errorDetails, extra: [['vm_device_create.attributes.path', 'Path must exist when "exists" is set', 0]] },
+        });
+        const spy = spectator.inject(MockApiService);
+        spy.call.mockImplementation(mockApiCall(fieldError, spy.call));
+
+        await fillForm({
+          Type: 'Raw File',
+          'Raw File': '/mnt/bassein/newfile.raw',
+          Mode: 'AHCI',
+        });
+        await saveButton.click();
+
+        const field = await loader.getHarness(TnFormFieldHarness.with({ label: 'Raw File' }));
+        expect(await field.getErrorMessage()).toBe(
+          'The specified file path does not exist. Please select an existing file or specify a file size to create a new file.',
+        );
+        expect(spectator.component.canSubmit()).toBe(false);
+
+        // Giving a size answers it: the backend then creates the file.
+        await fillForm({ 'Raw Filesize': '1 GiB' });
+        expect(spectator.component.canSubmit()).toBe(true);
       });
     });
   });
@@ -1095,6 +1147,7 @@ describe('DeviceFormComponent', () => {
       });
 
       it('reports a failed pre-flight call and releases the busy state', async () => {
+        const handleErrors = jest.spyOn(formErrors(), 'handleValidationErrors');
         const preflightError = new Error('Failed to load advanced config');
         jest.spyOn(api, 'call').mockImplementation((method) => {
           return method === 'system.advanced.config' ? throwError(() => preflightError) : of({});
@@ -1103,10 +1156,9 @@ describe('DeviceFormComponent', () => {
         await saveButton.click();
 
         // The pre-flight is part of the submit request now, so its failure takes the wrapper's
-        // error path — onto the active type-specific form, which falls back to a modal for a
+        // error path — routed to the active type's group, which falls back to a modal for a
         // non-validation error like this one.
-        expect(spectator.inject(FormErrorHandlerService).handleValidationErrors)
-          .toHaveBeenCalledWith(preflightError, spectator.component.pciForm);
+        expect(handleErrors).toHaveBeenCalledWith(preflightError, { pptdev: 'pci.pptdev' });
         expect(spectator.component.isBusy()).toBe(false);
         expect(spectator.component.canSubmit()).toBe(true);
         expect(api.call).not.toHaveBeenCalledWith('vm.device.update', expect.anything());
@@ -1248,17 +1300,16 @@ describe('DeviceFormComponent', () => {
           Password: '123456789', // 9 characters - should be invalid for VNC
         });
 
-        expect(spectator.component.displayForm.controls.password.invalid).toBe(true);
-        expect(spectator.component.displayForm.controls.password.hasError('maxlength')).toBe(true);
+        expect(spectator.component.canSubmit()).toBe(false);
+        expect(spectator.component.form.display.password().errors()).toEqual([
+          expect.objectContaining({ kind: 'maxLength' }),
+        ]);
       });
     });
 
     describe('adds new display devices', () => {
       const createComponentForAdding = createComponentFactory({
         component: DeviceFormComponent,
-        imports: [
-          ReactiveFormsModule,
-        ],
         providers: [
           ...ixFormTestingProviders(),
           mockApi([
@@ -1355,9 +1406,6 @@ describe('DeviceFormComponent', () => {
     describe('display type switching', () => {
       const createComponentForSwitching = createComponentFactory({
         component: DeviceFormComponent,
-        imports: [
-          ReactiveFormsModule,
-        ],
         providers: [
           ...ixFormTestingProviders(),
           mockApi([
@@ -1404,9 +1452,8 @@ describe('DeviceFormComponent', () => {
         await fillForm({ 'Display Type': 'VNC' });
         spectator.detectChanges();
 
-        // Web Interface should be disabled and hidden
-        expect(spectator.component.displayForm.controls.web.value).toBe(false);
-        expect(spectator.component.displayForm.controls.web.disabled).toBe(true);
+        // Web Interface has no place on VNC (and is sent as false, see 'adds a new VNC display device')
+        expect(spectator.component.form.display.web().hidden()).toBe(true);
 
         const values = await getValues();
         expect(values).not.toHaveProperty('Web Interface');
@@ -1423,8 +1470,8 @@ describe('DeviceFormComponent', () => {
         await fillForm({ 'Display Type': 'SPICE' });
         spectator.detectChanges();
 
-        // Web Interface should be enabled and visible
-        expect(spectator.component.displayForm.controls.web.enabled).toBe(true);
+        // Web Interface should be visible
+        expect(spectator.component.form.display.web().hidden()).toBe(false);
 
         const values = await getValues();
         expect(values).toHaveProperty('Web Interface');
@@ -1497,6 +1544,34 @@ describe('DeviceFormComponent', () => {
           order: 7,
           vm: 45,
         }]);
+      });
+
+      it('shows an error on the custom ids under Vendor ID', async () => {
+        const usbError = new ApiCallError({
+          code: JsonRpcErrorCode.InvalidParams,
+          message: 'Validation error',
+          data: {
+            errname: ApiErrorName.Validation,
+            error: 400,
+            extra: [['vm_device_update.attributes.usb', 'HA capable systems do not support USB passthrough.', 0]],
+            reason: 'Validation error',
+            trace: { class: 'ValidationErrors', formatted: '', repr: '' },
+            message: null,
+          } as ApiErrorDetails,
+        });
+        jest.spyOn(api, 'call').mockImplementation((method) => {
+          return method === 'vm.device.update' ? throwError(() => usbError) : of({});
+        });
+
+        await fillForm({
+          Device: 'Specify custom',
+          'Vendor ID': 'vendor_1',
+          'Product ID': 'product_1',
+        });
+        await saveButton.click();
+
+        const field = await loader.getHarness(TnFormFieldHarness.with({ label: 'Vendor ID' }));
+        expect(await field.getErrorMessage()).toBe('HA capable systems do not support USB passthrough.');
       });
 
       it('updates an existing USB Passthrough when custom is selected', async () => {

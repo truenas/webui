@@ -37,7 +37,7 @@ import { LoaderService } from 'app/modules/loader/loader.service';
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { FlattenEmptyMessagePipe } from 'app/modules/pipes/flatten-empty-message/flatten-empty-message.pipe';
 import { YesNoPipe } from 'app/modules/pipes/yes-no/yes-no.pipe';
-import { extractActiveHoursFromCron, scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
+import { getScheduleActiveHours, scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SidePanelForm } from 'app/modules/slide-ins/side-panel-form.directive';
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
@@ -258,7 +258,10 @@ export class SnapshotTaskListComponent implements OnInit {
   protected readonly getActiveHours = this.list.perRow((row: PeriodicSnapshotTaskUi) => this.activeHours(row));
 
   private activeHours(row: PeriodicSnapshotTaskUi): string {
-    const activeHours = extractActiveHoursFromCron(scheduleToCrontab(row.schedule));
+    const activeHours = getScheduleActiveHours(row.schedule);
+    if (activeHours.start === activeHours.end) {
+      return this.translate.instant('At {time}', { time: activeHours.start });
+    }
     return this.translate.instant('From {task_begin} to {task_end}', {
       task_begin: activeHours.start,
       task_end: activeHours.end,

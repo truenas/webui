@@ -2,8 +2,10 @@ import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import {
   HttpEvent, HttpEventType, HttpProgressEvent, HttpResponse,
 } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  ChangeDetectionStrategy, Component, inject, signal, viewChild,
+} from '@angular/core';
+import { form, required } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnDialogShellComponent, TnFileInputComponent, TnFormFieldComponent,
@@ -22,19 +24,25 @@ import { FormActionsComponent } from 'app/modules/forms/ix-forms/components/form
 import {
   IxFormComponent, SubmitResult, ixFormMinSubmitFeedbackMs,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { validateNotPoolRoot } from 'app/modules/forms/ix-forms/validators/validators';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { validateNotPoolRoot } from 'app/modules/forms/signal-forms/signal-validators';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { FilesystemService } from 'app/services/filesystem.service';
 import { UploadService } from 'app/services/upload.service';
 
+interface UploadIsoModel {
+  path: string;
+  // tn-file-input in single mode holds File | null (the legacy file input used File[]).
+  files: File | null;
+}
+
 @Component({
   selector: 'ix-upload-iso-dialog',
   templateUrl: './upload-iso-dialog.component.html',
   styleUrls: ['./upload-iso-dialog.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  standalone: true,
   providers: [
     // The submit-feedback hold exists so a `<tn-side-panel>`'s progress bar is perceptible on a
     // fast save. The upload puts the global loader on screen for its whole duration, so holding
@@ -46,7 +54,7 @@ import { UploadService } from 'app/services/upload.service';
     FilePickerSourcePipe,
     CreateDatasetActionPipe,
     TnDialogShellComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -59,7 +67,6 @@ import { UploadService } from 'app/services/upload.service';
   ],
 })
 export class UploadIsoDialogComponent {
-  private formBuilder = inject(FormBuilder);
   private filesystemService = inject(FilesystemService);
   private errorHandler = inject(ErrorHandlerService);
   private translate = inject(TranslateService);
@@ -79,17 +86,15 @@ export class UploadIsoDialogComponent {
 
   readonly helptext = helptextVmWizard;
 
-  form = this.formBuilder.nonNullable.group({
-    // Start with empty path instead of '/mnt' to avoid showing immediate validation error
-    // Users will use the file explorer to navigate to a valid dataset path.
-    // `validateNotPoolRoot` passes an empty value through (it leaves emptiness to the required
-    // validator), so without `required` here an empty path would upload to `/<filename>`.
-    path: [
-      '',
-      [Validators.required, validateNotPoolRoot(this.translate.instant(this.helptext.upload_iso_pool_root_error))],
-    ],
-    // tn-file-input in single mode emits File | null (the legacy file input used File[]).
-    files: [null as File | null, Validators.required],
+  // Start with an empty path instead of '/mnt' to avoid showing an immediate validation error:
+  // users navigate the file explorer to a dataset. `validateNotPoolRoot` passes an empty value
+  // through, so without `required` an empty path would upload to `/<filename>`.
+  private readonly model = signal<UploadIsoModel>({ path: '', files: null });
+
+  protected readonly form = form(this.model, (path) => {
+    required(path.path);
+    validateNotPoolRoot(path.path, this.translate.instant(this.helptext.upload_iso_pool_root_error));
+    required(path.files);
   });
 
   readonly directoryNodeProvider = this.filesystemService.getFilesystemNodeProvider({ directoriesOnly: true });
@@ -115,9 +120,9 @@ export class UploadIsoDialogComponent {
   }
 
   protected handleSubmit = (): SubmitResult<string, string> => {
-    const { path, files: file } = this.form.getRawValue();
+    const { path, files: file } = this.model();
     if (!file) {
-      // Unreachable while `files` carries `Validators.required` (the wrapper won't submit an
+      // Unreachable while `files` is `required` (the wrapper won't submit an
       // invalid form), but the payload below dereferences the file, so bail rather than assert.
       return { request$: EMPTY, successMessage: () => null, closeWith: () => '' };
     }

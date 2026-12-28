@@ -125,6 +125,17 @@ describe('TableActionsCellComponent', () => {
     expect(await menu.getItemTooltip({ label: 'Delete' })).toBeNull();
   });
 
+  it('says why a menu action is disabled by the row\'s state', async () => {
+    setup([editAction, { ...deleteAction, disabled: () => of(true), disabledTooltip: () => 'Dataset is locked' }]);
+
+    await (await getMenuTrigger())!.click();
+    const menu = await TnMenuTesting.rootLoader(spectator.fixture).getHarness(TnMenuHarness);
+
+    expect(await menu.isItemDisabled({ label: 'Delete' })).toBe(true);
+    expect(await menu.getItemTooltip({ label: 'Delete' })).toBe('Dataset is locked');
+    expect(await menu.getItemTooltip({ label: 'Edit' })).toBeNull();
+  });
+
   it('renders a single action inline (no menu) and invokes it on click', async () => {
     setup([editAction]);
     spectator.detectChanges();

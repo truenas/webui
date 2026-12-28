@@ -92,6 +92,8 @@
   } @else {
     <tn-table
       class="table"
+      mobileLayout="cards"
+      [cardEmptyPlaceholder]="true"
       [rowTestId]="uniqueRowTag"
       [dataSource]="(dataProvider.currentPage$ | async) ?? []"
       [displayedColumns]="displayedColumns"

@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="true"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
@@ -14,28 +14,28 @@
       [required]="true"
     >
       <tn-select
-        formControlName="service_type"
-        [options]="(configurationTypeOptions$ | async) ?? []"
+        [formField]="form.service_type"
+        [options]="configurationTypeOptions"
       ></tn-select>
     </tn-form-field>
 
     <tn-form-field [tooltip]="helptext.enableTooltip | translate">
       <tn-checkbox
-        formControlName="enable"
+        [formField]="form.enable"
         [label]="'Enable Service' | translate"
       ></tn-checkbox>
     </tn-form-field>
 
     <tn-form-field [tooltip]="helptext.enableAccountCacheTooltip | translate">
       <tn-checkbox
-        formControlName="enable_account_cache"
+        [formField]="form.enable_account_cache"
         [label]="'Enable Account Cache' | translate"
       ></tn-checkbox>
     </tn-form-field>
 
     <tn-form-field [tooltip]="helptext.enableDnsUpdatesTooltip | translate">
       <tn-checkbox
-        formControlName="enable_dns_updates"
+        [formField]="form.enable_dns_updates"
         [label]="'Enable DNS Updates' | translate"
       ></tn-checkbox>
     </tn-form-field>
@@ -48,7 +48,7 @@
     >
       <tn-input
         name="timeout"
-        formControlName="timeout"
+        [formField]="form.timeout"
         [inputType]="InputType.Number"
         [required]="true"
       ></tn-input>
@@ -60,43 +60,27 @@
     >
       <tn-input
         name="kerberos_realm"
-        formControlName="kerberos_realm"
+        [formField]="form.kerberos_realm"
       ></tn-input>
     </tn-form-field>
   </tn-form-section>
 
-  <!-- Credential Configuration Sub-Component -->
-  @if (selectedConfigurationType) {
+  @if (serviceType(); as serviceType) {
     <ix-credential-config
-      [serviceType]="selectedConfigurationType"
-      [credential]="credentialData || preservedCredentialData || previousConfig()?.credential"
-      (credentialUpdated)="onCredentialDataChanged($event)"
-      (isValid)="onCredentialValidityChanged($event)"
+      [form]="form.credentialConfig"
+      [serviceType]="serviceType"
     ></ix-credential-config>
   }
 
-  @if (selectedConfigurationType === DirectoryServiceType.ActiveDirectory) {
-    <ix-active-directory-config
-      [activeDirectoryConfig]="activeDirectoryConfig()"
-      (isValid)="onActiveDirectoryValidityChanged($event)"
-      (configurationChanged)="onConfigurationDataChanged($event)"
-      (kerberosRealmSuggested)="onKerberosRealmSuggested($event)"
-    ></ix-active-directory-config>
-  }
-
-  @if (selectedConfigurationType === DirectoryServiceType.Ldap) {
-    <ix-ldap-config
-      [ldapConfig]="ldapConfig()"
-      (isValid)="onLdapValidityChanged($event)"
-      (configurationChanged)="onConfigurationDataChanged($event)"
-    ></ix-ldap-config>
-  }
-
-  @if (selectedConfigurationType === DirectoryServiceType.Ipa) {
-    <ix-ipa-config
-      [ipaConfig]="ipaConfig()"
-      (configurationChanged)="onConfigurationDataChanged($event)"
-      (isValid)="onIpaValidityChanged($event)"
-    ></ix-ipa-config>
+  @switch (serviceType()) {
+    @case (DirectoryServiceType.ActiveDirectory) {
+      <ix-active-directory-config [form]="form.activeDirectory"></ix-active-directory-config>
+    }
+    @case (DirectoryServiceType.Ldap) {
+      <ix-ldap-config [form]="form.ldap"></ix-ldap-config>
+    }
+    @case (DirectoryServiceType.Ipa) {
+      <ix-ipa-config [form]="form.ipa" [ipaConfig]="ipaConfig()"></ix-ipa-config>
+    }
   }
 </ix-form>

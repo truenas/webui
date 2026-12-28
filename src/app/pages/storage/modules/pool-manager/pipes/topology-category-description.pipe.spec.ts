@@ -8,6 +8,8 @@ import {
 } from 'app/pages/storage/modules/pool-manager/pipes/topology-category-description.pipe';
 import { PoolManagerTopologyCategory } from 'app/pages/storage/modules/pool-manager/store/pool-manager.store';
 
+const ssd = (devname: string): DetailsDisk => ({ devname, size: 10 * GiB, type: DiskType.Ssd } as DetailsDisk);
+
 describe('TopologyCategoryDescriptionPipe', () => {
   let spectator: SpectatorService<TopologyCategoryDescriptionPipe>;
   const createPipe = createServiceFactory({
@@ -24,11 +26,42 @@ describe('TopologyCategoryDescriptionPipe', () => {
     } as PoolManagerTopologyCategory)).toBe('None');
   });
 
-  it('returns Manual Layout when manual layout is used', () => {
+  it('describes the layout and disks of vdevs selected manually', () => {
     expect(spectator.service.transform({
-      vdevs: [{}],
+      layout: CreateVdevLayout.Mirror,
+      vdevs: [[ssd('sdc'), ssd('sdd')]],
       hasCustomDiskSelection: true,
-    } as PoolManagerTopologyCategory)).toBe('Manual layout | 1 VDEVs');
+    } as PoolManagerTopologyCategory)).toBe('Manual layout | 1 × MIRROR | 2 × 10 GiB (SSD)');
+  });
+
+  it('groups manually selected vdevs that are made of the same disks', () => {
+    expect(spectator.service.transform({
+      layout: CreateVdevLayout.Mirror,
+      vdevs: [
+        [ssd('sdc'), ssd('sdd')],
+        [ssd('sde'), ssd('sdf'), ssd('sdg')],
+        [ssd('sdh'), ssd('sdi')],
+      ],
+      hasCustomDiskSelection: true,
+    } as PoolManagerTopologyCategory)).toBe(
+      'Manual layout | 2 × MIRROR | 2 × 10 GiB (SSD), 1 × MIRROR | 3 × 10 GiB (SSD)',
+    );
+  });
+
+  it('describes a manually selected vdev that mixes disks', () => {
+    expect(spectator.service.transform({
+      layout: CreateVdevLayout.Mirror,
+      vdevs: [[ssd('sdc'), { devname: 'sdd', size: 20 * GiB, type: DiskType.Hdd } as DetailsDisk]],
+      hasCustomDiskSelection: true,
+    } as PoolManagerTopologyCategory)).toBe('Manual layout | 1 × MIRROR | 1 × 10 GiB (SSD) + 1 × 20 GiB (HDD)');
+  });
+
+  it('describes a disk missing from the inventory as unknown', () => {
+    expect(spectator.service.transform({
+      layout: CreateVdevLayout.Mirror,
+      vdevs: [[ssd('sdc'), undefined] as DetailsDisk[]],
+      hasCustomDiskSelection: true,
+    } as PoolManagerTopologyCategory)).toBe('Manual layout | 1 × MIRROR | 1 × 10 GiB (SSD) + 1 × Unknown');
   });
 
   it('returns a string describing vdevs when automatic form is used', () => {
@@ -53,21 +86,22 @@ describe('TopologyCategoryDescriptionPipe', () => {
     } as PoolManagerTopologyCategory, false)).toBe('3 × 2 GiB (HDD)');
   });
 
-  it('returns VDEVs count when disk info is not available (e.g., manually selected spares)', () => {
+  it('leaves out the layout of manually selected disks in a category limited to one layout', () => {
     expect(spectator.service.transform({
+      layout: CreateVdevLayout.Stripe,
       diskSize: null,
       diskType: null,
       width: null,
-      vdevs: [[{}, {}], [{}]],
-    } as PoolManagerTopologyCategory, true, true)).toBe('Manual layout | 2 VDEVs');
+      vdevs: [[ssd('sde'), ssd('sdf')]],
+      hasCustomDiskSelection: true,
+    } as PoolManagerTopologyCategory, false)).toBe('Manual layout | 2 × 10 GiB (SSD)');
   });
 
-  it('returns single VDEV when only one VDEV exists', () => {
+  it('counts every disk of a category limited to one layout, whichever vdev holds it', () => {
     expect(spectator.service.transform({
-      diskSize: null,
-      diskType: null,
-      width: null,
-      vdevs: [[{}]],
-    } as PoolManagerTopologyCategory, true, true)).toBe('Manual layout | 1 VDEVs');
+      layout: CreateVdevLayout.Stripe,
+      vdevs: [[ssd('sde')], [ssd('sdf')]],
+      hasCustomDiskSelection: true,
+    } as PoolManagerTopologyCategory, false)).toBe('Manual layout | 2 × 10 GiB (SSD)');
   });
 });

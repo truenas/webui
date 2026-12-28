@@ -104,8 +104,11 @@ test('an admin builds a mirror from two chosen disks, and the pool is made of ex
   await expect(page.locator(poolWizardLocators.manualSelectionMessage('data'))).toBeVisible();
 
   await goToReview(page, 'data');
-  // A manual layout is summarised by its vdev count alone (`TopologyCategoryDescriptionPipe`).
-  await expect(page.locator(poolWizardLocators.reviewCategory('data'))).toContainText('Manual layout | 1 VDEVs');
+  // A manual layout is summarised by the vdevs that were built (`TopologyCategoryDescriptionPipe`), and each
+  // vdev lists its disks so they can be checked before the pool is created.
+  await expect(page.locator(poolWizardLocators.reviewCategory('data'))).toContainText('Manual layout | 1 × MIRROR | 2 ×');
+  await expect(page.locator(poolWizardLocators.reviewVdevDisks('data', 0)))
+    .toHaveText(`${first.devname}, ${second.devname}`);
 
   await submitPool(page);
   await expect(page.locator(poolCardLocators.dataVdevs(manualPool))).toContainText('1 x MIRROR | 2 wide');

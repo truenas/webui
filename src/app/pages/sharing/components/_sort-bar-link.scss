@@ -1,0 +1,28 @@
+// A link laid over the right end of tn-table's card sort bar, which has no slot for one. Wrap the
+// link in a `.sort-bar-link` just before the tn-table. The sort control keeps clear of it: the bar
+// reserves $room on its right, and a longer translated label wraps inside that room.
+@mixin sort-bar-link($pad: 24px, $room: 9em) {
+  .sort-bar-link {
+    height: 0;
+    position: relative;
+    z-index: 1;
+
+    > a {
+      align-items: center;
+      display: flex;
+      justify-content: flex-end;
+      line-height: 1.2;
+      max-width: $room;
+      min-height: 32px;
+      position: absolute;
+      right: $pad;
+      text-align: right;
+      top: 8px;
+      white-space: normal;
+    }
+  }
+
+  :host ::ng-deep tn-table.tn-table--cards .tn-table__cards-toolbar {
+    padding-right: calc(#{$pad} + #{$room} + 12px);
+  }
+}

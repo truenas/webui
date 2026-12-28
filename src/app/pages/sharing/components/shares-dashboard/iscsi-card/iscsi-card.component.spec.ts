@@ -3,7 +3,9 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import { TnButtonHarness, TnDialog, TnMenuHarness, TnSlideToggleHarness, TnTableHarness } from '@truenas/ui-components';
+import {
+  TnButtonHarness, TnDialog, TnMenuHarness, TnSlideToggleHarness, TnTableHarness, TnTableTesting,
+} from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -95,11 +97,16 @@ describe('IscsiCardComponent', () => {
     ],
   });
 
+  let restoreResizeObserver: () => void;
+
   beforeEach(async () => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
     table = await loader.getHarness(TnTableHarness);
   });
+
+  afterEach(() => restoreResizeObserver());
 
   function openRowMenu(): Promise<TnMenuHarness> {
     return openRowActionsMenu(spectator.fixture);
@@ -153,6 +160,22 @@ describe('IscsiCardComponent', () => {
     const menu = await openRowMenu();
     await menu.clickItem({ label: 'Delete' });
 
+    expect(spectator.inject(TnDialog).open).toHaveBeenCalledWith(
+      DeleteTargetDialog,
+      { data: iscsiShares[0], width: '600px' },
+    );
+  });
+
+  it('shows each target as a card in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(1);
+    expect(await table.getCardTitle(0)).toBe('grow');
+    expect(await table.getCardFieldValue(0, 'mode')).toBe('Both');
+
+    const menu = await openRowMenu();
+    await menu.clickItem({ label: 'Delete' });
     expect(spectator.inject(TnDialog).open).toHaveBeenCalledWith(
       DeleteTargetDialog,
       { data: iscsiShares[0], width: '600px' },

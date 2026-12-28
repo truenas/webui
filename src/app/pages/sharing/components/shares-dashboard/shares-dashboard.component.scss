@@ -19,3 +19,40 @@
     }
   }
 }
+
+// On a card narrower than 640px, each card's header puts the title and menu on the first row and the
+// status chip and service toggle on a second, left-aligned. tn-card's header never wraps by itself, so
+// this styles its markup from outside: recheck it on every @truenas/ui-components bump.
+@container card-grid (max-width: 639.98px) {
+  .cards > * ::ng-deep .tn-card__header {
+    align-items: center;
+    column-gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    row-gap: 6px;
+
+    > .tn-card__header-right {
+      display: contents;
+    }
+
+    > .tn-card__header-left {
+      flex: 1 1 calc(100% - 52px);
+      min-width: 0;
+      order: 0;
+    }
+
+    .tn-card__menu {
+      margin-left: auto;
+      order: 1;
+    }
+
+    .tn-card__status {
+      order: 2;
+    }
+
+    tn-slide-toggle {
+      margin-bottom: 0;
+      order: 3;
+    }
+  }
+}

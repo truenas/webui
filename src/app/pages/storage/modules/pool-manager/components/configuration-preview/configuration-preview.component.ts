@@ -5,7 +5,7 @@ import {
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { TnCardComponent, TnTestIdDirective } from '@truenas/ui-components';
 import { omitBy } from 'lodash-es';
-import { VDevType, vdevTypeLabels } from 'app/enums/v-dev-type.enum';
+import { vdevTypeLabels } from 'app/enums/v-dev-type.enum';
 import { isTopologyLimitedToOneLayout } from 'app/helpers/storage.helper';
 import { CastPipe } from 'app/modules/pipes/cast/cast.pipe';
 import { FileSizePipe } from 'app/modules/pipes/file-size/file-size.pipe';
@@ -37,7 +37,6 @@ export class ConfigurationPreviewComponent {
   private translate = inject(TranslateService);
 
   protected readonly vdevTypeLabels = vdevTypeLabels;
-  readonly vDevType = VDevType;
   protected readonly EncryptionType = EncryptionType;
 
   protected name = this.store.name;

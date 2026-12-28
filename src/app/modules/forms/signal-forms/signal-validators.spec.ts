@@ -3,8 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { FieldTree, form } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
-  requiredList, validateBwlimit, validateEmail, validateFutureDate, validateIpAddress, validateNamingSchema,
-  validateNotIn, validateRange, validateRegex,
+  requiredList, validateBwlimit, validateEmail, validateFileSize, validateFutureDate, validateIpAddress,
+  validateNamingSchema, validateNotIn, validateNotPoolRoot, validateRange, validateRegex,
 } from 'app/modules/forms/signal-forms/signal-validators';
 
 interface Model {
@@ -22,6 +22,8 @@ interface Model {
   regex: string;
   limits: string[];
   expiresAt: Date | null;
+  file: File | null;
+  uploadPath: string;
 }
 
 describe('signal validators', () => {
@@ -48,9 +50,12 @@ describe('signal validators', () => {
       regex: '',
       limits: [],
       expiresAt: null,
+      file: null,
+      uploadPath: '',
       ...value,
     });
     return form(model, (path) => {
+      validateNotPoolRoot(path.uploadPath, 'Pick a dataset.');
       validateRange(path.tag, 1, 4094);
       validateIpAddress(path.ip);
       validateIpAddress(path.cidr, { cidr: true });
@@ -65,6 +70,7 @@ describe('signal validators', () => {
       validateRegex(path.regex);
       validateBwlimit(path.limits);
       validateFutureDate(path.expiresAt);
+      validateFileSize(path.file, 1024);
     });
   }
 
@@ -227,6 +233,29 @@ describe('signal validators', () => {
 
     tree.limits().value.set(['12:00, 1o0']);
     expect(kinds(tree.limits)).toEqual(['invalidRcloneBandwidthLimit']);
+  });
+
+  it('refuses a file larger than the limit', () => {
+    const tree = createForm({ file: new File(['x'.repeat(1024)], 'small.keytab') });
+    expect(kinds(tree.file)).toEqual([]);
+
+    tree.file().value.set(new File(['x'.repeat(1025)], 'big.keytab'));
+    expect(kinds(tree.file)).toEqual(['maxFileSize']);
+  });
+
+  it('validateNotPoolRoot refuses /mnt and a pool root, and passes an empty path and a dataset', () => {
+    const tree = createForm();
+    expect(kinds(tree.uploadPath)).toEqual([]);
+
+    ['/mnt', '/mnt/', '/mnt/tank', '/mnt/tank/'].forEach((path) => {
+      tree.uploadPath().value.set(path);
+      expect(tree.uploadPath().errors()).toEqual([
+        expect.objectContaining({ kind: 'poolRoot', message: 'Pick a dataset.' }),
+      ]);
+    });
+
+    tree.uploadPath().value.set('/mnt/tank/isos');
+    expect(kinds(tree.uploadPath)).toEqual([]);
   });
 
   describe('validateFutureDate', () => {

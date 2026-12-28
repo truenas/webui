@@ -9,7 +9,7 @@
         {{ category.key | mapValue: vdevTypeLabels | translate }}:
       </span>
       <span class="value" tnTestIdType="text" [tnTestId]="['existing-config', category.key]">
-        {{ category.value | ixTopologyCategoryDescription: !isLimitedToOneLayout(category.key | cast) : category.key === vDevType.Spare }}
+        {{ category.value | ixTopologyCategoryDescription: !isLimitedToOneLayout(category.key | cast) }}
       </span>
     </div>
   }

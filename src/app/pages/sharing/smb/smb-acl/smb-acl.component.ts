@@ -4,7 +4,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  applyEach, form, hidden,
+  applyEach, form, hidden, required,
 } from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
@@ -101,12 +101,17 @@ export class SmbAclComponent extends IxFormHostForm<boolean, SmbAclFormModel> im
 
   private readonly model = signal<SmbAclFormModel>({ entries: [] });
 
-  // The Who, Permission and Type fields only show an asterisk: as before, nothing here makes them required,
-  // and an incomplete entry is the server's to refuse.
+  // Every entry needs Who, Permission and Type, plus the user or group that Who points at. The hidden one of
+  // the two does not count, so an Everyone entry only needs the first three.
   readonly form = form(this.model, (path) => {
     applyEach(path.entries, (entry) => {
+      required(entry.ae_who);
+      required(entry.ae_perm);
+      required(entry.ae_type);
       hidden(entry.user, { when: ({ valueOf }) => valueOf(entry.ae_who) !== NfsAclTag.User });
       hidden(entry.group, { when: ({ valueOf }) => valueOf(entry.ae_who) !== NfsAclTag.UserGroup });
+      required(entry.user);
+      required(entry.group);
       validatePrincipalExists(entry.user, { kind: 'user', editedOnly: true });
       validatePrincipalExists(entry.group, { kind: 'group', editedOnly: true });
     });

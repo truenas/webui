@@ -1,12 +1,12 @@
 @if (hiddenColumns().length) {
-  <dl class="table-hidden-columns">
+  <dl class="table-hidden-columns" [class.on-card]="isOnCard()">
     @for (column of hiddenColumns(); track column) {
       <div>
-        <dt tnTestIdType="text" [tnTestId]="[column.title, uniqueRowTag(), 'row-label']">{{ column.title ? (column.title | translate) : '' }}:</dt>
+        <dt tnTestIdType="text" [tnTestId]="[column.title, uniqueRowTag(), 'row-label']">{{ column.title ? (column.title | translate) : '' }}{{ isOnCard() ? '' : ':' }}</dt>
         <dd
           tnTestIdType="text"
           [tnTestId]="[column.title, uniqueRowTag(), column.testIdSuffix ?? 'row-text']"
-        >{{ value(column) }}</dd>
+        >{{ value(column) || (isOnCard() ? '—' : '') }}</dd>
       </div>
     }
     <tn-divider></tn-divider>

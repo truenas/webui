@@ -116,6 +116,26 @@ describe('LineChartComponent', () => {
       }).not.toThrow();
     });
 
+    it('drops the previous chart when a range comes back with nothing to plot', () => {
+      const chart = spectator.component.chart;
+
+      spectator.setInput('data', { ...mockReportingData, legend: [], data: [] } as ReportingData);
+
+      expect(chart.destroy).toHaveBeenCalled();
+      expect(spectator.component.chart).toBeUndefined();
+    });
+
+    it('builds a new chart when data returns after an empty range', () => {
+      const mockDygraph = Dygraph as unknown as jest.Mock;
+      spectator.setInput('data', { ...mockReportingData, legend: [], data: [] } as ReportingData);
+      const constructorCalls = mockDygraph.mock.calls.length;
+
+      spectator.setInput('data', { ...mockReportingData });
+
+      expect(mockDygraph).toHaveBeenCalledTimes(constructorCalls + 1);
+      expect(spectator.component.chart).toBeDefined();
+    });
+
     it('updates the existing chart instead of building a new one when data refreshes', () => {
       const mockDygraph = Dygraph as unknown as jest.Mock;
       const chart = spectator.component.chart;

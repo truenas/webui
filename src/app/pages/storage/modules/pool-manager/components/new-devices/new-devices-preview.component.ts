@@ -5,7 +5,7 @@ import {
 import { TranslateModule } from '@ngx-translate/core';
 import { TnCardComponent, TnTestIdDirective } from '@truenas/ui-components';
 import { omitBy } from 'lodash-es';
-import { VDevType, vdevTypeLabels } from 'app/enums/v-dev-type.enum';
+import { vdevTypeLabels } from 'app/enums/v-dev-type.enum';
 import { isTopologyLimitedToOneLayout } from 'app/helpers/storage.helper';
 import { CastPipe } from 'app/modules/pipes/cast/cast.pipe';
 import { MapValuePipe } from 'app/modules/pipes/map-value/map-value.pipe';
@@ -36,6 +36,4 @@ export class NewDevicesPreviewComponent {
   protected topology = computed(() => omitBy(this.store.topology(), (value) => value.vdevs.length === 0));
 
   protected isLimitedToOneLayout = isTopologyLimitedToOneLayout;
-
-  readonly vDevType = VDevType;
 }

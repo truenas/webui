@@ -1,6 +1,5 @@
 import { DestroyRef, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AbstractControl } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { GpuPciChoices } from 'app/interfaces/gpu-pci-choice.interface';
@@ -12,29 +11,6 @@ export class CriticalGpuPreventionService {
   private gpuService = inject(GpuService);
   private dialog = inject(DialogService);
   private translate = inject(TranslateService);
-
-
-  setupCriticalGpuPrevention(
-    control: AbstractControl<string[]>,
-    destroyRef: DestroyRef,
-    dialogTitle: string,
-    defaultMessage: string,
-    gpuPciChoices$?: Observable<GpuPciChoices>,
-  ): Map<string, string> {
-    const criticalGpus = this.loadCriticalGpus(destroyRef, gpuPciChoices$);
-
-    // Prevent selection of critical GPUs
-    control.valueChanges
-      .pipe(takeUntilDestroyed(destroyRef))
-      .subscribe((selectedIds) => {
-        const allowedIds = this.rejectCriticalGpus(selectedIds, criticalGpus, dialogTitle, defaultMessage);
-        if (allowedIds) {
-          control.setValue(allowedIds, { emitEvent: false });
-        }
-      });
-
-    return criticalGpus;
-  }
 
   /**
    * The system-critical GPUs, `pci_slot` to `critical_reason`. The map is filled in once the choices answer, so

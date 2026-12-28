@@ -1,13 +1,13 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal,
+  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
-  TnButtonComponent, TnButtonToggleComponent, TnButtonToggleGroupComponent, TnCellDefDirective, TnEmptyComponent,
-  TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective,
-  type TnSortEvent,
+  TnButtonComponent, TnButtonToggleComponent, TnCardComponent, TnCardHeaderActionsDirective,
+  TnCardHeaderDirective, TnButtonToggleGroupComponent, TnCellDefDirective, TnEmptyComponent,
+  TnTableColumnDirective, TnTableComponent, TnTablePagerComponent, TnTestIdDirective, type TnSortEvent,
 } from '@truenas/ui-components';
 import { combineLatest, map, tap } from 'rxjs';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
@@ -24,6 +24,7 @@ import { column } from 'app/modules/tn-table/column-configs';
 import { TableColumnPickerComponent } from 'app/modules/tn-table/components/table-column-picker/table-column-picker.component';
 import {
   createTable, dataProviderLoading, dataProviderRows, mapTnSortToTableSort, toDisplayedColumns, toUniqueRowTag,
+  withCardTitle,
 } from 'app/modules/tn-table/utils';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { nfsSessionListElements } from 'app/pages/sharing/nfs/nfs-session-list/nfs-session-list.elements';
@@ -40,6 +41,9 @@ let nextLabelId = 0;
     FormsModule,
     TnButtonToggleGroupComponent,
     TnButtonToggleComponent,
+    TnCardComponent,
+    TnCardHeaderDirective,
+    TnCardHeaderActionsDirective,
     BasicSearchComponent,
     TnButtonComponent,
     TnTestIdDirective,
@@ -127,8 +131,17 @@ export class NfsSessionListComponent implements OnInit {
     }),
   ]));
 
-  protected readonly nfs3DisplayedColumns = computed(() => toDisplayedColumns(this.nfs3Columns()));
-  protected readonly nfs4DisplayedColumns = computed(() => toDisplayedColumns(this.nfs4Columns()));
+  /** Whichever version's table is on screen: the page shows one at a time. */
+  private readonly table = viewChild<TnTableComponent<Nfs3Session | Nfs4Session['info']>>(TnTableComponent);
+  private readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  protected readonly nfs3DisplayedColumns = computed(() => (
+    withCardTitle(toDisplayedColumns(this.nfs3Columns()), 'ip', this.isCardMode())
+  ));
+
+  protected readonly nfs4DisplayedColumns = computed(() => (
+    withCardTitle(toDisplayedColumns(this.nfs4Columns()), 'name', this.isCardMode())
+  ));
 
   protected readonly trackByNfs3 = (_index: number, row: Nfs3Session): string => `${row.export}-${row.ip}`;
   protected readonly trackByNfs4 = (_index: number, row: Nfs4Session['info']): string => `${row.address}-${row.clientid}`;

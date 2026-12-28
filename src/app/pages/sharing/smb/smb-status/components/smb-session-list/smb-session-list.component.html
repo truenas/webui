@@ -1,6 +1,4 @@
 <tn-card [padContent]="false">
-  <h3 tnCardHeader class="tn-card__title">{{ 'Sessions' | translate }}</h3>
-
   <ng-template tnCardHeaderActions>
     <div class="actions">
       <ix-basic-search [query]="searchQuery()" (queryChange)="onListFiltered($event)"></ix-basic-search>
@@ -10,18 +8,13 @@
         [columnPreferencesKey]="'smbSessionList'"
         (columnsChange)="onColumnsChange($event)"
       ></ix-table-column-picker>
-
-      <tn-button
-        color="primary"
-        [testId]="'refresh-data'"
-        [label]="'Refresh' | translate"
-        (onClick)="loadData()"
-      ></tn-button>
     </div>
   </ng-template>
 
   <tn-table
     class="table"
+    mobileLayout="cards"
+    [cardEmptyPlaceholder]="true"
     [testId]="'table-table'"
     [rowTestId]="uniqueRowTag"
     [dataSource]="rows()"
@@ -33,7 +26,7 @@
     [emptyIcon]="emptyService.iconForType(emptyType())"
     (sortChange)="onSortChange($event)"
   >
-    <ng-container [tnColumnDef]="'session_id'" [label]="'Session ID' | translate" [sortable]="true">
+    <ng-container [tnColumnDef]="'session_id'" [label]="'Session ID' | translate" [sortable]="true" [cardPriority]="-1">
       <ng-template let-row tnCellDef>
         <span tnTestIdType="text" [tnTestId]="['Session ID', uniqueRowTag(row), 'row-text']">{{ row.session_id }}</span>
       </ng-template>
@@ -51,7 +44,7 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'username'" [label]="'Username' | translate" [sortable]="true">
+    <ng-container [tnColumnDef]="'username'" [label]="'Username' | translate" [sortable]="true" [cardTitle]="true">
       <ng-template let-row tnCellDef>
         <span tnTestIdType="text" [tnTestId]="['Username', uniqueRowTag(row), 'row-text']">{{ row.username }}</span>
       </ng-template>
@@ -81,13 +74,13 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'encryption'" [label]="'Encryption' | translate" [sortable]="true">
+    <ng-container [tnColumnDef]="'encryption'" [label]="'Encryption' | translate" [sortable]="true" [cardIsEmpty]="hasNoEncryption">
       <ng-template let-row tnCellDef>
         <span tnTestIdType="text" [tnTestId]="['Encryption', uniqueRowTag(row), 'row-text']">{{ row.encryption.cipher }}</span>
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'signing'" [label]="'Signing' | translate" [sortable]="true">
+    <ng-container [tnColumnDef]="'signing'" [label]="'Signing' | translate" [sortable]="true" [cardIsEmpty]="hasNoSigning">
       <ng-template let-row tnCellDef>
         <span tnTestIdType="text" [tnTestId]="['Signing', uniqueRowTag(row), 'row-text']">{{ row.signing.cipher }}</span>
       </ng-template>

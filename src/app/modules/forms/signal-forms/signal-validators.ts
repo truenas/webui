@@ -5,11 +5,13 @@ import {
 import { TranslateService } from '@ngx-translate/core';
 import ipRegex from 'ip-regex';
 import * as isCidr from 'is-cidr';
+import { buildNormalizedFileSize } from 'app/helpers/file-size.utils';
 import { findInvalidBwlimit } from 'app/modules/forms/ix-forms/validators/bwlimit-validation/bwlimit-validation';
 import { isEmailAddress } from 'app/modules/forms/ix-forms/validators/email-validation/email-validation';
 import {
   findNamingSchemaProblem,
 } from 'app/modules/forms/ix-forms/validators/naming-schema-validation/naming-schema-validation';
+import { isPoolRootPath } from 'app/modules/forms/ix-forms/validators/validators';
 
 interface IpAddressOptions {
   /** `true` requires a netmask, `'optional'` takes an address with or without one (`ipv4or6OptionalCidrValidator`). */
@@ -200,4 +202,29 @@ export function validateBwlimit(path: SchemaPath<string[]>): void {
       message: translate.instant('Invalid Rclone bandwidth limit: {value}', { value: invalid }),
     };
   });
+}
+
+/** `FileValidatorService.maxSize`: no picked file may be larger than `maxBytes`. Same message. */
+export function validateFileSize(path: SchemaPath<File | File[] | null>, maxBytes: number): void {
+  const translate = inject(TranslateService);
+  validate(path, ({ value }) => {
+    const files = value() ? [value()].flat() : [];
+    if (files.every((file) => file.size <= maxBytes)) {
+      return null;
+    }
+    return {
+      kind: 'maxFileSize',
+      message: translate.instant('Maximum file size is limited to {maxSize}.', {
+        maxSize: buildNormalizedFileSize(maxBytes),
+      }),
+    };
+  });
+}
+
+/**
+ * `validateNotPoolRoot`: not `/mnt` or a pool root like `/mnt/pool`, where middleware will not write an upload or
+ * an export. Pass an already translated `message`.
+ */
+export function validateNotPoolRoot(path: SchemaPath<string>, message: string): void {
+  validate(path, ({ value }) => (value()?.trim() && isPoolRootPath(value()) ? { kind: 'poolRoot', message } : null));
 }

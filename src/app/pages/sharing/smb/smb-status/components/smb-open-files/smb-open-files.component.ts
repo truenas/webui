@@ -41,6 +41,8 @@ export class SmbOpenFilesComponent implements OnChanges {
   protected readonly emptyTitle = emptyListTitles.openFiles;
 
   lock = input<SmbLockInfo>();
+  /** Two-way bound to the pager, so hiding it follows the page size in use, including one the user picks. */
+  protected readonly pageSize = signal(50);
   files = computed<SmbOpenInfo[]>(() => {
     return Object.values(this.lock()?.opens || []);
   });

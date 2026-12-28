@@ -1,11 +1,5 @@
 @import '../../../../components/tn-table-in-card';
+@import '../../../../components/card-search-header';
 
 @include tn-table-in-card;
-
-.actions {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-end;
-}
+@include card-search-header;
