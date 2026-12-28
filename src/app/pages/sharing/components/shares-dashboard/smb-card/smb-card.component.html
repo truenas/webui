@@ -90,14 +90,14 @@
                 [uniqueRowTag]="uniqueRowTag(row)"
               />
             }
-            @if (isCardMode() && !row.enabled) {
-              <span
-                class="share-disabled-badge"
-                tnTestIdType="text"
-                [tnTestId]="['Disabled', cellRowTag(row)]"
-              >{{ 'Disabled' | translate }}</span>
-            }
           </div>
+          @if (isCardMode() && !row.enabled) {
+            <span
+              class="share-disabled-badge"
+              tnTestIdType="text"
+              [tnTestId]="['Disabled', cellRowTag(row)]"
+            >{{ 'Disabled' | translate }}</span>
+          }
         </ng-template>
       </ng-container>
 

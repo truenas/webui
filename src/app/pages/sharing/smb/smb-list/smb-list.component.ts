@@ -237,6 +237,11 @@ export class SmbListComponent implements OnInit {
 
   /** Live TrueSearch indexing status. The column shows while an index covers a share on the page. */
   protected readonly truesearchStatus = toSignal(this.truesearchService.smbStatus$, { initialValue: null });
+  // `[cardEmptyPlaceholder]` looks at `row.truesearch`, which no row has, so a card would show "—" for every share.
+  protected readonly hasNoTruesearchIndex = (row: SmbShare): boolean => (
+    !findShareIndexes(this.truesearchStatus(), row.path).length
+  );
+
   private readonly hasTruesearchIndexes = computed(() => {
     const status = this.truesearchStatus();
     return this.rows().some((row) => findShareIndexes(status, row.path).length > 0);

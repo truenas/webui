@@ -116,6 +116,11 @@ export class WebShareListComponent implements OnInit {
 
   /** Live TrueSearch indexing status. The column shows while an index covers a share on the page. */
   protected readonly truesearchStatus = toSignal(this.truesearchService.webshareStatus$, { initialValue: null });
+  // `[cardEmptyPlaceholder]` looks at `row.truesearch`, which no row has, so a card would show "—" for every share.
+  protected readonly hasNoTruesearchIndex = (row: WebShareTableRow): boolean => (
+    Boolean(row.isHomeBase) || !findShareIndexes(this.truesearchStatus(), row.path).length
+  );
+
   private readonly hasTruesearchIndexes = computed(() => {
     const status = this.truesearchStatus();
     return this.rows().some((row) => !row.isHomeBase && findShareIndexes(status, row.path).length > 0);

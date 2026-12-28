@@ -261,6 +261,28 @@ describe('WebShareListComponent', () => {
     expect(badgeRows).toEqual(['documents']);
   });
 
+  it('shows the TrueSearch state among the first fields of a card, and an empty field on the home share card', async () => {
+    const indexed = (dataset: string, path: string): TruesearchDatasetStatus => ({
+      dataset, path, state: TruesearchState.Ready, entries: 10, progress: null, last_pass: null,
+    } as TruesearchDatasetStatus);
+    spectator.inject(MockApiService).emitEvent('truesearch.status', {
+      msg: 'added',
+      collection: 'truesearch.status',
+      fields: {
+        datasets: [indexed('tank/documents', '/mnt/tank/documents'), indexed('tank/home', '/mnt/tank/home')],
+      } as TruesearchStatus,
+    });
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    const titles = await Promise.all([0, 1, 2].map((index) => table.getCardTitle(index)));
+    const documents = titles.indexOf('documents');
+    const home = titles.indexOf('home');
+    expect(await table.getCardPrimaryFieldColumns(documents)).toContain('truesearch');
+    expect(await table.getCardFieldValue(documents, 'truesearch')).toBe('Ready');
+    expect(await table.getCardFieldValue(home, 'truesearch')).toBe('');
+  });
+
   it('leaves the TrueSearch column out when only the home share is indexed', async () => {
     spectator.inject(MockApiService).emitEvent('truesearch.status', {
       msg: 'added',

@@ -255,6 +255,29 @@ describe('SmbListComponent', () => {
     ]);
   });
 
+  it('shows the TrueSearch state among the first fields of a share card', async () => {
+    spectator.inject(MockApiService).emitEvent('truesearch.status', {
+      msg: 'added',
+      collection: 'truesearch.status',
+      fields: {
+        datasets: [{
+          dataset: 'pool/some',
+          path: '/some-path',
+          state: TruesearchState.Indexing,
+          progress: {
+            type: TruesearchPassType.Build, entries: 42, total: 100, percent: 42,
+          },
+          last_pass: null,
+        }],
+      } as TruesearchStatus,
+    });
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardPrimaryFieldColumns(0)).toContain('truesearch');
+    expect(await table.getCardFieldValue(0, 'truesearch')).toBe('Indexing 42%');
+  });
+
   it('leaves the TrueSearch column out when no index covers a listed share', async () => {
     spectator.inject(MockApiService).emitEvent('truesearch.status', {
       msg: 'added',

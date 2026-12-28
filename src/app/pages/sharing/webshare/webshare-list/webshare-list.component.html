@@ -117,7 +117,13 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'truesearch'" [label]="'TrueSearch' | translate" [width]="'160px'">
+      <ng-container
+        [tnColumnDef]="'truesearch'"
+        [label]="'TrueSearch' | translate"
+        [width]="'160px'"
+        [cardIsEmpty]="hasNoTruesearchIndex"
+        [cardPriority]="1"
+      >
         <ng-template let-row tnCellDef>
           @if (!row.isHomeBase) {
             <ix-truesearch-status [status]="truesearchStatus()" [path]="row.path" [uniqueRowTag]="uniqueRowTag(row)" />
