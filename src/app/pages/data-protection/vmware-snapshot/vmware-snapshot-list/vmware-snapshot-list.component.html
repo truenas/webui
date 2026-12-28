@@ -1,6 +1,4 @@
 <ix-page-header>
-  <ix-basic-search [query]="searchQuery()" (queryChange)="onListFiltered($event)"></ix-basic-search>
-
   <tn-button
     *ixRequiresRoles="requiredRoles"
     color="primary"
@@ -10,7 +8,16 @@
   ></tn-button>
 </ix-page-header>
 
-<div class="table-container">
+<tn-card [padContent]="false">
+  <ng-template tnCardHeaderActions>
+    <div class="actions">
+      <ix-basic-search
+        [query]="searchQuery()"
+        (queryChange)="onListFiltered($event)"
+      ></ix-basic-search>
+    </div>
+  </ng-template>
+
   <!--
     No page-level `tn-empty` branch here, unlike the other data-protection lists. Those gate on
     `EmptyType.NoPageData` because each has a first-use config in `app/constants/empty-configs`
@@ -21,6 +28,8 @@
   -->
   <tn-table
     class="table"
+    mobileLayout="cards"
+    [cardEmptyPlaceholder]="true"
     [expandOnRowClick]="true"
     [testId]="'table-table'"
     [ixUiSearch]="searchableElements.elements.vmwareSnapshots"
@@ -31,6 +40,7 @@
     [loading]="list.isLoading()"
     [loadingMessage]="list.loadingMessage()"
     [expandable]="true"
+    [expansionKey]="snapshotKey"
     [clickable]="true"
     [emptyMessage]="list.empty.message()"
     [emptyDescription]="list.empty.description()"
@@ -44,6 +54,14 @@
           [title]="titles().hostname"
           [uniqueRowTag]="uniqueRowTag(row)"
         ></ix-table-text-cell>
+        @if (isCardMode()) {
+          <ix-table-text-cell
+            class="title-filesystem"
+            [value]="row.filesystem"
+            [title]="titles().filesystem"
+            [uniqueRowTag]="uniqueRowTag(row)"
+          ></ix-table-text-cell>
+        }
       </ng-template>
     </ng-container>
 
@@ -57,7 +75,8 @@
       </ng-template>
     </ng-container>
 
-    <ng-container [tnColumnDef]="'filesystem'" [label]="titles().filesystem" [sortable]="true" [cardPriority]="2">
+    <!-- On a card it is in the title, where it tells apart two snapshots on one host. -->
+    <ng-container [tnColumnDef]="'filesystem'" [label]="titles().filesystem" [sortable]="true" [cardHidden]="true">
       <ng-template let-row tnCellDef>
         <ix-table-text-cell
           [value]="row.filesystem"
@@ -105,4 +124,4 @@
   </tn-table>
 
   <tn-table-pager [dataProvider]="dataProvider"></tn-table-pager>
-</div>
+</tn-card>

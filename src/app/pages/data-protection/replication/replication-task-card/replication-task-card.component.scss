@@ -1,4 +1,8 @@
 @import '../../card-title';
+@import '../../../sharing/components/tn-table-card-rows';
+@import '../../../sharing/components/share-disabled-badge';
 
 @include card-title;
 @include card-flush-table;
+@include tn-table-card-rows(16px);
+@include share-disabled-badge;

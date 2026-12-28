@@ -1,6 +1,6 @@
-import { Location } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, Type, inject, signal,
+  ChangeDetectionStrategy, Component, computed, DestroyRef, OnInit, Type, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -8,6 +8,8 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent,
+  TnCardComponent,
+  TnCardHeaderActionsDirective,
   TnCellDefDirective,
   TnChipComponent,
   TnDetailRowDefDirective,
@@ -16,6 +18,7 @@ import {
   TnTableColumnDirective,
   TnTableComponent,
   TnTablePagerComponent,
+  TnTestIdDirective,
 } from '@truenas/ui-components';
 import {
   Observable, filter, map, switchMap, tap,
@@ -46,7 +49,9 @@ import { TableColumnPickerComponent } from 'app/modules/tn-table/components/tabl
 import {
   TableDetailsRowComponent,
 } from 'app/modules/tn-table/components/table-details-row/table-details-row.component';
-import { createTable, detailActionTestId, tnTableListHost } from 'app/modules/tn-table/utils';
+import {
+  createTable, detailActionTestId, tnTableListHost, withCardTitle,
+} from 'app/modules/tn-table/utils';
 import { TableRelativeDateCellComponent,
   formatRelativeDateValue } from 'app/modules/tn-table-cells/relative-date-cell/table-relative-date-cell.component';
 import {
@@ -74,8 +79,12 @@ import { TaskService } from 'app/services/task.service';
   imports: [
     PageHeaderComponent,
     BasicSearchComponent,
+    NgTemplateOutlet,
     TnButtonComponent,
+    TnCardComponent,
+    TnCardHeaderActionsDirective,
     TnChipComponent,
+    TnTestIdDirective,
     TnSlideToggleComponent,
     ReactiveFormsModule,
     RouterLink,
@@ -237,6 +246,25 @@ export class SnapshotTaskListComponent implements OnInit {
       }),
     ]),
   });
+
+  private readonly table = viewChild<TnTableComponent<PeriodicSnapshotTaskUi>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  protected readonly displayedColumns = computed(() => (
+    withCardTitle(this.list.displayedColumns(), 'dataset', this.isCardMode())
+  ));
+
+  // Leaves out of "Details" what a card already has in its title, even when the picker hid the column.
+  protected readonly hiddenColumns = computed(() => this.list.hiddenColumns().filter((hidden) => (
+    !this.isCardMode() || (hidden.propertyName !== 'dataset' && hidden.propertyName !== 'naming_schema')
+  )));
+
+  // A card checks `row[column]`, which no task has for these columns, so these answer for them.
+  protected readonly hasNeverRun = (row: PeriodicSnapshotTaskUi): boolean => !row.state?.datetime?.$date;
+  protected readonly isNeverEmpty = (): boolean => false;
+
+  /** Keeps a task's details open when the list reloads, as it does whenever a task changes state. */
+  protected readonly taskKey = (row: PeriodicSnapshotTaskUi): number => row.id;
 
   protected readonly trackByTaskId = (_index: number, row: PeriodicSnapshotTaskUi): number => row.id;
 

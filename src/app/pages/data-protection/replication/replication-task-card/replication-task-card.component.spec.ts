@@ -3,8 +3,10 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { TnButtonHarness, TnDialog, TnMenuHarness, TnSlideToggleHarness, TnTableHarness } from '@truenas/ui-components';
-import { of } from 'rxjs';
+import {
+  TnButtonHarness, TnDialog, TnMenuHarness, TnSlideToggleHarness, TnTableHarness, TnTableTesting,
+} from '@truenas/ui-components';
+import { of, Subject } from 'rxjs';
 import { mockApi, mockCall, mockJob, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { fakeDate, restoreDate } from 'app/core/testing/utils/mock-clock.utils';
@@ -31,9 +33,17 @@ describe('ReplicationTaskCardComponent', () => {
   let spectator: Spectator<ReplicationTaskCardComponent>;
   let loader: HarnessLoader;
   let table: TnTableHarness;
+  let restoreResizeObserver: () => void;
 
-  beforeEach(() => fakeDate(new Date('2026-01-20T00:00:00Z')));
-  afterEach(() => restoreDate());
+  beforeEach(() => {
+    fakeDate(new Date('2026-01-20T00:00:00Z'));
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
+  });
+
+  afterEach(() => {
+    restoreResizeObserver();
+    restoreDate();
+  });
 
   const replicationTasks = [
     {
@@ -238,5 +248,54 @@ describe('ReplicationTaskCardComponent', () => {
       'replication.update',
       [1, { enabled: true }],
     );
+  });
+
+  describe('in a narrow container', () => {
+    beforeEach(() => {
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+    });
+
+    it('shows each task as a card, with a badge on a disabled one instead of a switch', async () => {
+      expect(await table.getCardCount()).toBe(1);
+      expect(await table.getCardTitle(0)).toBe('APPS/test2 - APPS/test3Disabled');
+      expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['state']);
+      expect(await loader.getAllHarnesses(TnSlideToggleHarness.with({ ancestor: 'tn-table' }))).toHaveLength(0);
+
+      const menu = await openRowMenu();
+      await menu.clickItem({ label: 'Delete' });
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('replication.delete', [1]);
+    });
+
+    it('enables a disabled task from its menu, once even when pressed again while saving', async () => {
+      const update$ = new Subject<unknown>();
+      const call = jest.spyOn(spectator.inject(ApiService), 'call').mockReturnValue(update$ as never);
+
+      const menu = await openRowMenu();
+      expect(await menu.getItemLabels()).toEqual([
+        'Edit', 'Run job', 'Restore', 'Download encryption keys', 'Enable', 'Delete',
+      ]);
+      await menu.clickItem({ label: 'Enable' });
+      expect(call).toHaveBeenCalledWith('replication.update', [1, { enabled: true }]);
+
+      const reopened = await openRowMenu();
+      await reopened.clickItem({ label: 'Enable' });
+      expect(call).toHaveBeenCalledTimes(1);
+      expect(await reopened.isItemDisabled({ label: 'Enable' })).toBe(true);
+
+      update$.error(new Error('Update failed'));
+      expect(await reopened.isItemDisabled({ label: 'Enable' })).toBe(false);
+    });
+
+    it('disables an enabled task, which has no badge, from its menu', async () => {
+      spectator.component.dataProvider.setRows([{ ...replicationTasks[0], enabled: true }]);
+      spectator.detectChanges();
+      expect(await table.getCardTitle(0)).toBe('APPS/test2 - APPS/test3');
+
+      const menu = await openRowMenu();
+      await menu.clickItem({ label: 'Disable' });
+
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('replication.update', [1, { enabled: false }]);
+    });
   });
 });
