@@ -8,6 +8,7 @@ import {
 } from '@truenas/ui-components';
 import { helptextReplication } from 'app/helptext/data-protection/replication/replication';
 import { ReplicationCreate } from 'app/interfaces/replication-task.interface';
+import { timeOptionTestId } from 'app/modules/forms/ix-forms/constants/tn-select-option-test-id.constant';
 import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { SchedulerComponent } from 'app/modules/scheduler/components/scheduler/scheduler.component';
 import { crontabToSchedule } from 'app/modules/scheduler/utils/crontab-to-schedule.utils';
@@ -58,6 +59,7 @@ export class ScheduleSectionComponent {
   readonly form = input.required<FieldTree<ReplicationScheduleModel>>();
 
   protected readonly timeOptions = this.taskService.getTimeOptions();
+  protected readonly timeOptionTestId = timeOptionTestId;
 
   protected readonly helptext = helptextReplication;
   protected readonly CronPresetValue = CronPresetValue;

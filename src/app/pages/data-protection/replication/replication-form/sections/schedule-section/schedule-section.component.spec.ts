@@ -41,8 +41,8 @@ describe('ScheduleSectionComponent', () => {
     await setUp();
     await (await getCheckbox('Schedule')).check();
     await (await getScheduler()).setValue('0 * * * *');
-    await (await loader.getHarness(TnFormControlHarness.with({ label: 'Begin' }))).setValue('10:00:00');
-    await (await loader.getHarness(TnFormControlHarness.with({ label: 'End' }))).setValue('23:15:00');
+    await (await loader.getHarness(TnFormControlHarness.with({ label: 'Begin' }))).setValue('10:00');
+    await (await loader.getHarness(TnFormControlHarness.with({ label: 'End' }))).setValue('23:15');
 
     expect(schedulePayload(testbed.model().schedule)).toEqual({
       auto: true,

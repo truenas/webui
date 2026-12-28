@@ -27,3 +27,9 @@ export const optionTestIdByKebabLabel = (option: TnSelectOption): string => keba
 export const optionTestIdByValue = (option: TnSelectOption): string | number | undefined => {
   return typeof option.value === 'string' || typeof option.value === 'number' ? option.value : undefined;
 };
+
+/**
+ * For `TaskService.getTimeOptions()`, whose labels follow the user's Time Format. Keys off the 24-hour value,
+ * with the `:00` seconds the labels used to carry, so ids stay `option-begin-01-00-00` in every format.
+ */
+export const timeOptionTestId = (option: TnSelectOption): string => `${String(option.value)}:00`;

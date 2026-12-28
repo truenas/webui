@@ -73,9 +73,9 @@ describe('SnapshotTaskComponent', () => {
     }),
     mockProvider(TaskService, {
       getTimeOptions: jest.fn(() => [
-        { label: '00:00:00', value: '00:00' },
-        { label: '09:15:00', value: '09:15' },
-        { label: '23:59:00', value: '23:59' },
+        { label: '00:00', value: '00:00' },
+        { label: '09:15', value: '09:15' },
+        { label: '23:59', value: '23:59' },
       ]),
     }),
     provideMockStore({
@@ -170,7 +170,7 @@ describe('SnapshotTaskComponent', () => {
     it('sends Begin and End inside the schedule for an hourly task', async () => {
       await (await getControl('dataset')).setValue('test');
       await (await getScheduler()).setValue('0 * * * *');
-      await (await loader.getHarness(TnFormControlHarness.with({ label: 'Begin' }))).setValue('09:15:00');
+      await (await loader.getHarness(TnFormControlHarness.with({ label: 'Begin' }))).setValue('09:15');
 
       spectator.component.submit();
       await spectator.fixture.whenStable();

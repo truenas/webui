@@ -20,6 +20,7 @@ import { ReplicationCreate } from 'app/interfaces/replication-task.interface';
 import { CreateDatasetActionPipe } from 'app/modules/forms/file-picker/create-dataset-action.pipe';
 import { FilePickerSourcePipe } from 'app/modules/forms/file-picker/file-picker-source.pipe';
 import { TreeNodeProvider } from 'app/modules/forms/file-picker/tree-node-provider.interface';
+import { timeOptionTestId } from 'app/modules/forms/ix-forms/constants/tn-select-option-test-id.constant';
 import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { requiredList } from 'app/modules/forms/signal-forms/signal-validators';
 import { SchedulerComponent } from 'app/modules/scheduler/components/scheduler/scheduler.component';
@@ -141,6 +142,7 @@ export class SourceSectionComponent {
   protected readonly emptyRootNode = [emptyRootNode];
 
   protected readonly timeOptions = this.taskService.getTimeOptions();
+  protected readonly timeOptionTestId = timeOptionTestId;
   protected readonly snapshotNamingOptions = mapToOptions(snapshotNamingOptionNames, this.translate);
 
   protected readonly periodicSnapshotTasks = toSignal(

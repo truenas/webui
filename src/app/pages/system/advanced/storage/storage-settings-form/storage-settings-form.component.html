@@ -46,6 +46,7 @@
           <tn-select
             [formField]="form.priorityResilver.begin"
             [options]="(timeOptions$ | async) ?? []"
+            [optionTestIdKey]="timeOptionTestId"
           ></tn-select>
         </tn-form-field>
 
@@ -53,6 +54,7 @@
           <tn-select
             [formField]="form.priorityResilver.end"
             [options]="(timeOptions$ | async) ?? []"
+            [optionTestIdKey]="timeOptionTestId"
           ></tn-select>
         </tn-form-field>
       </div>
