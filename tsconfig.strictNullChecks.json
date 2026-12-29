@@ -519,7 +519,6 @@
     "./src/app/pages/credentials/certificates-dash/view-certificate-dialog/view-certificate-dialog-data.interface.ts",
     "./src/app/pages/dashboard/widgets/system/common/uptime.pipe.spec.ts",
     "./src/app/pages/dashboard/widgets/system/common/uptime.pipe.ts",
-    "./src/app/pages/data-protection/cloudsync/cloudsync-provider-description/cloudsync-provider-description.ts",
     "./src/app/pages/data-protection/cloudsync/transfer-mode-explanation/transfer-mode-explanation.component.ts",
     "./src/app/pages/data-protection/replication/replication-wizard/replication-wizard-data.interface.ts",
     "./src/app/pages/datasets/components/dataset-form/utils/name-length-validation.spec.ts",
