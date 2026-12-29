@@ -6,6 +6,7 @@ import {
 } from '@ngneat/spectator/jest';
 import { TnDialog, TnFormFieldHarness, TnSelectHarness } from '@truenas/ui-components';
 import { of } from 'rxjs';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { SchedulerComponent } from 'app/modules/scheduler/components/scheduler/scheduler.component';
 import { SchedulerModalComponent } from 'app/modules/scheduler/components/scheduler-modal/scheduler-modal.component';
 import { CrontabExplanationPipe } from 'app/modules/scheduler/pipes/crontab-explanation.pipe';
@@ -20,6 +21,7 @@ describe('SchedulerComponent', () => {
       ReactiveFormsModule,
     ],
     providers: [
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
       mockProvider(TnDialog, {
         open: jest.fn(() => ({
           closed: of('0 2 */4 * 0'),
@@ -73,9 +75,9 @@ describe('SchedulerComponent', () => {
     const optionLabels = await select.getOptions();
     expect(optionLabels).toEqual([
       'Hourly At the start of each hour',
-      'Daily At 00:00 (12:00 AM)',
-      'Weekly On Sundays at 00:00 (12:00 AM)',
-      'Monthly On the first day of the month at 00:00 (12:00 AM)',
+      'Daily At 00:00',
+      'Weekly On Sundays at 00:00',
+      'Monthly On the first day of the month at 00:00',
       'Create Custom schedule',
     ]);
   });
@@ -90,7 +92,7 @@ describe('SchedulerComponent', () => {
 
   it('writes values to form group when preset is selected from the dropdown', async () => {
     const select = await loader.getHarness(TnSelectHarness);
-    await select.selectOption('Daily At 00:00 (12:00 AM)');
+    await select.selectOption('Daily At 00:00');
     expect(control.value).toBe('0 0 * * *');
   });
 

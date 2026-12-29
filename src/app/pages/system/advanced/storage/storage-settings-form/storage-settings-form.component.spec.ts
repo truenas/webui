@@ -69,7 +69,7 @@ describe('StorageSettingsFormComponent', () => {
           },
         ],
       }),
-      mockProvider(LocaleService),
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'hh:mm aa' }),
       mockAuth(),
     ],
   });
@@ -111,8 +111,8 @@ describe('StorageSettingsFormComponent', () => {
     await weekday.selectOption('Thursday');
     await weekday.selectOption('Saturday');
     await weekday.selectOption('Sunday');
-    await (await getSelect('begin')).selectOption('19:00:00');
-    await (await getSelect('end')).selectOption('22:00:00');
+    await (await getSelect('begin')).selectOption('07:00 PM');
+    await (await getSelect('end')).selectOption('10:00 PM');
 
     // Panel-hosted form: the `<tn-side-panel>` footer owns Save and calls `submit()`.
 
@@ -139,8 +139,8 @@ describe('StorageSettingsFormComponent', () => {
     await weekday.selectOption('Thursday');
     await weekday.selectOption('Saturday');
     await weekday.selectOption('Sunday');
-    await (await getSelect('begin')).selectOption('19:00:00');
-    await (await getSelect('end')).selectOption('22:00:00');
+    await (await getSelect('begin')).selectOption('07:00 PM');
+    await (await getSelect('end')).selectOption('10:00 PM');
 
     // Panel-hosted form: the `<tn-side-panel>` footer owns Save and calls `submit()`.
 

@@ -36,11 +36,13 @@ import { PeriodicSnapshotTaskUi, toPeriodicSnapshotTask } from 'app/interfaces/p
 import { ScheduleDescriptionPipe } from 'app/modules/dates/pipes/schedule-description/schedule-description.pipe';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { FlattenEmptyMessagePipe } from 'app/modules/pipes/flatten-empty-message/flatten-empty-message.pipe';
 import { YesNoPipe } from 'app/modules/pipes/yes-no/yes-no.pipe';
 import { getScheduleActiveHours, scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
+import { formatScheduleTime } from 'app/modules/scheduler/utils/time-format.utils';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SidePanelForm } from 'app/modules/slide-ins/side-panel-form.directive';
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
@@ -120,6 +122,7 @@ export class SnapshotTaskListComponent implements OnInit {
   private location = inject(Location);
   private loader = inject(LoaderService);
   private scheduleDescription = inject(ScheduleDescriptionPipe);
+  private locale = inject(LocaleService);
 
   protected readonly requiredRoles = [Role.SnapshotTaskWrite];
   protected readonly searchableElements = snapshotTaskListElements;
@@ -182,6 +185,11 @@ export class SnapshotTaskListComponent implements OnInit {
         title: this.titles().when,
         propertyName: 'when',
         getValue: (row) => this.activeHours(row),
+        // The text follows the user's Time Format, so in 12-hour text it does not sort by time.
+        sortBy: (row) => {
+          const { start, end } = getScheduleActiveHours(row.schedule);
+          return `${start}-${end}`;
+        },
       }),
       column({
         title: this.titles().frequency,
@@ -287,12 +295,14 @@ export class SnapshotTaskListComponent implements OnInit {
 
   private activeHours(row: PeriodicSnapshotTaskUi): string {
     const activeHours = getScheduleActiveHours(row.schedule);
+    const shortTimeFormat = this.locale.getShortTimeFormat();
+    const start = formatScheduleTime(activeHours.start, shortTimeFormat);
     if (activeHours.start === activeHours.end) {
-      return this.translate.instant('At {time}', { time: activeHours.start });
+      return this.translate.instant('At {time}', { time: start });
     }
     return this.translate.instant('From {task_begin} to {task_end}', {
-      task_begin: activeHours.start,
-      task_end: activeHours.end,
+      task_begin: start,
+      task_end: formatScheduleTime(activeHours.end, shortTimeFormat),
     });
   }
 

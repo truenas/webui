@@ -7,6 +7,7 @@ import {
 } from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
 import { of } from 'rxjs';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall, mockJob, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { Direction } from 'app/enums/direction.enum';
@@ -16,6 +17,7 @@ import { RsyncTask } from 'app/interfaces/rsync-task.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
 import { selectJobs } from 'app/modules/jobs/store/job.selectors';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SlideInResult } from 'app/modules/slide-ins/slide-in-result';
@@ -89,6 +91,7 @@ describe('RsyncTaskListComponent', () => {
       TableColumnPickerComponent,
     ],
     providers: [
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
       mockProvider(FormSidePanelService, {
         open: jest.fn(() => SlideInResult.empty()),
       }),
@@ -182,7 +185,7 @@ describe('RsyncTaskListComponent', () => {
         'server.com',
         '',
         'PUSH',
-        'At 00:00 (12:00 AM), on day 1 of the month',
+        'At 00:00, on day 1 of the month',
         'Disabled',
         'Second task',
         'peter',
@@ -220,6 +223,30 @@ describe('RsyncTaskListComponent', () => {
       active: 0,
     });
     expect(await table.getSortDirection('path')).toBe('ascending');
+  });
+
+  it('sorts Frequency by time of day when the 12-hour format is preferred', async () => {
+    const daily = (minute: string, hour: string): RsyncTask => ({
+      ...tasks[1],
+      id: 10 + Number(hour),
+      schedule: {
+        minute, hour, dom: '*', month: '*', dow: '*',
+      },
+    });
+    spectator.inject(LocaleService).getShortTimeFormat = () => 'hh:mm aa';
+    spectator.inject(MockApiService).mockCall(
+      'rsynctask.query',
+      [daily('15', '13'), daily('0', '2')] as unknown as WebUiQueryEntity<'rsynctask.query'>[],
+    );
+    spectator.component.dataProvider.load();
+    await spectator.fixture.whenStable();
+
+    await table.clickSortHeader('frequency');
+
+    expect((await table.getAllRowTexts()).map((row) => row[4])).toEqual([
+      'At 02:00 AM, every day',
+      'At 01:15 PM, every day',
+    ]);
   });
 
   it('opens edit form when Edit icon is pressed', async () => {

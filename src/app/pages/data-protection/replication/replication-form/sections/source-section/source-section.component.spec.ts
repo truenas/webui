@@ -330,8 +330,8 @@ describe('SourceSectionComponent', () => {
 
     it('shows Begin and End fields when Replicate Specific Snapshot is set and schedule is hourly', async () => {
       await (await getScheduler('By snapshot creation time')).setValue('0 * * * *');
-      await (await getControl('Begin')).setValue('10:00:00');
-      await (await getControl('End')).setValue('23:15:00');
+      await (await getControl('Begin')).setValue('10:00');
+      await (await getControl('End')).setValue('23:15');
 
       expect(payload()).toMatchObject({
         restrict_schedule: {

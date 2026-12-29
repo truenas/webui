@@ -99,7 +99,7 @@ export const replicationFormFactory = createComponentFactory({
     mockProvider(SnackbarService),
     mockProvider(FormSidePanelService),
     mockProvider(LanguageService),
-    mockProvider(LocaleService),
+    mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
     provideMockStore({
       selectors: [{ selector: selectTimezone, value: 'America/New_York' }],
     }),

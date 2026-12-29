@@ -41,8 +41,8 @@ describe('ScheduleSectionComponent', () => {
     await setUp();
     await (await getCheckbox('Schedule')).check();
     await (await getScheduler()).setValue('0 * * * *');
-    await (await loader.getHarness(TnFormControlHarness.with({ label: 'Begin' }))).setValue('10:00:00');
-    await (await loader.getHarness(TnFormControlHarness.with({ label: 'End' }))).setValue('23:15:00');
+    await (await loader.getHarness(TnFormControlHarness.with({ label: 'Begin' }))).setValue('10:00');
+    await (await loader.getHarness(TnFormControlHarness.with({ label: 'End' }))).setValue('23:15');
 
     expect(schedulePayload(testbed.model().schedule)).toEqual({
       auto: true,
@@ -83,7 +83,7 @@ describe('ScheduleSectionComponent', () => {
 
     expect(await (await getCheckbox('Run Automatically')).isChecked()).toBe(true);
     expect(await (await getCheckbox('Schedule')).isChecked()).toBe(true);
-    expect(await (await getScheduler()).getValue()).toBe('Daily At 00:00 (12:00 AM)');
+    expect(await (await getScheduler()).getValue()).toBe('Daily At 00:00');
     expect(await (await getCheckbox('Only Replicate Snapshots Matching Schedule')).isChecked()).toBe(true);
   });
 
@@ -101,7 +101,7 @@ describe('ScheduleSectionComponent', () => {
       only_matching_schedule: true,
     } as ReplicationTask);
 
-    expect(await (await getScheduler()).getValue()).toBe('Custom At 00:00 (12:00 AM), every 2 days');
+    expect(await (await getScheduler()).getValue()).toBe('Custom At 00:00, every 2 days');
     expect(schedulePayload(testbed.model().schedule)).toMatchObject({
       auto: true,
       only_matching_schedule: true,

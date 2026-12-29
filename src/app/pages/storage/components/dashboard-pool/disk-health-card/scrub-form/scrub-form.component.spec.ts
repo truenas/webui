@@ -41,6 +41,7 @@ describe('ScrubTaskFormComponent', () => {
       ...ixFormTestingProviders(),
       mockProvider(LocaleService, {
         timezone: 'America/New_York',
+        getShortTimeFormat: () => 'HH:mm',
       }),
       mockAuth(),
       mockProvider(DialogService),
@@ -124,7 +125,7 @@ describe('ScrubTaskFormComponent', () => {
     it('shows current values', async () => {
       expect(await (await getEnabledCheckbox()).isChecked()).toBe(true);
       expect(await (await loader.getHarness(SchedulerHarness)).getValue())
-        .toBe('Custom At 15:10 (03:10 PM), on day 1 and 2 of the month, and on Sunday');
+        .toBe('Custom At 15:10, on day 1 and 2 of the month, and on Sunday');
       expect(await (await getThreshold()).getValue()).toBe('40');
     });
 

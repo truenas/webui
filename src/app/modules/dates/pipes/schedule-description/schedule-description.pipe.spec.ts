@@ -17,7 +17,6 @@ describe('ScheduleDescriptionPipe', () => {
     providers: [
       mockProvider(LocaleService, {
         getShortTimeFormat: () => 'HH:mm',
-        getPreferredTimeFormat: () => 'HH:mm:ss',
       }),
       mockProvider(LanguageService, {
         currentLanguage: defaultLanguage,
@@ -34,7 +33,7 @@ describe('ScheduleDescriptionPipe', () => {
       dom: '*',
       month: '*',
       dow: '*',
-    })).toBe('At 00:00 (12:00 AM), every day');
+    })).toBe('At 00:00, every day');
 
     expect(spectator.service.transform({
       minute: '0',
@@ -42,7 +41,7 @@ describe('ScheduleDescriptionPipe', () => {
       dom: '*',
       month: '*',
       dow: '1',
-    })).toBe('At 00:00 (12:00 AM), only on Monday');
+    })).toBe('At 00:00, only on Monday');
 
     expect(spectator.service.transform({
       minute: '0',
@@ -50,7 +49,7 @@ describe('ScheduleDescriptionPipe', () => {
       dom: '1',
       month: '*',
       dow: '*',
-    })).toBe('At 00:00 (12:00 AM), on day 1 of the month');
+    })).toBe('At 00:00, on day 1 of the month');
 
     expect(spectator.service.transform({
       minute: '0',
@@ -58,7 +57,7 @@ describe('ScheduleDescriptionPipe', () => {
       dom: '*',
       month: '1',
       dow: '*',
-    })).toBe('At 00:00 (12:00 AM), every day, only in January');
+    })).toBe('At 00:00, every day, only in January');
 
     expect(spectator.service.transform({
       minute: '20',
@@ -84,7 +83,7 @@ describe('ScheduleDescriptionPipe', () => {
       dom: '*',
       month: '*',
       dow: '*',
-    })).toBe('О 00:00 (12:00 AM), щоденно');
+    })).toBe('О 00:00, щоденно');
 
     expect(spectator.service.transform({
       minute: '20',
@@ -95,11 +94,11 @@ describe('ScheduleDescriptionPipe', () => {
     })).toBe('О 20 хвилині, кожні 2 годин, тільки в понеділок та вівторок');
   });
 
-  it('shows both 24-hour and 12-hour time formats when describing the schedule', () => {
+  it('uses the 12-hour format when the user prefers it', () => {
     spectator = createPipe({
       providers: [
         mockProvider(LocaleService, {
-          getPreferredTimeFormat: () => 'hh:mm:ss',
+          getShortTimeFormat: () => 'hh:mm aa',
         }),
       ],
     });
@@ -110,7 +109,7 @@ describe('ScheduleDescriptionPipe', () => {
       dom: '*',
       month: '*',
       dow: '*',
-    })).toBe('At 14:45 (02:45 PM), every day');
+    })).toBe('At 02:45 PM, every day');
   });
 
   it('returns an empty string when invalid schedule is provided and logs console error', () => {
@@ -125,7 +124,7 @@ describe('ScheduleDescriptionPipe', () => {
   });
 
   describe('when `begin` and `end` are set', () => {
-    it('describes schedule with `begin` and `end` fields showing both time formats', () => {
+    it('describes schedule with `begin` and `end` fields in the 24-hour format', () => {
       spectator = createPipe();
 
       expect(spectator.service.transform({
@@ -136,15 +135,14 @@ describe('ScheduleDescriptionPipe', () => {
         dow: '*',
         begin: '02:15',
         end: '23:00',
-      })).toBe('Every hour, every day, from 02:15 (02:15 AM) to 23:00 (11:00 PM)');
+      })).toBe('Every hour, every day, from 02:15 to 23:00');
     });
 
-    it('shows both time formats for schedule with `begin` and `end` regardless of user preference', () => {
+    it('describes `begin` and `end` in the 12-hour format when the user prefers it', () => {
       spectator = createPipe({
         providers: [
           mockProvider(LocaleService, {
             getShortTimeFormat: () => 'hh:mm aa',
-            getPreferredTimeFormat: () => 'hh:mm:ss aa',
           }),
         ],
       });
@@ -157,7 +155,7 @@ describe('ScheduleDescriptionPipe', () => {
         dow: '*',
         begin: '02:15',
         end: '23:00',
-      })).toBe('Every hour, every day, from 02:15 (02:15 AM) to 23:00 (11:00 PM)');
+      })).toBe('Every hour, every day, from 02:15 AM to 11:00 PM');
     });
   });
 });

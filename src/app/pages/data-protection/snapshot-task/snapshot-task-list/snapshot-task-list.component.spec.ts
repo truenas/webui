@@ -117,7 +117,7 @@ describe('SnapshotTaskListComponent', () => {
       mockProvider(FormSidePanelService, {
         open: jest.fn(() => SlideInResult.empty()),
       }),
-      mockProvider(LocaleService),
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
       mockProvider(Location),
       mockProvider(TaskService, {
         getTaskNextRun: jest.fn(() => 'in about 10 hours'),
@@ -338,6 +338,46 @@ describe('SnapshotTaskListComponent', () => {
 
     it('shows the Begin and End of the task in When', async () => {
       expect(await table.getCellText(0, 'when')).toBe('From 10:00 to 08:00');
+    });
+  });
+
+  describe('with an hourly task and the 12-hour time format preferred', () => {
+    const createComponent = createFactory([{
+      ...snapshotTasksList[0],
+      schedule: {
+        minute: '0', hour: '*', dom: '*', month: '*', dow: '*', begin: '10:00', end: '17:30',
+      },
+    } as PeriodicSnapshotTaskUi]);
+
+    it('shows the Begin and End of the task in When in the 12-hour format', async () => {
+      spectator = createComponent({
+        providers: [mockProvider(LocaleService, { getShortTimeFormat: () => 'hh:mm aa' })],
+      });
+      table = await TestbedHarnessEnvironment.loader(spectator.fixture).getHarness(TnTableHarness);
+
+      expect(await table.getCellText(0, 'when')).toBe('From 10:00 AM to 05:30 PM');
+    });
+  });
+
+  describe('sorting When with the 12-hour time format preferred', () => {
+    const daily = (id: number, hour: string, minute: string): PeriodicSnapshotTaskUi => ({
+      ...snapshotTasksList[0],
+      id,
+      schedule: {
+        minute, hour, dom: '*', month: '*', dow: '*', begin: '00:00', end: '23:59',
+      },
+    } as PeriodicSnapshotTaskUi);
+    const createComponent = createFactory([daily(1, '13', '15'), daily(2, '2', '0')]);
+
+    it('orders tasks by time of day, not by the 12-hour text', async () => {
+      spectator = createComponent({
+        providers: [mockProvider(LocaleService, { getShortTimeFormat: () => 'hh:mm aa' })],
+      });
+      table = await TestbedHarnessEnvironment.loader(spectator.fixture).getHarness(TnTableHarness);
+
+      await table.clickSortHeader('when');
+
+      expect((await table.getAllRowTexts()).map((row) => row[3])).toEqual(['At 02:00 AM', 'At 01:15 PM']);
     });
   });
 

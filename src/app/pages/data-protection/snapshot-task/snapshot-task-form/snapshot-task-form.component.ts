@@ -21,6 +21,7 @@ import {
 import {
   IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { timeOptionTestId } from 'app/modules/forms/ix-forms/constants/tn-select-option-test-id.constant';
 import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { patchModelValue, toFormModel } from 'app/modules/forms/signal-forms/signal-forms.utils';
@@ -163,6 +164,7 @@ export class SnapshotTaskFormComponent implements OnInit {
 
   readonly datasetOptions$ = this.storageService.getDatasetNameOptions();
   protected readonly timeOptions = this.taskService.getTimeOptions();
+  protected readonly timeOptionTestId = timeOptionTestId;
   protected readonly lifetimeOptions = Object.values(LifetimeUnit).map((lifetime) => ({
     label: lifetime,
     value: lifetime,
