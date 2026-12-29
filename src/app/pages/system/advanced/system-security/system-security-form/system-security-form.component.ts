@@ -153,6 +153,7 @@ export class SystemSecurityFormComponent extends IxFormHostForm<boolean, SystemS
 
   protected readonly InputType = InputType;
   protected readonly requiredRoles = [Role.SystemSecurityWrite];
+  protected readonly stigRequirements = stigPasswordRequirements;
 
   private readonly model = signal<SystemSecurityFormModel>({
     enable_fips: false,
