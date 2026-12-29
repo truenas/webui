@@ -106,6 +106,28 @@ describe('ErrorParserService', () => {
       });
     });
 
+    it('shows the job error from the body of a 422 response', () => {
+      const response = new HttpErrorResponse({
+        error: '[EINVAL] audit.download_report.report_name: invalid report name.',
+        status: 422,
+        url: '/_download/315?auth_token=token',
+      });
+
+      expect(spectator.service.parseError(response)).toEqual({
+        title: 'Error (422)',
+        message: '<pre>[EINVAL] audit.download_report.report_name: invalid report name.</pre>',
+      });
+    });
+
+    it('falls back to the HTTP message when a 422 response has no body', () => {
+      const response = new HttpErrorResponse({ error: '', status: 422, url: '/_upload' });
+
+      expect(spectator.service.parseError(response)).toEqual({
+        title: 'Error (422)',
+        message: response.message,
+      });
+    });
+
     it('parses a failed job', () => {
       const job1 = failedJob;
       const job2 = {
