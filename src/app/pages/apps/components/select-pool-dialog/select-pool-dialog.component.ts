@@ -4,7 +4,7 @@ import {
   ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject, OnInit,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
@@ -61,7 +61,7 @@ export class SelectPoolDialog implements OnInit {
   protected readonly requiredRoles = [Role.AppsWrite];
 
   form = this.formBuilder.nonNullable.group({
-    pool: [''],
+    pool: ['', Validators.required],
     migrateApplications: [false],
   });
 
