@@ -80,7 +80,7 @@
         formControlName="min_password_age"
         type="number"
         [label]="'Min Password Age' | translate"
-        [tooltip]="'Minimum number of days a password must be used before it can be changed.' | translate"
+        [tooltip]="'Minimum number of days a password must be used before it can be changed. Must be between 1 and 365.' | translate"
         [attr.aria-describedby]="isStigEnabled() && form.controls.min_password_age.hasError('stigMinPasswordAge') ? 'min-password-age-error' : null"
       ></ix-input>
 
@@ -88,7 +88,7 @@
         formControlName="max_password_age"
         type="number"
         [label]="'Max Password Age' | translate"
-        [tooltip]="'Maximum number of days a password can be used before it must be changed.' | translate"
+        [tooltip]="'Maximum number of days a password can be used before it must be changed. Must be between 7 and 365, or no more than {days} when STIG mode is enabled.' | translate: { days: stigRequirements.maxPasswordAge }"
         [attr.aria-describedby]="isStigEnabled() && form.controls.max_password_age.hasError('stigMaxPasswordAge') ? 'max-password-age-error' : null"
       ></ix-input>
 
@@ -97,7 +97,7 @@
         [options]="complexityRulesetLabels$"
         [multiple]="true"
         [label]="'Password Complexity Ruleset' | translate"
-        [tooltip]="'Password complexity ruleset. Choose between Upper, Lower, Number and Special complexity levels.' | translate"
+        [tooltip]="'Password complexity ruleset. Choose between Upper, Lower, Number and Special complexity levels. All four are required when STIG mode is enabled.' | translate"
         [attr.aria-describedby]="isStigEnabled() && form.controls.password_complexity_ruleset.hasError('stigPasswordComplexity') ? 'password-complexity-error' : null"
       ></ix-select>
 
@@ -105,7 +105,7 @@
         formControlName="min_password_length"
         type="number"
         [label]="'Min Password Length' | translate"
-        [tooltip]="'Minimum number of characters in a password. Must be at least 8 characters.' | translate"
+        [tooltip]="'Minimum number of characters in a password. Must be between 8 and 128 characters, or at least {length} when STIG mode is enabled.' | translate: { length: stigRequirements.minPasswordLength }"
         [attr.aria-describedby]="isStigEnabled() && form.controls.min_password_length.hasError('stigMinPasswordLength') ? 'min-password-length-error' : null"
       ></ix-input>
 
@@ -113,7 +113,7 @@
         formControlName="password_history_length"
         type="number"
         [label]="'Password History Length' | translate"
-        [tooltip]="'Number of previous passwords to remember. Must be between 1 and 10.' | translate"
+        [tooltip]="'Number of previous passwords to remember. Must be between 1 and 10, or at least {length} when STIG mode is enabled.' | translate: { length: stigRequirements.passwordHistoryLength }"
         [attr.aria-describedby]="isStigEnabled() && form.controls.password_history_length.hasError('stigPasswordHistoryLength') ? 'password-history-error' : null"
       ></ix-input>
 
