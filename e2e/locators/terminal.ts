@@ -14,6 +14,8 @@ export const terminalLocators = {
    * answered the first `core.resize_shell`, so focus here means the shell has been fitted.
    */
   input: '[data-test="terminal"] .xterm-helper-textarea',
+  /** The rows and columns xterm has drawn, a whole number of characters wide. No id: xterm renders it. */
+  screen: '[data-test="terminal"] .xterm-screen',
   /**
    * `ix-terminal-font-size`, which the page header renders only once the shell has connected. The
    * readiness signal: the "Connecting..." overlay before it has no id.
