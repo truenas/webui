@@ -38,7 +38,7 @@ export const cloudCredentialLocators = {
   },
 
   form: {
-    /** `<tn-select formControlName="type">`. Storj until something else is picked. */
+    /** `<tn-select [formField]="form.type">`. Empty until a provider is picked. */
     provider: '[data-test="select-type"]',
     /** Each option is labelled with the provider's title, so SFTP is `option-type-sftp`. */
     providerOption: (title: string): string => `[data-test="option-type-${kebabTestSegment(title)}"]`,
