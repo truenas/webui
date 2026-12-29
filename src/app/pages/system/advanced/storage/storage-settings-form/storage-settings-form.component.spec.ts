@@ -56,7 +56,7 @@ describe('StorageSettingsFormComponent', () => {
           },
         ],
       }),
-      mockProvider(LocaleService),
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'hh:mm aa' }),
       mockProvider(SlideInRef, {
         close: jest.fn(),
         getData: jest.fn(() => ({
@@ -106,8 +106,8 @@ describe('StorageSettingsFormComponent', () => {
     const form = await loader.getHarness(IxFormHarness);
     await form.fillForm({
       'Run Resilvering At Higher Priority At Certain Times': true,
-      From: '19:00:00',
-      To: '22:00:00',
+      From: '07:00 PM',
+      To: '10:00 PM',
       'Days of the Week': ['Monday', 'Friday'],
     });
 
@@ -128,8 +128,8 @@ describe('StorageSettingsFormComponent', () => {
     await form.fillForm({
       'System Dataset Pool': 'new-pool',
       'Run Resilvering At Higher Priority At Certain Times': true,
-      From: '19:00:00',
-      To: '22:00:00',
+      From: '07:00 PM',
+      To: '10:00 PM',
       'Days of the Week': ['Monday', 'Friday'],
     });
 

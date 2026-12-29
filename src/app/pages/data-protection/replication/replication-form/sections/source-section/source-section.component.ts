@@ -17,6 +17,7 @@ import { IxFieldsetComponent } from 'app/modules/forms/ix-forms/components/ix-fi
 import { IxInputComponent } from 'app/modules/forms/ix-forms/components/ix-input/ix-input.component';
 import { IxRadioGroupComponent } from 'app/modules/forms/ix-forms/components/ix-radio-group/ix-radio-group.component';
 import { IxSelectComponent } from 'app/modules/forms/ix-forms/components/ix-select/ix-select.component';
+import { timeOptionTestId } from 'app/modules/forms/ix-forms/constants/time-option-test-id.constant';
 import { SchedulerComponent } from 'app/modules/scheduler/components/scheduler/scheduler.component';
 import { crontabToSchedule } from 'app/modules/scheduler/utils/crontab-to-schedule.utils';
 import { CronPresetValue } from 'app/modules/scheduler/utils/get-default-crontab-presets.utils';
@@ -81,6 +82,7 @@ export class SourceSectionComponent implements OnChanges {
   protected readonly emptyRootNode = [emptyRootNode];
 
   readonly timeOptions$ = of(this.taskService.getTimeOptions());
+  protected readonly timeOptionTestId = timeOptionTestId;
   readonly snapshotNamingOptions$ = of(mapToOptions(snapshotNamingOptionNames, this.translate));
 
   readonly periodicSnapshotTasks$ = this.api.call('pool.snapshottask.query').pipe(map((tasks) => {

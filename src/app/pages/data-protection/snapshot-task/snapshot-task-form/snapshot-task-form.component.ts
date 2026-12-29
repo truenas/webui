@@ -22,6 +22,7 @@ import { IxChipsComponent } from 'app/modules/forms/ix-forms/components/ix-chips
 import { IxFieldsetComponent } from 'app/modules/forms/ix-forms/components/ix-fieldset/ix-fieldset.component';
 import { IxInputComponent } from 'app/modules/forms/ix-forms/components/ix-input/ix-input.component';
 import { IxSelectComponent } from 'app/modules/forms/ix-forms/components/ix-select/ix-select.component';
+import { timeOptionTestId } from 'app/modules/forms/ix-forms/constants/time-option-test-id.constant';
 import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
 import { SchedulerComponent } from 'app/modules/scheduler/components/scheduler/scheduler.component';
 import { crontabToSchedule } from 'app/modules/scheduler/utils/crontab-to-schedule.utils';
@@ -131,6 +132,7 @@ export class SnapshotTaskFormComponent implements OnInit {
 
   readonly datasetOptions$ = this.storageService.getDatasetNameOptions();
   readonly timeOptions$ = of(this.taskService.getTimeOptions());
+  protected readonly timeOptionTestId = timeOptionTestId;
   readonly lifetimeOptions$ = of(
     Object.values(LifetimeUnit).map((lifetime) => ({ label: lifetime, value: lifetime })),
   );

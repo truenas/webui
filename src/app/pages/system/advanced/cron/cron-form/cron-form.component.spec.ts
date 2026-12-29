@@ -53,6 +53,7 @@ describe('CronFormComponent', () => {
     ],
     providers: [
       mockProvider(LocaleService, {
+        getShortTimeFormat: () => 'HH:mm',
         timezone: 'America/New_York',
       }),
       mockProvider(DialogService),

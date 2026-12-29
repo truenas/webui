@@ -8,6 +8,7 @@ import { mockCall, mockApi } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ResilverConfig } from 'app/interfaces/resilver-config.interface';
 import { SystemDatasetConfig } from 'app/interfaces/system-dataset-config.interface';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { SlideIn } from 'app/modules/slide-ins/slide-in';
 import { StorageCardComponent } from 'app/pages/system/advanced/storage/storage-card/storage-card.component';
 import {
@@ -22,6 +23,7 @@ describe('StorageCardComponent', () => {
   const createComponent = createComponentFactory({
     component: StorageCardComponent,
     providers: [
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'hh:mm aa' }),
       mockAuth(),
       mockApi([
         mockCall('systemdataset.config', {
@@ -54,7 +56,7 @@ describe('StorageCardComponent', () => {
 
     expect(itemTexts).toEqual([
       'System Dataset Pool: tank',
-      'Resilvering At Higher Priority: Between 15:00 and 17:00 on Tuesday, Wednesday',
+      'Resilvering At Higher Priority: Between 03:00 PM and 05:00 PM on Tuesday, Wednesday',
     ]);
   });
 

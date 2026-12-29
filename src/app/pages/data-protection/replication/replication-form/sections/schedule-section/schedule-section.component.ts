@@ -7,6 +7,7 @@ import { ReplicationCreate, ReplicationTask } from 'app/interfaces/replication-t
 import { IxCheckboxComponent } from 'app/modules/forms/ix-forms/components/ix-checkbox/ix-checkbox.component';
 import { IxFieldsetComponent } from 'app/modules/forms/ix-forms/components/ix-fieldset/ix-fieldset.component';
 import { IxSelectComponent } from 'app/modules/forms/ix-forms/components/ix-select/ix-select.component';
+import { timeOptionTestId } from 'app/modules/forms/ix-forms/constants/time-option-test-id.constant';
 import { SchedulerComponent } from 'app/modules/scheduler/components/scheduler/scheduler.component';
 import { crontabToSchedule } from 'app/modules/scheduler/utils/crontab-to-schedule.utils';
 import { CronPresetValue } from 'app/modules/scheduler/utils/get-default-crontab-presets.utils';
@@ -42,6 +43,7 @@ export class ScheduleSectionComponent implements OnChanges {
   });
 
   readonly timeOptions$ = of(this.taskService.getTimeOptions());
+  protected readonly timeOptionTestId = timeOptionTestId;
 
   protected readonly helptext = helptextReplication;
   protected readonly CronPresetValue = CronPresetValue;

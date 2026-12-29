@@ -42,7 +42,7 @@ import { createTable } from 'app/modules/ix-table/utils';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { CrontabExplanationPipe } from 'app/modules/scheduler/pipes/crontab-explanation.pipe';
-import { scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
+import { getScheduleSortKey, scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
 import { SlideIn } from 'app/modules/slide-ins/slide-in';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { TestDirective } from 'app/modules/test-id/test.directive';
@@ -135,6 +135,8 @@ export class RsyncTaskListComponent implements OnInit {
       title: this.translate.instant('Frequency'),
       propertyName: 'schedule',
       getValue: (task) => this.crontabExplanation.transform(scheduleToCrontab(task.schedule)),
+      // The description follows the user's Time Format, so in 12-hour text it does not sort by time.
+      sortBy: (task) => getScheduleSortKey(task.schedule),
     }),
     relativeDateColumn({
       title: this.translate.instant('Next Run'),

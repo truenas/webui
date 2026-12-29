@@ -53,6 +53,7 @@ describe('ScrubTaskFormComponent', () => {
     providers: [
       mockProvider(LocaleService, {
         timezone: 'America/New_York',
+        getShortTimeFormat: () => 'HH:mm',
       }),
       mockAuth(),
       mockProvider(DialogService),
@@ -127,7 +128,7 @@ describe('ScrubTaskFormComponent', () => {
 
       expect(formValues).toEqual({
         Enabled: true,
-        Schedule: 'Custom At 15:10 (03:10 PM), on day 1 and 2 of the month, and on Sunday',
+        Schedule: 'Custom At 15:10, on day 1 and 2 of the month, and on Sunday',
         'Threshold Days': '40',
       });
     });

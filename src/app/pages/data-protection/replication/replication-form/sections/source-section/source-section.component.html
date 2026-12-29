@@ -73,6 +73,7 @@
         formControlName="restrict_schedule_begin"
         [label]="'Begin' | translate"
         [options]="timeOptions$"
+        [optionTestIdKey]="timeOptionTestId"
         [tooltip]="helptext.restrictScheduleBeginTooltip | translate"
       ></ix-select>
     }
@@ -81,6 +82,7 @@
         formControlName="restrict_schedule_end"
         [label]="'End' | translate"
         [options]="timeOptions$"
+        [optionTestIdKey]="timeOptionTestId"
         [tooltip]="helptext.restrictScheduleEndTooltip | translate"
       ></ix-select>
     }

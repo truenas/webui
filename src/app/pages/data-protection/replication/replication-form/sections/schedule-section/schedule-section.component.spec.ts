@@ -23,7 +23,7 @@ describe('ScheduleSectionComponent', () => {
     ],
     providers: [
       mockProvider(LanguageService),
-      mockProvider(LocaleService),
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
       provideMockStore({
         selectors: [
           {
@@ -63,6 +63,7 @@ describe('ScheduleSectionComponent', () => {
         Frequency: '0 * * * *',
       },
     );
+    await form.fillForm({ Begin: '10:00', End: '23:15' });
 
     expect(await form.getLabels()).toEqual([
       'Run Automatically',
@@ -72,6 +73,7 @@ describe('ScheduleSectionComponent', () => {
       'End',
       'Only Replicate Snapshots Matching Schedule',
     ]);
+    expect(await form.getValues()).toMatchObject({ Begin: '10:00', End: '23:15' });
   });
 
   it('shows defaults when creating a new replication', async () => {
@@ -99,7 +101,7 @@ describe('ScheduleSectionComponent', () => {
     expect(await form.getValues()).toEqual({
       'Run Automatically': true,
       Schedule: true,
-      Frequency: 'Daily At 00:00 (12:00 AM)',
+      Frequency: 'Daily At 00:00',
       'Only Replicate Snapshots Matching Schedule': true,
     });
   });
@@ -120,7 +122,7 @@ describe('ScheduleSectionComponent', () => {
     expect(await form.getValues()).toEqual({
       'Run Automatically': true,
       Schedule: true,
-      Frequency: 'Custom At 00:00 (12:00 AM), every 2 days',
+      Frequency: 'Custom At 00:00, every 2 days',
       'Only Replicate Snapshots Matching Schedule': true,
     });
   });

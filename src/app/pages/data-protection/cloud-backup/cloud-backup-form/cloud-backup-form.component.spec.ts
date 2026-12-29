@@ -17,6 +17,7 @@ import {
 } from 'app/modules/forms/custom-selects/cloud-credentials-select/cloud-credentials-select.component';
 import { addNewIxSelectValue } from 'app/modules/forms/ix-forms/components/ix-select/ix-select-with-new-option.directive';
 import { IxFormHarness } from 'app/modules/forms/ix-forms/testing/ix-form.harness';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { SlideIn } from 'app/modules/slide-ins/slide-in';
 import { SlideInRef } from 'app/modules/slide-ins/slide-in-ref';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -97,6 +98,7 @@ describe('CloudBackupFormComponent', () => {
       TransferModeExplanationComponent,
     ],
     providers: [
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
       mockAuth(),
       mockProvider(DialogService),
       mockApi([
@@ -293,7 +295,7 @@ describe('CloudBackupFormComponent', () => {
         Password: '1234',
         'Post-script': '',
         'Pre-script': '',
-        Schedule: 'Weekly On Sundays at 00:00 (12:00 AM)',
+        Schedule: 'Weekly On Sundays at 00:00',
         'Source Path': '/mnt/my pool',
         'Use Snapshot': false,
         'Use Absolute Paths': true,

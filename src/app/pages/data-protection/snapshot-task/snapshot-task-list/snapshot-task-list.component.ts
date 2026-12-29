@@ -39,9 +39,11 @@ import { IxTableDetailsRowDirective } from 'app/modules/ix-table/directives/ix-t
 import { IxTableEmptyDirective } from 'app/modules/ix-table/directives/ix-table-empty.directive';
 import { Column, ColumnComponent } from 'app/modules/ix-table/interfaces/column-component.class';
 import { createTable } from 'app/modules/ix-table/utils';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { getScheduleActiveHours, scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
+import { formatScheduleTime } from 'app/modules/scheduler/utils/time-format.utils';
 import { SlideIn } from 'app/modules/slide-ins/slide-in';
 import { TestDirective } from 'app/modules/test-id/test.directive';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -88,6 +90,7 @@ export class SnapshotTaskListComponent implements OnInit {
   private taskService = inject(TaskService);
   private snapshotTaskService = inject(SnapshotTaskService);
   private translate = inject(TranslateService);
+  private locale = inject(LocaleService);
   private errorHandler = inject(ErrorHandlerService);
   private slideIn = inject(SlideIn);
   private route = inject(ActivatedRoute);
@@ -122,13 +125,20 @@ export class SnapshotTaskListComponent implements OnInit {
       propertyName: 'when',
       getValue: (row) => {
         const activeHours = getScheduleActiveHours(row.schedule);
+        const shortTimeFormat = this.locale.getShortTimeFormat();
+        const start = formatScheduleTime(activeHours.start, shortTimeFormat);
         if (activeHours.start === activeHours.end) {
-          return this.translate.instant('At {time}', { time: activeHours.start });
+          return this.translate.instant('At {time}', { time: start });
         }
         return this.translate.instant('From {task_begin} to {task_end}', {
-          task_begin: activeHours.start,
-          task_end: activeHours.end,
+          task_begin: start,
+          task_end: formatScheduleTime(activeHours.end, shortTimeFormat),
         });
+      },
+      // The text follows the user's Time Format, so in 12-hour text it does not sort by time.
+      sortBy: (row) => {
+        const { start, end } = getScheduleActiveHours(row.schedule);
+        return `${start}-${end}`;
       },
     }),
     scheduleColumn({

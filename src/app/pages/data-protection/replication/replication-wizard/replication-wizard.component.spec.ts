@@ -104,7 +104,7 @@ describe('ReplicationWizardComponent', () => {
       ]),
       mockProvider(SlideInRef, slideInRef),
       mockProvider(SnackbarService),
-      mockProvider(LocaleService),
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
     ],
   });
 
