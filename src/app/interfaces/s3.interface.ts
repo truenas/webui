@@ -10,6 +10,7 @@ import {
   S3ObjectOwnership,
   S3PermissionsModel,
   S3PrincipalType,
+  S3TlsVersion,
   S3Versioning,
 } from 'app/enums/s3.enum';
 import { ApiTimestamp } from 'app/interfaces/api-date.interface';
@@ -47,6 +48,14 @@ export interface S3Listener {
 
 export interface S3Config {
   id: number;
+  /**
+   * Refuses plaintext listeners. With no listeners, the default one on port 9000 is served over TLS too.
+   */
+  require_tls: boolean;
+  /**
+   * Lowest TLS version the TLS listeners accept.
+   */
+  tls_min_version: S3TlsVersion;
   listeners: S3Listener[];
   servers: number;
   certificate: number | null;

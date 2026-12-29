@@ -8,6 +8,20 @@
   <mat-card-content>
     <form class="ix-form-container" [formGroup]="form" (submit)="onSubmit()">
       <ix-fieldset [title]="'Listeners' | translate">
+        <ix-checkbox
+          formControlName="require_tls"
+          [label]="'Require TLS' | translate"
+          [tooltip]="helptext.requireTlsTooltip | translate"
+        ></ix-checkbox>
+
+        <ix-select
+          formControlName="tls_min_version"
+          [label]="'Minimum TLS Version' | translate"
+          [tooltip]="helptext.tlsMinVersionTooltip | translate"
+          [options]="tlsVersionOptions$"
+          [required]="true"
+        ></ix-select>
+
         <ix-list
           formArrayName="listeners"
           [empty]="form.controls.listeners.controls.length === 0"

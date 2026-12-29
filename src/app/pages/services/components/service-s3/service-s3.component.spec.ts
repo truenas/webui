@@ -5,22 +5,28 @@ import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { mockEntitlements } from 'app/core/testing/utils/mock-entitlements.utils';
+import { ApiErrorName, JsonRpcErrorCode } from 'app/enums/api.enum';
 import {
-  S3Access, S3AuditOverflow, S3GrantAction, S3LogLevel, S3PrincipalType,
+  S3Access, S3AuditOverflow, S3GrantAction, S3LogLevel, S3PrincipalType, S3TlsVersion,
 } from 'app/enums/s3.enum';
+import { ApiErrorDetails } from 'app/interfaces/api-error.interface';
 import { Certificate } from 'app/interfaces/certificate.interface';
 import { S3Config } from 'app/interfaces/s3.interface';
 import { User } from 'app/interfaces/user.interface';
+import { IxCheckboxHarness } from 'app/modules/forms/ix-forms/components/ix-checkbox/ix-checkbox.harness';
 import { IxListHarness } from 'app/modules/forms/ix-forms/components/ix-list/ix-list.harness';
+import { IxSelectHarness } from 'app/modules/forms/ix-forms/components/ix-select/ix-select.harness';
+import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
 import { IxFormHarness } from 'app/modules/forms/ix-forms/testing/ix-form.harness';
 import { SlideInRef } from 'app/modules/slide-ins/slide-in-ref';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ServiceS3Component } from 'app/pages/services/components/service-s3/service-s3.component';
+import { ApiCallError } from 'app/services/errors/error.classes';
 import { FilesystemService } from 'app/services/filesystem.service';
 import { SystemGeneralService } from 'app/services/system-general.service';
 import { selectLicense } from 'app/store/system-info/system-info.selectors';
@@ -32,7 +38,9 @@ describe('ServiceS3Component', () => {
 
   const config = {
     id: 1,
-    listeners: [{ address: '192.168.1.10', port: 9000, tls: true }],
+    require_tls: false,
+    tls_min_version: S3TlsVersion.Tls13,
+    listeners: [{ address: '192.168.1.10', port: 9000, tls: false }],
     servers: 2,
     certificate: 5,
     region: 'us-east-1',
@@ -46,6 +54,19 @@ describe('ServiceS3Component', () => {
       },
     ],
   } as S3Config;
+
+  const getListenerTlsCheckboxes = (): Promise<IxCheckboxHarness[]> => loader.getAllHarnesses(
+    IxCheckboxHarness.with({ label: 'TLS' }),
+  );
+  const addListener = async (values: Record<string, unknown>): Promise<void> => {
+    const listeners = await loader.getHarness(IxListHarness.with({ label: 'Listen Addresses' }));
+    await listeners.pressAddButton();
+    await (await listeners.getLastListItem()).fillForm(values);
+  };
+  const save = async (): Promise<void> => {
+    const saveButton = await loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
+    await saveButton.click();
+  };
 
   const createComponent = createComponentFactory({
     component: ServiceS3Component,
@@ -66,6 +87,8 @@ describe('ServiceS3Component', () => {
       mockProvider(FilesystemService, {
         getFilesystemNodeProvider: () => () => of([]),
       }),
+      // The real one: the global test setup mocks it, and the certificate error is shown through it.
+      FormErrorHandlerService,
       mockProvider(MatDialog),
       mockProvider(SlideInRef, {
         close: jest.fn(),
@@ -90,9 +113,11 @@ describe('ServiceS3Component', () => {
 
     const values = await form.getValues();
     expect(values).toMatchObject({
+      'Require TLS': false,
+      'Minimum TLS Version': 'TLS 1.3',
       Address: '192.168.1.10',
       Port: '9000',
-      TLS: true,
+      TLS: false,
       Certificate: 's3-cert',
       Servers: '2',
       Region: 'us-east-1',
@@ -110,27 +135,23 @@ describe('ServiceS3Component', () => {
 
   it('saves updated config', async () => {
     await form.fillForm({
+      'Require TLS': true,
+      'Minimum TLS Version': 'TLS 1.2',
       Servers: 4,
       Region: '',
       'Log Level': 'Info',
       'Managed Root Dataset': '/mnt/tank/buckets',
     });
 
-    const listeners = await loader.getHarness(IxListHarness.with({ label: 'Listen Addresses' }));
-    await listeners.pressAddButton();
-    const newListener = await listeners.getLastListItem();
-    await newListener.fillForm({
-      Address: '0.0.0.0',
-      Port: 9001,
-    });
-
-    const saveButton = await loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
-    await saveButton.click();
+    await addListener({ Address: '0.0.0.0', Port: 9001 });
+    await save();
 
     expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('s3.update', [{
+      require_tls: true,
+      tls_min_version: S3TlsVersion.Tls12,
       listeners: [
         { address: '192.168.1.10', port: 9000, tls: true },
-        { address: '0.0.0.0', port: 9001, tls: false },
+        { address: '0.0.0.0', port: 9001, tls: true },
       ],
       certificate: 5,
       servers: 4,
@@ -143,6 +164,82 @@ describe('ServiceS3Component', () => {
     }]);
     expect(spectator.inject(SnackbarService).success).toHaveBeenCalledWith('Service configuration saved');
     expect(spectator.inject(SlideInRef).close).toHaveBeenCalledWith({ response: true });
+  });
+
+  describe('listener TLS', () => {
+    it('adds a listener with TLS on, as middleware defaults it', async () => {
+      await addListener({ Address: '0.0.0.0', Port: 9001 });
+
+      const [, added] = await getListenerTlsCheckboxes();
+      expect(await added.getValue()).toBe(true);
+      expect(await added.isDisabled()).toBe(false);
+    });
+
+    it('saves plaintext and TLS listeners side by side while TLS is not required', async () => {
+      await addListener({ Address: '0.0.0.0', Port: 9001 });
+      await save();
+
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('s3.update', [expect.objectContaining({
+        require_tls: false,
+        listeners: [
+          { address: '192.168.1.10', port: 9000, tls: false },
+          { address: '0.0.0.0', port: 9001, tls: true },
+        ],
+      })]);
+    });
+
+    it('turns TLS on for every listener and locks it while TLS is required', async () => {
+      await addListener({ Address: '0.0.0.0', Port: 9001, TLS: false });
+
+      await form.fillForm({ 'Require TLS': true });
+      await addListener({ Address: '0.0.0.0', Port: 9002 });
+
+      const checkboxes = await getListenerTlsCheckboxes();
+      expect(checkboxes).toHaveLength(3);
+      for (const checkbox of checkboxes) {
+        expect(await checkbox.getValue()).toBe(true);
+        expect(await checkbox.isDisabled()).toBe(true);
+      }
+
+      await save();
+
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('s3.update', [expect.objectContaining({
+        require_tls: true,
+        listeners: [
+          { address: '192.168.1.10', port: 9000, tls: true },
+          { address: '0.0.0.0', port: 9001, tls: true },
+          { address: '0.0.0.0', port: 9002, tls: true },
+        ],
+      })]);
+    });
+
+    it('unlocks the listeners\' TLS when the requirement is lifted, leaving it on', async () => {
+      await form.fillForm({ 'Require TLS': true });
+      await form.fillForm({ 'Require TLS': false });
+
+      const [stored] = await getListenerTlsCheckboxes();
+      expect(await stored.getValue()).toBe(true);
+      expect(await stored.isDisabled()).toBe(false);
+    });
+
+    it('shows middleware\'s certificate error under the Certificate field', async () => {
+      jest.spyOn(spectator.inject(ApiService), 'call').mockReturnValue(throwError(() => new ApiCallError({
+        code: JsonRpcErrorCode.CallError,
+        message: 'Validation error',
+        data: {
+          error: 22,
+          errname: ApiErrorName.Validation,
+          reason: '',
+          trace: null,
+          extra: [['s3_update.certificate', 'A listener served over TLS needs a certificate.', 22]],
+        } as unknown as ApiErrorDetails,
+      })));
+
+      await save();
+
+      const certificate = await loader.getHarness(IxSelectHarness.with({ label: 'Certificate' }));
+      expect(await certificate.getErrorText()).toBe('A listener served over TLS needs a certificate.');
+    });
   });
 
   it('saves a global grant that lists its own actions', async () => {

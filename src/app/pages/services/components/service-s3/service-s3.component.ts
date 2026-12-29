@@ -22,10 +22,12 @@ import {
   S3AuditMode,
   S3AuditOverflow,
   S3LogLevel,
+  S3TlsVersion,
   s3AuditAll,
   s3AuditModeLabels,
   s3AuditOverflowLabels,
   s3LogLevelLabels,
+  s3TlsVersionLabels,
 } from 'app/enums/s3.enum';
 import { choicesToOptions, idNameArrayToOptions } from 'app/helpers/operators/options.operators';
 import { mapToOptions } from 'app/helpers/options.helper';
@@ -129,6 +131,8 @@ export class ServiceS3Component implements OnInit {
   protected readonly S3AuditMode = S3AuditMode;
 
   form = this.fb.group({
+    require_tls: [true],
+    tls_min_version: [S3TlsVersion.Tls12, Validators.required],
     listeners: this.fb.array<ListenerFormGroup>([]),
     certificate: [null as number | null],
     servers: [1, [Validators.required, rangeValidator(1, 12)]],
@@ -159,6 +163,7 @@ export class ServiceS3Component implements OnInit {
 
   protected readonly certificates$ = this.systemGeneralService.getCertificates().pipe(idNameArrayToOptions());
   protected readonly logLevelOptions$ = of(mapToOptions(s3LogLevelLabels, this.translate));
+  protected readonly tlsVersionOptions$ = of(mapToOptions(s3TlsVersionLabels, this.translate));
   protected readonly auditOverflowOptions$ = of(mapToOptions(s3AuditOverflowLabels, this.translate));
   protected readonly auditActionOptions$ = this.api.call('sharing.s3.audit_choices').pipe(choicesToOptions());
 
@@ -189,6 +194,10 @@ export class ServiceS3Component implements OnInit {
 
   constructor() {
     this.slideInRef.requireConfirmationWhen(() => of(this.form.dirty));
+
+    this.form.controls.require_tls.valueChanges.pipe(
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((requireTls) => this.updateListenersTls(requireTls));
   }
 
   ngOnInit(): void {
@@ -206,10 +215,11 @@ export class ServiceS3Component implements OnInit {
   }
 
   protected addListener(listener?: S3Listener): void {
+    const requireTls = this.form.controls.require_tls.value;
     this.form.controls.listeners.push(this.fb.group({
       address: [listener?.address ?? '', Validators.required],
       port: [listener?.port ?? defaultPort, [Validators.required, portRangeValidator()]],
-      tls: [listener?.tls ?? false],
+      tls: [{ value: requireTls || (listener?.tls ?? true), disabled: requireTls }],
     }));
   }
 
@@ -220,6 +230,8 @@ export class ServiceS3Component implements OnInit {
   protected onSubmit(): void {
     const values = this.form.getRawValue();
     const update = {
+      require_tls: values.require_tls,
+      tls_min_version: values.tls_min_version,
       listeners: values.listeners,
       certificate: values.certificate,
       servers: values.servers,
@@ -253,11 +265,29 @@ export class ServiceS3Component implements OnInit {
     });
   }
 
+  /**
+   * Middleware refuses a plaintext listener while TLS is required, so turning the requirement on turns TLS on for
+   * every row and locks it. Turning it off unlocks the rows and leaves their values as they are.
+   */
+  private updateListenersTls(requireTls: boolean): void {
+    this.form.controls.listeners.controls.forEach(({ controls: { tls } }) => {
+      if (requireTls) {
+        tls.setValue(true);
+        tls.disable();
+      } else {
+        tls.enable();
+      }
+    });
+  }
+
   private setConfigForEdit(config: S3Config): void {
+    // Set before the listeners are added: `addListener` turns TLS on for a row while TLS is required.
+    this.form.controls.require_tls.setValue(config.require_tls);
     config.listeners.forEach((listener) => this.addListener(listener));
     config.global_grants.forEach((grant) => this.form.controls.global_grants.push(createS3GrantFormGroup(grant)));
     const [auditMode, auditActions] = this.auditMaskToForm(config.default_audit);
     this.form.patchValue({
+      tls_min_version: config.tls_min_version,
       certificate: config.certificate,
       servers: config.servers,
       region: config.region,
