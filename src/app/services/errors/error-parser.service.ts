@@ -339,6 +339,15 @@ export class ErrorParserService {
           message: String(error.error),
         };
       }
+      case 422: {
+        // `/_download` answers 422 with the failed job's error as plain text.
+        const jobError = typeof error.error === 'string' && error.error.trim();
+        return {
+          title: this.translate?.instant('Error ({code})', { code: error.status })
+            || `Error (${error.status})`,
+          message: jobError ? `<pre>${jobError}</pre>` : error.message,
+        };
+      }
       case 500: {
         const errorMessage = (error.error as Record<string, string>)?.error_message;
         if (errorMessage) {

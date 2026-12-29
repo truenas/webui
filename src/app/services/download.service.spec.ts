@@ -1,7 +1,7 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { createServiceFactory, mockProvider, SpectatorService } from '@ngneat/spectator/jest';
 import { Store } from '@ngrx/store';
-import { of } from 'rxjs';
+import { lastValueFrom, of, throwError } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { TaskState } from 'app/enums/task-state.enum';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -48,6 +48,34 @@ describe('DownloadService', () => {
       expect(anchorMock.download).toBe(filename);
       expect(anchorMock.click).toHaveBeenCalled();
       expect(anchorMock.remove).toHaveBeenCalled();
+    });
+  });
+
+  describe('streamDownloadFile', () => {
+    it('rethrows a 422 response with its body read as text', async () => {
+      const body = new Blob(['[EINVAL] report_name: invalid report name.']);
+      // jsdom does not implement Blob.text().
+      body.text = () => Promise.resolve('[EINVAL] report_name: invalid report name.');
+      spectator.inject(HttpClient).post.mockReturnValue(throwError(() => new HttpErrorResponse({
+        error: body,
+        status: 422,
+        url: '/_download/1',
+      })));
+
+      await expect(lastValueFrom(spectator.service.streamDownloadFile('/_download/1', 'report.csv', 'text/csv')))
+        .rejects.toMatchObject({
+          status: 422,
+          url: '/_download/1',
+          error: '[EINVAL] report_name: invalid report name.',
+        });
+    });
+
+    it('rethrows other errors unchanged', async () => {
+      const error = new HttpErrorResponse({ error: new Blob(['']), status: 404 });
+      spectator.inject(HttpClient).post.mockReturnValue(throwError(() => error));
+
+      await expect(lastValueFrom(spectator.service.streamDownloadFile('/_download/1', 'report.csv', 'text/csv')))
+        .rejects.toBe(error);
     });
   });
 

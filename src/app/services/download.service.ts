@@ -1,8 +1,12 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Store } from '@ngrx/store';
-import { Observable, switchMap } from 'rxjs';
-import { map, take, tap } from 'rxjs/operators';
+import {
+  from, Observable, switchMap, throwError,
+} from 'rxjs';
+import {
+  catchError, map, take, tap,
+} from 'rxjs/operators';
 import { observeJob } from 'app/helpers/operators/observe-job.operator';
 import { selectJob } from 'app/modules/jobs/store/job.selectors';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -66,12 +70,34 @@ export class DownloadService {
           return new Blob([blob], { type: mimeType });
         },
       ),
+      catchError((error: unknown) => this.rethrowWithTextBody(error)),
     );
   }
 
   downloadUrl(url: string, filename: string, mimeType: string): Observable<Blob> {
     return this.streamDownloadFile(url, filename, mimeType).pipe(
       tap((blob) => this.downloadBlob(blob, filename)),
+    );
+  }
+
+  /**
+   * With `responseType: 'blob'` an error body arrives as a Blob too. When the job behind a download fails,
+   * middleware answers 422 with the job's error as plain text, so read it for the error dialog to show.
+   */
+  private rethrowWithTextBody(error: unknown): Observable<never> {
+    if (!(error instanceof HttpErrorResponse) || error.status !== 422 || !(error.error instanceof Blob)) {
+      return throwError(() => error);
+    }
+
+    return from(error.error.text()).pipe(
+      switchMap((body) => throwError(() => (body
+        ? new HttpErrorResponse({
+            error: body,
+            headers: error.headers,
+            status: error.status,
+            url: error.url ?? undefined,
+          })
+        : error))),
     );
   }
 }
