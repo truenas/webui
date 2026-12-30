@@ -165,7 +165,11 @@
             <tn-list-item>
               <strong>{{ 'Hostname' | translate }}:</strong>
               @if (isLoaded()) {
-                <span tnTestIdType="text" [tnTestId]="['system-info-passive', 'hostname']">
+                <span
+                  tnTestIdType="text"
+                  [tnTestId]="['system-info-passive', 'hostname']"
+                  [tnTooltip]="systemInfo()?.hostname"
+                >
                   {{ systemInfo()?.hostname }}
                 </span>
               } @else {
@@ -177,8 +181,13 @@
           <tn-list-item>
             <strong>{{ 'Uptime' | translate }}:</strong>
             @if (isLoaded()) {
-              <span tnTestIdType="text" [tnTestId]="['system-info-passive', 'uptime']">
-                {{ uptime() | uptime: datetime() }}
+              @let uptimeText = uptime() | uptime: datetime();
+              <span
+                tnTestIdType="text"
+                [tnTestId]="['system-info-passive', 'uptime']"
+                [tnTooltip]="uptimeText"
+              >
+                {{ uptimeText }}
               </span>
             } @else {
               <ng-container *ngTemplateOutlet="skeletonLoader"></ng-container>
