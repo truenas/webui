@@ -465,6 +465,11 @@ describe('ZvolFormComponent', () => {
       + ' are saved. Always is recommended for VM and iSCSI storage.';
     const disabledWarning = expect.stringContaining('Disabled is not safe for production data.') as string;
 
+    function getWarningIcon(): HTMLElement | null {
+      return spectator.queryAll<HTMLButtonElement>('ix-details-item button')
+        .find((button) => button.querySelector('tn-icon[name="alert"]')) ?? null;
+    }
+
     afterEach(() => {
       spectator.inject(MockStore).resetSelectors();
     });
@@ -540,6 +545,28 @@ describe('ZvolFormComponent', () => {
     it('leaves the sync of an existing zvol alone on Enterprise', async () => {
       await openForm(false, ProductType.Enterprise);
       expect((await mainDetails.getValues())['Sync']).toBe('Inherit (standard)');
+      expect(spectator.inject(DialogService).confirm).not.toHaveBeenCalled();
+    });
+
+    it('keeps a warning icon next to Sync while the choice is not the recommended one', async () => {
+      await openForm(true, ProductType.Enterprise);
+      answerSyncWarning(true);
+      expect(getWarningIcon()).toBeNull();
+
+      await setEditableSelect(mainDetails, 'Sync', 'Standard');
+      expect(getWarningIcon()?.getAttribute('aria-label')).toBe(notAlwaysWarning);
+
+      await setEditableSelect(mainDetails, 'Sync', 'Disabled');
+      expect(getWarningIcon()?.getAttribute('aria-label')).toEqual(disabledWarning);
+
+      await setEditableSelect(mainDetails, 'Sync', 'Always');
+      expect(getWarningIcon()).toBeNull();
+    });
+
+    it('shows the warning icon for a zvol that already has Sync disabled, without asking', async () => {
+      await openForm(false, ProductType.CommunityEdition, syncProperty(DatasetSync.Disabled, ZfsPropertySource.Local));
+
+      expect(getWarningIcon()?.getAttribute('aria-label')).toEqual(disabledWarning);
       expect(spectator.inject(DialogService).confirm).not.toHaveBeenCalled();
     });
 

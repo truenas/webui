@@ -11,7 +11,7 @@ import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   InputType, TnButtonToggleComponent, TnButtonToggleGroupComponent, TnCheckboxComponent, TnFormFieldComponent,
-  TnFormSectionComponent, TnInputComponent, TnSelectComponent, TnTestIdDirective,
+  TnFormSectionComponent, TnIconComponent, TnInputComponent, TnSelectComponent, TnTestIdDirective, TnTooltipDirective,
 } from '@truenas/ui-components';
 import {
   finalize, forkJoin, map, Observable, of, switchMap, throwError,
@@ -131,7 +131,9 @@ const zvolErrorFields: Record<string, string> = {
     DetailsTableComponent,
     DetailsItemComponent,
     FileSizePipe,
+    TnIconComponent,
     TnTestIdDirective,
+    TnTooltipDirective,
   ],
   providers: [SignalFormErrors],
 })
@@ -183,6 +185,15 @@ export class ZvolFormComponent extends IxFormHostForm<Dataset, ZvolFormModel> im
   private readonly inheritedSync = signal<string | null>(null);
   /** The Sync the user last kept, so a cancelled warning can put it back. */
   private acceptedSync: string | null = null;
+
+  /** Kept next to Sync while the choice is not a recommended one. Disabled never is, even if the zvol came with it. */
+  protected readonly syncWarning = computed(() => {
+    const sync = this.model().sync;
+    return this.getEffectiveSync(sync) === DatasetSync.Disabled as string
+      ? helptextZvol.syncDisabledWarning
+      : this.getSyncWarning(sync);
+  });
+
   protected readonly hasDeduplication = signal(false);
 
   private readonly model = signal<ZvolFormModel>(defaultZvolModel());

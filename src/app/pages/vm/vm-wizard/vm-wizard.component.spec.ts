@@ -202,6 +202,36 @@ describe('VmWizardComponent', () => {
     await goToNextStep();
   }
 
+  async function saveWithFailingImageImport(): Promise<void> {
+    jest.spyOn(spectator.inject(DialogService), 'jobDialog').mockReturnValue({
+      afterClosed: () => throwError(() => new Error('Bad image')),
+    } as unknown as JobProgressDialogRef<unknown>);
+
+    await setField('Guest Operating System', 'Linux');
+    await setField('Name', 'test');
+    await setField('Enable Display (VNC)', false);
+    await goToNextStep();
+    await goToNextStep();
+
+    await setField('Import Image', true);
+    await setField('Image Source', '/mnt/poolio/disk.qcow2');
+    await setField('Zvol Location', 'poolio');
+    // Image checks wait for typing to stop.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 350);
+    });
+    await spectator.fixture.whenStable();
+    await goToNextStep();
+    await setField('Attach NIC', 'eno2');
+    await goToNextStep();
+    await goToNextStep();
+    await goToNextStep();
+
+    const save = await loader.getHarness(TnButtonHarness.with({ label: 'Save' }));
+    await save.click();
+    await spectator.fixture.whenStable();
+  }
+
   it('sets CPU, memory and disk size defaults when OS is selected', async () => {
     await setField('Guest Operating System', 'Windows');
     await setField('Name', 'test');
@@ -231,33 +261,7 @@ describe('VmWizardComponent', () => {
   });
 
   it('goes back to Disks and shows the error under Image Source when the image conversion fails', async () => {
-    jest.spyOn(spectator.inject(DialogService), 'jobDialog').mockReturnValue({
-      afterClosed: () => throwError(() => new Error('Bad image')),
-    } as unknown as JobProgressDialogRef<unknown>);
-
-    await setField('Guest Operating System', 'Linux');
-    await setField('Name', 'test');
-    await setField('Enable Display (VNC)', false);
-    await goToNextStep();
-    await goToNextStep();
-
-    await setField('Import Image', true);
-    await setField('Image Source', '/mnt/poolio/disk.qcow2');
-    await setField('Zvol Location', 'poolio');
-    // Image checks wait for typing to stop.
-    await new Promise((resolve) => {
-      setTimeout(resolve, 350);
-    });
-    await spectator.fixture.whenStable();
-    await goToNextStep();
-    await setField('Attach NIC', 'eno2');
-    await goToNextStep();
-    await goToNextStep();
-    await goToNextStep();
-
-    const save = await loader.getHarness(TnButtonHarness.with({ label: 'Save' }));
-    await save.click();
-    await spectator.fixture.whenStable();
+    await saveWithFailingImageImport();
 
     expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('pool.dataset.delete', [
       expect.stringContaining('poolio/test-'),
@@ -435,6 +439,35 @@ describe('VmWizardComponent', () => {
       { sync: DatasetSync.Always },
     );
     expect(closedSpy).toHaveBeenCalledWith(true);
+  });
+
+  it('keeps the VM and shows an error when Sync cannot be set on the new disk zvol', async () => {
+    const mockStore$ = spectator.inject(MockStore);
+    mockStore$.overrideSelector(selectProductType, ProductType.Enterprise);
+    mockStore$.refreshState();
+    jest.spyOn(spectator.inject(DatasetApiService), 'updateDataset')
+      .mockReturnValue(throwError(() => new Error('Not authorized')));
+    const showError = jest.spyOn(spectator.inject(DialogService), 'error').mockReturnValue(of(true));
+    await fillWizard();
+
+    const submit = await loader.getHarness(TnButtonHarness.with({ label: 'Save' }));
+    await submit.click();
+
+    expect(showError).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Error setting Sync on the disk zvol' }),
+    );
+    expect(closedSpy).toHaveBeenCalledWith(true);
+  });
+
+  it('creates the zvol for an imported image with Sync set to Always on Enterprise', async () => {
+    const mockStore$ = spectator.inject(MockStore);
+    mockStore$.overrideSelector(selectProductType, ProductType.Enterprise);
+    mockStore$.refreshState();
+    await saveWithFailingImageImport();
+
+    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('pool.dataset.create', [
+      expect.objectContaining({ sync: DatasetSync.Always }),
+    ]);
   });
 
   // The footerless panel host renders its progress bar from `form()?.isBusy?.()`, an OPTIONAL
