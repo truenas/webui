@@ -12,12 +12,19 @@
 }
 
 // The version row packs a copy button next to the version text, so the label span
-// has to become a flex row.
+// has to become a flex row. The row's own ellipsis does not reach flex children, so each
+// value has to truncate itself.
 :host tn-list-item {
   @include tn-list-item-primary-text {
     align-items: center;
     display: flex;
     gap: 8px;
+
+    > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   }
 }
 
@@ -92,8 +99,11 @@
           order: 2;
         }
 
+        // A grid item is at least as wide as its content by default, so a long value would
+        // push the column past the card instead of truncating.
         .content-right {
           max-width: 100%;
+          min-width: 0;
           order: 1;
         }
 

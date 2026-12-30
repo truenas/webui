@@ -2,6 +2,7 @@ import { Router } from '@angular/router';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
+import { TnTooltipDirective } from '@truenas/ui-components';
 import { BehaviorSubject, of } from 'rxjs';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ProductType } from 'app/enums/product-type.enum';
@@ -135,6 +136,17 @@ describe('WidgetSysInfoPassiveComponent', () => {
         'System Serial: AA-00002',
         'Uptime: 1 minute 17 seconds as of 03:56 PM (America/Los_Angeles)',
       ]);
+    });
+
+    it('gives the values that can be cut off a tooltip with the full text', () => {
+      store$.overrideSelector(selectIsIxHardware, false);
+      store$.refreshState();
+      spectator.detectChanges();
+
+      const tooltips = spectator.queryAll(TnTooltipDirective)
+        .map((tooltip) => tooltip.message());
+      expect(tooltips).toContain('test-hostname-b');
+      expect(tooltips).toContain('1 minute 17 seconds as of 03:56 PM (America/Los_Angeles)');
     });
 
     it('checks Uptime changed over time', () => {
