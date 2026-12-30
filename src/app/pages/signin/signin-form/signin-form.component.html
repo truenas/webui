@@ -2,15 +2,15 @@
   novalidate
   role="form"
   [attr.aria-label]="'Sign In Form' | translate"
-  [formGroup]="form"
+  [formRoot]="form"
   (submit)="hasTwoFactor() ? loginWithOtp() : login()"
 >
   @if (!hasTwoFactor()) {
     <tn-form-field class="username-input" [label]="'Username' | translate">
       <tn-input
-        formControlName="username"
         name="username"
         autocomplete="username"
+        [formField]="form.username"
         [ariaLabel]="'Username' | translate"
         [prefixIcon]="tnIconMarker('account', 'mdi')"
       ></tn-input>
@@ -18,10 +18,10 @@
 
     <tn-form-field class="password-input" [label]="'Password' | translate">
       <tn-input
-        formControlName="password"
         name="password"
         autocomplete="current-password"
         suffixActionTestId="toggle-password-password"
+        [formField]="form.password"
         [testId]="'password'"
         [ariaLabel]="'Password' | translate"
         [inputType]="isPasswordVisible() ? InputType.PlainText : InputType.Password"
@@ -72,11 +72,10 @@
     >
       <tn-input
         #otpInput
-        formControlName="otp"
         name="otp"
         autocomplete="one-time-code"
+        [formField]="form.otp"
         [ariaLabel]="'Two-Factor Authentication Code' | translate"
-        [required]="true"
         [prefixIcon]="tnIconMarker('cellphone-link', 'mdi')"
       ></tn-input>
     </tn-form-field>

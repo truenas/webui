@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="true"
   [submitHandler]="handleSubmit"
   (closed)="closed.emit($event)"
@@ -9,27 +9,27 @@
       [tooltip]="'Automatically switch to the preferred theme based on the OS appearance' | translate"
     >
       <tn-checkbox
-        formControlName="syncThemeWithOS"
+        [formField]="form.syncThemeWithOS"
         [label]="'Sync Theme With OS' | translate"
       ></tn-checkbox>
     </tn-form-field>
-    @if (!isSyncWithOs()) {
+    @if (!form.syncThemeWithOS().value()) {
       <tn-form-field [label]="'Theme' | translate" [required]="true">
         <tn-select
-          formControlName="theme"
+          [formField]="form.theme"
           [options]="themeOptions"
         ></tn-select>
       </tn-form-field>
     } @else {
       <tn-form-field [label]="'Light Theme' | translate" [required]="true">
         <tn-select
-          formControlName="lightTheme"
+          [formField]="form.lightTheme"
           [options]="lightThemeOptions"
         ></tn-select>
       </tn-form-field>
       <tn-form-field [label]="'Dark Theme' | translate" [required]="true">
         <tn-select
-          formControlName="darkTheme"
+          [formField]="form.darkTheme"
           [options]="darkThemeOptions"
         ></tn-select>
       </tn-form-field>
@@ -41,7 +41,7 @@
     >
       <tn-input
         id="session-timeout"
-        formControlName="token_lifetime"
+        [formField]="form.token_lifetime"
         [inputType]="InputType.Number"
         [allowDecimals]="false"
       ></tn-input>
@@ -51,20 +51,20 @@
   <tn-form-section [heading]="'Localization' | translate">
     <tn-form-field [label]="'Language' | translate" [required]="true">
       <tn-autocomplete
-        formControlName="language"
+        [formField]="form.language"
         [options]="languageOptions()"
         [requireSelection]="true"
       ></tn-autocomplete>
     </tn-form-field>
     <tn-form-field [label]="'Date Format' | translate">
       <tn-select
-        formControlName="date_format"
+        [formField]="form.date_format"
         [options]="dateFormatOptions()"
       ></tn-select>
     </tn-form-field>
     <tn-form-field [label]="'Time Format' | translate">
       <tn-select
-        formControlName="time_format"
+        [formField]="form.time_format"
         [options]="timeFormatOptions()"
       ></tn-select>
     </tn-form-field>

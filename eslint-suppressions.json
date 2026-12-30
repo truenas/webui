@@ -99,11 +99,6 @@
       "count": 1
     }
   },
-  "src/app/modules/layout/topbar/user-menu/preferences-form/preferences-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/modules/scheduler/components/scheduler-modal/scheduler-modal.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
@@ -319,16 +314,6 @@
       "count": 1
     }
   },
-  "src/app/pages/signin/set-admin-password-form/set-admin-password-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/signin/signin-form/signin-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/storage/components/dashboard-pool/export-disconnect-modal/export-disconnect-modal.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
@@ -415,11 +400,6 @@
     }
   },
   "src/app/pages/system/network/components/default-gateway-dialog/default-gateway-dialog.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/two-factor-auth/two-factor.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }
