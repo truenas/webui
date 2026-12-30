@@ -37,7 +37,7 @@ describe('getResilverSummary', () => {
       weekday: [],
     } as ResilverConfig;
 
-    const result = getResilverSummary(config, translate);
+    const result = getResilverSummary(config, translate, 'HH:mm');
     expect(result).toBe('Never');
   });
 
@@ -57,7 +57,7 @@ describe('getResilverSummary', () => {
       ],
     } as ResilverConfig;
 
-    const result = getResilverSummary(config, translate);
+    const result = getResilverSummary(config, translate, 'HH:mm');
     expect(result).toBe('Between 08:00 and 18:00 every day of the week');
   });
 
@@ -72,7 +72,7 @@ describe('getResilverSummary', () => {
       ],
     } as ResilverConfig;
 
-    const result = getResilverSummary(config, translate);
+    const result = getResilverSummary(config, translate, 'HH:mm');
     expect(result).toBe('Between 10:00 and 20:00 on weekends');
   });
 
@@ -90,7 +90,7 @@ describe('getResilverSummary', () => {
       ],
     } as ResilverConfig;
 
-    const result = getResilverSummary(config, translate);
+    const result = getResilverSummary(config, translate, 'HH:mm');
     expect(result).toBe('Between 09:00 and 17:00 on weekdays');
   });
 
@@ -105,7 +105,18 @@ describe('getResilverSummary', () => {
       ],
     } as ResilverConfig;
 
-    const result = getResilverSummary(config, translate);
+    const result = getResilverSummary(config, translate, 'HH:mm');
     expect(result).toBe('Between 09:00 and 17:00 on Monday, Wednesday');
+  });
+
+  it('shows times in a 12-hour format when one is given', () => {
+    const config = {
+      enabled: true,
+      begin: '18:00',
+      end: '09:00',
+      weekday: [Weekday.Monday],
+    } as ResilverConfig;
+
+    expect(getResilverSummary(config, translate, 'hh:mm aa')).toBe('Between 06:00 PM and 09:00 AM on Monday');
   });
 });

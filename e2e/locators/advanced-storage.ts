@@ -43,12 +43,12 @@ export const advancedStorageLocators = {
      * once refused, the reason.
      */
     weekdayField: '[data-test="form-field-weekday"]',
-    /** "From". Its options are labelled `HH:MM:00` and carry the value `HH:MM`. */
+    /** "From". Its option ids are keyed `HH:MM:00`, whatever Time Format the labels are in. */
     begin: '[data-test="select-begin"]',
-    beginOption: (label: string): string => `[data-test="option-begin-${kebabTestSegment(label)}"]`,
+    beginOption: (time: string): string => `[data-test="option-begin-${kebabTestSegment(time)}"]`,
     /** "To", the same options as {@link begin}. */
     end: '[data-test="select-end"]',
-    endOption: (label: string): string => `[data-test="option-end-${kebabTestSegment(label)}"]`,
+    endOption: (time: string): string => `[data-test="option-end-${kebabTestSegment(time)}"]`,
     /** `<tn-button [testId]="'save'">` on the side panel container. */
     save: '[data-test="button-save"]',
     /** The side panel's dismiss control. It asks first only when the form has unsaved edits. */

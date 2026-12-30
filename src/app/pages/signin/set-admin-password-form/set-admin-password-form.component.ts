@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  FormBuilder, Validators, FormsModule, ReactiveFormsModule,
-} from '@angular/forms';
+  form, FormRoot, required, validate,
+} from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   InputType, TnBannerComponent, TnButtonComponent, TnFormFieldComponent, TnInputComponent, tnIconMarker,
@@ -10,8 +10,9 @@ import {
 import { switchMap } from 'rxjs/operators';
 import { LoginResult } from 'app/enums/login-result.enum';
 import { AuthService } from 'app/modules/auth/auth.service';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
-import { matchOthersFgValidator } from 'app/modules/forms/ix-forms/validators/password-validation/password-validation';
+import { IxReadonlyInputDirective } from 'app/modules/forms/signal-forms/ix-readonly-input.directive';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { SigninStore } from 'app/pages/signin/store/signin.store';
@@ -25,20 +26,21 @@ const adminUsername = 'truenas_admin' as const;
   styleUrls: ['./set-admin-password-form.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
-    ReactiveFormsModule,
+    signalFormImports,
+    FormRoot,
+    IxReadonlyInputDirective,
     TnBannerComponent,
     TnButtonComponent,
     TnFormFieldComponent,
     TnInputComponent,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
 export class SetAdminPasswordFormComponent {
-  private formBuilder = inject(FormBuilder);
   private api = inject(ApiService);
   private authService = inject(AuthService);
-  private errorHandler = inject(FormErrorHandlerService);
+  private serverErrors = inject(SignalFormErrors);
   private translate = inject(TranslateService);
   private signinStore = inject(SigninStore);
   private snackbar = inject(SnackbarService);
@@ -73,26 +75,25 @@ export class SetAdminPasswordFormComponent {
     matchOther: this.translate.instant('Passwords do not match'),
   };
 
-  form = this.formBuilder.nonNullable.group({
-    // No required validator: the field is readonly and always prefilled, and a
-    // validator here would now render an inferred required asterisk in tn-form-field.
-    username: [adminUsername],
-    password: ['', Validators.required],
-    password2: ['', [
-      Validators.required,
-    ]],
-  }, {
-    validators: [
-      matchOthersFgValidator(
-        'password2',
-        ['password'],
-        this.translate.instant('Passwords do not match'),
-      ),
-    ],
+  private readonly model = signal({ username: adminUsername, password: '', password2: '' });
+
+  protected readonly form = form(this.model, (path) => {
+    // Username has no required rule: the field is read-only and always prefilled, and a rule here would
+    // render a required asterisk in tn-form-field.
+    required(path.password);
+    required(path.password2);
+    validate(path.password2, ({ value, valueOf }) => {
+      return value() === valueOf(path.password) ? null : { kind: 'matchOther' };
+    });
+    this.serverErrors.apply(path);
   });
 
+  constructor() {
+    this.serverErrors.connect(this.form);
+  }
+
   protected onSubmit(): void {
-    const { username, password } = this.form.getRawValue();
+    const { username, password } = this.model();
     this.signinStore.setLoadingState(true);
     this.hasSubmitted.set(true);
 
@@ -112,7 +113,7 @@ export class SetAdminPasswordFormComponent {
         this.snackbar.error(this.translate.instant('Login error. Please try again.'));
       },
       error: (error: unknown) => {
-        this.errorHandler.handleValidationErrors(error, this.form);
+        this.serverErrors.handleValidationErrors(error);
         this.signinStore.setLoadingState(false);
       },
     });

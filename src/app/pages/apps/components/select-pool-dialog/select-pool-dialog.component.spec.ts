@@ -50,6 +50,16 @@ describe('SelectPoolDialogComponent', () => {
     expect(await poolSelect.getOptions()).toEqual(['pool1', 'pool2']);
   });
 
+  it('disables Choose until a pool is selected', async () => {
+    const chooseButton = await loader.getHarness(TnButtonHarness.with({ label: 'Choose' }));
+    expect(await chooseButton.isDisabled()).toBe(true);
+
+    const poolSelect = await loader.getHarness(TnSelectHarness);
+    await poolSelect.selectOption('pool2');
+
+    expect(await chooseButton.isDisabled()).toBe(false);
+  });
+
   it('sets a pool for applications when form is submitted', async () => {
     const poolSelect = await loader.getHarness(TnSelectHarness);
     await poolSelect.selectOption('pool2');

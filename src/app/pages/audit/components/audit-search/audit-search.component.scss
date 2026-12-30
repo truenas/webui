@@ -49,5 +49,27 @@
     button {
       flex-shrink: 0;
     }
+
+    // The box takes the whole row, with the Basic/Advanced toggle and Search below it. The toggle belongs to
+    // `ix-search-input`, so its wrappers drop out of the layout to let the toggle share a row with Search.
+    @media (max-width: $breakpoint-tablet) {
+      flex-wrap: wrap;
+
+      .search-input,
+      ::ng-deep :is(ix-basic-search, ix-advanced-search, ix-advanced-search .search-row) {
+        display: contents;
+      }
+
+      ::ng-deep :is(.search-field, .advanced-search, .query-error) {
+        flex: 1 0 100%;
+      }
+
+      // The query error comes after the toggle in the DOM, but reads as part of the box.
+      ::ng-deep .switch-link,
+      tn-button {
+        align-self: center;
+        order: 1;
+      }
+    }
   }
 }

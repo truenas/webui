@@ -387,6 +387,18 @@ describe('SystemSecurityFormComponent', () => {
       });
     });
 
+    it.each([
+      ['Min Password Age', 'Must be between 1 and 365.'],
+      ['Max Password Age', 'Must be between 7 and 365, or no more than 60 when STIG mode is enabled.'],
+      ['Password Complexity Ruleset', 'All four are required when STIG mode is enabled.'],
+      ['Min Password Length', 'Must be between 8 and 128 characters, or at least 15 when STIG mode is enabled.'],
+      ['Password History Length', 'Must be between 1 and 10, or at least 5 when STIG mode is enabled.'],
+    ])('states the regular and STIG limits in the %s tooltip', async (label, limits) => {
+      const field = await loader.getHarness(TnFormControlHarness.with({ label }));
+
+      expect(await field.getTooltip()).toContain(limits);
+    });
+
     it('enables FIPS and corrects invalid values when STIG is enabled', async () => {
       await setInput('min_password_age', 0);
       await setInput('max_password_age', 90);

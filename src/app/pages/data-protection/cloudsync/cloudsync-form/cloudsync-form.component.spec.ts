@@ -27,6 +27,7 @@ import {
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
 import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { activeValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { CloudSyncFormComponent } from 'app/pages/data-protection/cloudsync/cloudsync-form/cloudsync-form.component';
@@ -149,6 +150,7 @@ describe('CloudSyncFormComponent', () => {
       TransferModeExplanationComponent,
     ],
     providers: [
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
       mockAuth(),
       mockProvider(DialogService, {
         jobDialog: jest.fn(() => ({

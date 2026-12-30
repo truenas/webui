@@ -55,7 +55,7 @@ export async function toggleResilverWeekdays(page: Page, days: [string, ...strin
   await expect(page.locator(form.save)).toBeVisible();
 }
 
-/** Picks From and To in the open form, by the labels the selects show: `HH:MM:00`. */
+/** Picks From and To in the open form, by the 24-hour time their option ids carry: `HH:MM:00`. */
 export async function chooseResilverWindow(page: Page, begin: string, end: string): Promise<void> {
   const { form } = advancedStorageLocators;
   await selectOption(page, form.begin, form.beginOption(begin));

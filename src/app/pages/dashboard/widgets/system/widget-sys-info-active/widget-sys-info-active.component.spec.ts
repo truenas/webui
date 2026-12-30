@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { TnButtonHarness } from '@truenas/ui-components';
+import { TnButtonHarness, TnTooltipDirective } from '@truenas/ui-components';
 import { BehaviorSubject } from 'rxjs';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ProductType } from 'app/enums/product-type.enum';
@@ -136,6 +136,18 @@ describe('WidgetSysInfoActiveComponent', () => {
     const items = spectator.queryAll('tn-list-item')
       .map((item) => item.textContent!.replace(/\s+/g, ' ').trim());
     expect(items).toContain('Edition: Commercial');
+  });
+
+  it('gives the values that can be cut off a tooltip with the full text', () => {
+    const store$ = spectator.inject(MockStore);
+    store$.overrideSelector(selectIsIxHardware, false);
+    store$.refreshState();
+    spectator.detectChanges();
+
+    const tooltips = spectator.queryAll(TnTooltipDirective)
+      .map((tooltip) => tooltip.message());
+    expect(tooltips).toContain('test-hostname-a');
+    expect(tooltips).toContain('23 hours 12 minutes as of 03:56 PM (America/Los_Angeles)');
   });
 
   it('checks Uptime changed over time', () => {

@@ -1,0 +1,29 @@
+@import '../../../sharing/components/tn-table-in-card';
+@import '../../../sharing/components/card-search-header';
+@import '../../../sharing/components/page-header-title-row';
+@import '../../../sharing/components/sort-bar-link';
+
+@include tn-table-in-card;
+@include card-search-header;
+@include page-header-title-row;
+@include sort-bar-link;
+
+.snapshots-link {
+  color: var(--primary);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}
+
+// Tells apart the cards of two tasks on one dataset, which is why only a card shows it.
+.naming-schema {
+  color: var(--tn-fg2);
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}

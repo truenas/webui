@@ -1,3 +1,5 @@
+@import 'scss-imports/variables';
+
 .header {
   align-items: baseline;
   border-bottom: 1px solid var(--lines);
@@ -18,6 +20,17 @@
   .dataset-path {
     display: flex;
     margin-left: 10px;
+
+    // Let a long path wrap instead of pushing Cancel out of the card.
+    @media (max-width: $breakpoint-tablet) {
+      margin-right: 10px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+
+      .header-label {
+        flex-shrink: 0;
+      }
+    }
   }
 
   .cancel-button {
@@ -33,6 +46,11 @@
     column-gap: 40px;
     display: flex;
     width: 100%;
+
+    @media (max-width: $breakpoint-tablet) {
+      flex-direction: column;
+      row-gap: 8px;
+    }
 
     .control {
       align-items: flex-start;
@@ -54,6 +72,10 @@
     margin: 0;
     margin-right: 20px;
     min-width: 220px;
+
+    @media (max-width: $breakpoint-tablet) {
+      margin-right: 0;
+    }
   }
 }
 
@@ -81,6 +103,10 @@
 .columns {
   display: flex;
   padding: 0;
+
+  @media (max-width: $breakpoint-tablet) {
+    display: block;
+  }
 
   .column-left {
     background-color: var(--contrast-darker);

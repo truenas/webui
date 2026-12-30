@@ -8,6 +8,25 @@ export function scheduleToCrontab(schedule: Schedule): string {
   return `0 ${schedule.hour} ${schedule.dom} ${schedule.month} ${schedule.dow}`;
 }
 
+/**
+ * A sort key that orders schedules by their pattern (day of month, month, day of week), then by
+ * time of day. It does not depend on the user's Time Format, unlike the description shown in a
+ * Frequency column, which sorts wrongly as text in a 12-hour format.
+ */
+export function getScheduleSortKey(schedule: Schedule | null | undefined): string {
+  if (!schedule) {
+    return '';
+  }
+
+  const hour = String(schedule.hour || '0');
+  const minute = String(schedule.minute || '0');
+  const dom = String(schedule.dom || '*');
+  const month = String(schedule.month || '*');
+  const dow = String(schedule.dow || '*');
+
+  return `${dom}|${month}|${dow}|${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`;
+}
+
 export interface ScheduleActiveHours {
   start: string;
   end: string;

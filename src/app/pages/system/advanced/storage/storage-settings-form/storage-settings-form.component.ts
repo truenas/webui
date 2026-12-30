@@ -23,6 +23,7 @@ import { helptextSystemAdvanced } from 'app/helptext/system/advanced';
 import { AuthService } from 'app/modules/auth/auth.service';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { timeOptionTestId } from 'app/modules/forms/ix-forms/constants/tn-select-option-test-id.constant';
 import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { patchModelValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
@@ -123,6 +124,7 @@ export class StorageSettingsFormComponent extends IxFormHostForm<boolean, Storag
   protected poolOptions$ = this.api.call('systemdataset.pool_choices').pipe(choicesToOptions());
   protected daysOfWeek$ = of(mapToOptions(weekdayLabels, this.translate));
   protected timeOptions$ = of(this.taskService.getTimeOptions());
+  protected readonly timeOptionTestId = timeOptionTestId;
 
   protected isSmbRunning$ = this.store$.select(selectService(ServiceName.Cifs)).pipe(
     map((service) => service?.state === ServiceStatus.Running),

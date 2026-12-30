@@ -1,7 +1,19 @@
 @import '../../card-title';
+@import '../../../sharing/components/tn-table-card-rows';
+@import '../../../sharing/components/share-disabled-badge';
 
 @include card-title;
 @include card-flush-table;
+@include tn-table-card-rows(16px);
+@include share-disabled-badge;
+
+// Tells apart the cards of two tasks on one dataset, which is why only a card shows it.
+.naming-schema {
+  color: var(--tn-fg2);
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
 
 // Hand-rolled footer mirroring tn-card's small-padding footer. The card renders its
 // table flush ([padContent]="false"), so the content area has no padding to break out
@@ -11,11 +23,17 @@
 .card-footer {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 16px;
   margin: 0;
   padding: 12px 16px;
   border-top: 1px solid var(--tn-lines, #e5e7eb);
+
+  // Add stays at the right end when it wraps under the links on a phone.
+  > :last-child {
+    margin-left: auto;
+  }
 
   &__start {
     display: flex;

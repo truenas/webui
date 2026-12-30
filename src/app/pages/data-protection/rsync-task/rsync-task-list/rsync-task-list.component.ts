@@ -31,7 +31,7 @@ import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/p
 import { FlattenEmptyMessagePipe } from 'app/modules/pipes/flatten-empty-message/flatten-empty-message.pipe';
 import { YesNoPipe } from 'app/modules/pipes/yes-no/yes-no.pipe';
 import { CrontabExplanationPipe } from 'app/modules/scheduler/pipes/crontab-explanation.pipe';
-import { scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
+import { getScheduleSortKey, scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SidePanelForm } from 'app/modules/slide-ins/side-panel-form.directive';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
@@ -190,6 +190,8 @@ export class RsyncTaskListComponent implements OnInit {
         title: this.titles().frequency,
         columnName: 'frequency',
         getValue: (row) => this.getFrequency(row),
+        // The description follows the user's Time Format, so in 12-hour text it does not sort by time.
+        sortBy: (row) => getScheduleSortKey(row.schedule),
       }),
       column({
         title: this.titles().nextRun,

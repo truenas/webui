@@ -6,7 +6,7 @@ import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory, mockProvider, SpectatorFactory } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
-  TnButtonHarness, TnChipHarness, TnSelectHarness, TnSlideToggleHarness, TnTableHarness,
+  TnButtonHarness, TnChipHarness, TnSelectHarness, TnSlideToggleHarness, TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { MockComponent, MockPipe } from 'ng-mocks';
 import { of } from 'rxjs';
@@ -45,6 +45,14 @@ describe('SnapshotTaskListComponent', () => {
   let spectator: Spectator<SnapshotTaskListComponent>;
   let loader: HarnessLoader;
   let table: TnTableHarness;
+  let restoreResizeObserver: () => void;
+
+  beforeEach(() => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
+  });
+
+  afterEach(() => restoreResizeObserver());
+
   const snapshotTasksList = [
     {
       id: 1,
@@ -109,7 +117,7 @@ describe('SnapshotTaskListComponent', () => {
       mockProvider(FormSidePanelService, {
         open: jest.fn(() => SlideInResult.empty()),
       }),
-      mockProvider(LocaleService),
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
       mockProvider(Location),
       mockProvider(TaskService, {
         getTaskNextRun: jest.fn(() => 'in about 10 hours'),
@@ -229,6 +237,89 @@ describe('SnapshotTaskListComponent', () => {
     });
   });
 
+  describe('in a narrow container', () => {
+    // Two tasks on one dataset, which only their naming schemas tell apart.
+    const narrowTasks = [
+      { ...snapshotTasksList[0], dataset: 'tank/a', naming_schema: 'hourly-%H' },
+      {
+        ...snapshotTasksList[0], id: 2, dataset: 'tank/a', naming_schema: 'nightly-%H', enabled: false,
+      },
+    ];
+    const createComponent = createFactory(narrowTasks);
+
+    beforeEach(async () => {
+      spectator = createComponent();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+      table = await loader.getHarness(TnTableHarness);
+    });
+
+    function narrow(): void {
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+    }
+
+    it('shows each task as a card titled by its dataset and naming schema', async () => {
+      narrow();
+
+      expect(await table.getCardCount()).toBe(2);
+      expect(await table.getCardTitle(0)).toBe('tank/ahourly-%H');
+      expect(await table.getCardTitle(1)).toBe('tank/anightly-%H');
+      expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['state', 'frequency', 'enabled']);
+      expect(await table.getCardFieldValue(0, 'frequency')).toBe('At 12:00 AM, every day');
+      expect(await table.getCardFieldValue(1, 'enabled')).toBe('No');
+    });
+
+    it('shows the remaining columns, the hidden columns and the row actions under Details', async () => {
+      narrow();
+      await table.toggleCardDetail(0);
+
+      expect(await table.getCardFieldValue(0, 'when')).toBe('At 00:00');
+      const details = spectator.query('ix-table-details-row');
+      expect(details).toHaveText('Keep snapshot for155 week(s)');
+      expect(details).toHaveText('Last RunN/A');
+
+      const deleteButton = await loader.getHarness(TnButtonHarness.with({ label: 'Delete' }));
+      await deleteButton.click();
+      expect(spectator.inject(ApiService).call)
+        .toHaveBeenCalledWith('pool.snapshottask.delete', [1, { fixate_removal_date: false }]);
+    });
+
+    it('keeps the details open when the list reloads', async () => {
+      narrow();
+      await table.toggleCardDetail(0);
+
+      // Fresh rows with another state, so the test can tell that the reload has landed.
+      spectator.inject(MockApiService).mockQuery(
+        'pool.snapshottask.query',
+        narrowTasks.map((task) => ({
+          ...task, state: { state: TaskState.Finished },
+        })) as unknown as WebUiQueryEntity<'pool.snapshottask.query'>[],
+      );
+      spectator.component.dataProvider.load();
+      await spectator.fixture.whenStable();
+      spectator.detectChanges();
+
+      expect(await table.getCardFieldValue(0, 'state')).toBe('Completed');
+      expect(spectator.query('ix-table-details-row')).toExist();
+    });
+
+    it('keeps the title when the picker hid its columns, without repeating them under Details', async () => {
+      const picker = await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-table-column-picker' }));
+      await picker.open();
+      await picker.selectOption('Pool/Dataset');
+      await picker.selectOption('Naming Schema');
+      expect(await table.getHeaderTexts()).not.toContain('Pool/Dataset');
+
+      narrow();
+
+      expect(await table.getCardTitle(0)).toBe('tank/ahourly-%H');
+      await table.toggleCardDetail(0);
+      const details = spectator.query('ix-table-details-row');
+      expect(details).not.toHaveText('Pool/Dataset');
+      expect(details).not.toHaveText('Naming Schema');
+    });
+  });
+
   describe('with an hourly task', () => {
     const hourlyTask = {
       ...snapshotTasksList[0],
@@ -247,6 +338,46 @@ describe('SnapshotTaskListComponent', () => {
 
     it('shows the Begin and End of the task in When', async () => {
       expect(await table.getCellText(0, 'when')).toBe('From 10:00 to 08:00');
+    });
+  });
+
+  describe('with an hourly task and the 12-hour time format preferred', () => {
+    const createComponent = createFactory([{
+      ...snapshotTasksList[0],
+      schedule: {
+        minute: '0', hour: '*', dom: '*', month: '*', dow: '*', begin: '10:00', end: '17:30',
+      },
+    } as PeriodicSnapshotTaskUi]);
+
+    it('shows the Begin and End of the task in When in the 12-hour format', async () => {
+      spectator = createComponent({
+        providers: [mockProvider(LocaleService, { getShortTimeFormat: () => 'hh:mm aa' })],
+      });
+      table = await TestbedHarnessEnvironment.loader(spectator.fixture).getHarness(TnTableHarness);
+
+      expect(await table.getCellText(0, 'when')).toBe('From 10:00 AM to 05:30 PM');
+    });
+  });
+
+  describe('sorting When with the 12-hour time format preferred', () => {
+    const daily = (id: number, hour: string, minute: string): PeriodicSnapshotTaskUi => ({
+      ...snapshotTasksList[0],
+      id,
+      schedule: {
+        minute, hour, dom: '*', month: '*', dow: '*', begin: '00:00', end: '23:59',
+      },
+    } as PeriodicSnapshotTaskUi);
+    const createComponent = createFactory([daily(1, '13', '15'), daily(2, '2', '0')]);
+
+    it('orders tasks by time of day, not by the 12-hour text', async () => {
+      spectator = createComponent({
+        providers: [mockProvider(LocaleService, { getShortTimeFormat: () => 'hh:mm aa' })],
+      });
+      table = await TestbedHarnessEnvironment.loader(spectator.fixture).getHarness(TnTableHarness);
+
+      await table.clickSortHeader('when');
+
+      expect((await table.getAllRowTexts()).map((row) => row[3])).toEqual(['At 02:00 AM', 'At 01:15 PM']);
     });
   });
 

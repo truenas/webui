@@ -1,4 +1,3 @@
-import { FormControl, FormGroup } from '@angular/forms';
 import { CallParams, CallResponse, JobParams, v28_0_0 } from '@truenas/api-client';
 import {
   AllowedImageOs,
@@ -139,11 +138,6 @@ export interface AvailableUsb {
   error: string | null;
   description: string;
 }
-
-export type ContainerEnvVariablesFormGroup = FormGroup<{
-  name: FormControl<string>;
-  value: FormControl<string>;
-}>;
 
 export interface ContainerDeviceEntry {
   id: number;

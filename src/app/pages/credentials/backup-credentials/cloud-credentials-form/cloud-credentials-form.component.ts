@@ -27,7 +27,6 @@ import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service'
 import {
   CloudProviderForm,
 } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
-import { CloudSyncProviderDescriptionComponent } from 'app/pages/data-protection/cloudsync/cloudsync-provider-description/cloudsync-provider-description.component';
 import { getName, getProviderFormClass } from 'app/pages/data-protection/cloudsync/cloudsync-wizard/steps/cloudsync-provider/cloudsync-provider.common';
 import { CloudCredentialPayload, CloudCredentialService } from 'app/services/cloud-credential.service';
 
@@ -38,7 +37,7 @@ export interface CloudCredentialFormInput {
 
 interface CloudCredentialsFormModel {
   name: string;
-  type: CloudSyncProviderName;
+  type: CloudSyncProviderName | null;
 }
 
 // TODO: Form is partially backend driven and partially hardcoded on the frontend.
@@ -54,7 +53,6 @@ interface CloudCredentialsFormModel {
     TnFormFieldComponent,
     TnInputComponent,
     TnSelectComponent,
-    CloudSyncProviderDescriptionComponent,
     RequiresRolesDirective,
     TnButtonComponent,
     TranslateModule,
@@ -78,8 +76,8 @@ export class CloudCredentialsFormComponent
   readonly editInput = input<CloudCredentialFormInput | undefined>(undefined);
 
   protected readonly model = signal<CloudCredentialsFormModel>({
-    name: 'Storj',
-    type: CloudSyncProviderName.Storj,
+    name: '',
+    type: null,
   });
 
   private readonly forbiddenNames = signal<string[]>([]);
@@ -87,6 +85,7 @@ export class CloudCredentialsFormComponent
   // The form the inner `<ix-form>` owns. The provider sub-form is rendered dynamically alongside
   // it and is not part of it, so `canSubmit` / `hasUnsavedChanges` are widened below.
   protected readonly form = form(this.model, (path) => {
+    required(path.type);
     required(path.name);
     validate(path.name, ({ value }) => {
       const name = value();
@@ -109,7 +108,7 @@ export class CloudCredentialsFormComponent
   private readonly providerFormValid = computed(() => this.providerFormRef()?.isValid() ?? false);
 
   /** The provider the sub-form was last rendered for, so only a real change re-renders it. */
-  private renderedType: CloudSyncProviderName = this.model().type;
+  private renderedType: CloudSyncProviderName | null = this.model().type;
 
   /** Folds the verify round-trip into the panel's progress bar. */
   override isBusy(): boolean {
@@ -142,8 +141,6 @@ export class CloudCredentialsFormComponent
   get providerForm(): CloudProviderForm | null {
     return this.providerFormRef();
   }
-
-  protected readonly showProviderDescription = computed(() => this.model().type === CloudSyncProviderName.Storj);
 
   get isNew(): boolean {
     return !this.existingCredential;
@@ -272,9 +269,20 @@ export class CloudCredentialsFormComponent
             .filter((credential) => !this.existingCredential || credential.id !== this.existingCredential.id)
             .map((credential) => credential.name),
         );
+        this.preselectOnlyProvider();
         this.renderProviderForm();
       },
     );
+  }
+
+  /** A caller that limits the form to one provider (TrueCloud Backup) leaves nothing to choose. */
+  private preselectOnlyProvider(): void {
+    if (!this.isNew || this.limitProviders?.length !== 1 || !this.providers.length) {
+      return;
+    }
+
+    this.form.type().value.set(this.providers[0].name);
+    this.setDefaultName();
   }
 
   /** Bound to the Provider select's `selectionChange`, so it runs for the user's pick only. */

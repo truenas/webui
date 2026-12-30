@@ -1,6 +1,6 @@
 <ix-form
-  [formGroup]="form"
-  [isEditMode]="!isNew"
+  [fieldTree]="form"
+  [isEditMode]="!isNew()"
   [requiredRoles]="requiredRoles"
   [submitHandler]="handleSubmit"
   [suppressSuccessSnackbar]="true"
@@ -10,9 +10,7 @@
     <tn-form-field [label]="'Name' | translate" [required]="true">
       <tn-input
         name="release_name"
-        formControlName="release_name"
-        [required]="true"
-        [readonly]="!isNew"
+        [formField]="form.release_name"
       ></tn-input>
     </tn-form-field>
     <tn-form-field
@@ -21,8 +19,8 @@
       [required]="true"
     >
       <ix-code-editor
-        formControlName="custom_compose_config_string"
         testId="custom-config"
+        [formField]="form.custom_compose_config_string"
         [language]="CodeEditorLanguage.Yaml"
       ></ix-code-editor>
     </tn-form-field>

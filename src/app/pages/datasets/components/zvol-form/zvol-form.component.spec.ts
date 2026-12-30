@@ -7,10 +7,11 @@ import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import {
   TnButtonToggleHarness, TnCheckboxHarness, TnInputHarness, TnSelectHarness,
 } from '@truenas/ui-components';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
+import { ApiErrorName, JsonRpcErrorCode } from 'app/enums/api.enum';
 import {
   DatasetCaseSensitivity, DatasetRecordSize, DatasetSnapdev, DatasetSync, DatasetType,
 } from 'app/enums/dataset.enum';
@@ -33,6 +34,7 @@ import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service'
 import { ZvolFormComponent } from 'app/pages/datasets/components/zvol-form/zvol-form.component';
 import { DatasetApiService } from 'app/services/dataset/dataset-api.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+import { ApiCallError } from 'app/services/errors/error.classes';
 import { selectEntitlements } from 'app/store/entitlements/entitlements.selectors';
 import { selectProductType } from 'app/store/system-info/system-info.selectors';
 
@@ -667,6 +669,66 @@ describe('ZvolFormComponent', () => {
       await spectator.fixture.whenStable();
 
       expect(spectator.inject(SnackbarService).success).toHaveBeenCalledWith('Zvol «zvolId» updated.');
+    });
+
+    it('edits Comments on a single line and commits the edit on Enter', async () => {
+      const editable = await mainDetails.getHarnessForItem('Comments', EditableHarness);
+      await editable.open();
+
+      // The API refuses a comment with a line break, so the editor must not be able to add one.
+      expect(spectator.query('ix-editable textarea')).toBeNull();
+
+      await (await mainDetails.getHarnessForItem('Comments', TnInputHarness)).setValue('a note');
+      spectator.dispatchKeyboardEvent(spectator.query('ix-editable input')!, 'keydown', 'Enter');
+      await spectator.fixture.whenStable();
+
+      expect(await editable.isOpen()).toBe(false);
+      expect(spectator.inject(DatasetApiService).updateDataset).not.toHaveBeenCalled();
+    });
+
+    function rejectUpdateWith(field: string, message: string): void {
+      jest.spyOn(spectator.inject(DatasetApiService), 'updateDataset').mockReturnValueOnce(throwError(() => new ApiCallError({
+        code: JsonRpcErrorCode.CallError,
+        message: 'Validation error',
+        data: {
+          error: 11,
+          errname: ApiErrorName.Validation,
+          extra: [[field, message, 22]],
+          trace: { class: 'ValidationErrors', formatted: '', repr: '' },
+          reason: '',
+        },
+      } as ConstructorParameters<typeof ApiCallError>[0])));
+    }
+
+    it('shows the API error about Comments on the Comments field, not in a modal', async () => {
+      rejectUpdateWith('data.user_properties.org.freenas:description', 'Value error, Line breaks are not allowed');
+      const showErrorModal = jest.spyOn(spectator.inject(ErrorHandlerService), 'showErrorModal');
+
+      await (await mainDetails.getHarnessForItem('Comments', EditableHarness)).open();
+      await (await mainDetails.getHarnessForItem('Comments', TnInputHarness)).setValue('a note');
+      spectator.component.submit();
+      await spectator.fixture.whenStable();
+
+      expect(spectator.component.form.comments().errors()).toEqual([
+        expect.objectContaining({ message: 'Value error, Line breaks are not allowed' }),
+      ]);
+      expect(showErrorModal).not.toHaveBeenCalled();
+    });
+
+    // These fields can't show a pinned error (a bare select in `ix-editable`, Name disabled on edit).
+    it.each([
+      'data.properties.special_small_blocks',
+      'data.properties.dedup',
+      'data.path',
+    ])('still shows an API error on %s in the error modal', async (field) => {
+      rejectUpdateWith(field, 'Not allowed');
+      const showErrorModal = jest.spyOn(spectator.inject(ErrorHandlerService), 'showErrorModal');
+
+      await setTnInput(loader, 'Size', '2 GiB');
+      spectator.component.submit();
+      await spectator.fixture.whenStable();
+
+      expect(showErrorModal).toHaveBeenCalledWith(new Error(`Validation errors:\n${field}: Not allowed`));
     });
 
     it('treats size change above 0.1% threshold as a change requiring alignment', async () => {

@@ -2,7 +2,6 @@ import { Injectable, inject } from '@angular/core';
 import {
   Validators, AbstractControl, FormGroup, ValidatorFn,
 } from '@angular/forms';
-import { parseString } from 'cron-parser';
 import { isArray, isEqual, isPlainObject } from 'lodash-es';
 import { BehaviorSubject, Subscription, timer } from 'rxjs';
 import { debounceTime, take } from 'rxjs/operators';
@@ -40,6 +39,7 @@ import { maxArrayLengthValidator, minArrayLengthValidator } from 'app/modules/fo
 import { cronValidator } from 'app/modules/forms/ix-forms/validators/cron-validation';
 import { UrlValidationService } from 'app/modules/forms/ix-forms/validators/url-validation.service';
 import { crontabToSchedule } from 'app/modules/scheduler/utils/crontab-to-schedule.utils';
+import { isValidCrontab } from 'app/modules/scheduler/utils/is-valid-crontab.utils';
 import { scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
 import { FilesystemService } from 'app/services/filesystem.service';
 import { findAppSchemaNode } from 'app/services/schema/app-schema.helpers';
@@ -237,7 +237,7 @@ export class AppSchemaService {
   }
 
   checkIsValidCrontab(crontab: string | undefined): boolean {
-    return !!crontab && !Object.keys(parseString(crontab).errors).length;
+    return !!crontab && isValidCrontab(crontab);
   }
 
   serializeFormValue(
@@ -819,7 +819,7 @@ export class AppSchemaService {
 
   private buildSchemaControlValidator(defaultValue: unknown, schema: ChartSchemaNodeConf): ValidatorFn[] {
     const nullValidator = Validators.nullValidator;
-    const isValidCrontab = this.checkIsValidCrontab(defaultValue?.toString());
+    const hasCrontabDefault = this.checkIsValidCrontab(defaultValue?.toString());
     const isListType = schema.type === ChartSchemaType.List;
 
     // For list types, use array length validators instead of numeric validators
@@ -833,7 +833,7 @@ export class AppSchemaService {
       schema.max_length ? Validators.maxLength(schema.max_length) : nullValidator,
       schema.min_length ? Validators.minLength(schema.min_length) : nullValidator,
       schema.type === ChartSchemaType.Uri ? Validators.pattern(this.urlValidationService.urlRegex) : nullValidator,
-      schema.type === ChartSchemaType.String && schema.default && isValidCrontab ? cronValidator() : nullValidator,
+      schema.type === ChartSchemaType.String && schema.default && hasCrontabDefault ? cronValidator() : nullValidator,
     ];
   }
 

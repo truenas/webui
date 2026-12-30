@@ -207,4 +207,19 @@ describe('SchedulerModalComponent', () => {
       expect(minutes).toHaveLength(0);
     });
   });
+
+  it.each([
+    ['0 0 * * 0,7', '0 0 * * sun'],
+    ['0 0 * 1-6,6 sun', '0 0 * 1,2,3,4,5,6 sun'],
+  ])('keeps the months and weekdays of "%s", which has a list with the same value twice', async (crontab, saved) => {
+    spectator = createComponent({
+      providers: [{ provide: DIALOG_DATA, useValue: { crontab, hideMinutes: false } as SchedulerModalConfig }],
+    });
+    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+
+    const doneButton = await loader.getHarness(TnButtonHarness.with({ label: 'Done' }));
+    await doneButton.click();
+
+    expect(spectator.inject(DialogRef).close).toHaveBeenCalledWith(saved);
+  });
 });

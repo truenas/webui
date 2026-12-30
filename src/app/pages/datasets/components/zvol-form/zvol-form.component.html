@@ -57,14 +57,16 @@
     -->
     <ix-details-table class="main-details">
       <ix-details-item [label]="helptext.commentsLabel | translate">
-        <ix-editable>
+        <!-- Single line, as in the dataset form: the API refuses a comment with a line break. -->
+        <ix-editable editableSaveOnEnter>
           <div view tnTestIdType="text" [tnTestId]="'comments'">{{ form.comments().value() }}</div>
           <div edit>
-            <tn-input
-              [formField]="form.comments"
-              [multiline]="true"
-              [ariaLabel]="helptext.commentsLabel | translate"
-            ></tn-input>
+            <tn-form-field>
+              <tn-input
+                [formField]="form.comments"
+                [ariaLabel]="helptext.commentsLabel | translate"
+              ></tn-input>
+            </tn-form-field>
           </div>
         </ix-editable>
       </ix-details-item>
