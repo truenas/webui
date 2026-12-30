@@ -1,17 +1,23 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { TranslateService } from '@ngx-translate/core';
-import { TnBannerHarness, TnButtonHarness, TnInputHarness } from '@truenas/ui-components';
-import { of, Subject } from 'rxjs';
+import {
+  TnBannerHarness, TnButtonHarness, TnFormFieldHarness, TnInputHarness,
+} from '@truenas/ui-components';
+import {
+  NEVER, of, Subject, throwError,
+} from 'rxjs';
+import { ApiErrorName, JsonRpcErrorCode } from 'app/enums/api.enum';
 import { LoginResult } from 'app/enums/login-result.enum';
+import { ApiErrorDetails } from 'app/interfaces/api-error.interface';
 import { LoginExResponse, LoginExResponseType } from 'app/interfaces/auth.interface';
 import { AuthService } from 'app/modules/auth/auth.service';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { SigninFormComponent } from 'app/pages/signin/signin-form/signin-form.component';
 import { SigninStore } from 'app/pages/signin/store/signin.store';
+import { ApiCallError } from 'app/services/errors/error.classes';
 
 describe('SigninFormComponent', () => {
   let spectator: Spectator<SigninFormComponent>;
@@ -19,9 +25,6 @@ describe('SigninFormComponent', () => {
   const isLoading = signal(false);
   const createComponent = createComponentFactory({
     component: SigninFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockProvider(AuthService, {
         login: jest.fn(() => of({
@@ -180,6 +183,43 @@ describe('SigninFormComponent', () => {
 
       spectator.detectChanges();
       expect(spectator.query('.error p')).toHaveText('Wrong username or password. Please try again.');
+
+      // The next change to either field is a new attempt, so the message goes.
+      await fillField('password', 'another');
+      expect(spectator.query('.error')).not.toExist();
+    });
+
+    it('shows a validation error under the field it names, and hands the form back', async () => {
+      jest.spyOn(spectator.inject(AuthService), 'login').mockReturnValue(throwError(() => new ApiCallError({
+        code: JsonRpcErrorCode.CallError,
+        message: 'Validation error',
+        data: {
+          error: 22,
+          errname: ApiErrorName.Validation,
+          reason: 'Validation error',
+          trace: null,
+          extra: [['login_ex.username', 'Invalid username', 22]],
+        } as ApiErrorDetails,
+      })));
+
+      await fillField('username', 'test');
+      await (await loader.getHarness(TnButtonHarness.with({ label: 'Log In' }))).click();
+      await spectator.fixture.whenStable();
+
+      const field = await loader.getHarness(TnFormFieldHarness.with({ label: 'Username' }));
+      expect(await field.getErrorMessage()).toBe('Invalid username');
+      const username = await loader.getHarness(TnInputHarness.with({ name: 'username' }));
+      expect(await username.isDisabled()).toBe(false);
+    });
+
+    it('locks the fields while a login is in flight', async () => {
+      jest.spyOn(spectator.inject(AuthService), 'login').mockReturnValue(NEVER);
+
+      await fillField('username', 'test');
+      await (await loader.getHarness(TnButtonHarness.with({ label: 'Log In' }))).click();
+
+      const inputs = await loader.getAllHarnesses(TnInputHarness);
+      expect(await Promise.all(inputs.map((input) => input.isDisabled()))).toEqual([true, true]);
     });
 
     it('handles Denied login failure', async () => {
@@ -227,8 +267,9 @@ describe('SigninFormComponent', () => {
       spectator.detectChanges();
       await spectator.fixture.whenStable();
 
-      expect(spectator.component.form.controls.otp.enabled).toBe(true);
-      expect(spectator.component.form.value.password).toBe('');
+      const otp = await loader.getHarness(TnInputHarness.with({ name: 'otp' }));
+      expect(await otp.isDisabled()).toBe(false);
+      expect(spectator.component.form().value().password).toBe('');
 
       const otpBanner = await loader.getHarness(
         TnBannerHarness.with({ textContains: /Enter one-time password/ }),
@@ -296,7 +337,7 @@ describe('SigninFormComponent', () => {
         expect(await loader.getHarnessOrNull(TnInputHarness.with({ name: 'otp' }))).toBeNull();
         expect(await loader.getHarness(TnButtonHarness.with({ label: 'Log In' }))).toBeTruthy();
         expect(spectator.query('.error p')).toHaveText(wrongCodeMessage);
-        expect(spectator.component.form.getRawValue()).toEqual({ username: 'testuser', password: '', otp: '' });
+        expect(spectator.component.form().value()).toEqual({ username: 'testuser', password: '', otp: '' });
       });
 
       it('signs in with the password and then the next code', async () => {
@@ -320,7 +361,7 @@ describe('SigninFormComponent', () => {
 
         expect(spectator.inject(SnackbarService).error).toHaveBeenCalledWith('User is lacking permissions to access WebUI.');
         expect(await loader.getHarnessOrNull(TnInputHarness.with({ name: 'otp' }))).toBeNull();
-        expect(spectator.component.form.value.otp).toBe('');
+        expect(spectator.component.form().value().otp).toBe('');
       });
     });
   });

@@ -7,7 +7,7 @@ import {
   defer, EMPTY, NEVER, Observable, of, Subject, throwError,
 } from 'rxjs';
 import { MockAuthService } from 'app/core/testing/classes/mock-auth.service';
-import { mockApi } from 'app/core/testing/utils/mock-api.utils';
+import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { Role } from 'app/enums/role.enum';
 import { helptextGlobal } from 'app/helptext/global-helptext';
@@ -16,6 +16,7 @@ import { ShellConnectedEvent } from 'app/interfaces/shell.interface';
 import { TerminalConfiguration } from 'app/interfaces/terminal.interface';
 import { AuthService } from 'app/modules/auth/auth.service';
 import { TerminalComponent } from 'app/modules/terminal/components/terminal/terminal.component';
+import { ApiService } from 'app/modules/websocket/api.service';
 import { ShellService } from 'app/services/shell.service';
 import { defaultPreferences } from 'app/store/preferences/default-preferences.constant';
 import { selectPreferences } from 'app/store/preferences/preferences.selectors';
@@ -41,10 +42,11 @@ jest.mock('@xterm/addon-fit', () => ({
   })),
 }));
 
-// Deliberately never settles. The font callback only draws the terminal, which is out of scope
-// here, and resolving it would run drawTerminal() in a microtask after the test has finished.
+// Never settles by default. The font callback only draws the terminal, and resolving it would run
+// drawTerminal() in a microtask after the test has finished. The resizing tests settle it themselves.
+const mockLoadFont = jest.fn((): Promise<void> => new Promise(() => {}));
 jest.mock('fontfaceobserver', () => jest.fn(() => ({
-  load: () => new Promise(() => {}),
+  load: () => mockLoadFont(),
 })));
 
 describe('TerminalComponent', () => {
@@ -70,7 +72,9 @@ describe('TerminalComponent', () => {
       }),
     ],
     providers: [
-      mockApi(),
+      mockApi([
+        mockCall('core.resize_shell'),
+      ]),
       provideMockStore({
         selectors: [{ selector: selectPreferences, value: defaultPreferences }],
       }),
@@ -214,6 +218,89 @@ describe('TerminalComponent', () => {
 
       shellConnected$.next({ connected: false });
       expect(getOneTimeToken).toHaveBeenCalledTimes(3);
+    });
+  });
+
+  describe('resizing', () => {
+    const resizeDelay = 300;
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.mocked(ResizeObserver).mockClear();
+      mockLoadFont.mockResolvedValueOnce(undefined);
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    function getObserver(): ResizeObserver {
+      return jest.mocked(ResizeObserver).mock.results[0].value as ResizeObserver;
+    }
+
+    function resizeContainer(): void {
+      const [onResize] = jest.mocked(ResizeObserver).mock.calls[0];
+      onResize([], getObserver());
+    }
+
+    async function connectAndSettle(): Promise<void> {
+      setupTerminal();
+      shellConnected$.next({ connected: true, id: 'conn-123' });
+      spectator.detectChanges();
+      await jest.advanceTimersByTimeAsync(resizeDelay);
+      jest.mocked(spectator.inject(ApiService).call).mockClear();
+    }
+
+    it('watches the terminal container', async () => {
+      await connectAndSettle();
+
+      expect(getObserver().observe).toHaveBeenCalledWith(spectator.query('#terminal'));
+    });
+
+    it('resizes the shell once after the container has stopped changing size', async () => {
+      await connectAndSettle();
+      const api = spectator.inject(ApiService);
+
+      resizeContainer();
+      await jest.advanceTimersByTimeAsync(resizeDelay - 1);
+      resizeContainer();
+      await jest.advanceTimersByTimeAsync(resizeDelay - 1);
+      expect(api.call).not.toHaveBeenCalled();
+
+      await jest.advanceTimersByTimeAsync(1);
+      expect(api.call).toHaveBeenCalledTimes(1);
+      expect(api.call).toHaveBeenCalledWith('core.resize_shell', ['conn-123', 80, 20]);
+    });
+
+    it('does not resize a disconnected shell', async () => {
+      await connectAndSettle();
+      getOneTimeToken.mockReturnValue(NEVER);
+      shellConnected$.next({ connected: false });
+
+      resizeContainer();
+      await jest.advanceTimersByTimeAsync(resizeDelay);
+
+      expect(spectator.inject(ApiService).call).not.toHaveBeenCalled();
+    });
+
+    it('stops watching and drops a pending resize when the page is left', async () => {
+      await connectAndSettle();
+      const api = spectator.inject(ApiService);
+      resizeContainer();
+
+      spectator.fixture.destroy();
+      await jest.advanceTimersByTimeAsync(resizeDelay);
+
+      expect(getObserver().disconnect).toHaveBeenCalled();
+      expect(api.call).not.toHaveBeenCalled();
+    });
+
+    it('does not draw the terminal when the font loads after the page is left', async () => {
+      setupTerminal();
+      spectator.fixture.destroy();
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(ResizeObserver).not.toHaveBeenCalled();
     });
   });
 

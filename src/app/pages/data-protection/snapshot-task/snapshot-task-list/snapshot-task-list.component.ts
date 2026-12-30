@@ -1,6 +1,6 @@
-import { Location } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, Type, inject, signal,
+  ChangeDetectionStrategy, Component, computed, DestroyRef, OnInit, Type, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -8,6 +8,8 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent,
+  TnCardComponent,
+  TnCardHeaderActionsDirective,
   TnCellDefDirective,
   TnChipComponent,
   TnDetailRowDefDirective,
@@ -16,6 +18,7 @@ import {
   TnTableColumnDirective,
   TnTableComponent,
   TnTablePagerComponent,
+  TnTestIdDirective,
 } from '@truenas/ui-components';
 import {
   Observable, filter, map, switchMap, tap,
@@ -33,11 +36,13 @@ import { PeriodicSnapshotTaskUi, toPeriodicSnapshotTask } from 'app/interfaces/p
 import { ScheduleDescriptionPipe } from 'app/modules/dates/pipes/schedule-description/schedule-description.pipe';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { FlattenEmptyMessagePipe } from 'app/modules/pipes/flatten-empty-message/flatten-empty-message.pipe';
 import { YesNoPipe } from 'app/modules/pipes/yes-no/yes-no.pipe';
 import { getScheduleActiveHours, scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
+import { formatScheduleTime } from 'app/modules/scheduler/utils/time-format.utils';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SidePanelForm } from 'app/modules/slide-ins/side-panel-form.directive';
 import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provider/async-data-provider';
@@ -46,7 +51,9 @@ import { TableColumnPickerComponent } from 'app/modules/tn-table/components/tabl
 import {
   TableDetailsRowComponent,
 } from 'app/modules/tn-table/components/table-details-row/table-details-row.component';
-import { createTable, detailActionTestId, tnTableListHost } from 'app/modules/tn-table/utils';
+import {
+  createTable, detailActionTestId, tnTableListHost, withCardTitle,
+} from 'app/modules/tn-table/utils';
 import { TableRelativeDateCellComponent,
   formatRelativeDateValue } from 'app/modules/tn-table-cells/relative-date-cell/table-relative-date-cell.component';
 import {
@@ -74,8 +81,12 @@ import { TaskService } from 'app/services/task.service';
   imports: [
     PageHeaderComponent,
     BasicSearchComponent,
+    NgTemplateOutlet,
     TnButtonComponent,
+    TnCardComponent,
+    TnCardHeaderActionsDirective,
     TnChipComponent,
+    TnTestIdDirective,
     TnSlideToggleComponent,
     ReactiveFormsModule,
     RouterLink,
@@ -111,6 +122,7 @@ export class SnapshotTaskListComponent implements OnInit {
   private location = inject(Location);
   private loader = inject(LoaderService);
   private scheduleDescription = inject(ScheduleDescriptionPipe);
+  private locale = inject(LocaleService);
 
   protected readonly requiredRoles = [Role.SnapshotTaskWrite];
   protected readonly searchableElements = snapshotTaskListElements;
@@ -173,6 +185,11 @@ export class SnapshotTaskListComponent implements OnInit {
         title: this.titles().when,
         propertyName: 'when',
         getValue: (row) => this.activeHours(row),
+        // The text follows the user's Time Format, so in 12-hour text it does not sort by time.
+        sortBy: (row) => {
+          const { start, end } = getScheduleActiveHours(row.schedule);
+          return `${start}-${end}`;
+        },
       }),
       column({
         title: this.titles().frequency,
@@ -238,6 +255,25 @@ export class SnapshotTaskListComponent implements OnInit {
     ]),
   });
 
+  private readonly table = viewChild<TnTableComponent<PeriodicSnapshotTaskUi>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  protected readonly displayedColumns = computed(() => (
+    withCardTitle(this.list.displayedColumns(), 'dataset', this.isCardMode())
+  ));
+
+  // Leaves out of "Details" what a card already has in its title, even when the picker hid the column.
+  protected readonly hiddenColumns = computed(() => this.list.hiddenColumns().filter((hidden) => (
+    !this.isCardMode() || (hidden.propertyName !== 'dataset' && hidden.propertyName !== 'naming_schema')
+  )));
+
+  // A card checks `row[column]`, which no task has for these columns, so these answer for them.
+  protected readonly hasNeverRun = (row: PeriodicSnapshotTaskUi): boolean => !row.state?.datetime?.$date;
+  protected readonly isNeverEmpty = (): boolean => false;
+
+  /** Keeps a task's details open when the list reloads, as it does whenever a task changes state. */
+  protected readonly taskKey = (row: PeriodicSnapshotTaskUi): number => row.id;
+
   protected readonly trackByTaskId = (_index: number, row: PeriodicSnapshotTaskUi): number => row.id;
 
   protected readonly uniqueRowTag = this.list.rowTag(
@@ -259,12 +295,14 @@ export class SnapshotTaskListComponent implements OnInit {
 
   private activeHours(row: PeriodicSnapshotTaskUi): string {
     const activeHours = getScheduleActiveHours(row.schedule);
+    const shortTimeFormat = this.locale.getShortTimeFormat();
+    const start = formatScheduleTime(activeHours.start, shortTimeFormat);
     if (activeHours.start === activeHours.end) {
-      return this.translate.instant('At {time}', { time: activeHours.start });
+      return this.translate.instant('At {time}', { time: start });
     }
     return this.translate.instant('From {task_begin} to {task_end}', {
-      task_begin: activeHours.start,
-      task_end: activeHours.end,
+      task_begin: start,
+      task_end: formatScheduleTime(activeHours.end, shortTimeFormat),
     });
   }
 

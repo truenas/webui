@@ -85,7 +85,7 @@ export const replicationWizardFactory = createComponentFactory({
     }),
     mockProvider(FormSidePanelService),
     mockProvider(SnackbarService),
-    mockProvider(LocaleService),
+    mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
   ],
 });
 

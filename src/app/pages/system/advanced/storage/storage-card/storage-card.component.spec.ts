@@ -10,6 +10,7 @@ import { JobState } from 'app/enums/job-state.enum';
 import { ResilverConfig } from 'app/interfaces/resilver-config.interface';
 import { SystemDatasetConfig } from 'app/interfaces/system-dataset-config.interface';
 import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SlideInResult } from 'app/modules/slide-ins/slide-in-result';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
@@ -42,6 +43,7 @@ describe('StorageCardComponent', () => {
         mockJob('systemdataset.update', { state: JobState.Success }),
         mockCall('pool.resilver.update', null),
       ]),
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'hh:mm aa' }),
       mockProvider(SnackbarService),
       mockProvider(FormErrorHandlerService),
       mockProvider(FirstTimeWarningService, {
@@ -75,7 +77,7 @@ describe('StorageCardComponent', () => {
 
     expect(itemTexts).toEqual([
       'System Dataset Pool: tank',
-      'Resilvering At Higher Priority: Between 15:00 and 17:00 on Tuesday, Wednesday',
+      'Resilvering At Higher Priority: Between 03:00 PM and 05:00 PM on Tuesday, Wednesday',
     ]);
   });
 

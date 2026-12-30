@@ -1,9 +1,11 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, input, output, signal, inject, computed, effect,
+  ChangeDetectionStrategy, Component, DestroyRef, OnInit, input, output, signal, inject, computed, effect, linkedSignal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  form, FormRoot, required, validate,
+} from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { CallResponse } from '@truenas/api-client';
 import {
@@ -32,6 +34,7 @@ import { AuthService } from 'app/modules/auth/auth.service';
 import { PendingTwoFactorKind, PendingTwoFactorService } from 'app/modules/auth/pending-two-factor.service';
 import { CopyButtonComponent } from 'app/modules/buttons/copy-button/copy-button.component';
 import { DialogService } from 'app/modules/dialog/dialog.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
@@ -57,6 +60,8 @@ const loadTimeoutMs = 30_000;
  */
 const defaultToleranceWindow = 1;
 
+type OtpCheckError = 'invalidOtp' | 'unreadableSecret' | 'checkFailed';
+
 /**
  * The appliance's clock, in milliseconds. Middleware sends `system.info`'s `datetime` as an `ApiTimestamp`
  * envelope but types it as a string (gap 15 in docs/devs/typed-api-client.md).
@@ -80,7 +85,8 @@ function readApplianceTime(systemInfo: CallResponse<WebUiApiDirectory, 'system.i
     TnFormFieldComponent,
     TnInputComponent,
     QrViewerComponent,
-    ReactiveFormsModule,
+    signalFormImports,
+    FormRoot,
     TranslateModule,
     AsyncPipe,
     CopyButtonComponent,
@@ -106,7 +112,6 @@ export class TwoFactorComponent implements OnInit {
   private errorHandler = inject(ErrorHandlerService);
   private snackbar = inject(SnackbarService);
   private pendingTwoFactor = inject(PendingTwoFactorService);
-  private formBuilder = inject(FormBuilder);
   private destroyRef = inject(DestroyRef);
 
   protected readonly searchableElements = twoFactorElements;
@@ -155,8 +160,20 @@ export class TwoFactorComponent implements OnInit {
    */
   private clockOffset = signal<number | null>(null);
 
-  protected readonly verificationForm = this.formBuilder.nonNullable.group({
-    otp: ['', Validators.required],
+  private readonly verificationModel = signal({ otp: '' });
+
+  /** Why the last check refused the code, until the code is edited. The messages are in {@link otpErrorMessages}. */
+  private readonly otpCheckError = linkedSignal<unknown, OtpCheckError | null>({
+    source: this.verificationModel,
+    computation: () => null,
+  });
+
+  protected readonly verificationForm = form(this.verificationModel, (path) => {
+    required(path.otp);
+    validate(path.otp, () => {
+      const kind = this.otpCheckError();
+      return kind ? { kind } : null;
+    });
   });
 
   protected readonly showSkipButton = computed(() => {
@@ -391,13 +408,13 @@ export class TwoFactorComponent implements OnInit {
    * against a secret their app never received.
    */
   protected onVerifyOtp(): void {
-    // Re-run the validators first: `checkFailed` and `unreadableSecret` are set by hand
-    // and both ask the user to retry the same code, so leaving them on the control would
-    // make the guard below swallow the retry the message just invited.
-    this.verificationForm.controls.otp.updateValueAndValidity();
+    // Drop the last verdict first: `checkFailed` and `unreadableSecret` both ask the user
+    // to retry the same code, so leaving them on the field would make the guard below
+    // swallow the retry the message just invited.
+    this.otpCheckError.set(null);
 
-    if (this.verificationForm.invalid) {
-      this.verificationForm.controls.otp.markAsTouched();
+    if (this.verificationForm().invalid()) {
+      this.verificationForm.otp().markAsTouched();
       return;
     }
 
@@ -423,7 +440,7 @@ export class TwoFactorComponent implements OnInit {
       // an uncalibrated check is stricter than login rather than equal to it. Both cases
       // belong to the re-read below, which fetches what the load missed along the way.
       if (cached && cachedSecret && isCalibrated && !this.isCodeValidFor(cached, cachedSecret)) {
-        this.verificationForm.controls.otp.setErrors({ invalidOtp: true });
+        this.otpCheckError.set('invalidOtp');
         return;
       }
 
@@ -471,7 +488,7 @@ export class TwoFactorComponent implements OnInit {
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(([config]) => {
       if (!config) {
-        this.verificationForm.controls.otp.setErrors({ checkFailed: true });
+        this.otpCheckError.set('checkFailed');
         return;
       }
 
@@ -479,12 +496,12 @@ export class TwoFactorComponent implements OnInit {
       if (!secret) {
         // Nothing to check the code against, and no QR on screen either — telling the
         // user to re-scan or check their clock would send them after the wrong thing.
-        this.verificationForm.controls.otp.setErrors({ unreadableSecret: true });
+        this.otpCheckError.set('unreadableSecret');
         return;
       }
 
       if (!this.isCodeValidFor(config, secret)) {
-        this.verificationForm.controls.otp.setErrors({ invalidOtp: true });
+        this.otpCheckError.set('invalidOtp');
         return;
       }
 
@@ -493,7 +510,7 @@ export class TwoFactorComponent implements OnInit {
       // Finish never appearing in the first-login dialog.
       this.setSecretConfigured(config.secret_configured);
       this.setPendingVerification(false);
-      this.verificationForm.reset();
+      this.resetVerification();
       this.snackbar.success(this.translate.instant(helptext2fa.verification.verified));
     });
   }
@@ -557,8 +574,12 @@ export class TwoFactorComponent implements OnInit {
     );
   }
 
+  private resetVerification(): void {
+    this.verificationForm().reset({ otp: '' });
+  }
+
   private isCodeValidFor(config: UserTwoFactorConfig, secret: string): boolean {
-    return verifyTotp(secret, this.verificationForm.controls.otp.value, {
+    return verifyTotp(secret, this.verificationModel().otp, {
       interval: config.interval,
       digits: config.otp_digits,
       window: this.toleranceWindow() ?? defaultToleranceWindow,
@@ -628,7 +649,7 @@ export class TwoFactorComponent implements OnInit {
       tap((user) => {
         this.isFormLoading.set(true);
         this.currentSessionIs2fa.set(false);
-        this.verificationForm.reset();
+        this.resetVerification();
         this.username.set(user.pw_name);
         // Marked before the call: `renew_2fa_secret` arms the secret server-side, so a call that
         // times out after succeeding would leave an armed secret that the next load shows as finished.
@@ -720,7 +741,7 @@ export class TwoFactorComponent implements OnInit {
         this.setSecretConfigured(false);
         this.currentSessionIs2fa.set(false);
         this.setPendingVerification(false);
-        this.verificationForm.reset();
+        this.resetVerification();
       }),
       // See onVerifyOtp: a silent completion would otherwise strand the flag on.
       finalize(() => this.isFormLoading.set(false)),

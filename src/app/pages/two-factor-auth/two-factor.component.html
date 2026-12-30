@@ -90,7 +90,7 @@
        `secret_configured` is still false, and gating the form on the QR would leave a
        pending banner with no way to confirm and no way out. -->
   @if (pendingVerification()) {
-    <form class="verification" novalidate [formGroup]="verificationForm" (ngSubmit)="onVerifyOtp()">
+    <form class="verification" novalidate [formRoot]="verificationForm" (submit)="onVerifyOtp()">
       <tn-form-field
         class="verification-field"
         testId="verify-otp"
@@ -100,10 +100,9 @@
       >
         <tn-input
           name="otp"
-          formControlName="otp"
           autocomplete="one-time-code"
           testId="verify-otp"
-          [required]="true"
+          [formField]="verificationForm.otp"
         ></tn-input>
       </tn-form-field>
 

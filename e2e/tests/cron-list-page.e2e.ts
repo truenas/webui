@@ -2,13 +2,15 @@
  * Stories: the full Cron Jobs list, reached from the card title on System > Advanced Settings. It has its own
  * search, row tag and detail-row Edit with no first-time warning, so the card's specs say nothing about it.
  * The search filters the Users column alone, so the target runs as its own user and the bystander as root.
+ * The list also shows when a job runs next, and a custom schedule reopened from it keeps its days.
  */
 import { ensureCronjobAbsent, ensureCronjobPresent, findCronjob, type CronSchedule } from '../fixtures/cron';
 import { ensureUserAbsent, ensureUserPresent } from '../fixtures/users';
 import { openAdvancedSettingsList } from '../flows/advanced-settings';
 import { saveCronForm } from '../flows/cron';
 import { expandTaskListRow, searchTaskList } from '../flows/data-protection';
-import { cronLocators } from '../locators/cron';
+import { applyCustomSchedule, openCustomSchedule } from '../flows/scheduler';
+import { cronLocators, schedulerLocators } from '../locators/cron';
 import { infoDialogLocators } from '../locators/dialogs';
 import type { E2eApiClient } from '../support/api/client';
 import { leavingTestData, runCleanupSteps } from '../support/cleanup';
@@ -25,11 +27,22 @@ const editedDescription = 'Edited from the page';
 const bystanderCommand = 'echo e2e-cron-page-bystander';
 const bystanderDescription = 'Cron page bystander';
 
-const allCommands = [targetCommand, bystanderCommand];
+const repeatedCommand = 'echo e2e-cron-page-repeated';
+const repeatedDescription = 'Cron page repeated values';
+
+const allCommands = [targetCommand, bystanderCommand, repeatedCommand];
 
 /** The first of every month, so neither job is likely to run during the test. */
 const monthly: CronSchedule = {
   minute: '0', hour: '0', dom: '1', month: '*', dow: '*',
+};
+
+/**
+ * Sundays, 9:00 to 17:00. Middleware accepts a list that has the same value twice: noon is also in 9-17, and
+ * 0 and 7 are both Sunday.
+ */
+const repeatedValues: CronSchedule = {
+  minute: '0', hour: '9-17,12', dom: '*', month: '*', dow: '0,7',
 };
 
 /** The jobs before the user: a job cannot outlive the user it runs as. */
@@ -105,5 +118,45 @@ test('the Cron Jobs card title opens the full list, where search narrows by user
   expect(await findCronjob(api, bystanderCommand)).toMatchObject({
     description: bystanderDescription,
     user: 'root',
+  });
+});
+
+test('a cron job whose schedule has the same value twice shows its next run, and keeps its day when the schedule is reopened', async ({
+  page,
+  api,
+}) => {
+  await ensureCronjobPresent(api, {
+    command: repeatedCommand, description: repeatedDescription, schedule: repeatedValues,
+  });
+  const seeded = await findCronjob(api, repeatedCommand);
+  if (!seeded) {
+    throw new Error('the cron job seeded over the API is not there to edit');
+  }
+
+  const { list, form } = cronLocators;
+  await openAdvancedSettingsList(page, {
+    link: cronLocators.card.title,
+    route: /\/system\/cron\/?$/,
+    arrived: list.add,
+  });
+
+  // At most a week away: "in 6 days", "in about 3 hours", "in 5 min.".
+  await expect(page.locator(list.nextRun(repeatedCommand, repeatedDescription))).toHaveText(/^in .*(min|hour|day)/);
+
+  await expandTaskListRow(page, list.command(repeatedCommand, repeatedDescription), list.edit(seeded.id));
+  await page.locator(list.edit(seeded.id)).click();
+  await expect(page.locator(form.command)).toHaveValue(repeatedCommand);
+
+  await openCustomSchedule(page, 'schedule');
+  await expect(page.locator(schedulerLocators.hours)).toHaveValue(repeatedValues.hour);
+  await expect(page.locator(schedulerLocators.weekday('Sun'))).toBeChecked();
+  await expect(page.locator(schedulerLocators.weekday('Mon'))).not.toBeChecked();
+  await applyCustomSchedule(page);
+  await saveCronForm(page);
+
+  // The dialog writes weekdays by name, so the readback also says that Done's schedule was the one saved.
+  expect(await findCronjob(api, repeatedCommand)).toMatchObject({
+    id: seeded.id,
+    schedule: { ...repeatedValues, dow: 'sun' },
   });
 });

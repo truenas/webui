@@ -1,6 +1,6 @@
 import { ComponentHarness, HarnessPredicate } from '@angular/cdk/testing';
 import { TnFormFieldHarness, TnSelectHarness, SelectHarnessFilters } from '@truenas/ui-components';
-import * as cronParser from 'cron-parser';
+import { CronExpressionParser } from 'cron-parser';
 import { IxFormControlHarness } from 'app/modules/forms/ix-forms/interfaces/ix-form-control-harness.interface';
 import { SchedulerModalHarness } from 'app/modules/scheduler/components/scheduler-modal/scheduler-modal.harness';
 
@@ -54,9 +54,9 @@ export class SchedulerHarness extends ComponentHarness implements IxFormControlH
         await modal.setDays(parts[1]);
       }
 
-      const parsed = cronParser.parseExpression(hasMinutes ? crontab : `0 ${crontab}`);
-      await modal.setMonths(parsed.fields.month);
-      await modal.setDaysOfWeek(parsed.fields.dayOfWeek);
+      const parsed = CronExpressionParser.parse(hasMinutes ? crontab : `0 ${crontab}`);
+      await modal.setMonths(parsed.fields.month.values);
+      await modal.setDaysOfWeek(parsed.fields.dayOfWeek.values);
       await modal.pressDone();
     } catch (error: unknown) {
       if ((error as Error).message.includes('Failed to find element')

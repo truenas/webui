@@ -1,6 +1,6 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, Type, inject, signal,
+  ChangeDetectionStrategy, Component, computed, Type, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -28,6 +28,7 @@ import {
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { JobState } from 'app/enums/job-state.enum';
 import { Role } from 'app/enums/role.enum';
+import { BusyRows } from 'app/helpers/busy-rows.helper';
 import { tapOnce } from 'app/helpers/operators/tap-once.operator';
 import { Job } from 'app/interfaces/job.interface';
 import { ReplicationTask, toReplicationTask } from 'app/interfaces/replication-task.interface';
@@ -60,6 +61,7 @@ import {
   ReplicationWizardComponent,
 } from 'app/pages/data-protection/replication/replication-wizard/replication-wizard.component';
 import { JobTaskCardBase } from 'app/pages/data-protection/utils/job-task-card-base.directive';
+import { createShareEnabledActions } from 'app/pages/sharing/utils/share-enabled-actions.utils';
 import { DownloadService } from 'app/services/download.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 
@@ -112,7 +114,11 @@ export class ReplicationTaskCardComponent extends JobTaskCardBase<ReplicationTas
   protected readonly addTestId = 'replication-task-add';
   protected readonly runMethod = 'replication.run' as const;
 
-  protected readonly actions: IconActionConfig<ReplicationTask>[] = [
+  protected readonly busyRows = new BusyRows<number>();
+  private readonly table = viewChild<TnTableComponent<ReplicationTask>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  private readonly rowActions: IconActionConfig<ReplicationTask>[] = [
     {
       iconName: tnIconMarker('pencil', 'mdi'),
       tooltip: this.translate.instant('Edit'),
@@ -138,13 +144,29 @@ export class ReplicationTaskCardComponent extends JobTaskCardBase<ReplicationTas
       onClick: (row) => this.downloadKeys(row),
       requiredRoles: this.requiredRoles,
     },
-    {
-      iconName: tnIconMarker('delete', 'mdi'),
-      tooltip: this.translate.instant('Delete'),
-      onClick: (row) => this.doDelete(row),
-      requiredRoles: this.requiredRoles,
-    },
   ];
+
+  private readonly deleteAction: IconActionConfig<ReplicationTask> = {
+    iconName: tnIconMarker('delete', 'mdi'),
+    tooltip: this.translate.instant('Delete'),
+    onClick: (row) => this.doDelete(row),
+    requiredRoles: this.requiredRoles,
+  };
+
+  private readonly enabledActions = createShareEnabledActions<ReplicationTask>({
+    translate: this.translate,
+    requiredRoles: this.requiredRoles,
+    isUnavailable: (row) => this.busyRows.isBusy(row.id),
+    unavailableReason: () => '',
+    onToggle: (row) => this.onChangeEnabledState(row),
+  });
+
+  /** A card has no Enabled switch, so it offers Enable or Disable here instead. */
+  protected readonly actions = computed(() => [
+    ...this.rowActions,
+    ...(this.isCardMode() ? this.enabledActions : []),
+    this.deleteAction,
+  ]);
 
   protected readonly uniqueRowTag = (row: ReplicationTask): string => convertStringToId('replication-task-' + row.name);
 
@@ -242,16 +264,20 @@ export class ReplicationTaskCardComponent extends JobTaskCardBase<ReplicationTas
       ).subscribe();
   }
 
-  protected onChangeEnabledState(replicationTask: ReplicationTask, toggle: TableToggleCellComponent): void {
+  /** `toggle` is the table's switch, put back if the change fails; a card's menu has none. */
+  protected onChangeEnabledState(replicationTask: ReplicationTask, toggle?: TableToggleCellComponent): void {
     this.api
       .call('replication.update', [replicationTask.id, { enabled: !replicationTask.enabled }])
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        this.busyRows.track(replicationTask.id),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: () => {
           this.reload();
         },
         error: (error: unknown) => {
-          toggle.revert();
+          toggle?.revert();
           this.errorHandler.showErrorModal(error);
         },
       });

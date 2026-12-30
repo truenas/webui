@@ -3,6 +3,7 @@ import {
   optionTestIdByKebabLabel,
   optionTestIdByLabel,
   optionTestIdByValue,
+  timeOptionTestId,
 } from 'app/modules/forms/ix-forms/constants/tn-select-option-test-id.constant';
 
 describe('tn-select option test id keys', () => {
@@ -14,6 +15,11 @@ describe('tn-select option test id keys', () => {
 
   it('optionTestIdByKebabLabel kebab-cases the label with lodash', () => {
     expect(optionTestIdByKebabLabel(nfsv3)).toBe('nf-sv-3');
+  });
+
+  it('timeOptionTestId is the same whatever format the label is in', () => {
+    expect(timeOptionTestId({ label: '01:00', value: '01:00' } as TnSelectOption)).toBe('01:00:00');
+    expect(timeOptionTestId({ label: '01:00 AM', value: '01:00' } as TnSelectOption)).toBe('01:00:00');
   });
 
   describe('optionTestIdByValue', () => {

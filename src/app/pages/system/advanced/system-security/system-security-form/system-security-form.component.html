@@ -89,7 +89,7 @@
     <tn-form-field
       testId="min-password-age"
       [label]="'Min Password Age' | translate"
-      [tooltip]="'Minimum number of days a password must be used before it can be changed.' | translate"
+      [tooltip]="'Minimum number of days a password must be used before it can be changed. Must be between 1 and 365.' | translate"
     >
       <tn-input
         [formField]="form.min_password_age"
@@ -101,7 +101,7 @@
     <tn-form-field
       testId="max-password-age"
       [label]="'Max Password Age' | translate"
-      [tooltip]="'Maximum number of days a password can be used before it must be changed.' | translate"
+      [tooltip]="'Maximum number of days a password can be used before it must be changed. Must be between 7 and 365, or no more than {days} when STIG mode is enabled.' | translate: { days: stigRequirements.maxPasswordAge }"
     >
       <tn-input
         [formField]="form.max_password_age"
@@ -112,7 +112,7 @@
 
     <tn-form-field
       [label]="'Password Complexity Ruleset' | translate"
-      [tooltip]="'Password complexity ruleset. Choose between Upper, Lower, Number and Special complexity levels.' | translate"
+      [tooltip]="'Password complexity ruleset. Choose between Upper, Lower, Number and Special complexity levels. All four are required when STIG mode is enabled.' | translate"
     >
       <tn-select
         [formField]="form.password_complexity_ruleset"
@@ -125,7 +125,7 @@
     <tn-form-field
       testId="min-password-length"
       [label]="'Min Password Length' | translate"
-      [tooltip]="'Minimum number of characters in a password. Must be at least 8 characters.' | translate"
+      [tooltip]="'Minimum number of characters in a password. Must be between 8 and 128 characters, or at least {length} when STIG mode is enabled.' | translate: { length: stigRequirements.minPasswordLength }"
     >
       <tn-input
         [formField]="form.min_password_length"
@@ -137,7 +137,7 @@
     <tn-form-field
       testId="password-history-length"
       [label]="'Password History Length' | translate"
-      [tooltip]="'Number of previous passwords to remember. Must be between 1 and 10.' | translate"
+      [tooltip]="'Number of previous passwords to remember. Must be between 1 and 10, or at least {length} when STIG mode is enabled.' | translate: { length: stigRequirements.passwordHistoryLength }"
     >
       <tn-input
         [formField]="form.password_history_length"

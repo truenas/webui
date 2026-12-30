@@ -10,6 +10,7 @@ import {
   TnDialog, TnFormFieldComponent, TnSelectComponent, TnSelectOption,
 } from '@truenas/ui-components';
 import { injectControlName } from 'app/modules/forms/ix-forms/utils/control-name.utils';
+import { LocaleService } from 'app/modules/language/locale.service';
 import {
   SchedulerModalConfig,
 } from 'app/modules/scheduler/components/scheduler-modal/scheduler-modal-config.interface';
@@ -39,6 +40,7 @@ export class SchedulerComponent implements ControlValueAccessor {
   protected readonly controlName = injectControlName(this.controlDirective);
   private tnDialog = inject(TnDialog);
   private translate = inject(TranslateService);
+  private locale = inject(LocaleService);
   private crontabExplanation = inject(CrontabExplanationPipe);
   private cdr = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
@@ -56,7 +58,7 @@ export class SchedulerComponent implements ControlValueAccessor {
   readonly startTime = input<string>();
   readonly endTime = input<string>();
 
-  private readonly defaultPresets = getDefaultCrontabPresets(this.translate);
+  private readonly defaultPresets = getDefaultCrontabPresets(this.translate, this.locale.getShortTimeFormat());
 
   /** Drives the inner `<tn-select>`. The component mediates between it and the host's form control. */
   protected readonly selectControl = new FormControl<string>('');

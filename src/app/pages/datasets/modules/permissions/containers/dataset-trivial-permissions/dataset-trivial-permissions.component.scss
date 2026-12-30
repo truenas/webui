@@ -1,4 +1,5 @@
 @import 'mixins/a11y';
+@import 'scss-imports/variables';
 
 .header {
   align-items: baseline;
@@ -22,6 +23,10 @@
 .dataset-path {
   display: flex;
   margin-left: 0;
+
+  @media (max-width: $breakpoint-tablet) {
+    min-width: 0;
+  }
 
   .dataset-path-label {
     font-weight: 500;
@@ -47,6 +52,11 @@ ix-form.form {
   column-gap: 64px;
   display: flex;
   padding: 16px 24px 24px;
+
+  @media (max-width: $breakpoint-tablet) {
+    flex-direction: column;
+    row-gap: 16px;
+  }
 
   .owner-fields,
   .access-fields {
@@ -97,6 +107,12 @@ ix-form.form {
   display: flex;
   column-gap: 10px;
   justify-content: flex-end;
+
+  @media (max-width: $breakpoint-tablet) {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
   // Match the horizontal padding of the sections above so the buttons share their left/right edge.
   padding: 24px;
 

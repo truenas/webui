@@ -1,17 +1,16 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import {
   createComponentFactory, mockProvider, Spectator,
 } from '@ngneat/spectator/jest';
 import {
-  TnInputHarness, TnSelectHarness,
+  TnFormFieldHarness, TnInputHarness, TnSelectHarness,
 } from '@truenas/ui-components';
+import { provideTnFormFieldErrors } from 'app/core/providers/tn-form-field-errors.provider';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { DockerRegistry, dockerHubRegistry } from 'app/interfaces/docker-registry.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { DockerRegistryFormComponent } from 'app/pages/apps/components/docker-registries/docker-registry-form/docker-registry-form.component';
@@ -31,15 +30,14 @@ describe('DockerRegistryFormComponent', () => {
 
   const createComponent = createComponentFactory({
     component: DockerRegistryFormComponent,
-    imports: [ReactiveFormsModule],
     providers: [
       ...ixFormTestingProviders(),
+      provideTnFormFieldErrors(),
       mockApi([
         mockCall('app.registry.create', null),
         mockCall('app.registry.update', null),
       ]),
       mockProvider(DialogService),
-      mockProvider(FormErrorHandlerService),
       mockAuth(),
     ],
   });
@@ -97,6 +95,46 @@ describe('DockerRegistryFormComponent', () => {
         },
       ]);
       expect(closeSpy).toHaveBeenCalledWith(true);
+    });
+  });
+
+  describe('the URI of another registry', () => {
+    let uri: TnInputHarness;
+
+    const getUriError = async (): Promise<string | null> => {
+      const field = await loader.getHarness(TnFormFieldHarness.with({ testId: 'form-field-uri' }));
+      return field.getErrorMessage();
+    };
+
+    beforeEach(async () => {
+      spectator = createComponent();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+      await (await loader.getHarness(TnSelectHarness)).selectOption('Other Registry');
+      await (await loader.getHarness(TnInputHarness.with({ name: 'name' }))).setValue('Registry');
+      await (await loader.getHarness(TnInputHarness.with({ name: 'username' }))).setValue('admin');
+      await (await loader.getHarness(TnInputHarness.with({ name: 'password' }))).setValue('password');
+      uri = await loader.getHarness(TnInputHarness.with({ name: 'uri' }));
+    });
+
+    it('is checked on blur, and Save waits for it without an error while it is typed', async () => {
+      await uri.setValue('not-a-url');
+      expect(await getUriError()).toBeNull();
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      await uri.blur();
+      expect(await getUriError()).toBe('Invalid format or character');
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      await uri.setValue('https://ghcr.io/');
+      await uri.blur();
+      expect(await getUriError()).toBeNull();
+      expect(spectator.component.canSubmit()).toBe(true);
+    });
+
+    it('is required', async () => {
+      await uri.blur();
+      expect(await getUriError()).toBe('Field is required');
+      expect(spectator.component.canSubmit()).toBe(false);
     });
   });
 

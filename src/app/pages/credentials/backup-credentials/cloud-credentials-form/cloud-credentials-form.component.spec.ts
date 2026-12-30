@@ -27,9 +27,8 @@ import { StorjProviderFormComponent } from 'app/pages/credentials/backup-credent
 import {
   TokenProviderFormComponent,
 } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/token-provider-form/token-provider-form.component';
-import { CloudSyncProviderDescriptionComponent } from 'app/pages/data-protection/cloudsync/cloudsync-provider-description/cloudsync-provider-description.component';
 import { storjProvider } from 'app/pages/data-protection/cloudsync/cloudsync-wizard/cloudsync-wizard.testing.utils';
-import { CloudCredentialsFormComponent } from './cloud-credentials-form.component';
+import { CloudCredentialFormInput, CloudCredentialsFormComponent } from './cloud-credentials-form.component';
 
 jest.mock('./provider-forms/s3-provider-form/s3-provider-form.component', () => {
   return {
@@ -146,14 +145,23 @@ describe('CloudCredentialsFormComponent', () => {
       expect(providerForm.provider).toEqual(s3Provider);
     });
 
-    it('checks storj provider specific form and description when Provider is selected', async () => {
+    it('starts with no provider and an empty name, and cannot be saved', async () => {
+      expect(await (await getProviderSelect()).getDisplayText()).not.toBe('Storj');
+      expect(await (await getInput('name')).getValue()).toBe('');
+      expect(spectator.query(StorjProviderFormComponent)).toBeNull();
+      expect(spectator.component.canSubmit()).toBe(false);
+
+      const verifyButton = await loader.getHarness(TnButtonHarness.with({ label: 'Verify Credential' }));
+      expect(await verifyButton.isDisabled()).toBe(true);
+    });
+
+    it('renders the Storj form when Storj is selected', async () => {
       const providersSelect = await getProviderSelect();
       await providersSelect.selectOption('Storj');
 
       const providerForm = spectator.query(StorjProviderFormComponent)!;
       expect(providerForm).toBeTruthy();
       expect(providerForm.provider).toEqual(storjProvider);
-      expect(spectator.query(CloudSyncProviderDescriptionComponent)).toBeTruthy();
     });
 
     it('renders a token only form for some providers', async () => {
@@ -259,13 +267,41 @@ describe('CloudCredentialsFormComponent', () => {
         expect(await (await getInput('name')).getValue()).toBe('My Box');
         expect(await (await getProviderSelect()).getDisplayText()).toBe('Amazon S3');
       });
+    });
+  });
 
-      it('reports unsaved changes when only the provider sub-form has been edited', () => {
-        expect(spectator.component.hasUnsavedChanges()).toBe(false);
-
-        spectator.query(StorjProviderFormComponent)!.isDirty = () => true;
-        expect(spectator.component.hasUnsavedChanges()).toBe(true);
+  describe('limited to one provider, as when opened from TrueCloud Backup', () => {
+    function setup(credentials: CloudSyncCredentialEntry[] = []): void {
+      spectator = createComponent({
+        detectChanges: false,
+        props: { editInput: { providers: [CloudSyncProviderName.Storj] } as CloudCredentialFormInput },
       });
+      spectator.inject(MockApiService).mockQuery('cloudsync.credentials.query', credentials);
+      spectator.detectChanges();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    }
+
+    it('preselects the provider and its default name', async () => {
+      setup();
+
+      expect(await (await getProviderSelect()).getDisplayText()).toBe('Storj');
+      expect(await (await getInput('name')).getValue()).toBe('Storj');
+      expect(spectator.query(StorjProviderFormComponent)!.provider).toEqual(storjProvider);
+    });
+
+    it('preselects a name that is not in use yet', async () => {
+      setup([{ id: 1, name: 'Storj' } as CloudSyncCredentialEntry]);
+
+      expect(await (await getInput('name')).getValue()).toBe('Storj (2)');
+    });
+
+    it('reports unsaved changes when only the provider sub-form has been edited', async () => {
+      setup();
+      await spectator.fixture.whenStable();
+      expect(spectator.component.hasUnsavedChanges()).toBe(false);
+
+      spectator.query(StorjProviderFormComponent)!.isDirty = () => true;
+      expect(spectator.component.hasUnsavedChanges()).toBe(true);
     });
   });
 

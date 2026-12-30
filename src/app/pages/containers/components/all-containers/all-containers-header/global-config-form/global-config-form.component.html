@@ -1,5 +1,5 @@
 <ix-form
-  [formGroup]="form"
+  [fieldTree]="form"
   [isEditMode]="true"
   [title]="'Global Configuration' | translate"
   [requiredRoles]="requiredRoles"
@@ -11,7 +11,7 @@
     [tooltip]="'Default pool to use when creating containers if pool is not explicitly specified.' | translate"
   >
     <tn-select
-      formControlName="preferred_pool"
+      [formField]="form.preferred_pool"
       [allowEmpty]="true"
       [options]="(poolOptions$ | async) ?? []"
     ></tn-select>
@@ -23,19 +23,19 @@
       [tooltip]="'The bridge new NICs attach to when no bridge is chosen. Automatic uses truenasbr0, the TrueNAS-managed bridge with DHCP, DNS and NAT. Changing this does not move existing NICs.' | translate"
     >
       <tn-select
-        formControlName="bridge"
+        [formField]="form.bridge"
         [options]="(bridgeOptions$ | async) ?? []"
       ></tn-select>
     </tn-form-field>
 
-    @if (isAutoBridge) {
+    @if (isAutoBridge()) {
       <tn-form-field
         testId="v4-network"
         [label]="'IPv4 Network' | translate"
         [required]="true"
       >
         <ix-ip-input-with-netmask
-          formControlName="v4_network"
+          [formField]="form.v4_network"
           [testId]="'v4-network'"
         ></ix-ip-input-with-netmask>
       </tn-form-field>
@@ -46,7 +46,7 @@
         [required]="true"
       >
         <ix-ip-input-with-netmask
-          formControlName="v6_network"
+          [formField]="form.v6_network"
           [testId]="'v6-network'"
         ></ix-ip-input-with-netmask>
       </tn-form-field>

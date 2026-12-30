@@ -1,10 +1,12 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, Type, inject, signal,
+  ChangeDetectionStrategy, Component, computed, DestroyRef, OnInit, Type, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent,
+  TnCardComponent,
+  TnCardHeaderActionsDirective,
   TnCellDefDirective,
   TnDetailRowDefDirective,
   TnTableColumnDirective,
@@ -42,6 +44,8 @@ import { VmwareStatusCellComponent } from './vmware-status-cell/vmware-status-ce
     BasicSearchComponent,
     RequiresRolesDirective,
     TnButtonComponent,
+    TnCardComponent,
+    TnCardHeaderActionsDirective,
     UiSearchDirective,
     TnTableComponent,
     TnTableColumnDirective,
@@ -94,6 +98,12 @@ export class VmwareSnapshotListComponent implements OnInit {
       { name: 'state', sortBy: (row) => row.state?.state ?? '' },
     ],
   });
+
+  private readonly table = viewChild<TnTableComponent<VmwareSnapshot>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  /** Keeps a snapshot's details open when the list reloads. */
+  protected readonly snapshotKey = (row: VmwareSnapshot): number => row.id;
 
   protected readonly trackBySnapshotId = (_index: number, row: VmwareSnapshot): number => row.id;
 

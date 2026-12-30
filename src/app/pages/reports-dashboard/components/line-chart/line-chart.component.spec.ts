@@ -5,6 +5,7 @@ import { mockApi } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ReportingGraphName } from 'app/enums/reporting.enum';
 import { ReportingData } from 'app/interfaces/reporting.interface';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { ThemeService } from 'app/modules/theme/theme.service';
 import { LineChartComponent } from 'app/pages/reports-dashboard/components/line-chart/line-chart.component';
 import { Report } from 'app/pages/reports-dashboard/interfaces/report.interface';
@@ -46,9 +47,11 @@ jest.mock('dygraphs', () => {
     axes_: [{ maxyval: 100 }],
   }));
 
+  const { dateAxisLabelFormatter } = jest.requireActual<{ dateAxisLabelFormatter: unknown }>('dygraphs');
+
   return {
     __esModule: true,
-    default: mockDygraph,
+    default: Object.assign(mockDygraph, { dateAxisLabelFormatter }),
     dygraphs: {
       LegendData: {},
       SeriesLegendData: {},
@@ -68,6 +71,10 @@ describe('LineChartComponent', () => {
       }),
       mockProvider(PlotterService, {
         getSmoothPlotter: jest.fn(() => 'smoothPlotter'),
+      }),
+      mockProvider(LocaleService, {
+        getShortTimeFormat: jest.fn(() => 'HH:mm'),
+        getPreferredTimeFormat: jest.fn(() => 'HH:mm:ss'),
       }),
       mockProvider(ThemeService, {
         currentTheme: jest.fn(() => mockTheme),
@@ -236,6 +243,36 @@ describe('LineChartComponent', () => {
       const axisName = (spectator.component as any).formatAxisName();
 
       expect(axisName).toBe('Mb/s');
+    });
+  });
+
+  describe('time axis labels', () => {
+    // Dygraphs' own granularity numbers.
+    const thirtySeconds = 11;
+    const hourly = 17;
+    const daily = 20;
+
+    const formatTick = (date: Date, granularity: number): string => {
+      const [, , options] = (Dygraph as unknown as jest.Mock).mock.lastCall as [unknown, unknown, dygraphs.Options];
+      return options.axes.x.axisLabelFormatter(date, granularity, () => false, {} as Dygraph);
+    };
+
+    it('shows 24-hour times when the 24-hour format is preferred', () => {
+      expect(formatTick(new Date(2026, 0, 20, 13, 15), hourly)).toBe('13:15');
+      expect(formatTick(new Date(2026, 0, 20, 13, 15, 30), thirtySeconds)).toBe('13:15:30');
+    });
+
+    it('shows 12-hour times when a 12-hour format is preferred', () => {
+      const locale = spectator.inject(LocaleService);
+      jest.spyOn(locale, 'getShortTimeFormat').mockReturnValue('hh:mm aa');
+      jest.spyOn(locale, 'getPreferredTimeFormat').mockReturnValue('hh:mm:ss aa');
+
+      expect(formatTick(new Date(2026, 0, 20, 13, 15), hourly)).toBe('01:15 PM');
+      expect(formatTick(new Date(2026, 0, 20, 13, 15, 30), thirtySeconds)).toBe('01:15:30 PM');
+    });
+
+    it('leaves day labels alone', () => {
+      expect(formatTick(new Date(2026, 0, 20), daily)).toBe('20&#160;Jan');
     });
   });
 

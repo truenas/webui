@@ -12,6 +12,7 @@ import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-r
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { Role } from 'app/enums/role.enum';
 import { ResilverConfig, toResilverConfig } from 'app/interfaces/resilver-config.interface';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { getResilverSummary } from 'app/pages/system/advanced/storage/storage-card/resilver-summary.util';
@@ -44,6 +45,7 @@ export class StorageCardComponent implements OnInit {
   private translate = inject(TranslateService);
   private api = inject(ApiService);
   private formPanel = inject(FormSidePanelService);
+  private locale = inject(LocaleService);
   private destroyRef = inject(DestroyRef);
 
   protected isLoading = signal(false);
@@ -56,7 +58,7 @@ export class StorageCardComponent implements OnInit {
       return '';
     }
 
-    return getResilverSummary(config, this.translate);
+    return getResilverSummary(config, this.translate, this.locale.getShortTimeFormat());
   });
 
   protected readonly searchableElements = storageCardElements;

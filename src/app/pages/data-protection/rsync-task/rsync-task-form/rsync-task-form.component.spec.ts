@@ -68,6 +68,7 @@ describe('RsyncTaskFormComponent', () => {
     component: RsyncTaskFormComponent,
     providers: [
       mockProvider(LocaleService, {
+        getShortTimeFormat: () => 'HH:mm',
         timezone: 'America/New_York',
       }),
       mockAuth(),

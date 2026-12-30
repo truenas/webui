@@ -1,8 +1,10 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal,
+  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, signal, untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import {
+  form, max, min, required,
+} from '@angular/forms/signals';
 import { Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
@@ -17,14 +19,13 @@ import {
 } from '@truenas/ui-components';
 import { formatDuration } from 'date-fns';
 import { pickBy } from 'lodash-es';
-import {
-  Subscription, defer, merge, of, startWith,
-} from 'rxjs';
+import { defer, of } from 'rxjs';
 import { secondsToDuration } from 'app/helpers/time.helpers';
 import { WINDOW } from 'app/helpers/window.helper';
 import { Option } from 'app/interfaces/option.interface';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { LanguageService } from 'app/modules/language/language.service';
 import { LocaleService } from 'app/modules/language/locale.service';
 import { ThemeService } from 'app/modules/theme/theme.service';
@@ -44,12 +45,24 @@ function secondsToMinutes(seconds: number): number {
   return Math.max(1, Math.round(seconds / 60));
 }
 
+interface PreferencesFormModel {
+  theme: string;
+  syncThemeWithOS: boolean;
+  lightTheme: string;
+  darkTheme: string;
+  language: string;
+  date_format: string;
+  time_format: string;
+  /** Edited in minutes; the stored preference (and AuthService) stays in seconds. */
+  token_lifetime: number | null;
+}
+
 @Component({
   selector: 'ix-preferences-form',
   templateUrl: './preferences-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -60,8 +73,7 @@ function secondsToMinutes(seconds: number): number {
     TranslateModule,
   ],
 })
-export class PreferencesFormComponent extends IxFormHostForm implements OnInit {
-  private fb = inject(FormBuilder);
+export class PreferencesFormComponent extends IxFormHostForm<boolean, PreferencesFormModel> implements OnInit {
   private store$ = inject<Store<AppState>>(Store);
   private translate = inject(TranslateService);
   private themeService = inject(ThemeService);
@@ -71,41 +83,54 @@ export class PreferencesFormComponent extends IxFormHostForm implements OnInit {
   private window = inject<Window>(WINDOW);
   private destroyRef = inject(DestroyRef);
 
-  private previewSubscription: Subscription;
-
   // The stored lifetime in seconds. Values saved before the field moved to minutes may not be
   // whole minutes (e.g. 30 or 305); they are kept as-is unless the user edits the field.
   private storedLifetime = signal(defaultPreferences.lifetime);
 
-  protected readonly form = this.fb.nonNullable.group({
-    theme: ['', [Validators.required]],
-    syncThemeWithOS: [false],
-    lightTheme: [''],
-    darkTheme: [''],
-    language: ['', [Validators.required]],
-    date_format: [''],
-    time_format: [''],
-    // Edited in minutes; the stored preference (and AuthService) stays in seconds.
-    token_lifetime: [secondsToMinutes(defaultPreferences.lifetime), [
-      Validators.required,
-      Validators.min(Math.ceil(minSessionLifetime / 60)),
-      Validators.max(Math.floor(maxSessionLifetime / 60)),
-    ]],
+  private readonly model = signal<PreferencesFormModel>({
+    theme: '',
+    syncThemeWithOS: false,
+    lightTheme: '',
+    darkTheme: '',
+    language: '',
+    date_format: '',
+    time_format: '',
+    token_lifetime: secondsToMinutes(defaultPreferences.lifetime),
   });
 
-  protected isSyncWithOs = toSignal(
-    this.form.controls.syncThemeWithOS.valueChanges.pipe(startWith(false)),
-    { initialValue: false },
-  );
+  protected readonly form = form(this.model, (path) => {
+    // The selects of the other sync mode are not `hidden()`: a hidden field reads as untouched, so
+    // a preferences reload would overwrite a theme the user picked before switching modes.
+    required(path.theme, { when: ({ valueOf }) => !valueOf(path.syncThemeWithOS) });
+    required(path.lightTheme, { when: ({ valueOf }) => valueOf(path.syncThemeWithOS) });
+    required(path.darkTheme, { when: ({ valueOf }) => valueOf(path.syncThemeWithOS) });
+    required(path.language);
+    required(path.token_lifetime);
+    min(path.token_lifetime, Math.ceil(minSessionLifetime / 60));
+    max(path.token_lifetime, Math.floor(maxSessionLifetime / 60));
+  });
 
-  private tokenLifetime = toSignal(
-    this.form.controls.token_lifetime.valueChanges,
-    { initialValue: this.form.controls.token_lifetime.value },
-  );
+  private readonly isOsDark = signal(false);
+
+  private readonly effectiveTheme = computed(() => {
+    const values = this.model();
+    if (!values.syncThemeWithOS) {
+      return values.theme;
+    }
+    return this.isOsDark() ? values.darkTheme : values.lightTheme;
+  });
+
+  /** Shows the picked theme right away; stopped on save, so nothing previews over the saved theme. */
+  private readonly themePreview = effect(() => {
+    const theme = this.effectiveTheme();
+    // Empty until the preferences have loaded.
+    if (theme) {
+      untracked(() => this.store$.dispatch(themeChangedInGuiForm({ theme })));
+    }
+  });
 
   protected sessionTimeoutHint = computed(() => {
-    const minutes = Number(this.tokenLifetime());
-    // `tokenLifetime` emits after the control is marked dirty, so `pristine` is current here.
+    const minutes = Number(this.model().token_lifetime);
     if (this.keepsStoredLifetime()) {
       return this.translate.instant('Currently {duration}', {
         duration: formatDuration(secondsToDuration(this.storedLifetime())),
@@ -148,7 +173,7 @@ export class PreferencesFormComponent extends IxFormHostForm implements OnInit {
 
   constructor() {
     super();
-    this.setupThemePreview();
+    this.trackOsTheme();
   }
 
   ngOnInit(): void {
@@ -160,8 +185,8 @@ export class PreferencesFormComponent extends IxFormHostForm implements OnInit {
       this.storedLifetime.set(preferences.lifetime || defaultPreferences.lifetime);
       // Preferences reload while the form is open (Advanced Settings refreshes them as it opens), and
       // a reload must not undo what the user has already typed: only untouched fields follow it.
-      this.form.patchValue(pickBy({
-        theme: preferences.userTheme,
+      const loaded: PreferencesFormModel = {
+        theme: preferences.userTheme ?? '',
         syncThemeWithOS: preferences.syncThemeWithOS ?? false,
         lightTheme: preferences.lightTheme ?? defaultPreferences.lightTheme,
         darkTheme: preferences.darkTheme ?? defaultPreferences.darkTheme,
@@ -169,26 +194,11 @@ export class PreferencesFormComponent extends IxFormHostForm implements OnInit {
         date_format: preferences.dateFormat || defaultPreferences.dateFormat,
         time_format: preferences.timeFormat || defaultPreferences.timeFormat,
         token_lifetime: secondsToMinutes(this.storedLifetime()),
-      }, (_, name) => this.form.controls[name as keyof typeof this.form.controls].pristine));
-    });
-
-    this.form.controls.syncThemeWithOS.valueChanges.pipe(
-      startWith(this.form.controls.syncThemeWithOS.value),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((sync) => {
-      const { theme, lightTheme, darkTheme } = this.form.controls;
-      if (sync) {
-        theme.clearValidators();
-        lightTheme.setValidators([Validators.required]);
-        darkTheme.setValidators([Validators.required]);
-      } else {
-        theme.setValidators([Validators.required]);
-        lightTheme.clearValidators();
-        darkTheme.clearValidators();
-      }
-      theme.updateValueAndValidity();
-      lightTheme.updateValueAndValidity();
-      darkTheme.updateValueAndValidity();
+      };
+      this.model.update((model) => ({
+        ...model,
+        ...pickBy(loaded, (_, name) => !this.form[name as keyof PreferencesFormModel]().dirty()),
+      }));
     });
   }
 
@@ -203,11 +213,11 @@ export class PreferencesFormComponent extends IxFormHostForm implements OnInit {
   });
 
   private applyPreferences(): void {
-    const values = this.form.getRawValue();
+    const values = this.model();
 
-    this.previewSubscription.unsubscribe();
+    this.themePreview.destroy();
     this.store$.dispatch(lifetimeTokenUpdated({
-      lifetime: this.keepsStoredLifetime() ? this.storedLifetime() : values.token_lifetime * 60,
+      lifetime: this.keepsStoredLifetime() ? this.storedLifetime() : Number(values.token_lifetime) * 60,
     }));
     this.store$.dispatch(guiFormSubmitted({
       theme: values.theme,
@@ -215,10 +225,7 @@ export class PreferencesFormComponent extends IxFormHostForm implements OnInit {
       lightTheme: values.lightTheme,
       darkTheme: values.darkTheme,
     }));
-    const effectiveTheme = values.syncThemeWithOS
-      ? this.getOsTheme(values.lightTheme, values.darkTheme)
-      : values.theme;
-    this.themeService.updateThemeInLocalStorage(this.themeService.findTheme(effectiveTheme));
+    this.themeService.updateThemeInLocalStorage(this.themeService.findTheme(this.effectiveTheme()));
 
     // Stored before the action is dispatched: `FormatDateTimePipe` re-reads these keys when it sees
     // `localizationFormSubmitted`, and the dispatch reaches it synchronously.
@@ -234,7 +241,7 @@ export class PreferencesFormComponent extends IxFormHostForm implements OnInit {
   }
 
   private keepsStoredLifetime(): boolean {
-    return this.storedLifetime() % 60 !== 0 && this.form.controls.token_lifetime.pristine;
+    return this.storedLifetime() % 60 !== 0 && !this.form.token_lifetime().dirty();
   }
 
   private setTimeOptions(tz: string): void {
@@ -242,41 +249,10 @@ export class PreferencesFormComponent extends IxFormHostForm implements OnInit {
     this.timeFormatOptions.set(this.localeService.getTimeFormatOptions(tz));
   }
 
-  private getOsTheme(light: string, dark: string): string {
-    return this.window.matchMedia('(prefers-color-scheme: dark)').matches ? dark : light;
-  }
-
-  private setupThemePreview(): void {
-    const {
-      theme,
-      // eslint-disable-next-line @typescript-eslint/naming-convention -- "OS" acronym violates strictCamelCase
-      syncThemeWithOS,
-      lightTheme,
-      darkTheme,
-    } = this.form.controls;
-
-    this.previewSubscription = merge(
-      theme.valueChanges,
-      syncThemeWithOS.valueChanges,
-      lightTheme.valueChanges,
-      darkTheme.valueChanges,
-    ).pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe(() => {
-      const effectiveTheme = syncThemeWithOS.value
-        ? this.getOsTheme(lightTheme.value, darkTheme.value)
-        : theme.value;
-      this.store$.dispatch(themeChangedInGuiForm({ theme: effectiveTheme }));
-    });
-
+  private trackOsTheme(): void {
     const mediaQuery = this.window.matchMedia('(prefers-color-scheme: dark)');
-    const onOsThemeChange = (): void => {
-      if (!syncThemeWithOS.value) {
-        return;
-      }
-      const effectiveTheme = this.getOsTheme(lightTheme.value, darkTheme.value);
-      this.store$.dispatch(themeChangedInGuiForm({ theme: effectiveTheme }));
-    };
+    const onOsThemeChange = (): void => this.isOsDark.set(mediaQuery.matches);
+    onOsThemeChange();
     mediaQuery.addEventListener('change', onOsThemeChange);
     this.destroyRef.onDestroy(() => mediaQuery.removeEventListener('change', onOsThemeChange));
   }

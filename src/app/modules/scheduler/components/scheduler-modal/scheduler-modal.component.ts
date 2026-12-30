@@ -10,10 +10,10 @@ import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent, TnCheckboxComponent, TnFormFieldComponent, TnInputComponent, TnSelectComponent, TnSelectOption,
 } from '@truenas/ui-components';
-import * as cronParser from 'cron-parser';
-import { DayOfTheWeekRange, MonthRange } from 'cron-parser/types';
+import { DayOfWeekRange, MonthRange } from 'cron-parser';
 import { distinctUntilChanged, map, startWith } from 'rxjs';
 import { helptextGlobal } from 'app/helptext/global-helptext';
+import { LocaleService } from 'app/modules/language/locale.service';
 import {
   SchedulerModalConfig,
 } from 'app/modules/scheduler/components/scheduler-modal/scheduler-modal-config.interface';
@@ -22,6 +22,7 @@ import {
   CrontabPartValidatorService,
 } from 'app/modules/scheduler/services/crontab-part-validator.service';
 import { getDefaultCrontabPresets } from 'app/modules/scheduler/utils/get-default-crontab-presets.utils';
+import { parseCrontab } from 'app/modules/scheduler/utils/parse-crontab.utils';
 import { TooltipComponent } from 'app/modules/tooltip/tooltip.component';
 import { AppState } from 'app/store';
 import { selectTimezone } from 'app/store/system-config/system-config.selectors';
@@ -49,6 +50,7 @@ export class SchedulerModalComponent implements OnInit {
   private dialogRef = inject<DialogRef<string, SchedulerModalComponent>>(DialogRef);
   private formBuilder = inject(FormBuilder);
   private translate = inject(TranslateService);
+  private locale = inject(LocaleService);
   private validators = inject(CrontabPartValidatorService);
   private store$ = inject<Store<AppState>>(Store);
   config = inject<SchedulerModalConfig>(DIALOG_DATA);
@@ -105,7 +107,7 @@ export class SchedulerModalComponent implements OnInit {
     { label: this.translate.instant('Sat'), value: 'sat' },
   ];
 
-  readonly presets = getDefaultCrontabPresets(this.translate);
+  readonly presets = getDefaultCrontabPresets(this.translate, this.locale.getShortTimeFormat());
   readonly presetSelectOptions: TnSelectOption<string>[] = this.presets.map((preset) => ({
     label: preset.label,
     value: preset.value,
@@ -189,14 +191,14 @@ export class SchedulerModalComponent implements OnInit {
     const [minutes, hours, days] = crontab.split(' ');
     this.form.patchValue({ minutes, hours, days });
     try {
-      const parsed = cronParser.parseExpression(crontab);
+      const parsed = parseCrontab(crontab);
 
       const monthValues: Record<string, boolean> = {};
       this.months.forEach((month) => {
-        monthValues[month.value] = parsed.fields.month.includes(Number(month.value) as MonthRange);
+        monthValues[month.value] = parsed.fields.month.values.includes(Number(month.value) as MonthRange);
       });
 
-      const weekdayNumberToWeekday = new Map<DayOfTheWeekRange, string>([
+      const weekdayNumberToWeekday = new Map<DayOfWeekRange, string>([
         [0, 'sun'],
         [1, 'mon'],
         [2, 'tue'],
@@ -206,7 +208,7 @@ export class SchedulerModalComponent implements OnInit {
         [6, 'sat'],
         [7, 'sun'], // Sunday can be expressed both as 0 and 7
       ]);
-      const enabledWeekdays = parsed.fields.dayOfWeek.map((weekdayNumber) => {
+      const enabledWeekdays = parsed.fields.dayOfWeek.values.map((weekdayNumber) => {
         return weekdayNumberToWeekday.get(weekdayNumber);
       });
       const weekdayValues: Record<string, boolean> = {};

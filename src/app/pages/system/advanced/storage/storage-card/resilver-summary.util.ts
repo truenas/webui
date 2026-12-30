@@ -1,17 +1,22 @@
 import { TranslateService } from '@ngx-translate/core';
 import { Weekday, weekdayLabels } from 'app/enums/weekday.enum';
 import { ResilverConfig } from 'app/interfaces/resilver-config.interface';
+import { formatScheduleTime } from 'app/modules/scheduler/utils/time-format.utils';
 import { TranslatedString } from 'app/modules/translate/translate.helper';
 
 /**
- * Produces strings likes:
+ * With times in the given date-fns format, produces strings like:
  * - Never
  * - Between <time> and <time> every day of the week
  * - Between <time> and <time> on weekends
  * - Between <time> and <time> on weekdays
  * - Between <time> and <time> on Monday, Tuesday
  */
-export function getResilverSummary(config: ResilverConfig, translate: TranslateService): TranslatedString {
+export function getResilverSummary(
+  config: ResilverConfig,
+  translate: TranslateService,
+  shortTimeFormat: string,
+): TranslatedString {
   if (!config.enabled) {
     return translate.instant('Never');
   }
@@ -38,8 +43,8 @@ export function getResilverSummary(config: ResilverConfig, translate: TranslateS
   }
 
   return translate.instant('Between {startTime} and {endTime} {onDays}', {
-    startTime: config.begin,
-    endTime: config.end,
+    startTime: formatScheduleTime(config.begin, shortTimeFormat),
+    endTime: formatScheduleTime(config.end, shortTimeFormat),
     onDays: dayExplanation,
   });
 }

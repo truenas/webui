@@ -2,7 +2,7 @@
   <tn-input
     testId="search"
     [prefixIcon]="tnIconMarker('magnify', 'mdi')"
-    [formControl]="searchControl"
+    [formField]="searchField"
     [placeholder]="'Search' | translate"
   ></tn-input>
   <div class="actions">
@@ -32,7 +32,7 @@
       <div class="filters">
         <ix-filter-select-list
           class="sort"
-          [formControl]="form.controls.sort"
+          [formField]="form.sort"
           [label]="'Sort' | translate"
           [options]="(sortOptions$ | async) || []"
         ></ix-filter-select-list>
@@ -40,7 +40,7 @@
           <tn-form-field [label]="'Categories' | translate">
             <tn-chip-input
               testId="categories"
-              [formControl]="form.controls.categories"
+              [formField]="form.categories"
               [suggestions]="applicationsStore.appsCategories()"
               [allowCustomValue]="false"
             ></tn-chip-input>

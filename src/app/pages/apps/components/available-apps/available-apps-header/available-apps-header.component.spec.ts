@@ -1,7 +1,6 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
 import { byText } from '@ngneat/spectator';
 import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { TnButtonHarness, TnChipInputHarness, TnInputHarness } from '@truenas/ui-components';
@@ -30,7 +29,6 @@ describe('AvailableAppsHeaderComponent', () => {
   const createComponent = createComponentFactory({
     component: AvailableAppsHeaderComponent,
     imports: [
-      ReactiveFormsModule,
       FilterSelectListComponent,
     ],
     providers: [
