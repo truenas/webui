@@ -120,10 +120,14 @@
   margin-bottom: 16px;
 
   &.ha-warning-panel {
-    .warning-icon {
+    .ha-warning-title {
       align-items: center;
       display: flex;
-      margin-right: 5px;
+      gap: 5px;
+
+      tn-icon {
+        flex-shrink: 0;
+      }
     }
 
     .ha-warning {
