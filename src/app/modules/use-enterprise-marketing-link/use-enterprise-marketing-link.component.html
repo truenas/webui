@@ -13,9 +13,11 @@
       {{ message.text | translate }}
     </span>
 
-    <span tnTestId="marketing-cta" tnTestIdType="text">
-      {{ message.cta | translate }}
-    </span>
+    @if (message.cta) {
+      <span tnTestId="marketing-cta" tnTestIdType="text">
+        {{ message.cta | translate }}
+      </span>
+    }
   </a>
 } @else {
   <div class="no-link" tnTestId="use-enterprise-marketing-link" tnTestIdType="text">

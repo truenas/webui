@@ -3,6 +3,7 @@ import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectat
 import { exploreNasEnterpriseLink } from 'app/constants/explore-nas-enterprise-link.constant';
 import { getMarketingMessages } from 'app/constants/marketing-messages.constant';
 import { truenasConnectLink } from 'app/constants/truenas-connect-link.constant';
+import { truenasReferralLink } from 'app/constants/truenas-referral-link.constant';
 import { TruenasConnectStatus } from 'app/enums/truenas-connect-status.enum';
 import { TruenasConnectTier } from 'app/enums/truenas-connect-tier.enum';
 import { hashMessage } from 'app/helpers/hash-message';
@@ -15,6 +16,7 @@ const lastMessageHash = 'marketingMessageLastHash';
 
 const firstEnterpriseMessage = 'More Performance, More Protection';
 const lastPromoteTncMessage = 'Get email alerts and reports. Free forever.';
+const referralMessage = 'Apply for the TrueNAS Referral Program';
 
 describe('getMarketingMessages', () => {
   it('promotes TrueNAS Connect when the system is not connected', () => {
@@ -69,6 +71,17 @@ describe('getMarketingMessages', () => {
     } as TruenasConnectConfig);
 
     expect(messages.some((message) => message.cta === 'Explore TrueNAS Enterprise')).toBe(true);
+  });
+
+  it.each([
+    [TruenasConnectStatus.Disabled, null],
+    [TruenasConnectStatus.Configured, TruenasConnectTier.Foundation],
+    [TruenasConnectStatus.Configured, TruenasConnectTier.Plus],
+    [TruenasConnectStatus.Configured, TruenasConnectTier.Business],
+  ])('keeps the referral program in the rotation when TrueNAS Connect is %s with tier %s', (status, tier) => {
+    const messages = getMarketingMessages({ status, tier } as TruenasConnectConfig);
+
+    expect(messages.filter((message) => message.text === referralMessage)).toHaveLength(1);
   });
 });
 
@@ -153,6 +166,16 @@ describe('UseEnterpriseMarketingLinkComponent', () => {
     expect(spectator.query('a')?.getAttribute('href')).toBe(
       `${truenasConnectLink}?m=${hashMessage('Three Managed Systems. One Low Price.')}`,
     );
+  });
+
+  it('links the referral message to its landing page without a call to action line', () => {
+    localStorage.setItem(lastShownDate, '2025-02-26');
+    localStorage.setItem(lastMessageHash, hashMessage(referralMessage));
+    spectator = createComponent();
+
+    const link = spectator.query('a');
+    expect(link?.textContent?.trim()).toBe(referralMessage);
+    expect(link?.getAttribute('href')).toBe(`${truenasReferralLink}?m=${hashMessage(referralMessage)}`);
   });
 
   it('renders the thank-you message as static text without a link', () => {
