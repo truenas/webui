@@ -4,13 +4,12 @@ import {
   inject, input, OnDestroy, OnInit, Signal, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Store } from '@ngrx/store';
 import { TranslateModule } from '@ngx-translate/core';
 import { TnButtonComponent, TnSpinnerComponent, TnIconComponent, TnTestIdDirective } from '@truenas/ui-components';
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import FontFaceObserver from 'fontfaceobserver';
-import { filter, take, tap } from 'rxjs/operators';
+import { take, tap } from 'rxjs/operators';
 import { helptextGlobal } from 'app/helptext/global-helptext';
 import { ShellConnectedEvent } from 'app/interfaces/shell.interface';
 import { TerminalConfiguration } from 'app/interfaces/terminal.interface';
@@ -20,8 +19,6 @@ import { TerminalFontSizeComponent } from 'app/modules/terminal/components/font-
 import { XtermAttachAddon } from 'app/modules/terminal/xterm-attach-addon';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ShellService } from 'app/services/shell.service';
-import { AppState } from 'app/store';
-import { waitForPreferences } from 'app/store/preferences/preferences.selectors';
 
 @Component({
   selector: 'ix-terminal',
@@ -40,14 +37,10 @@ import { waitForPreferences } from 'app/store/preferences/preferences.selectors'
     TerminalFontSizeComponent,
     TnIconComponent,
   ],
-  host: {
-    '(window:resize)': 'onWindowResized()',
-  },
 })
 export class TerminalComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private shellService = inject(ShellService);
-  private store$ = inject<Store<AppState>>(Store);
   private authService = inject(AuthService);
   private destroyRef = inject(DestroyRef);
 
@@ -82,6 +75,7 @@ export class TerminalComponent implements OnInit, OnDestroy {
   private attachAddon: XtermAttachAddon;
   private token: string;
   private resizeTimeout: ReturnType<typeof setTimeout>;
+  private resizeObserver: ResizeObserver | undefined;
 
   ngOnInit(): void {
     // Gate shell connection on the `web_shell` privilege. Without this check a user
@@ -112,22 +106,6 @@ export class TerminalComponent implements OnInit, OnDestroy {
       reconnectShell$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
         this.reconnect();
       });
-    }
-
-    this.store$.pipe(
-      waitForPreferences,
-      filter((preferences) => Boolean(preferences.sidenavStatus)),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe(() => {
-      if (this.shellConnected()) {
-        this.scheduleResize();
-      }
-    });
-  }
-
-  onWindowResized(): void {
-    if (this.shellConnected()) {
-      this.scheduleResize();
     }
   }
 
@@ -161,8 +139,27 @@ export class TerminalComponent implements OnInit, OnDestroy {
   }
 
   private drawTerminal(): void {
+    // The font can finish loading after the user has left the page.
+    if (this.destroyRef.destroyed) {
+      return;
+    }
+
     this.xterm.open(this.container().nativeElement);
     this.fitAddon.fit();
+    this.refitOnContainerResize();
+  }
+
+  /**
+   * Watches the container and not the window, because the side nav can give its space back
+   * well after the window has been resized.
+   */
+  private refitOnContainerResize(): void {
+    this.resizeObserver = new ResizeObserver(() => {
+      if (this.shellConnected()) {
+        this.scheduleResize();
+      }
+    });
+    this.resizeObserver.observe(this.container().nativeElement);
   }
 
   private updateTerminal(): void {
@@ -277,6 +274,8 @@ export class TerminalComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.resizeObserver?.disconnect();
+    clearTimeout(this.resizeTimeout);
     this.shellService.disconnectIfSessionActive();
   }
 }

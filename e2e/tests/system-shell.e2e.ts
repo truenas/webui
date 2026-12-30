@@ -1,9 +1,10 @@
 /**
  * Story: an admin opens System > Shell and runs commands as themself; a bigger font saves a preference and resizes
- * the shell, as does resizing the window; a read-only admin (no `web_shell`) finds Shell locked. Only commands that
- * print and change nothing are typed (`echo`, `id -un`). Never `exit`: a closed shell reconnects on its own. The
- * font test pins `terminalFontSize` via the preference baseline and restores it. `core.resize_shell` is recorded
- * without params, so the claim is that a resize was sent and accepted. Global search's route is its own spec's.
+ * the shell, as does resizing the window, also when that folds the sidebar away; a read-only admin (no `web_shell`)
+ * finds Shell locked. Only commands that print and change nothing are typed (`echo`, `id -un`). Never `exit`: a
+ * closed shell reconnects on its own. The font test pins `terminalFontSize` via the preference baseline and restores
+ * it. `core.resize_shell` is recorded without params, so the claim is that a resize was sent and accepted, plus, for
+ * the folded sidebar, how much of the page the terminal fills. Global search's route is its own spec's.
  */
 import type { Page } from '@playwright/test';
 import {
@@ -37,6 +38,21 @@ function answeredResizes(page: Page): number {
 /** Waits for one more answered resize than `before`. */
 async function expectResizeAfter(page: Page, before: number, message: string): Promise<void> {
   await expect.poll(() => answeredResizes(page), { message, timeout: resizeTimeoutMs }).toBeGreaterThan(before);
+}
+
+/** Room for the scrollbar xterm reserves plus a column too narrow to draw. A sidebar is 240px. */
+const maxUnusedWidthPx = 40;
+
+/** How much of the terminal's width xterm has left without columns, once the sidebar has folded away. */
+async function unusedTerminalWidth(page: Page): Promise<number> {
+  const container = await page.locator(terminalLocators.terminal).boundingBox();
+  const screen = await page.locator(terminalLocators.screen).boundingBox();
+  const viewportWidth = page.viewportSize()?.width ?? 0;
+  // Beside an open sidebar the terminal fills its container too, so that is not the answer yet.
+  if (!container || !screen || container.width < viewportWidth - 100) {
+    return Infinity;
+  }
+  return container.width - screen.width;
 }
 
 test('an admin opens Shell from the sidebar and runs a command as themself', async ({ page, config }) => {
@@ -104,6 +120,15 @@ test.describe('the font size', () => {
       await page.setViewportSize({ width: 1440, height: 900 });
 
       await expectResizeAfter(page, before, 'a bigger window should resize the shell');
+    });
+
+    await test.step('a window narrow enough to fold the sidebar away leaves the shell filling the page', async () => {
+      await page.setViewportSize({ width: 720, height: 900 });
+
+      await expect.poll(
+        () => unusedTerminalWidth(page),
+        { message: 'the shell should take the width the sidebar gave back', timeout: resizeTimeoutMs },
+      ).toBeLessThan(maxUnusedWidthPx);
     });
   });
 });
