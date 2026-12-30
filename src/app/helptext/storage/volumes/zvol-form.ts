@@ -18,12 +18,19 @@ export const helptextZvol = {
  the zvol (<b>NOT Recommended</b>).'),
 
   syncLabel: T('Sync'),
-  syncTooltip: T('Sets the data write synchronization. <i>Inherit</i>\
- takes the sync settings from the parent dataset,\
- <i>Standard</i> uses the settings that have been\
- requested by the client software, <i>Always</i> waits\
- for data writes to complete, and <i>Disabled</i> never\
- waits for writes to complete.'),
+  syncTooltip: T('Sets when a write counts as saved.<br>\
+<i>Always</i> confirms every write only once it is on stable storage, so a power or network failure\
+ cannot lose a write the client was told is saved. Recommended for VM and iSCSI storage. A log device\
+ (SLOG) or a flash pool keeps it fast. On spinning disks without a log device, writes can be much slower.<br>\
+<i>Standard</i> does this only for writes the client asks to be synchronous. Other writes from the\
+ last few seconds can be lost on a power failure.<br>\
+<i>Disabled</i> confirms every write at once, even when the client asks for a synchronous write.\
+ A crash or power failure can lose the last few seconds of writes. Do not use for production data.<br>\
+<i>Inherit</i> uses the setting of the parent dataset.'),
+  syncNotAlwaysWarning: T('Writes may be faster, but a power or network failure can lose writes the\
+ client was told are saved. Always is recommended for VM and iSCSI storage.'),
+  syncDisabledWarning: T('Disabled is not safe for production data. A crash or power failure can lose\
+ the last few seconds of writes and corrupt the file systems that VMs or iSCSI clients keep on this zvol.'),
 
   compressionLabel: T('Compression'),
   compressionTooltip: T('Encode information in less space than the\

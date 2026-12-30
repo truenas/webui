@@ -12,3 +12,29 @@
   font-size: 12px;
   margin: 4px 0 0;
 }
+
+.sync-value {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+
+  ix-editable {
+    min-width: 0;
+  }
+}
+
+.sync-warning {
+  background: transparent;
+  border: none;
+  color: var(--orange);
+  cursor: help;
+  display: inline-flex;
+  flex-shrink: 0;
+  line-height: 0;
+  padding: 0;
+
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}

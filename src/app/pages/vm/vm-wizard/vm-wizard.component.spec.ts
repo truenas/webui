@@ -1,6 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
+import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { CallResponse } from '@truenas/api-client';
 import { TnButtonHarness, TnFormFieldHarness } from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
@@ -11,7 +12,9 @@ import {
   mockApi, mockCall, mockJob, mockQuery,
 } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
+import { DatasetSync } from 'app/enums/dataset.enum';
 import { JobState } from 'app/enums/job-state.enum';
+import { ProductType } from 'app/enums/product-type.enum';
 import {
   VmBootloader, VmCpuMode, VmDeviceType, VmDiskMode, VmDisplayType, VmTime,
 } from 'app/enums/vm.enum';
@@ -35,8 +38,10 @@ import {
 } from 'app/pages/vm/vm-wizard/steps/5-installation-media-step/installation-media-step.component';
 import { GpuStepComponent } from 'app/pages/vm/vm-wizard/steps/6-gpu-step/gpu-step.component';
 import { VmWizardComponent } from 'app/pages/vm/vm-wizard/vm-wizard.component';
+import { DatasetApiService } from 'app/services/dataset/dataset-api.service';
 import { FilesystemService } from 'app/services/filesystem.service';
 import { GpuService } from 'app/services/gpu/gpu.service';
+import { selectProductType } from 'app/store/system-info/system-info.selectors';
 
 describe('VmWizardComponent', () => {
   let spectator: Spectator<VmWizardComponent>;
@@ -64,7 +69,7 @@ describe('VmWizardComponent', () => {
         mockCall('vm.create', { id: 4 } as CallResponse<WebUiApiDirectory, 'vm.create'>),
         mockQuery('vm.query', []),
         mockCall('vm.port_wizard', { port: 13669 } as CallResponse<WebUiApiDirectory, 'vm.port_wizard'>),
-        mockCall('vm.device.create', null),
+        mockCall('vm.device.create', { id: 1 } as CallResponse<WebUiApiDirectory, 'vm.device.create'>),
         mockCall('pool.dataset.create'),
         mockCall('pool.dataset.delete'),
         mockCall('vm.device.virtual_size', null),
@@ -135,6 +140,12 @@ describe('VmWizardComponent', () => {
       mockProvider(VmGpuService, {
         updateVmGpus: jest.fn(() => of(undefined)),
       }),
+      mockProvider(DatasetApiService, {
+        updateDataset: jest.fn(() => of({})),
+      }),
+      provideMockStore({
+        selectors: [{ selector: selectProductType, value: ProductType.CommunityEdition }],
+      }),
     ],
   });
 
@@ -191,6 +202,36 @@ describe('VmWizardComponent', () => {
     await goToNextStep();
   }
 
+  async function saveWithFailingImageImport(): Promise<void> {
+    jest.spyOn(spectator.inject(DialogService), 'jobDialog').mockReturnValue({
+      afterClosed: () => throwError(() => new Error('Bad image')),
+    } as unknown as JobProgressDialogRef<unknown>);
+
+    await setField('Guest Operating System', 'Linux');
+    await setField('Name', 'test');
+    await setField('Enable Display (VNC)', false);
+    await goToNextStep();
+    await goToNextStep();
+
+    await setField('Import Image', true);
+    await setField('Image Source', '/mnt/poolio/disk.qcow2');
+    await setField('Zvol Location', 'poolio');
+    // Image checks wait for typing to stop.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 350);
+    });
+    await spectator.fixture.whenStable();
+    await goToNextStep();
+    await setField('Attach NIC', 'eno2');
+    await goToNextStep();
+    await goToNextStep();
+    await goToNextStep();
+
+    const save = await loader.getHarness(TnButtonHarness.with({ label: 'Save' }));
+    await save.click();
+    await spectator.fixture.whenStable();
+  }
+
   it('sets CPU, memory and disk size defaults when OS is selected', async () => {
     await setField('Guest Operating System', 'Windows');
     await setField('Name', 'test');
@@ -220,33 +261,7 @@ describe('VmWizardComponent', () => {
   });
 
   it('goes back to Disks and shows the error under Image Source when the image conversion fails', async () => {
-    jest.spyOn(spectator.inject(DialogService), 'jobDialog').mockReturnValue({
-      afterClosed: () => throwError(() => new Error('Bad image')),
-    } as unknown as JobProgressDialogRef<unknown>);
-
-    await setField('Guest Operating System', 'Linux');
-    await setField('Name', 'test');
-    await setField('Enable Display (VNC)', false);
-    await goToNextStep();
-    await goToNextStep();
-
-    await setField('Import Image', true);
-    await setField('Image Source', '/mnt/poolio/disk.qcow2');
-    await setField('Zvol Location', 'poolio');
-    // Image checks wait for typing to stop.
-    await new Promise((resolve) => {
-      setTimeout(resolve, 350);
-    });
-    await spectator.fixture.whenStable();
-    await goToNextStep();
-    await setField('Attach NIC', 'eno2');
-    await goToNextStep();
-    await goToNextStep();
-    await goToNextStep();
-
-    const save = await loader.getHarness(TnButtonHarness.with({ label: 'Save' }));
-    await save.click();
-    await spectator.fixture.whenStable();
+    await saveWithFailingImageImport();
 
     expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('pool.dataset.delete', [
       expect.stringContaining('poolio/test-'),
@@ -406,7 +421,53 @@ describe('VmWizardComponent', () => {
       ['0000:03:00.0'],
     );
     expect(spectator.inject(VmGpuService).updateVmGpus).toHaveBeenCalledWith({ id: 4 }, ['0000:03:00.0']);
+    expect(spectator.inject(DatasetApiService).updateDataset).not.toHaveBeenCalled();
     expect(closedSpy).toHaveBeenCalledWith(true);
+  });
+
+  it('sets Sync to Always on the new disk zvol on Enterprise', async () => {
+    const mockStore$ = spectator.inject(MockStore);
+    mockStore$.overrideSelector(selectProductType, ProductType.Enterprise);
+    mockStore$.refreshState();
+    await fillWizard();
+
+    const submit = await loader.getHarness(TnButtonHarness.with({ label: 'Save' }));
+    await submit.click();
+
+    expect(spectator.inject(DatasetApiService).updateDataset).toHaveBeenCalledWith(
+      expect.stringContaining('poolio/test-'),
+      { sync: DatasetSync.Always },
+    );
+    expect(closedSpy).toHaveBeenCalledWith(true);
+  });
+
+  it('keeps the VM and shows an error when Sync cannot be set on the new disk zvol', async () => {
+    const mockStore$ = spectator.inject(MockStore);
+    mockStore$.overrideSelector(selectProductType, ProductType.Enterprise);
+    mockStore$.refreshState();
+    jest.spyOn(spectator.inject(DatasetApiService), 'updateDataset')
+      .mockReturnValue(throwError(() => new Error('Not authorized')));
+    const showError = jest.spyOn(spectator.inject(DialogService), 'error').mockReturnValue(of(true));
+    await fillWizard();
+
+    const submit = await loader.getHarness(TnButtonHarness.with({ label: 'Save' }));
+    await submit.click();
+
+    expect(showError).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Error setting Sync on the disk zvol' }),
+    );
+    expect(closedSpy).toHaveBeenCalledWith(true);
+  });
+
+  it('creates the zvol for an imported image with Sync set to Always on Enterprise', async () => {
+    const mockStore$ = spectator.inject(MockStore);
+    mockStore$.overrideSelector(selectProductType, ProductType.Enterprise);
+    mockStore$.refreshState();
+    await saveWithFailingImageImport();
+
+    expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('pool.dataset.create', [
+      expect.objectContaining({ sync: DatasetSync.Always }),
+    ]);
   });
 
   // The footerless panel host renders its progress bar from `form()?.isBusy?.()`, an OPTIONAL

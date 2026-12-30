@@ -74,16 +74,32 @@
         [label]="helptext.syncLabel | translate"
         [tooltip]="helptext.syncTooltip | translate"
       >
-        <ix-editable>
-          <div view tnTestIdType="text" [tnTestId]="'sync'">{{ getOptionLabel(syncOptions, form.sync().value()) }}</div>
-          <div edit>
-            <tn-select
-              [formField]="form.sync"
-              [options]="syncOptions"
-              [ariaLabel]="helptext.syncLabel | translate"
-            ></tn-select>
-          </div>
-        </ix-editable>
+        <div class="sync-value">
+          <ix-editable>
+            <div view tnTestIdType="text" [tnTestId]="'sync'">{{ getOptionLabel(syncOptions, form.sync().value()) }}</div>
+            <div edit>
+              <tn-select
+                [formField]="form.sync"
+                [options]="syncOptions"
+                [ariaLabel]="helptext.syncLabel | translate"
+                (selectionChange)="onSyncSelected()"
+              ></tn-select>
+            </div>
+          </ix-editable>
+
+          @if (syncWarning(); as warning) {
+            <button
+              type="button"
+              class="sync-warning"
+              tnTestIdType="button"
+              [tnTestId]="'sync-warning'"
+              [attr.aria-label]="warning | translate"
+              [tnTooltip]="warning | translate"
+            >
+              <tn-icon name="alert" library="mdi" size="sm"></tn-icon>
+            </button>
+          }
+        </div>
       </ix-details-item>
       <ix-details-item
         [label]="helptext.compressionLabel | translate"
