@@ -1,23 +1,22 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit,
-  afterRenderEffect, computed, effect, inject, input, signal, viewChild,
+  ChangeDetectionStrategy, Component, DestroyRef,
+  afterRenderEffect, computed, effect, inject, input, linkedSignal, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  Validators, FormsModule, ReactiveFormsModule, NonNullableFormBuilder,
-} from '@angular/forms';
+  disabled, form, FormRoot, required,
+} from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   InputType, TnBannerComponent, TnButtonComponent, TnFormFieldComponent, TnInputComponent, TnTestIdDirective,
   tnIconMarker,
 } from '@truenas/ui-components';
-import { isEqual } from 'lodash-es';
-import { distinctUntilChanged } from 'rxjs';
 import { LoginResult } from 'app/enums/login-result.enum';
 import { WINDOW } from 'app/helpers/window.helper';
 import { LoginExResponse, LoginRedirectResponse } from 'app/interfaces/auth.interface';
 import { AuthService } from 'app/modules/auth/auth.service';
-import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { TranslatedString } from 'app/modules/translate/translate.helper';
 import { SigninStore } from 'app/pages/signin/store/signin.store';
@@ -28,8 +27,8 @@ import { SigninStore } from 'app/pages/signin/store/signin.store';
   styleUrls: ['./signin-form.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
-    ReactiveFormsModule,
+    signalFormImports,
+    FormRoot,
     TnBannerComponent,
     TnButtonComponent,
     TnFormFieldComponent,
@@ -37,10 +36,10 @@ import { SigninStore } from 'app/pages/signin/store/signin.store';
     TnTestIdDirective,
     TranslateModule,
   ],
+  providers: [SignalFormErrors],
 })
-export class SigninFormComponent implements OnInit {
-  private formBuilder = inject(NonNullableFormBuilder);
-  private errorHandler = inject(FormErrorHandlerService);
+export class SigninFormComponent {
+  private serverErrors = inject(SignalFormErrors);
   private signinStore = inject(SigninStore);
   private snackbar = inject(SnackbarService);
   private translate = inject(TranslateService);
@@ -53,7 +52,10 @@ export class SigninFormComponent implements OnInit {
   protected hasTwoFactor = signal(false);
   protected showSecurityWarning = signal(false);
 
-  protected isLastLoginAttemptFailed = signal(false);
+  private readonly model = signal({ username: '', password: '', otp: '' });
+
+  /** Set by a failed login, and cleared by the next change to any field. */
+  protected isLastLoginAttemptFailed = linkedSignal({ source: this.model, computation: () => false });
   protected lastLoginError = signal<TranslatedString | null>(null);
 
   protected isPasswordVisible = signal(false);
@@ -63,14 +65,14 @@ export class SigninFormComponent implements OnInit {
 
   private readonly otpInput = viewChild<TnInputComponent>('otpInput');
 
-  form = this.formBuilder.group({
-    username: [''],
-    password: [''],
-    otp: ['', Validators.required],
-  });
-
   protected isLoading = this.signinStore.isLoading;
   readonly isFormDisabled = computed(() => this.disabled() || this.isLoading());
+
+  protected readonly form = form(this.model, (path) => {
+    disabled(path, { when: () => this.isFormDisabled() });
+    required(path.otp);
+    this.serverErrors.apply(path);
+  });
 
   /**
    * True from the moment credentials are submitted until the store leaves its loading state -
@@ -88,13 +90,7 @@ export class SigninFormComponent implements OnInit {
   };
 
   constructor() {
-    effect(() => {
-      if (this.isFormDisabled()) {
-        this.form.disable();
-      } else {
-        this.form.enable();
-      }
-    });
+    this.serverErrors.connect(this.form);
 
     if (this.window.location.protocol !== 'https:') {
       this.showSecurityWarning.set(true);
@@ -121,17 +117,6 @@ export class SigninFormComponent implements OnInit {
     });
   }
 
-  ngOnInit(): void {
-    this.form.valueChanges.pipe(
-      distinctUntilChanged(isEqual),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe({
-      next: () => {
-        this.isLastLoginAttemptFailed.set(false);
-      },
-    });
-  }
-
   protected login(event?: Event): void {
     event?.preventDefault();
     if (this.isLoading()) {
@@ -141,7 +126,7 @@ export class SigninFormComponent implements OnInit {
     this.isLastLoginAttemptFailed.set(false);
     this.signinStore.setLoadingState(true);
     this.hasSubmitted.set(true);
-    const formValues = this.form.getRawValue();
+    const formValues = this.model();
     this.authService.login(formValues.username, formValues.password).pipe(
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
@@ -154,8 +139,9 @@ export class SigninFormComponent implements OnInit {
         }
       },
       error: (error: unknown) => {
-        this.errorHandler.handleValidationErrors(error, this.form);
+        // Enabled again first: a disabled field takes no errors.
         this.signinStore.setLoadingState(false);
+        this.serverErrors.handleValidationErrors(error);
       },
     });
   }
@@ -165,7 +151,7 @@ export class SigninFormComponent implements OnInit {
 
     if (loginResult === LoginResult.NoOtp) {
       this.hasTwoFactor.set(true);
-      this.form.controls.password.setValue('');
+      this.model.update((model) => ({ ...model, password: '' }));
       return;
     }
 
@@ -196,16 +182,14 @@ export class SigninFormComponent implements OnInit {
   protected handleFailedOtpLogin(loginResult: LoginResult): void {
     const errorMessage = this.signinStore.getLoginErrorMessage(loginResult, true);
 
-    // Before the flags below: clearing the fields emits valueChanges, which resets them.
+    // Before the flags below: clearing the fields resets them.
     this.cancelOtpLogin();
 
     this.handleError(errorMessage);
   }
 
   protected clearForm(): void {
-    this.form.patchValue({ password: '', otp: '' });
-    this.form.controls.password.setErrors(null);
-    this.form.controls.otp.setErrors(null);
+    this.model.update((model) => ({ ...model, password: '', otp: '' }));
   }
 
   protected cancelOtpLogin(): void {
@@ -217,7 +201,7 @@ export class SigninFormComponent implements OnInit {
     event?.preventDefault();
     this.signinStore.setLoadingState(true);
     this.hasSubmitted.set(true);
-    const formValues = this.form.getRawValue();
+    const formValues = this.model();
     this.authService.login(formValues.username, formValues.password, formValues.otp).pipe(
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
@@ -230,8 +214,9 @@ export class SigninFormComponent implements OnInit {
         }
       },
       error: (error: unknown) => {
-        this.errorHandler.handleValidationErrors(error, this.form);
+        // Enabled again first: a disabled field takes no errors.
         this.signinStore.setLoadingState(false);
+        this.serverErrors.handleValidationErrors(error);
       },
     });
   }

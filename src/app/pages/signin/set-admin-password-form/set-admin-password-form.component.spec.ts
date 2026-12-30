@@ -1,12 +1,15 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
-import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { TnBannerHarness, TnButtonHarness, TnInputHarness } from '@truenas/ui-components';
-import { of, Subject } from 'rxjs';
+import {
+  TnBannerHarness, TnButtonHarness, TnFormFieldHarness, TnInputHarness,
+} from '@truenas/ui-components';
+import { of, Subject, throwError } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
+import { ApiErrorName, JsonRpcErrorCode } from 'app/enums/api.enum';
 import { LoginResult } from 'app/enums/login-result.enum';
+import { ApiErrorDetails } from 'app/interfaces/api-error.interface';
 import { LoginExResponse, LoginExResponseType } from 'app/interfaces/auth.interface';
 import { AuthService } from 'app/modules/auth/auth.service';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
@@ -15,6 +18,7 @@ import {
   SetAdminPasswordFormComponent,
 } from 'app/pages/signin/set-admin-password-form/set-admin-password-form.component';
 import { SigninStore } from 'app/pages/signin/store/signin.store';
+import { ApiCallError } from 'app/services/errors/error.classes';
 
 describe('SetAdminPasswordFormComponent', () => {
   let spectator: Spectator<SetAdminPasswordFormComponent>;
@@ -22,10 +26,6 @@ describe('SetAdminPasswordFormComponent', () => {
   const isLoading = signal(false);
   const createComponent = createComponentFactory({
     component: SetAdminPasswordFormComponent,
-    imports: [
-      FormsModule,
-      ReactiveFormsModule,
-    ],
     providers: [
       mockApi([
         mockCall('user.setup_local_administrator', null),
@@ -96,6 +96,50 @@ describe('SetAdminPasswordFormComponent', () => {
     const signinStore = spectator.inject(SigninStore);
     expect(signinStore.setLoadingState).toHaveBeenCalledWith(true);
     expect(signinStore.handleSuccessfulLogin).toHaveBeenCalled();
+  });
+
+  it('keeps Sign In disabled until both passwords match', async () => {
+    const submitButton = await loader.getHarness(TnButtonHarness.with({ label: 'Sign In' }));
+    expect(await submitButton.isDisabled()).toBe(true);
+
+    await (await getField('password')).setValue('12345678');
+    await (await getField('password2')).setValue('1234');
+
+    const confirmField = await loader.getHarness(TnFormFieldHarness.with({ label: 'Confirm Password' }));
+    expect(await confirmField.getErrorMessage()).toBe('Passwords do not match');
+    expect(await submitButton.isDisabled()).toBe(true);
+
+    // Fixed from the other field: the check follows both.
+    await (await getField('password')).setValue('1234');
+    expect(await confirmField.hasError()).toBe(false);
+    expect(await submitButton.isDisabled()).toBe(false);
+  });
+
+  it('shows a refused password under its field until it is edited', async () => {
+    jest.spyOn(spectator.inject(ApiService), 'callUnauthenticated').mockReturnValue(throwError(() => new ApiCallError({
+      code: JsonRpcErrorCode.CallError,
+      message: 'Validation error',
+      data: {
+        error: 22,
+        errname: ApiErrorName.Validation,
+        reason: 'Validation error',
+        trace: null,
+        extra: [['setup_local_administrator.password', 'Too weak', 22]],
+      } as ApiErrorDetails,
+    })));
+
+    await (await getField('password')).setValue('1234');
+    await (await getField('password2')).setValue('1234');
+    const submitButton = await loader.getHarness(TnButtonHarness.with({ label: 'Sign In' }));
+    await submitButton.click();
+
+    const passwordField = await loader.getHarness(TnFormFieldHarness.with({ label: 'Password' }));
+    expect(await passwordField.getErrorMessage()).toBe('Too weak');
+
+    await (await getField('password')).setValue('12345678');
+    await (await getField('password2')).setValue('12345678');
+    expect(await passwordField.hasError()).toBe(false);
+    expect(await submitButton.isDisabled()).toBe(false);
   });
 
   it('shows progress on the submit button while the setup is in flight', async () => {

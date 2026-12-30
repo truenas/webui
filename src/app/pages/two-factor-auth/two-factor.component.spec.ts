@@ -1036,7 +1036,7 @@ describe('TwoFactorComponent', () => {
       spectator.component.renewSecretOrEnable2Fa();
       spectator.detectChanges();
       // The RFC 6238 vector for the appliance's current step, as in the tests above.
-      spectator.component.verificationForm.controls.otp.setValue('287082');
+      spectator.component.verificationForm.otp().value.set('287082');
 
       jest.mocked(spectator.inject(AuthService).refreshUser).mockReturnValueOnce(NEVER);
       spectator.component.onVerifyOtp();
@@ -1046,7 +1046,9 @@ describe('TwoFactorComponent', () => {
       spectator.detectChanges();
 
       expect(spectator.component.isFormLoading()).toBe(false);
-      expect(spectator.component.verificationForm.controls.otp.errors).toEqual({ checkFailed: true });
+      expect(spectator.component.verificationForm.otp().errors()).toEqual([
+        expect.objectContaining({ kind: 'checkFailed' }),
+      ]);
     });
 
     it('gives up on an unset that never answers, saying what is unclear', async () => {
