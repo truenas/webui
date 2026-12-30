@@ -90,10 +90,12 @@
 
   <tn-form-section [heading]="'Other Options' | translate">
     <tn-form-field>
-      <tn-checkbox
-        [formField]="form.rdma"
-        [label]="'Enable NFS over RDMA' | translate"
-      ></tn-checkbox>
+      <ix-licensed-feature [locked]="!isRdmaCapable()" [tooltip]="tooltips.rdma | translate">
+        <tn-checkbox
+          [formField]="form.rdma"
+          [label]="'Enable NFS over RDMA' | translate"
+        ></tn-checkbox>
+      </ix-licensed-feature>
     </tn-form-field>
 
     <tn-form-field [tooltip]="tooltips.allow_nonroot | translate">

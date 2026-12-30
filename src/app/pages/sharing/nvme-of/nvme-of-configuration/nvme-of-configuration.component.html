@@ -55,7 +55,7 @@
       </ix-licensed-feature>
     </tn-form-field>
 
-    <!-- `rdma.capable_protocols` folds the Enterprise license into its answer, so the UI can't tell a
+    <!-- `rdma.capable_protocols` folds the RDMA license into its answer, so the UI can't tell a
          missing license from missing hardware: the locked state shows the full requirement text. -->
     <tn-form-field>
       <ix-licensed-feature [locked]="isRdmaUnavailable()" [tooltip]="helptext.rdmaTooltip | translate">

@@ -3,8 +3,8 @@ import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 export const helptextNvmeOf = {
   baseNqnTooltip: T('NQN to be used as the prefix on the creation of a subsystem, if a subnqn is not supplied. Modifying this value will not change the subnqn of any existing subsystems.'),
   rdmaTooltip: T('Once enabled, one or more ports may be configured with RDMA selected as the transport.\
- Enabling is limited to TrueNAS Enterprise-licensed systems and requires the system and network environment\
- have Remote Direct Memory Access (RDMA)-capable hardware.'),
+ Requires a license that includes RDMA, and a system and network environment with\
+ Remote Direct Memory Access (RDMA)-capable hardware.'),
   anaTooltip: T('Asymmetric Namespace Access (ANA) reports which controller of an HA system serves each path,\
  so hosts with NVMe multipath send I/O to the active controller and switch paths when the system fails over.\
  Requires an HA license.'),

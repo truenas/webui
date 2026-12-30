@@ -27,6 +27,7 @@ import {
   FormSubmitEvent, IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
 import { optionTestIdByValue } from 'app/modules/forms/ix-forms/constants/tn-select-option-test-id.constant';
+import { LicensedFeatureComponent } from 'app/modules/forms/licensed-feature/licensed-feature.component';
 import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
 import { patchModelValue } from 'app/modules/forms/signal-forms/signal-forms.utils';
@@ -86,6 +87,7 @@ const defaultModel: NfsFormModel = {
     TnCheckboxComponent,
     TnInputComponent,
     IxFormComponent,
+    LicensedFeatureComponent,
     TranslateModule,
   ],
   providers: [SignalFormErrors],
@@ -102,7 +104,7 @@ export class ServiceNfsComponent extends IxFormHostForm<boolean, NfsFormModel> i
   private readonly model = signal<NfsFormModel>({ ...defaultModel });
 
   /** False once `rdma.capable_protocols` says NFS cannot run over RDMA here; a failed check leaves it on. */
-  private readonly isRdmaCapable = signal(true);
+  protected readonly isRdmaCapable = signal(true);
 
   /** The protocols the config was loaded with, so {@link handleSubmit} can tell a user change from the load. */
   private readonly loadedProtocols = signal<NfsProtocol[] | null>(null);
@@ -144,6 +146,7 @@ export class ServiceNfsComponent extends IxFormHostForm<boolean, NfsFormModel> i
     rpcstatd_port: helptextServiceNfs.rpcstatdPortTooltip,
     rpclockd_port: helptextServiceNfs.rpclockdPortTooltip,
     userd_manage_gids: helptextServiceNfs.userdManageGids,
+    rdma: helptextServiceNfs.rdmaTooltip,
   };
 
   /**
