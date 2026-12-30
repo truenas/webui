@@ -171,9 +171,14 @@ export class UserFormComponent implements OnInit {
    * `user.update` validates every membership it is sent, and some it will no longer accept: root may
    * only be in builtin_administrators, and a legacy builtin membership may not be altered. Resending
    * an untouched list would fail a save that only changed, say, the email — see {@link onSubmit}.
+   *
+   * The form never lists the primary group among the auxiliary ones, so a stored membership in it is
+   * no difference while it stays primary. Once another primary is picked, that membership is one the
+   * form does not show, and has to be dropped by sending the list.
    */
   private hasGroupChanges(editingUser: User, groups: number[] | undefined): boolean {
-    const loaded = new Set((editingUser.groups ?? []).filter((id) => id !== editingUser.group?.id));
+    const isPrimaryKept = this.formValues.group === editingUser.group?.id;
+    const loaded = new Set((editingUser.groups ?? []).filter((id) => !isPrimaryKept || id !== editingUser.group?.id));
     const current = new Set(groups ?? []);
     return current.size !== loaded.size || [...current].some((id) => !loaded.has(id));
   }
