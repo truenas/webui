@@ -60,10 +60,8 @@
 
         @if (isLastPoolInHaSystem()) {
           <tn-expansion-panel class="expansion-panel ha-warning-panel" elevation="none" padding="small" [expanded]="true" [background]="false">
-            <div slot="title">
-              <div class="warning-icon">
-                <tn-icon name="alert" library="mdi" customSize="15px"></tn-icon>
-              </div>
+            <div slot="title" class="ha-warning-title">
+              <tn-icon name="alert" library="mdi" customSize="15px"></tn-icon>
               {{ 'Critical: High Availability should be disabled' | translate }}
             </div>
 
