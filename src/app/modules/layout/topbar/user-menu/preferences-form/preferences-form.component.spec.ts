@@ -198,6 +198,20 @@ describe('PreferencesFormComponent', () => {
     expect(await (await getField('Theme')).getValue()).toBe('Dracula');
   });
 
+  it('opens with an empty Theme to pick when the stored preferences have none', async () => {
+    const store$ = spectator.inject(MockStore);
+    // The store keeps the account's blob as it is, without merging defaults into it.
+    store$.overrideSelector(selectPreferences, {} as Preferences);
+    store$.refreshState();
+    spectator.detectChanges();
+
+    expect(spectator.component.canSubmit()).toBe(false);
+
+    await (await getField('Theme')).setValue('Dracula');
+    expect(await (await getField('Theme')).getValue()).toBe('Dracula');
+    expect(spectator.component.canSubmit()).toBe(true);
+  });
+
   it('blocks saving a Session Timeout outside the allowed range', async () => {
     const timeout = await getField('Session Timeout (minutes)');
 

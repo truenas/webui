@@ -186,7 +186,7 @@ export class PreferencesFormComponent extends IxFormHostForm<boolean, Preference
       // Preferences reload while the form is open (Advanced Settings refreshes them as it opens), and
       // a reload must not undo what the user has already typed: only untouched fields follow it.
       const loaded: PreferencesFormModel = {
-        theme: preferences.userTheme,
+        theme: preferences.userTheme ?? '',
         syncThemeWithOS: preferences.syncThemeWithOS ?? false,
         lightTheme: preferences.lightTheme ?? defaultPreferences.lightTheme,
         darkTheme: preferences.darkTheme ?? defaultPreferences.darkTheme,
