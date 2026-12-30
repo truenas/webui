@@ -14,7 +14,7 @@ import {
   TnFormSectionComponent, TnInputComponent, TnSelectComponent,
 } from '@truenas/ui-components';
 import {
-  catchError, combineLatest, of, take,
+  catchError, combineLatest, of, take, tap,
 } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { EntitlementFeature } from 'app/enums/entitlement-feature.enum';
@@ -43,6 +43,7 @@ import { WebUiApiDirectory, WebUiQueryEntity } from 'app/modules/websocket/typed
 import {
   serviceConfigSavedMessage,
 } from 'app/pages/services/components/service-config-forms.constants';
+import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
 import { EntitlementsService } from 'app/services/entitlements.service';
 import { selectIsHaLicensed } from 'app/store/ha-info/ha-info.selectors';
 
@@ -129,6 +130,7 @@ export class ServiceSmbComponent extends IxFormHostForm<boolean, SmbFormModel> i
   private serverErrors = inject(SignalFormErrors);
   private store$ = inject(Store);
   private destroyRef = inject(DestroyRef);
+  private truesearchStatus = inject(TruesearchStatusService);
 
   protected hasIncompatibleShares = signal(false);
 
@@ -312,7 +314,10 @@ export class ServiceSmbComponent extends IxFormHostForm<boolean, SmbFormModel> i
     };
 
     return {
-      request$: this.api.call('smb.update', [values]),
+      request$: this.api.call('smb.update', [values]).pipe(
+        // The badges on the Shares dashboard hide or show with the search setting.
+        tap(() => this.truesearchStatus.reloadSettings()),
+      ),
       successMessage: this.translate.instant(serviceConfigSavedMessage),
     };
   };

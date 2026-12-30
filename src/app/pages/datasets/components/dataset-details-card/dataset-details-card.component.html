@@ -63,6 +63,14 @@
       </div>
     </div>
   }
+  @if (hasTruesearchIndex()) {
+    <div class="details-item">
+      <div class="label">{{ 'TrueSearch' | translate }}:</div>
+      <div class="value">
+        <ix-truesearch-status [status]="truesearchStatus()" [dataset]="dataset().name" />
+      </div>
+    </div>
+  }
   <div class="details-item">
     <div class="label">{{ 'Path' | translate }}:</div>
     <div

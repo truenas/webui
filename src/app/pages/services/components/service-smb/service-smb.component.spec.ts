@@ -25,6 +25,7 @@ import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory, WebUiQueryEntity } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { ServiceSmbComponent } from 'app/pages/services/components/service-smb/service-smb.component';
+import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { SystemGeneralService } from 'app/services/system-general.service';
 import { UserService } from 'app/services/user.service';
@@ -103,6 +104,7 @@ describe('ServiceSmbComponent', () => {
       ]),
       ...ixFormTestingProviders(),
       mockProvider(DialogService),
+      mockProvider(TruesearchStatusService),
       mockProvider(SystemGeneralService),
       mockProvider(UserService, {
         groupQueryDsCache: jest.fn(() => of([{
@@ -283,6 +285,7 @@ describe('ServiceSmbComponent', () => {
     spectator.component.submit();
     await spectator.fixture.whenStable();
 
+    expect(spectator.inject(TruesearchStatusService).reloadSettings).toHaveBeenCalled();
     expect(api.call).toHaveBeenLastCalledWith('smb.update', [{
       // New basic options
       netbiosname: 'truenas-scale',

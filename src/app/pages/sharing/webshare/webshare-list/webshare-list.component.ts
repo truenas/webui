@@ -38,6 +38,9 @@ import { TableActionsCellComponent } from 'app/modules/tn-table-cells/actions-ce
 import { TruenasConnectService } from 'app/modules/truenas-connect/services/truenas-connect.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ServiceStateButtonComponent } from 'app/pages/sharing/components/shares-dashboard/service-state-button/service-state-button.component';
+import { TruesearchStatusComponent } from 'app/pages/sharing/components/truesearch-status/truesearch-status.component';
+import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
+import { findShareIndexes } from 'app/pages/sharing/components/truesearch-status/truesearch-status.utils';
 import { webshareListElements } from 'app/pages/sharing/webshare/webshare-list/webshare-list.elements';
 import { WebShareOpenButtonComponent } from 'app/pages/sharing/webshare/webshare-open-button/webshare-open-button.component';
 import { WebShareSharesFormComponent } from 'app/pages/sharing/webshare/webshare-shares-form/webshare-shares-form.component';
@@ -74,6 +77,7 @@ import { selectService } from 'app/store/services/services.selectors';
     TnTooltipDirective,
     TranslateModule,
     WebShareOpenButtonComponent,
+    TruesearchStatusComponent,
   ],
 })
 export class WebShareListComponent implements OnInit {
@@ -89,6 +93,7 @@ export class WebShareListComponent implements OnInit {
   private store$ = inject(Store<AppState>);
   private destroyRef = inject(DestroyRef);
   private webShareService = inject(WebShareService);
+  private truesearchService = inject(TruesearchStatusService);
   private truenasConnectService = inject(TruenasConnectService);
   private router = inject(Router);
 
@@ -105,8 +110,21 @@ export class WebShareListComponent implements OnInit {
   dataProvider = new AsyncDataProvider<WebShareTableRow>(this.webshares$);
   protected readonly rows = dataProviderRows(this.dataProvider);
   protected readonly isLoading = dataProviderLoading(this.dataProvider);
+
   protected readonly emptyType = toSignal(this.dataProvider.emptyType$);
   protected readonly currentPageCount = toSignal(this.dataProvider.currentPageCount$);
+
+  /** Live TrueSearch indexing status. The column shows while an index covers a share on the page. */
+  protected readonly truesearchStatus = toSignal(this.truesearchService.webshareStatus$, { initialValue: null });
+  // `[cardEmptyPlaceholder]` looks at `row.truesearch`, which no row has, so a card would show "—" for every share.
+  protected readonly hasNoTruesearchIndex = (row: WebShareTableRow): boolean => (
+    Boolean(row.isHomeBase) || !findShareIndexes(this.truesearchStatus(), row.path).length
+  );
+
+  private readonly hasTruesearchIndexes = computed(() => {
+    const status = this.truesearchStatus();
+    return this.rows().some((row) => !row.isHomeBase && findShareIndexes(status, row.path).length > 0);
+  });
 
   private readonly hasTruenasConnect$ = this.truenasConnectService.config$.pipe(
     map((config) => config?.status === TruenasConnectStatus.Configured),
@@ -154,9 +172,13 @@ export class WebShareListComponent implements OnInit {
   private readonly table = viewChild<TnTableComponent<WebShareTableRow>>(TnTableComponent);
   private readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
 
-  protected readonly displayedColumns = computed(() => (
-    withCardTitle(toDisplayedColumns(this.columns()), 'name', this.isCardMode())
-  ));
+  protected readonly displayedColumns = computed(() => {
+    const columns = withCardTitle(toDisplayedColumns(this.columns()), 'name', this.isCardMode());
+    if (this.hasTruesearchIndexes()) {
+      columns.push('truesearch');
+    }
+    return columns;
+  });
 
   // Seeds both the data provider and the table's sort bindings, so the header arrow and the
   // card sort menu show the sort the list opens with.

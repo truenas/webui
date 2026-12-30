@@ -29,6 +29,29 @@
     white-space: nowrap;
   }
 
+  // Name plus the TrueSearch icon: the icon never shrinks. The name keeps its one-line ellipsis
+  // in the table, and wraps on a card, where it is the title and has to read in full.
+  .name-cell {
+    align-items: center;
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+
+    > span {
+      min-width: 0;
+    }
+
+    &.one-line > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    ix-truesearch-status {
+      flex-shrink: 0;
+    }
+  }
+
   // Muted em-dash placeholder shown when a text cell (e.g. Description) has no value.
   ::ng-deep .empty-value {
     color: var(--fg2);

@@ -21,6 +21,7 @@ import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service'
 import { TruenasConnectService } from 'app/modules/truenas-connect/services/truenas-connect.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
+import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
 import { EntitlementsService } from 'app/services/entitlements.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { ServiceWebshareComponent } from './service-webshare.component';
@@ -64,6 +65,7 @@ describe('ServiceWebshareComponent', () => {
       ]),
       ...ixFormTestingProviders(),
       mockProvider(ErrorHandlerService),
+      mockProvider(TruesearchStatusService),
       mockProvider(TruenasConnectService, {
         config: tnConnectConfig,
       }),
@@ -109,6 +111,7 @@ describe('ServiceWebshareComponent', () => {
     expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('webshare.update', [{ search: false, passkey: WebSharePasskey.Required, ...mcpDefaults }]);
     expect(spectator.inject(SnackbarService).success).toHaveBeenCalledWith('Service configuration saved');
     expect(closeSpy).toHaveBeenCalledWith(true);
+    expect(spectator.inject(TruesearchStatusService).reloadSettings).toHaveBeenCalled();
   });
 
   it('submits updated config and closes the panel on successful save', async () => {

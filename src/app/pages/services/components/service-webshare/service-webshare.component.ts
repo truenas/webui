@@ -7,7 +7,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   TnCheckboxComponent, TnFormFieldComponent, TnFormSectionComponent, TnSelectComponent, TnSelectOption,
 } from '@truenas/ui-components';
-import { combineLatest, take } from 'rxjs';
+import { combineLatest, take, tap } from 'rxjs';
 import { EntitlementFeature } from 'app/enums/entitlement-feature.enum';
 import { Role } from 'app/enums/role.enum';
 import { TruenasConnectStatus } from 'app/enums/truenas-connect-status.enum';
@@ -27,6 +27,7 @@ import { ApiService } from 'app/modules/websocket/api.service';
 import {
   serviceConfigSavedMessage,
 } from 'app/pages/services/components/service-config-forms.constants';
+import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
 import { EntitlementsService } from 'app/services/entitlements.service';
 
 /** The form's own value shape rather than the `webshare.update` payload, which `search` can drift from. */
@@ -74,6 +75,7 @@ export class ServiceWebshareComponent extends IxFormHostForm<boolean, WebShareFo
   private truenasConnectService = inject(TruenasConnectService);
   private entitlements = inject(EntitlementsService);
   private serverErrors = inject(SignalFormErrors);
+  private truesearchStatus = inject(TruesearchStatusService);
 
   private readonly model = signal<WebShareFormModel>({ ...defaultModel });
 
@@ -191,7 +193,10 @@ export class ServiceWebshareComponent extends IxFormHostForm<boolean, WebShareFo
   // `allValues` is the whole model, disabled fields included, so `search` still reaches the API (as
   // false) while the TrueNAS Connect guard locks it.
   protected handleSubmit = ({ allValues }: FormSubmitEvent<WebShareFormModel>): SubmitResult => ({
-    request$: this.api.call('webshare.update', [allValues]),
+    request$: this.api.call('webshare.update', [allValues]).pipe(
+      // The badges on the Shares dashboard hide or show with the search setting.
+      tap(() => this.truesearchStatus.reloadSettings()),
+    ),
     successMessage: this.translate.instant(serviceConfigSavedMessage),
   });
 
