@@ -29,7 +29,8 @@
     white-space: nowrap;
   }
 
-  // Name plus the TrueSearch icon: the name keeps its one-line ellipsis, the icon never shrinks.
+  // Name plus the TrueSearch icon: the icon never shrinks. The name keeps its one-line ellipsis
+  // in the table, and wraps on a card, where it is the title and has to read in full.
   .name-cell {
     align-items: center;
     display: flex;
@@ -37,6 +38,10 @@
     min-width: 0;
 
     > span {
+      min-width: 0;
+    }
+
+    &.one-line > span {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;

@@ -281,6 +281,15 @@ describe('SmbCardComponent', () => {
       expect(spectator.inject(DialogService).confirmDelete).toHaveBeenCalled();
     });
 
+    it('keeps the share name on one line in the table only, so a card title reads in full', () => {
+      expect(spectator.query('.name-cell')).toHaveClass('one-line');
+
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+
+      expect(spectator.query('.name-cell')).not.toHaveClass('one-line');
+    });
+
     it('turns a share off from its card\'s ⋮ menu, since a card has no Enabled switch', async () => {
       TnTableTesting.emitContainerWidth(320);
       spectator.detectChanges();

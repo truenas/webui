@@ -76,7 +76,7 @@
     >
       <ng-container [tnColumnDef]="'name'" [label]="'Name' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
-          <div class="name-cell">
+          <div class="name-cell" [class.one-line]="!isCardMode()">
             <span
               tnTestIdType="text"
               [tnTestId]="['Name', cellRowTag(row), 'row-text']"
