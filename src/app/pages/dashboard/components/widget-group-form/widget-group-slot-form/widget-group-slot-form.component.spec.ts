@@ -1,6 +1,6 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
+import { FormField } from '@angular/forms/signals';
 import { Spectator, createComponentFactory } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
@@ -20,6 +20,8 @@ import { selectIsHaLicensed } from 'app/store/ha-info/ha-info.selectors';
 // Mocking WidgetInterfaceIpSettingsComponent would otherwise mock its transitive
 // TnFormFieldComponent/TnSelectComponent imports, which trips the ng-mocks
 // signal-query bug (https://github.com/help-me-mom/ng-mocks/issues/8634). Keep them real.
+// FormField is shared the same way: mocked, it would leave this form's own selects unbound.
+ngMocks.globalKeep(FormField, true);
 ngMocks.globalKeep(TnFormFieldComponent, true);
 ngMocks.globalKeep(TnSelectComponent, true);
 
@@ -29,9 +31,6 @@ describe('WidgetGroupSlotComponent', () => {
 
   const createComponent = createComponentFactory({
     component: WidgetGroupSlotFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     declarations: [
       MockComponent(WidgetInterfaceIpSettingsComponent),
     ],
@@ -67,7 +66,7 @@ describe('WidgetGroupSlotComponent', () => {
   });
 
   it('shows entered values on the form fields', async () => {
-    expect(spectator.component.form.value).toEqual({
+    expect(spectator.component.form().value()).toEqual({
       category: WidgetCategory.Network,
       type: WidgetType.Ipv4Address,
     });
@@ -98,5 +97,43 @@ describe('WidgetGroupSlotComponent', () => {
       settings: undefined,
       type: WidgetType.CpuModelWidget,
     });
+  });
+
+  it('empties the slot for the Empty category and fills it again when the category is picked back', async () => {
+    const [categorySelect] = await loader.getAllHarnesses(TnSelectHarness);
+    await categorySelect.selectOption(widgetCategoryLabels.get(WidgetCategory.Cpu));
+    await categorySelect.selectOption(widgetCategoryLabels.get(WidgetCategory.Empty));
+
+    expect(await loader.getAllHarnesses(TnSelectHarness)).toHaveLength(1);
+    expect(spectator.component.slot()).toMatchObject({ type: null, settings: undefined });
+
+    await categorySelect.selectOption(widgetCategoryLabels.get(WidgetCategory.Cpu));
+
+    const [, typeSelect] = await loader.getAllHarnesses(TnSelectHarness);
+    expect(await typeSelect.getDisplayText()).toBe('CPU Model');
+    expect(spectator.component.slot()).toMatchObject({ type: WidgetType.CpuModelWidget });
+  });
+
+  it('starts over from the new slot when the editor moves to another one', async () => {
+    const [categorySelect] = await loader.getAllHarnesses(TnSelectHarness);
+    await categorySelect.selectOption(widgetCategoryLabels.get(WidgetCategory.Cpu));
+
+    const settingsChanged = jest.fn();
+    spectator.component.settingsChange.subscribe(settingsChanged);
+    const slotConfig: WidgetGroupSlot<object> = {
+      slotPosition: SlotPosition.Second,
+      slotSize: SlotSize.Half,
+      type: WidgetType.Ipv4Address,
+      settings: { interface: '2' },
+    };
+    spectator.setInput('slotConfig', slotConfig);
+    await spectator.fixture.whenStable();
+
+    expect(spectator.component.form().value()).toEqual({
+      category: WidgetCategory.Network,
+      type: WidgetType.Ipv4Address,
+    });
+    expect(spectator.component.slot()).toEqual(slotConfig);
+    expect(settingsChanged).not.toHaveBeenCalledWith(expect.objectContaining({ slotPosition: SlotPosition.First }));
   });
 });

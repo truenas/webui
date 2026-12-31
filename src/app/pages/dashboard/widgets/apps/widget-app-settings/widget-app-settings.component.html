@@ -1,7 +1,7 @@
-<form [formGroup]="form">
-  <tn-form-field class="half-width" [label]="'Application' | translate" [required]="true">
+<form [formRoot]="form">
+  <tn-form-field class="half-width" [label]="'Application' | translate">
     <tn-select
-      formControlName="appName"
+      [formField]="form.appName"
       [ariaLabel]="'Application' | translate"
       [options]="installedApps()"
     ></tn-select>

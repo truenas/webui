@@ -1,19 +1,19 @@
-<form [formGroup]="form">
+<form [formRoot]="form">
   <div class="widget-options-container">
     <tn-form-section
       [heading]="'Card {slot} Settings' | translate: { slot: slot().slotPosition + 1 }"
     >
-      <tn-form-field class="half-width" [label]="'Card Category' | translate" [required]="true">
+      <tn-form-field class="half-width" [label]="'Card Category' | translate">
         <tn-select
-          formControlName="category"
+          [formField]="form.category"
           [ariaLabel]="'Card Category' | translate"
           [options]="widgetCategoriesOptions()"
         ></tn-select>
       </tn-form-field>
       @if (shouldShowType()) {
-        <tn-form-field class="half-width" [label]="'Card Type' | translate" [required]="true">
+        <tn-form-field class="half-width" [label]="'Card Type' | translate">
           <tn-select
-            formControlName="type"
+            [formField]="form.type"
             [ariaLabel]="'Card Type' | translate"
             [options]="widgetTypesOptions()"
           ></tn-select>

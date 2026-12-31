@@ -1,19 +1,19 @@
-<form [formGroup]="form">
-  <tn-form-field class="half-width" [label]="'Card Title' | translate" [required]="true">
+<form [formRoot]="form">
+  <tn-form-field class="half-width" [label]="'Card Title' | translate">
     <tn-input
-      formControlName="widgetTitle"
+      [formField]="form.widgetTitle"
       [ariaLabel]="'Card Title' | translate"
     ></tn-input>
   </tn-form-field>
-  <tn-form-field class="half-width" [label]="'Card Text' | translate" [required]="true">
+  <tn-form-field class="half-width" [label]="'Card Text' | translate">
     <tn-input
-      formControlName="widgetText"
+      [formField]="form.widgetText"
       [ariaLabel]="'Card Text' | translate"
     ></tn-input>
   </tn-form-field>
   <tn-form-field class="half-width" [label]="'Card Subtext' | translate">
     <tn-input
-      formControlName="widgetSubText"
+      [formField]="form.widgetSubText"
       [ariaLabel]="'Card Subtext' | translate"
     ></tn-input>
   </tn-form-field>

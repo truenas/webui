@@ -1,6 +1,5 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { TnSelectHarness } from '@truenas/ui-components';
 import { of } from 'rxjs';
@@ -14,7 +13,6 @@ describe('WidgetInterfaceIpSettingsComponent', () => {
 
   const createComponent = createComponentFactory({
     component: WidgetInterfaceIpSettingsComponent,
-    imports: [ReactiveFormsModule],
     providers: [
       mockProvider(WidgetSettingsRef, {
         getSettings: jest.fn(),
@@ -57,5 +55,19 @@ describe('WidgetInterfaceIpSettingsComponent', () => {
   it('labels interface options with their description when there is one', async () => {
     const networkInterface = await loader.getHarness(TnSelectHarness);
     expect(await networkInterface.getOptions()).toEqual(['eth0 (Management network)', 'eth1', 'eth2']);
+  });
+
+  it('reports the pre-selected option to the card editor', () => {
+    const settingsRef = spectator.inject(WidgetSettingsRef);
+
+    expect(settingsRef.updateSettings).toHaveBeenLastCalledWith({ interface: '1' });
+    expect(settingsRef.updateValidity).toHaveBeenLastCalledWith({});
+  });
+
+  it('reports a newly picked option to the card editor', async () => {
+    const select = await loader.getHarness(TnSelectHarness);
+    await select.selectOption('eth1');
+
+    expect(spectator.inject(WidgetSettingsRef).updateSettings).toHaveBeenLastCalledWith({ interface: '2' });
   });
 });

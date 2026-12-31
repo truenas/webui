@@ -189,31 +189,6 @@
       "count": 2
     }
   },
-  "src/app/pages/dashboard/components/widget-group-form/widget-group-slot-form/widget-group-slot-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/dashboard/widgets/apps/widget-app-settings/widget-app-settings.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/dashboard/widgets/custom/arbitrary-text/widget-arbitrary-text-settings/widget-arbitrary-text-settings.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/dashboard/widgets/network/widget-interface-ip/widget-interface-ip-settings/widget-interface-ip-settings.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/pages/dashboard/widgets/storage/widget-pool/widget-pool-settings/widget-pool-settings.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/data-protection/cloudsync/cloudsync-restore-dialog/cloudsync-restore-dialog.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
@@ -277,11 +252,6 @@
   "src/app/pages/reports-dashboard/components/exporters/reporting-exporters-form/reporting-exporters-form.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 2
-    }
-  },
-  "src/app/pages/reports-dashboard/components/reports-global-controls/reports-global-controls.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
     }
   },
   "src/app/pages/services/components/service-ssh/service-ssh.component.ts": {
