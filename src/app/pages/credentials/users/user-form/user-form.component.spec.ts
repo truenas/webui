@@ -371,7 +371,9 @@ describe('UserFormComponent', () => {
       beforeEach(async () => {
         // The shared mock form is module-level, so restore it here rather than after each test,
         // where a failing assertion would leak the mutated value into everything that follows.
-        additionalDetailsForm.patchValue({ home: '/home/test', home_create: false, home_mode: '700' });
+        additionalDetailsForm.patchValue({
+          group: 101, home: '/home/test', home_create: false, home_mode: '700',
+        });
 
         spectator = createComponent({
           providers: [
@@ -434,6 +436,38 @@ describe('UserFormComponent', () => {
         const payload = lastUpdatePayload(spectator.inject(ApiService));
         expect(payload).toHaveProperty('home');
         expect(payload).toHaveProperty('home_mode');
+      });
+
+      it('leaves the groups out of the payload when they were not touched', async () => {
+        // The loaded record's auxiliary groups, as the section reports them. Resending them can fail
+        // a save that changed nothing else: root may only be in builtin_administrators, and a legacy
+        // builtin membership may not be altered.
+        store().updateUserConfig({ groups: [] });
+
+        const saveButton = await loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
+        await saveButton.click();
+
+        expect(lastUpdatePayload(spectator.inject(ApiService))).not.toHaveProperty('groups');
+      });
+
+      it('sends the groups when they were changed', async () => {
+        store().updateUserConfig({ groups: [102] });
+
+        const saveButton = await loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
+        await saveButton.click();
+
+        expect(lastUpdatePayload(spectator.inject(ApiService)).groups).toEqual([102]);
+      });
+
+      it('sends the groups when the old primary group would be left behind as a membership', async () => {
+        // The record lists its primary group among its memberships, which the form does not show.
+        additionalDetailsForm.controls.group.setValue(102);
+        store().updateUserConfig({ group: 102, groups: [] });
+
+        const saveButton = await loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
+        await saveButton.click();
+
+        expect(lastUpdatePayload(spectator.inject(ApiService)).groups).toEqual([]);
       });
 
       it('should close slide-in after successful update', async () => {

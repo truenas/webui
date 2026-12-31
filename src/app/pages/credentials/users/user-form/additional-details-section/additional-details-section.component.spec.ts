@@ -17,6 +17,7 @@ import { User } from 'app/interfaces/user.interface';
 import { DetailsTableHarness } from 'app/modules/details-table/details-table.harness';
 import { EditableHarness } from 'app/modules/forms/editable/editable.harness';
 import { IxCheckboxHarness } from 'app/modules/forms/ix-forms/components/ix-checkbox/ix-checkbox.harness';
+import { IxChipsHarness } from 'app/modules/forms/ix-forms/components/ix-chips/ix-chips.harness';
 import { IxExplorerHarness } from 'app/modules/forms/ix-forms/components/ix-explorer/ix-explorer.harness';
 import { IxPermissionsHarness } from 'app/modules/forms/ix-forms/components/ix-permissions/ix-permissions.harness';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
@@ -753,6 +754,47 @@ describe('AdditionalDetailsSectionComponent', () => {
 
       const defaultPermsCheckbox = await loader.getHarnessOrNull(IxCheckboxHarness.with({ label: 'Default Permissions' }));
       expect(defaultPermsCheckbox).not.toBeNull();
+    });
+  });
+
+  describe('auxiliary groups the picker does not offer', () => {
+    const rootGroup = { id: 41, group: 'root' } as Group;
+
+    beforeEach(async () => {
+      spectator = createComponent({
+        props: { editingUser: { ...mockUser, groups: [rootGroup.id, 102] } as User },
+        detectChanges: false,
+      });
+      // The picker lists mutable groups only; the edited user's own memberships are looked up by id.
+      spectator.inject(MockApiService).mockCall('group.query', (params) => {
+        const [field, , value] = (params as [[string, string, unknown][]])[0][0];
+        if (field !== 'id') {
+          return [];
+        }
+        return [rootGroup, { id: 101, group: 'test-group' }, { id: 102, group: 'test-group-2' }]
+          .filter((group) => (value as number[]).includes(group.id)) as Group[];
+      });
+      spectator.detectChanges();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+
+      const table = await loader.getHarness(DetailsTableHarness);
+      await (await table.getHarnessForItem('Groups', EditableHarness)).open();
+    });
+
+    it('shows a membership in an immutable group by name, so it can be removed', async () => {
+      const chips = await loader.getHarness(IxChipsHarness.with({ label: 'Auxiliary Groups' }));
+      expect(await chips.getValue()).toEqual(['root', 'test-group-2']);
+
+      await (await chips.getMatChips())[0].remove();
+      expect(spectator.component.form.controls.groups.value).toEqual([102]);
+    });
+
+    it('suggests the membership again after it was removed', async () => {
+      const chips = await loader.getHarness(IxChipsHarness.with({ label: 'Auxiliary Groups' }));
+      await (await chips.getMatChips())[0].remove();
+
+      await chips.selectSuggestionValue('root');
+      expect(spectator.component.form.controls.groups.value).toContain(rootGroup.id);
     });
   });
 
