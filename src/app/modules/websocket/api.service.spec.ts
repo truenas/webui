@@ -6,10 +6,11 @@ import {
 import { defaultIfEmpty, firstValueFrom, lastValueFrom, of } from 'rxjs';
 import { ApiErrorName } from 'app/enums/api.enum';
 import { ApiService } from 'app/modules/websocket/api.service';
+import { maxRequestLength } from 'app/modules/websocket/typed-api/assert-request-fits';
 import { jobErrorReplyGraceMs } from 'app/modules/websocket/typed-api/attach-job-error-reply';
 import { TYPED_API_CLIENT, WebUiApiDirectory } from 'app/modules/websocket/typed-api/typed-api-client.token';
 import { DuplicateCallTrackerService } from 'app/modules/websocket-debug-panel/services/duplicate-call-tracker.service';
-import { ApiCallError, FailedJobError } from 'app/services/errors/error.classes';
+import { ApiCallError, FailedJobError, RequestTooLargeError } from 'app/services/errors/error.classes';
 import { WebSocketStatusService } from 'app/services/websocket-status.service';
 
 /** The fake answers frames on a microtask, as a socket would; let those land. */
@@ -322,6 +323,40 @@ describe('ApiService', () => {
       client.connection.replyError('pool.dataset.export_key', fakeApiError({ errname: 'EACCES' }));
 
       await expect(result).rejects.toMatchObject({ error: { data: { errname: 'EACCES' } } });
+    });
+  });
+
+  describe('requests over the middleware message size limit', () => {
+    const oversized = 'x'.repeat(maxRequestLength);
+
+    it('throws RequestTooLargeError from every verb without sending the request', async () => {
+      await bringSessionUp();
+
+      await expect(firstValueFrom(spectator.service.call('alert.dismiss', [oversized])))
+        .rejects.toBeInstanceOf(RequestTooLargeError);
+      await expect(firstValueFrom(spectator.service.query('user.query', [['username', '=', oversized]])))
+        .rejects.toBeInstanceOf(RequestTooLargeError);
+      await expect(firstValueFrom(spectator.service.job('pool.dataset.export_key', [oversized])))
+        .rejects.toBeInstanceOf(RequestTooLargeError);
+      await expect(firstValueFrom(spectator.service.startJob('pool.dataset.export_key', [oversized])))
+        .rejects.toBeInstanceOf(RequestTooLargeError);
+
+      expect(sentMethods()).not.toEqual(expect.arrayContaining([
+        expect.stringMatching(/alert\.dismiss|user\.query|pool\.dataset\.export_key/),
+      ]));
+    });
+
+    it('sends a request of exactly the limit and refuses one character more', async () => {
+      await bringSessionUp();
+      spectator.service.call('alert.dismiss', ['']).subscribe().unsubscribe();
+      const frameLength = JSON.stringify(client.connection.sent.at(-1)).length;
+      const largest = 'x'.repeat(maxRequestLength - frameLength);
+
+      spectator.service.call('alert.dismiss', [largest]).subscribe().unsubscribe();
+      expect(JSON.stringify(client.connection.sent.at(-1))).toHaveLength(maxRequestLength);
+
+      await expect(firstValueFrom(spectator.service.call('alert.dismiss', [`${largest}x`])))
+        .rejects.toBeInstanceOf(RequestTooLargeError);
     });
   });
 
