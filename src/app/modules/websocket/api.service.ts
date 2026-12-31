@@ -39,12 +39,16 @@ import {
 } from 'app/interfaces/api-message.interface';
 import { Job } from 'app/interfaces/job.interface';
 import { JobSlice, selectJobWithCallId } from 'app/modules/jobs/store/job.selectors';
+import { assertRequestFits } from 'app/modules/websocket/assert-request-fits';
 import { DuplicateCallTrackerService } from 'app/modules/websocket/duplicate-call-tracker.service';
 import { SubscriptionManagerService } from 'app/modules/websocket/subscription-manager.service';
 import { WebSocketHandlerService } from 'app/modules/websocket/websocket-handler.service';
 import { ApiCallError, FailedJobError } from 'app/services/errors/error.classes';
 import { WebSocketStatusService } from 'app/services/websocket-status.service';
 
+/**
+ * A request too large for middleware to read throws `RequestTooLargeError` without being sent.
+ */
 @Injectable({
   providedIn: 'root',
 })
@@ -111,6 +115,11 @@ export class ApiService {
     const uuid = uuidv4();
     // Cast needed: ApiJobParams<M> is a tuple type that doesn't directly match unknown[]
     this.duplicateTracker.trackCall(method, params as unknown[]);
+    try {
+      assertRequestFits(method, params);
+    } catch (error) {
+      return throwError(() => error);
+    }
     this.wsHandler.scheduleCall({
       id: uuid,
       method,
@@ -201,6 +210,8 @@ export class ApiService {
     this.duplicateTracker.trackCall(method, params);
     return of(uuid).pipe(
       switchMap(() => {
+        assertRequestFits(method, params);
+
         if (typeof performance !== 'undefined' && typeof performance.mark === 'function') {
           performance.mark(`${method} - ${uuid} - start`);
         }

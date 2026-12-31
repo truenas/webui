@@ -16,9 +16,10 @@ import {
   JobSlice, selectJobs,
 } from 'app/modules/jobs/store/job.selectors';
 import { ApiService } from 'app/modules/websocket/api.service';
+import { maxRequestLength } from 'app/modules/websocket/assert-request-fits';
 import { SubscriptionManagerService } from 'app/modules/websocket/subscription-manager.service';
 import { WebSocketHandlerService } from 'app/modules/websocket/websocket-handler.service';
-import { ApiCallError, FailedJobError } from 'app/services/errors/error.classes';
+import { ApiCallError, FailedJobError, RequestTooLargeError } from 'app/services/errors/error.classes';
 
 describe('ApiService', () => {
   let spectator: SpectatorService<ApiService>;
@@ -250,6 +251,37 @@ describe('ApiService', () => {
       await expect(firstValueFrom(spectator.service.job('boot.attach'))).rejects.toMatchObject({
         job: failedJobUpdate,
       });
+    });
+  });
+
+  describe('requests over the middleware message size limit', () => {
+    const oversized = 'x'.repeat(maxRequestLength);
+
+    it('throws RequestTooLargeError from every verb without sending the request', async () => {
+      await expect(firstValueFrom(spectator.service.call('alert.dismiss', [oversized])))
+        .rejects.toBeInstanceOf(RequestTooLargeError);
+      await expect(firstValueFrom(spectator.service.callAndSubscribe('pool.query', [[['name', '=', oversized]]])))
+        .rejects.toBeInstanceOf(RequestTooLargeError);
+      await expect(firstValueFrom(spectator.service.job('boot.attach', [oversized, {}])))
+        .rejects.toBeInstanceOf(RequestTooLargeError);
+      await expect(firstValueFrom(spectator.service.startJob('boot.attach', [`${oversized}y`, {}])))
+        .rejects.toBeInstanceOf(RequestTooLargeError);
+
+      expect(wsHandler.scheduleCall).not.toHaveBeenCalled();
+    });
+
+    it('sends a request of exactly the limit and refuses one character more', async () => {
+      const frameLength = JSON.stringify({
+        jsonrpc: '2.0', id: '00000000-0000-0000-0000-000000000000', method: 'alert.dismiss', params: [''],
+      }).length;
+      const largest = 'x'.repeat(maxRequestLength - frameLength);
+
+      spectator.service.call('alert.dismiss', [largest]).subscribe().unsubscribe();
+      expect(wsHandler.scheduleCall).toHaveBeenCalledTimes(1);
+
+      await expect(firstValueFrom(spectator.service.call('alert.dismiss', [`${largest}x`])))
+        .rejects.toBeInstanceOf(RequestTooLargeError);
+      expect(wsHandler.scheduleCall).toHaveBeenCalledTimes(1);
     });
   });
 
