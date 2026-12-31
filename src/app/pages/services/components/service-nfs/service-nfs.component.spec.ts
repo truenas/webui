@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
 import { createRoutingFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
-import { TnSelectHarness } from '@truenas/ui-components';
+import { TnSelectHarness, TnTooltipHarness } from '@truenas/ui-components';
 import { catchError, EMPTY, Observable, of } from 'rxjs';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
@@ -257,6 +257,20 @@ describe('ServiceNfsComponent', () => {
 
     it('disables the RDMA field', async () => {
       expect(await (await getField('Enable NFS over RDMA')).isDisabled()).toBe(true);
+    });
+
+    it('explains on hover that the RDMA field needs a license with RDMA and RDMA hardware', async () => {
+      const gate = spectator.query('ix-licensed-feature')!;
+      expect(gate.querySelector('tn-icon[name="key-variant"]')).toExist();
+      // tn-tooltip opens on a setTimeout (showDelay, 0 by default), which whenStable() does not wait for.
+      jest.useFakeTimers();
+      spectator.dispatchMouseEvent(gate.querySelector('.control')!, 'mouseenter');
+      jest.runOnlyPendingTimers();
+      jest.useRealTimers();
+
+      const tooltip = await TestbedHarnessEnvironment.documentRootLoader(spectator.fixture)
+        .getHarness(TnTooltipHarness);
+      expect(await tooltip.getText()).toContain('Requires a license that includes RDMA');
     });
   });
 });

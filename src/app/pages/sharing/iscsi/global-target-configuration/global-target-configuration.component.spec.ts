@@ -209,7 +209,7 @@ describe('TargetGlobalConfigurationComponent', () => {
     expect(await (await getTnCheckbox('iser')).isDisabled()).toBe(true);
   });
 
-  it('explains on hover that a disabled iSER field needs an Enterprise license and RDMA hardware', async () => {
+  it('explains on hover that a disabled iSER field needs a license with RDMA and RDMA hardware', async () => {
     spectator.inject(MockApiService).mockCall('rdma.capable_protocols', []);
     recreateComponent();
     expect(await (await getTnCheckbox('iser')).isDisabled()).toBe(true);
@@ -225,7 +225,7 @@ describe('TargetGlobalConfigurationComponent', () => {
 
     const tooltip = await TestbedHarnessEnvironment.documentRootLoader(spectator.fixture)
       .getHarness(TnTooltipHarness);
-    expect(await tooltip.getText()).toContain('Enabling is limited to TrueNAS Enterprise-licensed systems');
+    expect(await tooltip.getText()).toContain('Requires a license that includes RDMA');
   });
 
   it('keeps the loaded ALUA value across a change in HA license status', async () => {
