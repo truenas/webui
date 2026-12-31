@@ -11,11 +11,12 @@ import {
   isFailedJob,
   isFailedJobError,
 } from 'app/helpers/api.helper';
+import { buildNormalizedFileSize, buildRoundedUpFileSize } from 'app/helpers/file-size.utils';
 import { ApiErrorDetails } from 'app/interfaces/api-error.interface';
 import { JsonRpcError } from 'app/interfaces/api-message.interface';
 import { ErrorReport, ErrorDetails, traceDetailLabel, logsExcerptDetailLabel } from 'app/interfaces/error-report.interface';
 import { Job } from 'app/interfaces/job.interface';
-import { FailedJobError } from 'app/services/errors/error.classes';
+import { FailedJobError, RequestTooLargeError } from 'app/services/errors/error.classes';
 
 const httpStatusTexts: Record<number, string> = {
   400: 'Bad Request',
@@ -68,6 +69,9 @@ export class ErrorParserService {
         title: this.translate?.instant('Aborted') || 'Aborted',
         message: this.translate.instant('Job aborted'),
       };
+    }
+    if (error instanceof RequestTooLargeError) {
+      return this.parseRequestTooLargeError(error);
     }
     if (this.isHttpError(error)) {
       return this.parseHttpError(error);
@@ -283,6 +287,17 @@ export class ErrorParserService {
       };
     }
     return parsedError;
+  }
+
+  private parseRequestTooLargeError(error: RequestTooLargeError): ErrorReport {
+    return {
+      title: this.translate.instant('Data Is Too Large'),
+      message: this.translate.instant(
+        'The data entered is too large to save: {size}, and the limit is {limit}. Shorten it, or split it into smaller parts and save them separately.',
+        // Rounded up, so that a request just over the limit does not read as being exactly at it.
+        { size: buildRoundedUpFileSize(error.size), limit: buildNormalizedFileSize(error.limit) },
+      ),
+    };
   }
 
   private parseHttpErrorObject(error: HttpErrorResponse): ErrorReport[] {

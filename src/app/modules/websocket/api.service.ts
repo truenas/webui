@@ -32,6 +32,7 @@ import {
 import { ApiErrorName } from 'app/enums/api.enum';
 import { observeJob } from 'app/helpers/operators/observe-job.operator';
 import { Job } from 'app/interfaces/job.interface';
+import { assertRequestFits } from 'app/modules/websocket/typed-api/assert-request-fits';
 import { attachJobErrorReply } from 'app/modules/websocket/typed-api/attach-job-error-reply';
 import { followCollection } from 'app/modules/websocket/typed-api/follow-collection';
 import { rethrowAsApiCallError } from 'app/modules/websocket/typed-api/rethrow-as-api-call-error';
@@ -57,7 +58,8 @@ type ClientApi = WebUiApiClient['api'];
  * Fully typed API access via `@truenas/api-client`, typed from `middlewared --dump-api`. The client
  * owns the one socket and session, which `AuthService` drives, so call sites never authenticate:
  * requests wait for the session. Each verb reports to `DuplicateCallTrackerService` before waiting, so
- * the warning carries the caller's stack. Refusals throw `ApiCallError` (see `handleRefusal`).
+ * the warning carries the caller's stack. Refusals throw `ApiCallError` (see `handleRefusal`), and a
+ * request too large for middleware to read throws `RequestTooLargeError` without being sent.
  * See docs/devs/typed-api-client.md.
  */
 @Injectable({
@@ -92,7 +94,7 @@ export class ApiService {
    */
   call<M extends CallMethod<D>>(method: M, ...params: ArgsOf<CallParams<D, M>>): Observable<CallResponse<D, M>> {
     this.duplicates.trackCall(method, params[0]);
-    return this.ready$.pipe(
+    return this.readyFor(method, params[0]).pipe(
       switchMap((client) => client.api.call(method, ...params)),
       this.handleRefusal(),
     );
@@ -110,7 +112,7 @@ export class ApiService {
     // The client's `call` only names generated methods; on the wire an undeclared one is the same frame.
     type LooseCall = (method: string, ...params: unknown[]) => Observable<UndeclaredCallDirectory[M]['response']>;
     this.duplicates.trackCall(method, params[0]);
-    return this.ready$.pipe(
+    return this.readyFor(method, params[0]).pipe(
       switchMap((client) => (client.api.call as LooseCall).call(client.api, method, ...params)),
       this.handleRefusal(),
     );
@@ -144,7 +146,7 @@ export class ApiService {
     ...args: Parameters<ClientApi['query']>
   ) => {
     this.trackQuery(args);
-    return this.ready$.pipe(
+    return this.readyForQuery(args).pipe(
       switchMap((client) => client.api.query(...args)),
       this.handleRefusal(),
     );
@@ -155,7 +157,7 @@ export class ApiService {
     ...args: Parameters<ClientApi['queryOne']>
   ) => {
     this.trackQuery(args);
-    return this.ready$.pipe(
+    return this.readyForQuery(args).pipe(
       switchMap((client) => client.api.queryOne(...args)),
       this.handleRefusal(),
     );
@@ -166,7 +168,7 @@ export class ApiService {
     ...args: Parameters<ClientApi['queryCount']>
   ) => {
     this.trackQuery(args);
-    return this.ready$.pipe(
+    return this.readyForQuery(args).pipe(
       switchMap((client) => client.api.queryCount(...args)),
       this.handleRefusal(),
     );
@@ -186,7 +188,7 @@ export class ApiService {
     ...params: ArgsOf<JobParams<D, M>>
   ): Observable<Job<JobResult<D, M>>> {
     this.duplicates.trackCall(method, params[0]);
-    return this.ready$.pipe(
+    return this.readyFor(method, params[0]).pipe(
       switchMap((client) => client.api.job(method, ...params).pipe(
         this.handleRefusal(NEVER),
         // The client's Job and the UI's Job describe the same wire object, null
@@ -207,7 +209,7 @@ export class ApiService {
    */
   startJob<M extends JobMethod<D>>(method: M, ...params: ArgsOf<JobParams<D, M>>): Observable<number> {
     this.duplicates.trackCall(method, params[0]);
-    return this.ready$.pipe(
+    return this.readyFor(method, params[0]).pipe(
       switchMap((client) => client.api.callAndGetJobId(method, ...params)),
       this.handleRefusal(NEVER),
     );
@@ -253,6 +255,18 @@ export class ApiService {
     ) => Observable<LooseRow[]>;
     const changes$ = this.subscribe(method) as unknown as Observable<{ msg: string; id?: unknown; fields?: LooseRow }>;
     return followCollection(looseQuery(method, filters, options), changes$) as Observable<WebUiQueryRow<M>[]>;
+  }
+
+  /** {@link ready$}, once the request is known to be one middleware will read. See `assertRequestFits`. */
+  private readyFor(method: string, params: unknown): Observable<WebUiApiClient> {
+    return defer(() => {
+      assertRequestFits(method, params);
+      return this.ready$;
+    });
+  }
+
+  private readyForQuery([method, ...params]: readonly unknown[]): Observable<WebUiApiClient> {
+    return this.readyFor(String(method), params);
   }
 
   /** The query verbs' arguments are the method followed by its filters and options. */

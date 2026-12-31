@@ -1,6 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
+import { EMPTY, throwError } from 'rxjs';
 import { mockApi, mockJob } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { CertificateCreateType } from 'app/enums/certificate-create-type.enum';
@@ -9,6 +10,8 @@ import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-fo
 import { TnFormControlHarness } from 'app/modules/forms/ix-forms/testing/tn-form-control.harness';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
+import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+import { RequestTooLargeError } from 'app/services/errors/error.classes';
 import { ImportCertificateComponent } from './import-certificate.component';
 
 describe('ImportCertificateComponent', () => {
@@ -113,6 +116,24 @@ describe('ImportCertificateComponent', () => {
 
     expect(spectator.inject(SnackbarService).success).toHaveBeenCalled();
     expect(closeSpy).toHaveBeenCalledWith(true);
+  });
+
+  it('shows the error and stays open, without reporting success, when the certificate is too large to send', async () => {
+    const error = new RequestTooLargeError('certificate.create', 228_393, 65_536);
+    jest.spyOn(spectator.inject(ApiService), 'job').mockReturnValue(throwError(() => error));
+    const showError = jest.spyOn(spectator.inject(ErrorHandlerService), 'showErrorModal').mockReturnValue(EMPTY);
+    await (await getInput('name')).setValue('test-ca-bundle');
+    await (await getInput('certificate')).setValue('--BEING CERTIFICATE--');
+
+    const closeSpy = jest.fn();
+    spectator.component.closed.subscribe(closeSpy);
+    spectator.component.submit();
+    await spectator.fixture.whenStable();
+
+    expect(showError).toHaveBeenCalledWith(error);
+    expect(spectator.inject(SnackbarService).success).not.toHaveBeenCalled();
+    expect(closeSpy).not.toHaveBeenCalled();
+    expect(spectator.component.canSubmit()).toBe(true);
   });
 
   it('does not save while the passphrases differ', async () => {
