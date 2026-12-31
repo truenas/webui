@@ -69,6 +69,11 @@
       "count": 2
     }
   },
+  "src/app/modules/forms/ix-forms/utils/get-form-errors.utils.ts": {
+    "webui/no-new-reactive-forms": {
+      "count": 1
+    }
+  },
   "src/app/modules/forms/ix-forms/validators/password-validation/password-validation.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
