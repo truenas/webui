@@ -77,7 +77,6 @@ const selectSchema = {
 const checkboxSchema = {
   controlName: 'checkbox',
   editable: undefined,
-  indent: true,
   required: false,
   title: 'Label Checkbox',
   tooltip: 'Tooltip Checkbox',
@@ -486,8 +485,8 @@ describe('IxDynamicFormItemComponent', () => {
     });
 
     /**
-     * The case the static flag misses: `show_if` relations and subquestions hide a question by
-     * pushing to `hidden$` and disabling the control, leaving `schema.hidden` false. Seeding one
+     * The case the static flag misses: `show_if` relations hide a question by pushing to
+     * `hidden$` and disabling the control, leaving `schema.hidden` false. Seeding one
      * would also re-enable the array — `push` re-runs `_setInitialStatus` — so its invisible rows
      * would be submitted.
      */

@@ -136,10 +136,8 @@ export interface ChartSchemaNodeConf {
   private?: boolean;
   hidden?: boolean;
   show_if?: string[][];
-  show_subquestions_if?: ChartFormValue;
   editable?: boolean;
   immutable?: boolean;
-  subquestions?: ChartSchemaNode[];
 }
 
 export interface ChartSchemaGroup {

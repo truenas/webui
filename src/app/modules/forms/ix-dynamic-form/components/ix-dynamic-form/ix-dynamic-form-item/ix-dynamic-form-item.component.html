@@ -1,9 +1,6 @@
 @let schema = dynamicSchema();
 @if (schema) {
-  <div
-    [formGroup]="dynamicForm()"
-    [class.indent]="schema?.indent"
-  >
+  <div [formGroup]="dynamicForm()">
     @if (!(isHidden$ | async)) {
       @switch (schema.type) {
         @case (DynamicFormSchemaType.Cron) {
