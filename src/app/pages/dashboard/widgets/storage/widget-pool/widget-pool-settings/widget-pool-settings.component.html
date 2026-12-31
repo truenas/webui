@@ -1,7 +1,7 @@
-<form [formGroup]="form">
-  <tn-form-field class="half-width" [label]="'Pool' | translate" [required]="true">
+<form [formRoot]="form">
+  <tn-form-field class="half-width" [label]="'Pool' | translate">
     <tn-select
-      formControlName="poolId"
+      [formField]="form.poolId"
       [ariaLabel]="'Pool' | translate"
       [options]="poolOptions()"
       [optionTestIdKey]="poolOptionTestId"

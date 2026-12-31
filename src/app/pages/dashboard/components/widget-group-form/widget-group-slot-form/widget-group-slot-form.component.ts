@@ -1,35 +1,32 @@
 import {
-  AfterViewInit,
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
-  DestroyRef,
   EnvironmentInjector,
   Injector,
-  OnChanges,
   OnInit,
   Signal,
   Type,
   ViewContainerRef,
-  WritableSignal,
   computed,
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   runInInjectionContext,
-  signal, untracked, viewChild,
+  untracked,
+  viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import {
-  FormBuilder, ValidationErrors, Validators, ReactiveFormsModule,
-} from '@angular/forms';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ValidationErrors } from '@angular/forms';
+import { form, FormRoot, required } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import { TnFormFieldComponent, TnFormSectionComponent, TnSelectComponent } from '@truenas/ui-components';
 import {
-  Observable, Subscription, combineLatest, map, of, switchMap,
+  Observable, combineLatest, map, of, switchMap,
 } from 'rxjs';
 import { Option, SelectOption } from 'app/interfaces/option.interface';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { SimpleWidget } from 'app/pages/dashboard/types/simple-widget.interface';
 import { SlotPosition } from 'app/pages/dashboard/types/slot-position.enum';
 import { WidgetCategory, widgetCategoryLabels } from 'app/pages/dashboard/types/widget-category.enum';
@@ -39,35 +36,50 @@ import { WidgetSettingsRef } from 'app/pages/dashboard/types/widget-settings-ref
 import { WidgetType } from 'app/pages/dashboard/types/widget.interface';
 import { widgetRegistry } from 'app/pages/dashboard/widgets/all-widgets.constant';
 
+interface WidgetGroupSlotFormModel {
+  category: WidgetCategory | null;
+  type: WidgetType | null;
+}
+
 @Component({
   selector: 'ix-widget-group-slot-form',
   templateUrl: './widget-group-slot-form.component.html',
   styleUrl: './widget-group-slot-form.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
+    FormRoot,
     TnFormSectionComponent,
     TnFormFieldComponent,
     TnSelectComponent,
     TranslateModule,
   ],
 })
-export class WidgetGroupSlotFormComponent implements OnInit, AfterViewInit, OnChanges {
-  private fb = inject(FormBuilder);
-  private cdr = inject(ChangeDetectorRef);
-
+export class WidgetGroupSlotFormComponent implements OnInit {
   slotConfig = input.required<WidgetGroupSlot<object>>();
-  slot = signal<WidgetGroupSlot<object>>(null);
+  /** The slot as edited so far; starts over when the editor moves to another slot. */
+  slot = linkedSignal<WidgetGroupSlot<object>>(() => this.slotConfig());
 
-  protected selectedCategory: WritableSignal<WidgetCategory | null>;
+  private readonly model = linkedSignal<WidgetGroupSlotFormModel>(() => {
+    const type = this.slotConfig().type || null;
+    return { category: widgetRegistry[type]?.category ?? null, type };
+  });
 
-  private categorySubscription: Subscription;
-  private typeSubscription: Subscription;
+  readonly form = form(this.model, (path) => {
+    required(path.category);
+    required(path.type);
+  });
+
+  private readonly selectedCategory = computed(() => this.model().category);
+
+  /** The Empty category has no types: the last type stays in the model, but the slot holds none. */
+  private readonly selectedType = computed(() => {
+    const { category, type } = this.model();
+    return category === WidgetCategory.Empty ? null : type;
+  });
 
   protected shouldShowType = computed(() => {
-    return this.selectedCategory != null
-      ? this.selectedCategory() && this.selectedCategory() !== WidgetCategory.Empty
-      : false;
+    return Boolean(this.selectedCategory()) && this.selectedCategory() !== WidgetCategory.Empty;
   });
 
   readonly settingsContainer = viewChild.required('settingsContainer', { read: ViewContainerRef });
@@ -115,119 +127,38 @@ export class WidgetGroupSlotFormComponent implements OnInit, AfterViewInit, OnCh
 
   // When the available types change and the current selection is no longer valid,
   // fall back to the first supported type. Kept outside `widgetTypesOptions` —
-  // writing to the form (and through it to tn-select's value signal) is not
-  // allowed during a computed evaluation.
+  // writing to a signal is not allowed during a computed evaluation.
   private fallbackTypeSelection = effect(() => {
     const typeOptions = this.widgetTypesOptions();
     if (!typeOptions.length) {
       return;
     }
-    const currentType = untracked(() => this.form.controls.type.value);
+    const currentType = untracked(() => this.model().type);
     if (!currentType || !typeOptions.some((option) => option.value === currentType)) {
       const firstSupported = typeOptions.find((option) => !option.disabled)?.value as WidgetType | undefined;
-      untracked(() => this.form.controls.type.setValue(firstSupported || null));
+      this.model.update((model) => ({ ...model, type: firstSupported || null }));
     }
   });
 
   getLayoutSupportedWidgets: Signal<SimpleWidget[]>;
 
-  form = this.fb.nonNullable.group({
-    category: [null as WidgetCategory | null, [Validators.required]],
-    type: [null as WidgetType | null, [Validators.required]],
+  // Runs for a slot the editor moves to and for a type picked in it. Picking a type drops the old one's settings.
+  private applySelectedType = effect(() => {
+    this.slotConfig();
+    const type = this.selectedType();
+    untracked(() => {
+      if (type !== (this.slot().type || null)) {
+        this.slot.update((slot) => ({ ...slot, type, settings: undefined }));
+      }
+      this.refreshSettingsContainer();
+    });
   });
 
   private environmentInjector = inject(EnvironmentInjector);
-  private destroyRef = inject(DestroyRef);
   private widgetRegistryEntries = Object.entries(widgetRegistry);
-
-  private setupFormValueUpdates(): void {
-    this.setupCategoryUpdates();
-    this.setupTypeUpdates();
-  }
-
-  private setupCategoryUpdates(): void {
-    this.categorySubscription = this.form.controls.category.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe({
-      next: (category) => {
-        if (category === WidgetCategory.Empty) {
-          this.slot.update((slot) => {
-            return {
-              ...slot,
-              type: null,
-              settings: undefined,
-            } as WidgetGroupSlot<object>;
-          });
-          this.refreshSettingsContainer();
-        }
-        this.updateSelectedCategory(category);
-        this.settingsChange.emit(this.slot());
-      },
-    });
-  }
-
-  private setupTypeUpdates(): void {
-    this.typeSubscription = this.form.controls.type.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (type) => {
-        this.slot.update((slot) => {
-          return {
-            ...slot,
-            type,
-            settings: undefined,
-          };
-        });
-        this.refreshSettingsContainer();
-        this.settingsChange.emit(this.slot());
-      },
-    });
-  }
-
-  private updateSelectedCategory(category: WidgetCategory | null): void {
-    if (!this.selectedCategory) {
-      this.selectedCategory = signal<WidgetCategory>(category);
-    } else {
-      this.selectedCategory.set(category);
-    }
-    this.cdr.markForCheck();
-  }
-
-  ngOnChanges(): void {
-    this.setValuesFromInput();
-  }
 
   ngOnInit(): void {
     this.setLayoutSupportedWidgets();
-  }
-
-  ngAfterViewInit(): void {
-    this.refreshSettingsContainer();
-  }
-
-  private setValuesFromInput(): void {
-    this.clearUpdates();
-
-    const slotConfig = this.slotConfig();
-    this.slot.set(slotConfig);
-
-    if (!slotConfig.type) {
-      this.form.controls.category.setValue(null);
-      this.updateSelectedCategory(null);
-      this.form.controls.type.setValue(null);
-      this.setupFormValueUpdates();
-      return;
-    }
-    const category = widgetRegistry[slotConfig.type]?.category;
-    this.form.controls.category.setValue(category);
-    this.updateSelectedCategory(category);
-    this.form.controls.type.setValue(slotConfig.type);
-    this.refreshSettingsContainer();
-    this.setupFormValueUpdates();
-  }
-
-  private clearUpdates(): void {
-    this.categorySubscription?.unsubscribe();
-    this.typeSubscription?.unsubscribe();
-    this.settingsContainer()?.clear();
   }
 
   private setLayoutSupportedWidgets(): void {
@@ -262,25 +193,17 @@ export class WidgetGroupSlotFormComponent implements OnInit, AfterViewInit, OnCh
   }
 
   private refreshSettingsContainer(): void {
-    if (!this.settingsContainer()) {
-      return;
-    }
-    this.settingsContainer().remove();
     this.settingsContainer().clear();
-    const slotConfig = this.slot();
-    if (slotConfig) {
-      this.validityChange.emit([slotConfig.slotPosition, {} as ValidationErrors]);
-      this.settingsChange.emit({ ...slotConfig, settings: undefined });
-    }
+
+    const slot = this.slot();
+    this.validityChange.emit([slot.slotPosition, {} as ValidationErrors]);
+    this.settingsChange.emit({ ...slot, settings: undefined });
 
     const settingsComponent: Type<WidgetSettingsComponent<object>> | null
-      = widgetRegistry[slotConfig.type]?.settingsComponent;
-
-    if (!slotConfig?.type || !settingsComponent) {
-      return;
+      = widgetRegistry[slot.type]?.settingsComponent;
+    if (settingsComponent) {
+      this.settingsContainer().createComponent(settingsComponent, { injector: this.getInjector() });
     }
-
-    this.settingsContainer().createComponent(settingsComponent, { injector: this.getInjector() });
   }
 
   private getInjector(): Injector {

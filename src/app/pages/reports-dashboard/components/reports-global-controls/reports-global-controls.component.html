@@ -1,8 +1,8 @@
 @if (allTabs.length) {
-  <form class="reports-toolbar" [formGroup]="form">
+  <form class="reports-toolbar" [formRoot]="form">
     @if (activeTab?.value === ReportType.Disk) {
       <tn-select
-        formControlName="devices"
+        [formField]="form.devices"
         [ariaLabel]="'Devices' | translate"
         [placeholder]="'Devices' | translate"
         [options]="diskDevices()"
@@ -10,7 +10,7 @@
       ></tn-select>
 
       <tn-select
-        formControlName="metrics"
+        [formField]="form.metrics"
         [ariaLabel]="'Metrics' | translate"
         [placeholder]="'Metrics' | translate"
         [options]="diskMetrics()"
@@ -19,17 +19,19 @@
     }
 
     <tn-slide-toggle
-      formControlName="autoRefresh"
       color="primary"
+      [formField]="form.autoRefresh"
       [label]="'Auto Refresh' | translate"
+      (change)="onAutoRefreshToggled()"
     ></tn-slide-toggle>
 
     <tn-select
-      formControlName="tab"
       testId="category"
+      [formField]="form.tab"
       [ariaLabel]="'Category' | translate"
       [options]="tabOptions()"
       [ixUiSearch]="searchableElements.elements.selectReporting"
+      (selectionChange)="onTabSelected($event)"
     ></tn-select>
     <tn-button
       testId="exporters-nav"

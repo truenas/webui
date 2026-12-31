@@ -101,7 +101,7 @@ export class WidgetGroupFormComponent extends SidePanelForm<WidgetGroup> impleme
   }
 
   override hasUnsavedChanges(): boolean {
-    return Boolean(this.layoutControl.dirty || this.widgetGroupSlotForm()?.form?.dirty);
+    return Boolean(this.layoutControl.dirty || this.widgetGroupSlotForm()?.form?.().dirty());
   }
 
   private setInitialFormValues(): void {

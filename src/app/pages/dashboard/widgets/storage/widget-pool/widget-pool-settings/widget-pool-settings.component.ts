@@ -1,15 +1,16 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, effect, OnInit, inject } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { Validators, ReactiveFormsModule, FormBuilder } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { form, FormRoot, required } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import { TnFormFieldComponent, TnSelectComponent } from '@truenas/ui-components';
-import { filter, map } from 'rxjs';
+import { map } from 'rxjs';
 import { optionTestIdByKebabLabel } from 'app/modules/forms/ix-forms/constants/tn-select-option-test-id.constant';
-import { getAllFormErrors } from 'app/modules/forms/ix-forms/utils/get-form-errors.utils';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { ignoreTranslation } from 'app/modules/translate/translate.helper';
 import { WidgetResourcesService } from 'app/pages/dashboard/services/widget-resources.service';
 import { WidgetSettingsComponent } from 'app/pages/dashboard/types/widget-component.interface';
 import { WidgetSettingsRef } from 'app/pages/dashboard/types/widget-settings-ref.interface';
+import { reportWidgetSettings } from 'app/pages/dashboard/utils/report-widget-settings.utils';
 import { WidgetPoolSettings } from 'app/pages/dashboard/widgets/storage/widget-pool/widget-pool.definition';
 
 @Component({
@@ -18,20 +19,23 @@ import { WidgetPoolSettings } from 'app/pages/dashboard/widgets/storage/widget-p
   styleUrl: './widget-pool-settings.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
+    FormRoot,
     TnFormFieldComponent,
     TnSelectComponent,
     TranslateModule,
   ],
 })
-export class WidgetPoolSettingsComponent implements WidgetSettingsComponent<WidgetPoolSettings>, OnInit {
+export class WidgetPoolSettingsComponent implements WidgetSettingsComponent<WidgetPoolSettings> {
   widgetSettingsRef = inject<WidgetSettingsRef<WidgetPoolSettings>>(WidgetSettingsRef);
-  private fb = inject(FormBuilder);
   private resources = inject(WidgetResourcesService);
-  private destroyRef = inject(DestroyRef);
 
-  form = this.fb.nonNullable.group({
-    poolId: [null as string | null, [Validators.required]],
+  private readonly model = signal({
+    poolId: this.widgetSettingsRef.getSettings()?.poolId ?? null as string | null,
+  });
+
+  protected readonly form = form(this.model, (path) => {
+    required(path.poolId);
   });
 
   protected poolOptions$ = this.resources.pools$.pipe(
@@ -48,44 +52,14 @@ export class WidgetPoolSettingsComponent implements WidgetSettingsComponent<Widg
 
   private firstOption = toSignal(this.poolOptions$.pipe(map((opts) => opts[0]?.value)));
 
-  private readonly formFieldNames = ['poolId'];
   constructor() {
     effect(() => {
       const firstOption = this.firstOption();
       if (!this.widgetSettingsRef.getSettings()?.poolId && firstOption) {
-        this.form.controls.poolId.setValue(firstOption);
+        this.model.set({ poolId: firstOption });
       }
     });
-  }
 
-  ngOnInit(): void {
-    this.setupSettingsUpdate();
-    this.setCurrentSettings();
-  }
-
-  private setCurrentSettings(): void {
-    const settings = this.widgetSettingsRef.getSettings();
-    if (!settings) return;
-    this.form.controls.poolId.setValue(settings.poolId);
-  }
-
-  private setupSettingsUpdate(): void {
-    this.widgetSettingsRef.updateValidity(
-      getAllFormErrors(this.form, this.formFieldNames),
-    );
-    this.form.valueChanges
-      .pipe(
-        map((settings) => settings.poolId),
-        filter<string>((poolId) => !!poolId),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (poolId) => {
-          this.widgetSettingsRef.updateSettings({ poolId });
-          this.widgetSettingsRef.updateValidity(
-            getAllFormErrors(this.form, this.formFieldNames),
-          );
-        },
-      });
+    reportWidgetSettings(this.widgetSettingsRef, this.form, ({ poolId }) => (poolId ? { poolId } : null));
   }
 }

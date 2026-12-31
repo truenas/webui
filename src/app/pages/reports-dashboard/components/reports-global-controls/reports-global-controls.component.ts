@@ -1,13 +1,16 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, output, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, effect, inject, Injector, OnInit, output, signal,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { form, FormRoot } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TnButtonComponent, TnSelectComponent, TnSlideToggleComponent } from '@truenas/ui-components';
-import { BehaviorSubject, debounceTime, take } from 'rxjs';
+import { BehaviorSubject, take } from 'rxjs';
 import { UiSearchDirective } from 'app/directives/ui-search.directive';
 import { SelectOption } from 'app/interfaces/option.interface';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
 import { reportingGlobalControlsElements } from 'app/pages/reports-dashboard/components/reports-global-controls/reports-global-controls.elements';
 import { ReportTab, ReportType } from 'app/pages/reports-dashboard/interfaces/report-tab.interface';
 import { ReportsService } from 'app/pages/reports-dashboard/reports.service';
@@ -29,13 +32,16 @@ const supportedReportTypes = [
   ReportType.Zfs,
 ];
 
+const diskOptionsDebounceMs = 300;
+
 @Component({
   selector: 'ix-reports-global-controls',
   templateUrl: './reports-global-controls.component.html',
   styleUrls: ['./reports-global-controls.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    signalFormImports,
+    FormRoot,
     TnButtonComponent,
     TnSelectComponent,
     TnSlideToggleComponent,
@@ -45,25 +51,27 @@ const supportedReportTypes = [
   ],
 })
 export class ReportsGlobalControlsComponent implements OnInit {
-  private fb = inject(NonNullableFormBuilder);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private store$ = inject<Store<AppState>>(Store);
   private reportsService = inject(ReportsService);
   private cdr = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
+  private injector = inject(Injector);
   private translate = inject(TranslateService);
 
   readonly diskOptionsChanged = output<{ devices: string[]; metrics: string[] }>();
 
-  protected form = this.fb.group({
-    autoRefresh: [false],
-    devices: [[] as string[]],
-    metrics: [[] as string[]],
-    tab: [undefined as ReportType | undefined],
+  private readonly model = signal({
+    autoRefresh: false,
+    devices: [] as string[],
+    metrics: [] as string[],
+    tab: null as ReportType | null,
   });
 
-  protected tabOptions$ = new BehaviorSubject<SelectOption[]>([]);
+  protected readonly form = form(this.model);
+
+  protected tabOptions$ = new BehaviorSubject<SelectOption<ReportType>[]>([]);
 
   protected activeTab: ReportTab | undefined;
   protected allTabs: ReportTab[] = [];
@@ -103,17 +111,19 @@ export class ReportsGlobalControlsComponent implements OnInit {
             .filter((tab) => supportedReportTypes.includes(tab.value))
             .map((tab) => ({ label: this.translate.instant(tab.label), value: tab.value })),
         );
-        this.form.patchValue({ tab: this.activeTab?.value }, { emitEvent: false });
+        this.form.tab().value.set(this.activeTab?.value ?? null);
         this.cdr.markForCheck();
       });
+  }
 
-    this.form.controls.tab.valueChanges.pipe(
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe((value) => {
-      if (value) {
-        this.router.navigate(['/reportsdashboard', value]);
-      }
-    });
+  protected onTabSelected(tab: ReportType | null): void {
+    if (tab) {
+      this.router.navigate(['/reportsdashboard', tab]);
+    }
+  }
+
+  protected onAutoRefreshToggled(): void {
+    this.store$.dispatch(autoRefreshReportsToggled());
   }
 
   private updateTabs(): void {
@@ -127,12 +137,11 @@ export class ReportsGlobalControlsComponent implements OnInit {
     if (this.activeTab?.value !== ReportType.Disk) {
       return;
     }
-    this.form.valueChanges.pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef)).subscribe((values) => {
-      this.diskOptionsChanged.emit({
-        devices: values.devices || [],
-        metrics: values.metrics || [],
-      });
-    });
+    effect((onCleanup) => {
+      const options = { devices: this.form.devices().value(), metrics: this.form.metrics().value() };
+      const timer = setTimeout(() => this.diskOptionsChanged.emit(options), diskOptionsDebounceMs);
+      onCleanup(() => clearTimeout(timer));
+    }, { injector: this.injector });
     this.diskDevices$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((disks) => {
       const disksNames = this.route.snapshot.queryParams.disks as string[] | string;
       let devices: string[];
@@ -141,10 +150,10 @@ export class ReportsGlobalControlsComponent implements OnInit {
       } else {
         devices = disks.map((device) => String(device.value));
       }
-      this.form.patchValue({ devices });
+      this.form.devices().value.set(devices);
     });
     this.diskMetrics$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((metrics) => {
-      this.form.patchValue({ metrics: metrics.map((device) => String(device.value)) });
+      this.form.metrics().value.set(metrics.map((metric) => String(metric.value)));
     });
   }
 
@@ -154,12 +163,7 @@ export class ReportsGlobalControlsComponent implements OnInit {
       take(1),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((preferences) => {
-      this.form.patchValue({ autoRefresh: preferences.autoRefreshReports });
-      this.form.controls.autoRefresh.valueChanges.pipe(
-        takeUntilDestroyed(this.destroyRef),
-      ).subscribe(() => {
-        this.store$.dispatch(autoRefreshReportsToggled());
-      });
+      this.form.autoRefresh().value.set(Boolean(preferences.autoRefreshReports));
     });
   }
 }

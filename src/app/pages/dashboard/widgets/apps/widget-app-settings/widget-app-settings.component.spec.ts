@@ -1,6 +1,5 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { TnSelectHarness } from '@truenas/ui-components';
 import { BehaviorSubject, of } from 'rxjs';
@@ -16,7 +15,6 @@ describe('WidgetAppSettingsComponent', () => {
 
   const createComponent = createComponentFactory({
     component: WidgetAppSettingsComponent,
-    imports: [ReactiveFormsModule],
     providers: [
       mockProvider(WidgetSettingsRef, {
         getSettings: jest.fn(() => settings$),
@@ -25,13 +23,13 @@ describe('WidgetAppSettingsComponent', () => {
       }),
       mockProvider(WidgetResourcesService, {
         installedApps$: of([{
-          id: 1,
+          id: 'app-1',
           name: 'App 1',
         }, {
-          id: 2,
+          id: 'app-2',
           name: 'App 2',
         }, {
-          id: 3,
+          id: 'app-3',
           name: 'App 3',
         }]),
       }),
@@ -53,5 +51,19 @@ describe('WidgetAppSettingsComponent', () => {
   it('checks app options', async () => {
     const select = await loader.getHarness(TnSelectHarness);
     expect(await select.getOptions()).toEqual(['App 1', 'App 2', 'App 3']);
+  });
+
+  it('reports the pre-selected option to the card editor', () => {
+    const settingsRef = spectator.inject(WidgetSettingsRef);
+
+    expect(settingsRef.updateSettings).toHaveBeenLastCalledWith({ appName: 'app-1' });
+    expect(settingsRef.updateValidity).toHaveBeenLastCalledWith({});
+  });
+
+  it('reports a newly picked option to the card editor', async () => {
+    const select = await loader.getHarness(TnSelectHarness);
+    await select.selectOption('App 2');
+
+    expect(spectator.inject(WidgetSettingsRef).updateSettings).toHaveBeenLastCalledWith({ appName: 'app-2' });
   });
 });

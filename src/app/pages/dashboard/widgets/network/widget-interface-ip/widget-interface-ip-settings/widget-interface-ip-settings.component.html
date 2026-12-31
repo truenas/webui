@@ -1,7 +1,7 @@
-<form [formGroup]="form">
-  <tn-form-field class="half-width" [label]="'Interface' | translate" [required]="true">
+<form [formRoot]="form">
+  <tn-form-field class="half-width" [label]="'Interface' | translate">
     <tn-select
-      formControlName="interface"
+      [formField]="form.interface"
       [ariaLabel]="'Interface' | translate"
       [options]="networkInterfaceOptions()"
     ></tn-select>
