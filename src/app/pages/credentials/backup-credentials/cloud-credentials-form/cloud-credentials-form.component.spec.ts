@@ -7,7 +7,7 @@ import { MatButtonHarness } from '@angular/material/button/testing';
 import {
   createComponentFactory, mockProvider, Spectator,
 } from '@ngneat/spectator/jest';
-import { of } from 'rxjs';
+import { firstValueFrom, Observable, of } from 'rxjs';
 import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockCall, mockApi } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -30,7 +30,6 @@ import { StorjProviderFormComponent } from 'app/pages/credentials/backup-credent
 import {
   TokenProviderFormComponent,
 } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/token-provider-form/token-provider-form.component';
-import { CloudSyncProviderDescriptionComponent } from 'app/pages/data-protection/cloudsync/cloudsync-provider-description/cloudsync-provider-description.component';
 import { storjProvider } from 'app/pages/data-protection/cloudsync/cloudsync-wizard/cloudsync-wizard.testing.utils';
 import { CloudCredentialsFormComponent } from './cloud-credentials-form.component';
 
@@ -141,14 +140,29 @@ describe('CloudCredentialsFormComponent', () => {
       expect(providerForm.provider).toBe(s3Provider);
     });
 
-    it('checks storj provider specific form and description when Provider is selected', async () => {
+    it('starts with no provider and an empty name, and cannot be saved', async () => {
+      expect(await form.getValues()).toEqual({ Name: '', Provider: '' });
+      expect(spectator.query(StorjProviderFormComponent)).toBeNull();
+
+      const saveButton = await loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
+      expect(await saveButton.isDisabled()).toBe(true);
+      const verifyButton = await loader.getHarness(MatButtonHarness.with({ text: 'Verify Credential' }));
+      expect(await verifyButton.isDisabled()).toBe(true);
+    });
+
+    it('can be closed without confirmation before a provider is picked', async () => {
+      const hasUnsavedChanges = slideInRef.requireConfirmationWhen.mock.lastCall[0] as () => Observable<boolean>;
+
+      expect(await firstValueFrom(hasUnsavedChanges())).toBe(false);
+    });
+
+    it('renders the Storj form when Storj is selected', async () => {
       const providersSelect = await form.getControl('Provider') as IxSelectHarness;
       await providersSelect.setValue('Storj');
 
       const providerForm = spectator.query(StorjProviderFormComponent)!;
       expect(providerForm).toBeTruthy();
       expect(providerForm.provider).toBe(storjProvider);
-      expect(spectator.query(CloudSyncProviderDescriptionComponent)).toBeTruthy();
     });
 
     it('renders a token only form for some providers', async () => {
@@ -274,6 +288,37 @@ describe('CloudCredentialsFormComponent', () => {
           Provider: 'Amazon S3',
         });
       });
+    });
+  });
+
+  describe('limited to one provider, as when opened from TrueCloud Backup', () => {
+    async function setup(credentials: CloudSyncCredential[] = []): Promise<void> {
+      spectator = createComponent({
+        detectChanges: false,
+        providers: [
+          mockProvider(SlideInRef, {
+            ...slideInRef,
+            getData: jest.fn(() => ({ providers: [CloudSyncProviderName.Storj] })),
+          }),
+        ],
+      });
+      spectator.inject(MockApiService).mockCall('cloudsync.credentials.query', credentials);
+      spectator.detectChanges();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+      form = await loader.getHarness(IxFormHarness);
+    }
+
+    it('preselects the provider and its default name', async () => {
+      await setup();
+
+      expect(await form.getValues()).toMatchObject({ Name: 'Storj', Provider: 'Storj' });
+      expect(spectator.query(StorjProviderFormComponent)!.provider).toBe(storjProvider);
+    });
+
+    it('preselects a name that is not in use yet', async () => {
+      await setup([{ id: 1, name: 'Storj' } as CloudSyncCredential]);
+
+      expect(await form.getValues()).toMatchObject({ Name: 'Storj (2)', Provider: 'Storj' });
     });
   });
 

@@ -28,7 +28,6 @@ import { ApiService } from 'app/modules/websocket/api.service';
 import {
   BaseProviderFormComponent,
 } from 'app/pages/credentials/backup-credentials/cloud-credentials-form/provider-forms/base-provider-form';
-import { CloudSyncProviderDescriptionComponent } from 'app/pages/data-protection/cloudsync/cloudsync-provider-description/cloudsync-provider-description.component';
 import { getName, getProviderFormClass } from 'app/pages/data-protection/cloudsync/cloudsync-wizard/steps/cloudsync-provider/cloudsync-provider.common';
 import { CloudCredentialService } from 'app/services/cloud-credential.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
@@ -50,7 +49,6 @@ export interface CloudCredentialFormInput {
     ReactiveFormsModule,
     IxFieldsetComponent,
     IxSelectComponent,
-    CloudSyncProviderDescriptionComponent,
     IxInputComponent,
     FormActionsComponent,
     RequiresRolesDirective,
@@ -74,8 +72,8 @@ export class CloudCredentialsFormComponent implements OnInit {
   protected readonly requiredRoles = [Role.CloudSyncWrite];
 
   commonForm = this.formBuilder.nonNullable.group({
-    name: ['Storj', Validators.required],
-    type: [CloudSyncProviderName.Storj],
+    name: ['', Validators.required],
+    type: [null as CloudSyncProviderName | null, Validators.required],
   });
 
   protected isLoading = signal(false);
@@ -93,7 +91,7 @@ export class CloudCredentialsFormComponent implements OnInit {
 
   constructor() {
     this.slideInRef.requireConfirmationWhen(() => {
-      return of(this.commonForm.dirty || this.providerForm.form.dirty);
+      return of(this.commonForm.dirty || Boolean(this.providerForm?.form.dirty));
     });
 
     const data = this.slideInRef.getData();
@@ -101,11 +99,6 @@ export class CloudCredentialsFormComponent implements OnInit {
     this.limitProviders = data?.providers;
     // Has to be earlier than potential `setCredentialsForEdit` call
     this.setFormEvents();
-  }
-
-  get showProviderDescription(): boolean {
-    return this.commonForm.controls.type.enabled
-      && this.commonForm.controls.type.value === CloudSyncProviderName.Storj;
   }
 
   get isNew(): boolean {
@@ -125,11 +118,12 @@ export class CloudCredentialsFormComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.loadProviders();
-
+    // Has to be earlier than `loadProviders`, which renders the form of the provider set here.
     if (this.existingCredential) {
       this.setCredentialsForEdit();
     }
+
+    this.loadProviders();
   }
 
   setCredentialsForEdit(): void {
@@ -241,6 +235,7 @@ export class CloudCredentialsFormComponent implements OnInit {
           );
           this.credentials = credentials;
           this.setNamesInUseValidator(credentials);
+          this.preselectOnlyProvider();
           this.renderProviderForm();
           if (this.existingCredential) {
             this.providerForm.getFormSetter$().next(this.existingCredential.provider);
@@ -252,6 +247,17 @@ export class CloudCredentialsFormComponent implements OnInit {
           this.errorHandler.showErrorModal(error);
         },
       });
+  }
+
+  /** A caller that limits the form to one provider (TrueCloud Backup) leaves nothing to choose. */
+  private preselectOnlyProvider(): void {
+    if (!this.isNew || this.limitProviders?.length !== 1 || !this.providers.length) {
+      return;
+    }
+
+    // `loadProviders` renders the provider form itself, so `valueChanges` must not do it as well.
+    this.commonForm.controls.type.setValue(this.providers[0].name, { emitEvent: false });
+    this.setDefaultName();
   }
 
   private setFormEvents(): void {
