@@ -109,8 +109,8 @@ export const helptextIscsi = {
 
     iserTooltip: T('Activates iSCSI Extensions for RDMA (iSER) in TrueNAS, enabling\
  the iSCSI protocol to directly transfer data into and out of SCSI memory buffers for improved\
- performance. Enabling is limited to TrueNAS Enterprise-licensed systems and requires the system\
- and network environment have Remote Direct Memory Access (RDMA)-capable hardware.'),
+ performance. Requires a license that includes RDMA, and a system and network environment with\
+ Remote Direct Memory Access (RDMA)-capable hardware.'),
   },
 
   fieldsetExtentBasic: T('Basic Info'),

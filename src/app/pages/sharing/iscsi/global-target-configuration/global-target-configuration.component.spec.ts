@@ -193,7 +193,7 @@ describe('TargetGlobalConfigurationComponent', () => {
     });
   });
 
-  it('explains on hover that a disabled iSER field needs an Enterprise license and RDMA hardware', async () => {
+  it('explains on hover that a disabled iSER field needs a license with RDMA and RDMA hardware', async () => {
     jest.spyOn(api, 'call').mockImplementation((method: string) => {
       if (method === 'rdma.capable_protocols') {
         return of([]);
@@ -217,7 +217,7 @@ describe('TargetGlobalConfigurationComponent', () => {
     });
     spectator.detectChanges();
 
-    expect(document.querySelector('.tn-tooltip')).toHaveText('Enabling is limited to TrueNAS Enterprise-licensed systems');
+    expect(document.querySelector('.tn-tooltip')).toHaveText('Requires a license that includes RDMA');
   });
 
   it('validates Base Name field only when it is being modified', async () => {
