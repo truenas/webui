@@ -8,13 +8,18 @@ import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectat
 import { provideMockStore } from '@ngrx/store/testing';
 import { MockComponents } from 'ng-mocks';
 import { of } from 'rxjs';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockCall, mockApi } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
+import { CollectionChangeType } from 'app/enums/api.enum';
 import { ServiceName } from 'app/enums/service-name.enum';
 import { ServiceStatus } from 'app/enums/service-status.enum';
+import { TruesearchPassType, TruesearchState } from 'app/enums/truesearch.enum';
 import { Pool } from 'app/interfaces/pool.interface';
 import { Service } from 'app/interfaces/service.interface';
+import { SmbConfig } from 'app/interfaces/smb-config.interface';
 import { SmbShare, SmbSharesec } from 'app/interfaces/smb-share.interface';
+import { TruesearchStatus } from 'app/interfaces/truesearch.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { EmptyService } from 'app/modules/empty/empty.service';
 import { BasicSearchComponent } from 'app/modules/forms/search-input/components/basic-search/basic-search.component';
@@ -203,6 +208,92 @@ describe('SmbListComponent', () => {
 
     const cells = await table.getCellTexts();
     expect(cells).toEqual(expectedRows);
+  });
+
+  it('shows a TrueSearch column with the live indexing state of each share', async () => {
+    spectator.inject(MockApiService).emitSubscribeEvent({
+      id: 1,
+      msg: CollectionChangeType.Added,
+      collection: 'truesearch.status',
+      fields: {
+        running: true,
+        datasets: [{
+          dataset: 'pool/some',
+          path: '/some-path',
+          state: TruesearchState.Indexing,
+          progress: {
+            type: TruesearchPassType.Build, entries: 42, total: 100, percent: 42,
+          },
+          last_pass: null,
+        }],
+      } as TruesearchStatus,
+    });
+    spectator.detectChanges();
+
+    expect(await table.getCellTexts()).toEqual([
+      ['Name', 'Path', 'Description', 'Enabled', 'Audit Logging', 'TrueSearch', ''],
+      ['some-name', '/some-path', 'comment', '', 'Yes', 'Indexing 42%', ''],
+    ]);
+  });
+
+  it('keeps the TrueSearch column out of the columns the user picks from', () => {
+    spectator.inject(MockApiService).emitSubscribeEvent({
+      id: 1,
+      msg: CollectionChangeType.Added,
+      collection: 'truesearch.status',
+      fields: {
+        running: true,
+        datasets: [{
+          dataset: 'pool/some',
+          path: '/some-path',
+          state: TruesearchState.Indexing,
+          progress: {
+            type: TruesearchPassType.Build, entries: 42, total: 100, percent: 42,
+          },
+          last_pass: null,
+        }],
+      } as TruesearchStatus,
+    });
+    spectator.detectChanges();
+
+    const picker = spectator.query(IxTableColumnsSelectorComponent)!;
+    expect(picker.columns().map((column) => column.title)).not.toContain('TrueSearch');
+  });
+
+  it('leaves the TrueSearch column out when no index covers a listed share', async () => {
+    spectator.inject(MockApiService).emitSubscribeEvent({
+      id: 1,
+      msg: CollectionChangeType.Added,
+      collection: 'truesearch.status',
+      fields: {
+        running: true,
+        datasets: [{
+          dataset: 'pool/other', path: '/other-path', state: TruesearchState.Ready, progress: null, last_pass: null,
+        }],
+      } as TruesearchStatus,
+    });
+    spectator.detectChanges();
+
+    expect(await table.getHeaderTexts()).toEqual(['Name', 'Path', 'Description', 'Enabled', 'Audit Logging', '']);
+  });
+
+  it('leaves the TrueSearch column out while Spotlight is off, though the status still lists the dataset', async () => {
+    const api = spectator.inject(MockApiService);
+    api.mockCall('smb.config', { search_protocols: [] as string[] } as SmbConfig);
+    api.emitSubscribeEvent({
+      id: 1,
+      msg: CollectionChangeType.Added,
+      collection: 'truesearch.status',
+      fields: {
+        running: false,
+        datasets: [{
+          dataset: 'pool/some', path: '/some-path', state: TruesearchState.Stopped, progress: null, last_pass: null,
+        }],
+      } as TruesearchStatus,
+    });
+    spectator.detectChanges();
+
+    expect(await table.getHeaderTexts()).toEqual(['Name', 'Path', 'Description', 'Enabled', 'Audit Logging', '']);
   });
 
   describe('with exported pool shares', () => {

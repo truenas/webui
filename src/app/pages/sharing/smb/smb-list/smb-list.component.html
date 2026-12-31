@@ -18,7 +18,7 @@
 
       <ix-table-columns-selector
         [columnPreferencesKey]="'smbList'"
-        [columns]="columns"
+        [columns]="columns()"
         (columnsChange)="columnsChange($event)"
       ></ix-table-columns-selector>
 
@@ -45,12 +45,12 @@
       >
         <thead
           ix-table-head
-          [columns]="columns"
+          [columns]="tableColumns()"
           [dataProvider]="dataProvider"
         ></thead>
         <tbody
           ix-table-body
-          [columns]="columns"
+          [columns]="tableColumns()"
           [dataProvider]="dataProvider"
           [isLoading]="!!(dataProvider.isLoading$ | async)"
         ></tbody>

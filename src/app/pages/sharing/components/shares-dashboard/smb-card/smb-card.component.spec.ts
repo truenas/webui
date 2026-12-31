@@ -7,15 +7,20 @@ import { Router } from '@angular/router';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
+import { TnIconHarness } from '@truenas/ui-components';
 import { MockComponents } from 'ng-mocks';
 import { of } from 'rxjs';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
+import { CollectionChangeType } from 'app/enums/api.enum';
 import { ServiceName } from 'app/enums/service-name.enum';
 import { ServiceStatus } from 'app/enums/service-status.enum';
+import { TruesearchPassType, TruesearchState } from 'app/enums/truesearch.enum';
 import { Pool } from 'app/interfaces/pool.interface';
 import { Service } from 'app/interfaces/service.interface';
 import { SmbSharePurpose, SmbShare, SmbSharesec } from 'app/interfaces/smb-share.interface';
+import { TruesearchStatus } from 'app/interfaces/truesearch.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { IxTableHarness } from 'app/modules/ix-table/components/ix-table/ix-table.harness';
 import {
@@ -141,6 +146,32 @@ describe('SmbCardComponent', () => {
 
       const cells = await table.getCellTexts();
       expect(cells).toEqual(expectedRows);
+    });
+
+    it('shows the TrueSearch indexing state beside the share name without adding a column', async () => {
+      spectator.inject(MockApiService).emitSubscribeEvent({
+        id: 1,
+        msg: CollectionChangeType.Added,
+        collection: 'truesearch.status',
+        fields: {
+          running: true,
+          datasets: [{
+            dataset: 'APPS/smb1',
+            path: '/mnt/APPS/smb1',
+            state: TruesearchState.Indexing,
+            progress: {
+              type: TruesearchPassType.Build, entries: 42, total: 100, percent: 42,
+            },
+            last_pass: null,
+          }],
+        } as TruesearchStatus,
+      });
+      spectator.detectChanges();
+
+      const icon = await loader.getHarness(TnIconHarness.with({ ancestor: '.name-cell' }));
+      expect(await icon.getName()).toBe('mdi-sync');
+      expect(spectator.query('.name-cell .truesearch-status')!.getAttribute('aria-label')).toContain('Indexing 42%');
+      expect(await table.getHeaderTexts()).toEqual(['Name', 'Path', 'Description', 'Enabled', 'Audit Logging', '']);
     });
 
     it('shows form to edit an existing SMB Share when Edit button is pressed', async () => {

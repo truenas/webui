@@ -2,7 +2,7 @@ import { AsyncPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject, DestroyRef, signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatCard } from '@angular/material/card';
 import { MatToolbarRow } from '@angular/material/toolbar';
@@ -47,7 +47,9 @@ import { ApiService } from 'app/modules/websocket/api.service';
 import { ServiceExtraActionsComponent } from 'app/pages/sharing/components/shares-dashboard/service-extra-actions/service-extra-actions.component';
 import { ServiceStateButtonComponent } from 'app/pages/sharing/components/shares-dashboard/service-state-button/service-state-button.component';
 import { SharingTierService } from 'app/pages/sharing/components/sharing-tier.service';
+import { smbNameColumn } from 'app/pages/sharing/components/smb-name-cell/smb-name-cell.component';
 import { storageTierColumn } from 'app/pages/sharing/components/storage-tier-cell/storage-tier-cell.component';
+import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
 import { SmbAclComponent } from 'app/pages/sharing/smb/smb-acl/smb-acl.component';
 import { SmbFormComponent } from 'app/pages/sharing/smb/smb-form/smb-form.component';
 import { getFilesystemAclUnavailableReason, getUnavailableReason, isShareUnavailable } from 'app/pages/sharing/utils/share-exported-pool.utils';
@@ -97,6 +99,7 @@ export class SmbCardComponent implements OnInit {
   private poolStoreService = inject(poolStore);
   private cdr = inject(ChangeDetectorRef);
   private tierService = inject(SharingTierService);
+  private truesearchService = inject(TruesearchStatusService);
 
   requiredRoles = [Role.SharingSmbWrite, Role.SharingWrite];
   loadingMap$ = new BehaviorSubject<LoadingMap>(new Map());
@@ -115,10 +118,14 @@ export class SmbCardComponent implements OnInit {
     requiredRoles: this.requiredRoles,
   });
 
+  /** Live TrueSearch indexing status, shown as an icon beside the name of each indexed share. */
+  private readonly truesearchStatus = toSignal(this.truesearchService.smbStatus$, { initialValue: null });
+
   columns = createTable<SmbShare>([
-    textColumn({
+    smbNameColumn({
       title: this.translate.instant('Name'),
       propertyName: 'name',
+      truesearchStatus: this.truesearchStatus,
     }),
     textColumn({
       title: this.translate.instant('Path'),

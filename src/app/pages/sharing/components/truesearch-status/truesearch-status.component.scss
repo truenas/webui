@@ -1,0 +1,40 @@
+:host {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.truesearch-status {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+  min-width: 0;
+
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+tn-icon {
+  flex-shrink: 0;
+
+  &.spinning {
+    animation: spin 2s infinite linear;
+  }
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(359deg);
+  }
+}

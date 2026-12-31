@@ -20,6 +20,7 @@ import { PoolScan } from 'app/interfaces/resilver-job.interface';
 import { Service } from 'app/interfaces/service.interface';
 import { TrueCommandConfig } from 'app/interfaces/true-command-config.interface';
 import { TruenasConnectConfig } from 'app/interfaces/truenas-connect-config.interface';
+import { TruesearchStatus } from 'app/interfaces/truesearch.interface';
 import { User } from 'app/interfaces/user.interface';
 import { VirtualMachine } from 'app/interfaces/virtual-machine.interface';
 import { ZfsSnapshot } from 'app/interfaces/zfs-snapshot.interface';
@@ -46,6 +47,7 @@ export interface ApiEventDirectory {
   'system.reboot.info': { response: SystemRebootInfo };
   'tn_connect.config': { response: TruenasConnectConfig };
   'truecommand.config': { response: TrueCommandConfig };
+  'truesearch.status': { response: TruesearchStatus };
   'user.query': { response: User };
 
   'container.query': { response: Container };

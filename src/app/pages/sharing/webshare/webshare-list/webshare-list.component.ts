@@ -1,8 +1,8 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, OnInit, inject, DestroyRef,
+  ChangeDetectionStrategy, Component, OnInit, inject, DestroyRef, computed, signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatCard, MatCardContent } from '@angular/material/card';
 import { MatToolbarRow } from '@angular/material/toolbar';
@@ -36,6 +36,7 @@ import { IxTableHeadComponent } from 'app/modules/ix-table/components/ix-table-h
 import { IxTablePagerComponent } from 'app/modules/ix-table/components/ix-table-pager/ix-table-pager.component';
 import { IxTableEmptyDirective } from 'app/modules/ix-table/directives/ix-table-empty.directive';
 import { SortDirection } from 'app/modules/ix-table/enums/sort-direction.enum';
+import { Column, ColumnComponent } from 'app/modules/ix-table/interfaces/column-component.class';
 import { createTable } from 'app/modules/ix-table/utils';
 import { FakeProgressBarComponent } from 'app/modules/loader/components/fake-progress-bar/fake-progress-bar.component';
 import { LoaderService } from 'app/modules/loader/loader.service';
@@ -45,6 +46,8 @@ import { TestDirective } from 'app/modules/test-id/test.directive';
 import { TruenasConnectService } from 'app/modules/truenas-connect/services/truenas-connect.service';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ServiceStateButtonComponent } from 'app/pages/sharing/components/shares-dashboard/service-state-button/service-state-button.component';
+import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
+import { truesearchStatusColumn, withTruesearchColumn } from 'app/pages/sharing/components/truesearch-status-cell/truesearch-status-cell.component';
 import { webShareNameColumn, WebShareTableRow } from 'app/pages/sharing/components/webshare-name-cell/webshare-name-cell.component';
 import { webshareListElements } from 'app/pages/sharing/webshare/webshare-list/webshare-list.elements';
 import { WebShareSharesFormComponent } from 'app/pages/sharing/webshare/webshare-shares-form/webshare-shares-form.component';
@@ -96,6 +99,7 @@ export class WebShareListComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private webShareService = inject(WebShareService);
   private truenasConnectService = inject(TruenasConnectService);
+  private truesearchService = inject(TruesearchStatusService);
   private loader = inject(LoaderService);
   private router = inject(Router);
 
@@ -124,7 +128,12 @@ export class WebShareListComponent implements OnInit {
     large: true,
   };
 
-  columns = createTable<WebShareTableRow>([
+  private readonly tableConfig = {
+    uniqueRowTag: (row: WebShareTableRow) => row.name,
+    ariaLabels: (row: WebShareTableRow) => [row.name, this.translate.instant('WebShare')],
+  };
+
+  columns = signal(createTable<WebShareTableRow>([
     webShareNameColumn({
       title: this.translate.instant('Name'),
       propertyName: 'name',
@@ -157,14 +166,28 @@ export class WebShareListComponent implements OnInit {
         },
       ],
     }),
-  ], {
-    uniqueRowTag: (row) => row.name,
-    ariaLabels: (row) => [row.name, this.translate.instant('WebShare')],
+  ], this.tableConfig));
+
+  /** Live TrueSearch indexing status. The column shows while an index covers a share on the page. */
+  private readonly truesearchStatus = toSignal(this.truesearchService.webshareStatus$, { initialValue: null });
+  private readonly rows = signal<WebShareTableRow[]>([]);
+  private readonly truesearchColumn = createTable<WebShareTableRow>([
+    truesearchStatusColumn({
+      title: this.translate.instant('TrueSearch'),
+      truesearchStatus: this.truesearchStatus,
+    }),
+  ], this.tableConfig)[0];
+
+  protected readonly tableColumns = computed(() => {
+    return withTruesearchColumn(this.columns(), this.truesearchColumn, this.rows(), this.truesearchStatus());
   });
 
   ngOnInit(): void {
     this.setDataProvider();
     this.setDefaultSort();
+    this.dataProvider.currentPage$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((rows) => {
+      this.rows.set(rows);
+    });
     this.dataProvider.emptyType$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.onListFiltered(this.searchQuery);
     });
@@ -187,8 +210,8 @@ export class WebShareListComponent implements OnInit {
     });
   }
 
-  columnsChange(columns: typeof this.columns): void {
-    this.columns = [...columns];
+  columnsChange(columns: Column<WebShareTableRow, ColumnComponent<WebShareTableRow>>[]): void {
+    this.columns.set([...columns]);
   }
 
   onListFiltered(query: string): void {

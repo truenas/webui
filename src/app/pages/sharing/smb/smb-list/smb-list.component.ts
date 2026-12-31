@@ -3,12 +3,13 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  computed,
   DestroyRef,
   OnInit,
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatAnchor, MatButton } from '@angular/material/button';
 import { MatCard, MatCardContent } from '@angular/material/card';
 import { MatToolbarRow } from '@angular/material/toolbar';
@@ -46,6 +47,7 @@ import { IxTableHeadComponent } from 'app/modules/ix-table/components/ix-table-h
 import { IxTablePagerComponent } from 'app/modules/ix-table/components/ix-table-pager/ix-table-pager.component';
 import { IxTableEmptyDirective } from 'app/modules/ix-table/directives/ix-table-empty.directive';
 import { SortDirection } from 'app/modules/ix-table/enums/sort-direction.enum';
+import { Column, ColumnComponent } from 'app/modules/ix-table/interfaces/column-component.class';
 import { createTable } from 'app/modules/ix-table/utils';
 import { FakeProgressBarComponent } from 'app/modules/loader/components/fake-progress-bar/fake-progress-bar.component';
 import { LoaderService } from 'app/modules/loader/loader.service';
@@ -55,6 +57,8 @@ import { ApiService } from 'app/modules/websocket/api.service';
 import { ServiceStateButtonComponent } from 'app/pages/sharing/components/shares-dashboard/service-state-button/service-state-button.component';
 import { SharingTierService } from 'app/pages/sharing/components/sharing-tier.service';
 import { storageTierColumn } from 'app/pages/sharing/components/storage-tier-cell/storage-tier-cell.component';
+import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
+import { truesearchStatusColumn, withTruesearchColumn } from 'app/pages/sharing/components/truesearch-status-cell/truesearch-status-cell.component';
 import { SmbAclComponent } from 'app/pages/sharing/smb/smb-acl/smb-acl.component';
 import { SmbFormComponent } from 'app/pages/sharing/smb/smb-form/smb-form.component';
 import { smbListElements } from 'app/pages/sharing/smb/smb-list/smb-list.elements';
@@ -108,6 +112,7 @@ export class SmbListComponent implements OnInit {
   private store$ = inject<Store<ServicesState>>(Store);
   private poolStoreService = inject(poolStore);
   private tierService = inject(SharingTierService);
+  private truesearchService = inject(TruesearchStatusService);
 
   protected readonly requiredRoles = [Role.SharingSmbWrite, Role.SharingWrite];
   protected readonly searchableElements = smbListElements;
@@ -129,7 +134,12 @@ export class SmbListComponent implements OnInit {
     requiredRoles: this.requiredRoles,
   });
 
-  columns = createTable<SmbShare>([
+  private readonly tableConfig = {
+    uniqueRowTag: (row: SmbShare) => 'smb-' + row.name,
+    ariaLabels: (row: SmbShare) => [row.name, this.translate.instant('SMB Share')],
+  };
+
+  columns = signal(createTable<SmbShare>([
     textColumn({
       title: this.translate.instant('Name'),
       propertyName: 'name',
@@ -241,9 +251,20 @@ export class SmbListComponent implements OnInit {
         },
       ],
     }),
-  ], {
-    uniqueRowTag: (row) => 'smb-' + row.name,
-    ariaLabels: (row) => [row.name, this.translate.instant('SMB Share')],
+  ], this.tableConfig));
+
+  /** Live TrueSearch indexing status. The column shows while an index covers a share on the page. */
+  private readonly truesearchStatus = toSignal(this.truesearchService.smbStatus$, { initialValue: null });
+  private readonly rows = signal<SmbShare[]>([]);
+  private readonly truesearchColumn = createTable<SmbShare>([
+    truesearchStatusColumn({
+      title: this.translate.instant('TrueSearch'),
+      truesearchStatus: this.truesearchStatus,
+    }),
+  ], this.tableConfig)[0];
+
+  protected readonly tableColumns = computed(() => {
+    return withTruesearchColumn(this.columns(), this.truesearchColumn, this.rows(), this.truesearchStatus());
   });
 
   ngOnInit(): void {
@@ -253,6 +274,9 @@ export class SmbListComponent implements OnInit {
     );
     this.dataProvider = new AsyncDataProvider<SmbShare>(shares$);
     this.setDefaultSort();
+    this.dataProvider.currentPage$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((rows) => {
+      this.rows.set(rows);
+    });
     this.dataProvider.emptyType$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.onListFiltered(this.searchQuery());
     });
@@ -272,8 +296,8 @@ export class SmbListComponent implements OnInit {
     this.tierService.attachTierToShareList<SmbShare>({
       destroyRef: this.destroyRef,
       cdr: this.cdr,
-      getColumns: () => this.columns,
-      setColumns: (columns) => { this.columns = columns; },
+      getColumns: () => this.columns(),
+      setColumns: (columns) => { this.columns.set(columns); },
       reload: () => this.dataProvider.load(),
     });
   }
@@ -307,8 +331,8 @@ export class SmbListComponent implements OnInit {
     this.cdr.markForCheck();
   }
 
-  protected columnsChange(columns: typeof this.columns): void {
-    this.columns = [...columns];
+  protected columnsChange(columns: Column<SmbShare, ColumnComponent<SmbShare>>[]): void {
+    this.columns.set([...columns]);
     this.cdr.detectChanges();
     this.cdr.markForCheck();
   }

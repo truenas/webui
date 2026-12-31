@@ -35,6 +35,7 @@ import { SlideInRef } from 'app/modules/slide-ins/slide-in-ref';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { TestDirective } from 'app/modules/test-id/test.directive';
 import { ApiService } from 'app/modules/websocket/api.service';
+import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
 import { EntitlementsService } from 'app/services/entitlements.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { selectIsHaLicensed } from 'app/store/ha-info/ha-info.selectors';
@@ -71,6 +72,7 @@ interface BindIp {
 })
 export class ServiceSmbComponent implements OnInit {
   private api = inject(ApiService);
+  private truesearchStatus = inject(TruesearchStatusService);
   private formErrorHandler = inject(FormErrorHandlerService);
   private errorHandler = inject(ErrorHandlerService);
   private fb = inject(FormBuilder);
@@ -272,6 +274,8 @@ export class ServiceSmbComponent implements OnInit {
       .subscribe({
         next: () => {
           this.isFormLoading.set(false);
+          // The badges on the Shares dashboard hide or show with the search setting.
+          this.truesearchStatus.reloadSettings();
           this.snackbar.success(this.translate.instant('Service configuration saved'));
           this.slideInRef.close({ response: true });
         },

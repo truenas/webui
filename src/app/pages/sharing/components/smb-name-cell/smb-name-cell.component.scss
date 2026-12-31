@@ -1,0 +1,18 @@
+// The TrueSearch icon never shrinks; the name keeps its one-line ellipsis.
+.name-cell {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+
+  > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  ix-truesearch-status {
+    flex-shrink: 0;
+  }
+}

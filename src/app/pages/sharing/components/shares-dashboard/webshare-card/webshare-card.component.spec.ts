@@ -8,14 +8,18 @@ import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectat
 import { provideMockStore } from '@ngrx/store/testing';
 import { MockComponents } from 'ng-mocks';
 import { of, throwError } from 'rxjs';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockCall, mockApi } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
+import { CollectionChangeType } from 'app/enums/api.enum';
 import { ServiceName } from 'app/enums/service-name.enum';
 import { ServiceStatus } from 'app/enums/service-status.enum';
 import { TruenasConnectStatus } from 'app/enums/truenas-connect-status.enum';
+import { TruesearchState } from 'app/enums/truesearch.enum';
 import { WINDOW } from 'app/helpers/window.helper';
 import { Service } from 'app/interfaces/service.interface';
 import { TruenasConnectConfig } from 'app/interfaces/truenas-connect-config.interface';
+import { TruesearchDatasetStatus, TruesearchStatus } from 'app/interfaces/truesearch.interface';
 import { User } from 'app/interfaces/user.interface';
 import { WebShare } from 'app/interfaces/webshare-config.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
@@ -43,6 +47,8 @@ describe('WebShareCardComponent', () => {
       protocol: 'http:',
     } as Location,
     open: jest.fn(),
+    // The TrueSearch badge's date pipe reads the user's date format from here.
+    localStorage: { getItem: jest.fn(() => null) } as unknown as Storage,
   } as unknown as Window;
 
   // Out of name order, so the card's default sort is what puts `documents` first.
@@ -147,6 +153,37 @@ describe('WebShareCardComponent', () => {
 
     expect(names).toEqual(['documents', 'media']);
     expect(spectator.query('thead th:first-child tn-icon.sort-icon')).toHaveAttribute('name', 'arrow-up');
+  });
+
+  it('shows the TrueSearch state beside an indexed share name, and the home icon instead on a home share', () => {
+    const api = spectator.inject(MockApiService);
+    api.mockCall('sharing.webshare.query', [
+      ...mockWebShares,
+      {
+        id: 3, name: 'homes', path: '/mnt/tank/homes', is_home_base: true,
+      },
+    ] as WebShare[]);
+    spectator = createComponent();
+
+    const indexed = (dataset: string, path: string): TruesearchDatasetStatus => ({
+      dataset, path, state: TruesearchState.Ready, entries: 10, progress: null, last_pass: null,
+    } as TruesearchDatasetStatus);
+    api.emitSubscribeEvent({
+      id: 1,
+      msg: CollectionChangeType.Added,
+      collection: 'truesearch.status',
+      fields: {
+        running: true,
+        datasets: [indexed('tank/documents', '/mnt/tank/documents'), indexed('tank/homes', '/mnt/tank/homes')],
+      } as TruesearchStatus,
+    });
+    spectator.detectChanges();
+
+    const badges = spectator.queryAll('.webshare-name-container .truesearch-status');
+    expect(badges).toHaveLength(1);
+    expect(badges[0].getAttribute('aria-label')).toContain('Ready');
+    expect(badges[0].closest('.webshare-name-container')).toHaveText('documents');
+    expect(spectator.query('.home-icon')).toExist();
   });
 
   it('shows Open WebShare button when service is running', async () => {
