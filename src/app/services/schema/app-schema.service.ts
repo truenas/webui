@@ -58,15 +58,6 @@ import {
   transformUriSchemaType,
 } from 'app/services/schema/app-schema.transformer';
 
-interface ToggleFieldHiddenOrDisabledValue {
-  formField: CustomUntypedFormField;
-  value: unknown;
-  schema: ChartSchemaNodeConf;
-  subquestion: ChartSchemaNode;
-  isParentImmutable: boolean;
-  isNew: boolean;
-}
-
 @Injectable({
   providedIn: 'root',
 })
@@ -77,7 +68,7 @@ export class AppSchemaService {
   transformNode(chartSchemaNode: ChartSchemaNode, isNew: boolean, isParentImmutable: boolean): DynamicFormSchemaNode[] {
     const schema = chartSchemaNode.schema;
 
-    let newSchema: DynamicFormSchemaNode[] = [];
+    const newSchema: DynamicFormSchemaNode[] = [];
     const transformPayload: CommonSchemaTransform = {
       schema, chartSchemaNode, isNew, isParentImmutable, newSchema,
     };
@@ -112,17 +103,6 @@ export class AppSchemaService {
         case ChartSchemaType.Text:
           newSchema.push(transformTextSchemaType(transformPayload));
           break;
-      }
-
-      if (schema.subquestions) {
-        schema.subquestions.forEach((subquestion) => {
-          const objs = this.transformNode(subquestion, isNew, !!schema.immutable || isParentImmutable);
-          objs.forEach((obj) => {
-            obj.indent = true;
-            obj.dependsOn = [chartSchemaNode.variable];
-          });
-          newSchema = newSchema.concat(objs);
-        });
       }
     } else if (schema.type === ChartSchemaType.Dict) {
       if (transformPayload.chartSchemaNode.schema.attrs?.length) {
@@ -451,8 +431,6 @@ export class AppSchemaService {
       this.buildSchemaControlValidator(defaultValue, schema),
     );
 
-    this.handleSchemaSubQuestions(payload, newFormControl);
-
     formGroup.addControl(chartSchemaNode.variable, newFormControl);
 
     if (!isNew && (isParentImmutable || !!schema.immutable)) {
@@ -733,88 +711,6 @@ export class AppSchemaService {
         }
       });
     }));
-  }
-
-  private handleSchemaSubQuestions({
-    schema,
-    isNew,
-    path,
-    subscription,
-    formGroup,
-    config,
-    isParentImmutable,
-  }: CommonSchemaAddControl, newFormControl: CustomUntypedFormControl): void {
-    if (!schema.subquestions) {
-      return;
-    }
-
-    for (const subquestion of schema.subquestions) {
-      subscription.add(
-        this.getNewFormControlChangesSubscription({
-          isNew,
-          path,
-          chartSchemaNode: subquestion,
-          formGroup,
-          config,
-          isParentImmutable: !!schema.immutable || isParentImmutable,
-        }),
-      );
-
-      const formField = formGroup.controls[subquestion.variable] as CustomUntypedFormField;
-      this.toggleFieldHiddenOrDisabled({
-        value: newFormControl.value,
-        formField,
-        schema,
-        subquestion,
-        isParentImmutable,
-        isNew,
-      });
-    }
-
-    subscription.add(newFormControl.valueChanges.subscribe((value: unknown) => {
-      for (const subquestion of schema.subquestions) {
-        const parentControl = formGroup.controls[subquestion.variable].parent as CustomUntypedFormField;
-        if (!parentControl.hidden$) {
-          parentControl.hidden$ = new BehaviorSubject<boolean>(false);
-        }
-
-        parentControl.hidden$.pipe(take(1)).subscribe((isParentHidden) => {
-          if (!isParentHidden) {
-            const formField = formGroup.controls[subquestion.variable] as CustomUntypedFormField;
-            this.toggleFieldHiddenOrDisabled({
-              formField,
-              value,
-              schema,
-              subquestion,
-              isParentImmutable,
-              isNew,
-            });
-          }
-        });
-      }
-    }));
-  }
-
-  private toggleFieldHiddenOrDisabled(fieldValue: ToggleFieldHiddenOrDisabledValue): void {
-    const {
-      formField, value, schema, subquestion, isNew, isParentImmutable,
-    } = fieldValue;
-
-    if (!formField.hidden$) {
-      formField.hidden$ = new BehaviorSubject<boolean>(false);
-    }
-
-    if (value === schema.show_subquestions_if) {
-      formField.hidden$.next(false);
-      formField.enable();
-    } else {
-      formField.hidden$.next(true);
-      formField.disable();
-    }
-
-    if (subquestion && !isNew && (isParentImmutable || schema.immutable || subquestion.schema.immutable)) {
-      formField.disable();
-    }
   }
 
   private buildSchemaControlValidator(defaultValue: unknown, schema: ChartSchemaNodeConf): ValidatorFn[] {

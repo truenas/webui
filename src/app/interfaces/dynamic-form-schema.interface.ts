@@ -37,7 +37,6 @@ export interface DynamicFormSchemaBase {
   tooltip?: string;
   hidden?: boolean;
   editable?: boolean;
-  indent?: boolean;
   default?: unknown[];
 }
 

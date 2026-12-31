@@ -163,17 +163,13 @@ const beforeBoolean = [{
   label: 'Label Boolean',
   schema: {
     type: 'boolean',
-    show_subquestions_if: true,
-    subquestions: [
-      {
-        variable: 'variable_subquestion_boolean',
-        label: 'Label Subquestion Boolean',
-        schema: {
-          type: 'boolean',
-          default: true,
-        },
-      },
-    ],
+  },
+}, {
+  variable: 'variable_boolean_with_default',
+  label: 'Label Boolean With Default',
+  schema: {
+    type: 'boolean',
+    default: true,
   },
 }] as ChartSchemaNode[];
 
@@ -184,11 +180,9 @@ const afterBoolean = [[{
   editable: undefined,
   required: false,
   tooltip: undefined,
-}, {
-  controlName: 'variable_subquestion_boolean',
-  dependsOn: ['variable_boolean'],
-  indent: true,
-  title: 'Label Subquestion Boolean',
+}], [{
+  controlName: 'variable_boolean_with_default',
+  title: 'Label Boolean With Default',
   type: 'checkbox',
   editable: undefined,
   required: false,
@@ -440,7 +434,7 @@ describe('AppSchemaService', () => {
       expect(dynamicForm.controls.variable_dict.controls.variable_input_string_with_default.value).toBe('test input string');
     });
     it('creates form for "boolean" with default value', () => {
-      expect(dynamicForm.controls.variable_subquestion_boolean.value).toBe(true);
+      expect(dynamicForm.controls.variable_boolean_with_default.value).toBe(true);
     });
     it('creates form for "int" without default value', () => {
       expect(dynamicForm.controls.variable_dict.controls.variable_input_int_without_default.value).toBeNull();
@@ -498,7 +492,7 @@ describe('AppSchemaService', () => {
 
     it('creates form for "boolean"', () => {
       expect(dynamicForm.controls.variable_boolean.value).toBe(false);
-      expect(dynamicForm.controls.variable_subquestion_boolean.value).toBe(true);
+      expect(dynamicForm.controls.variable_boolean_with_default.value).toBe(true);
     });
 
     beforeEach(() => {
