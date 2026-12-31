@@ -28,6 +28,7 @@ import { IxSelectComponent } from 'app/modules/forms/ix-forms/components/ix-sele
 import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
 import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
 import { rangeValidator, portRangeValidator } from 'app/modules/forms/ix-forms/validators/range-validation/range-validation';
+import { LicensedFeatureComponent } from 'app/modules/forms/licensed-feature/licensed-feature.component';
 import { ModalHeaderComponent } from 'app/modules/slide-ins/components/modal-header/modal-header.component';
 import { SlideInRef } from 'app/modules/slide-ins/slide-in-ref';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
@@ -56,8 +57,8 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     MatButton,
     TestDirective,
     TooltipComponent,
+    LicensedFeatureComponent,
     TranslateModule,
-
   ],
 })
 export class ServiceNfsComponent implements OnInit {
@@ -108,6 +109,7 @@ export class ServiceNfsComponent implements OnInit {
     rpcstatd_port: helptextServiceNfs.rpcstatdPortTooltip,
     rpclockd_port: helptextServiceNfs.rpclockdPortTooltip,
     userd_manage_gids: helptextServiceNfs.userdManageGids,
+    rdma: helptextServiceNfs.rdmaTooltip,
   };
 
   readonly ipChoices$ = combineLatest([

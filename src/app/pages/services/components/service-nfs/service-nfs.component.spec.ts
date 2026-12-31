@@ -194,5 +194,17 @@ describe('ServiceNfsComponent', () => {
         'Enable NFS over RDMA': true,
       });
     });
+
+    it('explains on hover that the RDMA field needs a license with RDMA and RDMA hardware', async () => {
+      const gate = spectator.query('ix-licensed-feature')!;
+      expect(gate.querySelector('tn-icon[name="key-variant"]')).toExist();
+      spectator.dispatchMouseEvent(gate.querySelector('.control')!, 'mouseenter');
+      await new Promise((resolve) => {
+        setTimeout(resolve);
+      });
+      spectator.detectChanges();
+
+      expect(document.querySelector('.tn-tooltip')).toHaveText('Requires a license that includes RDMA');
+    });
   });
 });

@@ -81,10 +81,12 @@
       </div>
 
       <ix-fieldset [title]="'Other Options' | translate">
-        <ix-checkbox
-          formControlName="rdma"
-          [label]="'Enable NFS over RDMA' | translate"
-        ></ix-checkbox>
+        <ix-licensed-feature [locked]="form.controls.rdma.disabled" [tooltip]="tooltips.rdma | translate">
+          <ix-checkbox
+            formControlName="rdma"
+            [label]="'Enable NFS over RDMA' | translate"
+          ></ix-checkbox>
+        </ix-licensed-feature>
 
         <ix-checkbox
           formControlName="allow_nonroot"

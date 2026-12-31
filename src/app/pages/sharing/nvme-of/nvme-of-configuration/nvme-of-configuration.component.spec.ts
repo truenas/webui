@@ -136,7 +136,7 @@ describe('NvmeOfConfigurationComponent', () => {
     });
   });
 
-  it('explains on hover that a disabled RDMA control needs an Enterprise license and RDMA hardware', async () => {
+  it('explains on hover that a disabled RDMA control needs a license with RDMA and RDMA hardware', async () => {
     spectator.inject(NvmeOfService).isRdmaCapable.mockReturnValue(of(false));
     spectator = createComponent();
     loader = TestbedHarnessEnvironment.loader(spectator.fixture);
@@ -154,7 +154,7 @@ describe('NvmeOfConfigurationComponent', () => {
     });
     spectator.detectChanges();
 
-    expect(document.querySelector('.tn-tooltip')).toHaveText('Enabling is limited to TrueNAS Enterprise-licensed systems');
+    expect(document.querySelector('.tn-tooltip')).toHaveText('Requires a license that includes RDMA');
   });
 
   it('disables ANA for systems without HA license', async () => {
