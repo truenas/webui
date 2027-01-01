@@ -364,11 +364,64 @@ export async function readAppState(client: E2eApiClient, name: string): Promise<
 }
 
 /**
+ * How long an install at the latest revision waits for the catalog to hold that revision again. A
+ * ceiling, not a wait: only the error `isRevisionMissingFromCatalog` matches is waited out.
+ */
+const catalogRepairTimeoutMs = 5 * 60_000;
+
+/** The pause before each sync while waiting, so a catalog being published is not fetched in a tight loop. */
+const catalogRepairIntervalMs = 10_000;
+
+interface CatalogAppSeed {
+  name: string;
+  catalogApp: string;
+  train: string;
+  version?: string;
+  values?: Record<string, unknown>;
+}
+
+/**
+ * Whether an install failed because the catalog lists a revision of the app whose directory it does
+ * not have. Middleware takes the latest revision from the app's `app_versions.json` and copies the
+ * directory of that name, so a checkout where the two disagree fails on the copy.
+ */
+function isRevisionMissingFromCatalog(error: unknown, { catalogApp, train }: CatalogAppSeed): boolean {
+  return error instanceof Error
+    && error.message.includes('[Errno 2] No such file or directory')
+    && error.message.includes(`/truenas_catalog/trains/${train}/${catalogApp}/`);
+}
+
+/**
  * Installs `catalogApp` from `train` as `name`, for a test that is not about installing one. Without
  * `version` it installs the catalog's latest revision, and without `values` the catalog's defaults.
  * The job finishes once the app is deployed.
+ *
+ * The latest revision can be missing from the catalog while truenas/apps publishes a new one, and a
+ * fresh sync can fetch the same gap, so that one error is retried, syncing each time, until
+ * `catalogRepairTimeoutMs`. Any other failure, or any with a `version`, is thrown at once.
  */
-export async function seedCatalogApp(
+export async function seedCatalogApp(client: E2eApiClient, app: CatalogAppSeed): Promise<void> {
+  const deadline = Date.now() + catalogRepairTimeoutMs;
+
+  for (;;) {
+    try {
+      await installCatalogApp(client, app);
+      return;
+    } catch (error) {
+      if (app.version !== undefined || !isRevisionMissingFromCatalog(error, app) || Date.now() > deadline) {
+        throw error;
+      }
+      console.warn(`The catalog lists a revision of ${app.catalogApp} it does not have. Syncing it to try again.`);
+    }
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, catalogRepairIntervalMs);
+    });
+    await syncCatalog(client);
+  }
+}
+
+async function installCatalogApp(
   client: E2eApiClient,
   {
     name,
@@ -376,13 +429,7 @@ export async function seedCatalogApp(
     train,
     version,
     values = {},
-  }: {
-    name: string;
-    catalogApp: string;
-    train: string;
-    version?: string;
-    values?: Record<string, unknown>;
-  },
+  }: CatalogAppSeed,
 ): Promise<void> {
   await runJob(
     client,
