@@ -164,10 +164,8 @@ test('the form refuses a second exporter under a name already in use', async ({ 
   await fillGraphiteDestination(page, subjectDestination);
   await page.locator(form.save).click();
 
-  // Either wording: middleware said "Specified name is already in use" before its exporters moved
-  // to the shared uniqueness check, which says "Object with this name already exists".
   await expect(page.locator(form.nameField))
-    .toContainText(/name (is already in use|already exists)/, { timeout: slowCallTimeoutMs });
+    .toContainText('Object with this name already exists', { timeout: slowCallTimeoutMs });
   await expect(page.locator(form.save)).toBeVisible();
 
   // Read from the appliance, not the list: the list reloads only after a save succeeds, so it would
