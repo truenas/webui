@@ -163,6 +163,14 @@ describe('IxSelectComponent', () => {
       expect(console.error).toHaveBeenCalled();
     });
 
+    it('ends option test ids with the label', async () => {
+      spectator.setHostInput('options', options$);
+      const select = await loader.getHarness(IxSelectHarness);
+      await (await select.getSelectHarness()).open();
+
+      expect(spectator.query('mat-option:last-of-type', { root: true })).toHaveAttribute('data-test', 'option-fra');
+    });
+
     it('allows some options to be disabled', async () => {
       spectator.setHostInput('options', of([
         { label: 'GBR', value: 'Great Britain' },
@@ -261,6 +269,27 @@ describe('IxSelectComponent', () => {
   });
 
   describe('special cases', () => {
+    it('ends option test ids with what optionTestIdKey returns when it is set', async () => {
+      spectator = createHost(
+        `<ix-select
+          [formControl]="control"
+          [options]="options$"
+          [optionTestIdKey]="optionTestIdKey"
+        ></ix-select>`,
+        {
+          hostProps: {
+            control: new FormControl(''),
+            options$: of([{ label: '01:00 AM', value: '01:00' }]),
+            optionTestIdKey: (option: SelectOption) => `${String(option.value)}:00`,
+          },
+        },
+      );
+      const select = await TestbedHarnessEnvironment.loader(spectator.fixture).getHarness(IxSelectHarness);
+      await (await select.getSelectHarness()).open();
+
+      expect(spectator.query('mat-option:last-of-type', { root: true })).toHaveAttribute('data-test', 'option-01-00-00');
+    });
+
     it('only executes options observable once despite multiple subscriptions', () => {
       // Track how many times the observable source is executed
       let executionCount = 0;

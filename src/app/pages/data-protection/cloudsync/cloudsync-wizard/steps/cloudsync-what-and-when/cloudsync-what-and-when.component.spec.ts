@@ -15,6 +15,7 @@ import { IxExplorerHarness } from 'app/modules/forms/ix-forms/components/ix-expl
 import { IxInputHarness } from 'app/modules/forms/ix-forms/components/ix-input/ix-input.harness';
 import { IxSelectHarness } from 'app/modules/forms/ix-forms/components/ix-select/ix-select.harness';
 import { IxFormHarness } from 'app/modules/forms/ix-forms/testing/ix-form.harness';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { SlideIn } from 'app/modules/slide-ins/slide-in';
 import { SlideInRef } from 'app/modules/slide-ins/slide-in-ref';
 import { CloudSyncFormComponent } from 'app/pages/data-protection/cloudsync/cloudsync-form/cloudsync-form.component';
@@ -47,6 +48,7 @@ describe('CloudSyncWhatAndWhenComponent', () => {
       TransferModeExplanationComponent,
     ],
     providers: [
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
       mockProvider(CdkStepper),
       mockProvider(SlideInRef, slideInRef),
       mockAuth(),

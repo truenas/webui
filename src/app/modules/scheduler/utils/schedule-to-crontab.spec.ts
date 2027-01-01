@@ -1,5 +1,5 @@
 import { Schedule } from 'app/interfaces/schedule.interface';
-import { getScheduleActiveHours, scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
+import { getScheduleActiveHours, getScheduleSortKey, scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
 
 describe('scheduleToCrontab', () => {
   it('converts schedule with minutes to crontab', () => {
@@ -70,5 +70,23 @@ describe('getScheduleActiveHours', () => {
 
   it('falls back to the whole day for a field it cannot read', () => {
     expect(getScheduleActiveHours({ minute: '0', hour: 'H' })).toEqual({ start: '00:00', end: '23:59' });
+  });
+});
+
+describe('getScheduleSortKey', () => {
+  it('orders schedules with the same pattern by their 24-hour time', () => {
+    const at0200 = getScheduleSortKey({
+      minute: '0', hour: '2', dom: '*', month: '*', dow: '*',
+    });
+    const at1315 = getScheduleSortKey({
+      minute: '15', hour: '13', dom: '*', month: '*', dow: '*',
+    });
+
+    expect(at0200).toBe('*|*|*|02:00');
+    expect(at0200 < at1315).toBe(true);
+  });
+
+  it('returns an empty key for a missing schedule', () => {
+    expect(getScheduleSortKey(undefined)).toBe('');
   });
 });

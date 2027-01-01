@@ -16,6 +16,7 @@ import { of } from 'rxjs';
 import { helptextGlobal } from 'app/helptext/global-helptext';
 import { IxInputComponent } from 'app/modules/forms/ix-forms/components/ix-input/ix-input.component';
 import { IxSelectComponent } from 'app/modules/forms/ix-forms/components/ix-select/ix-select.component';
+import { LocaleService } from 'app/modules/language/locale.service';
 import {
   SchedulerModalConfig,
 } from 'app/modules/scheduler/components/scheduler-modal/scheduler-modal-config.interface';
@@ -52,6 +53,7 @@ export class SchedulerModalComponent implements OnInit {
   private dialogRef = inject<MatDialogRef<SchedulerModalComponent>>(MatDialogRef);
   private formBuilder = inject(FormBuilder);
   private translate = inject(TranslateService);
+  private locale = inject(LocaleService);
   private validators = inject(CrontabPartValidatorService);
   private store$ = inject<Store<AppState>>(Store);
   config = inject<SchedulerModalConfig>(MAT_DIALOG_DATA);
@@ -107,7 +109,7 @@ export class SchedulerModalComponent implements OnInit {
     { label: this.translate.instant('Sat'), value: 'sat' },
   ];
 
-  readonly presets = getDefaultCrontabPresets(this.translate);
+  readonly presets = getDefaultCrontabPresets(this.translate, this.locale.getShortTimeFormat());
   readonly presetOptions$ = of(this.presets);
   readonly tooltips = {
     general: helptextGlobal.scheduler.general.tooltip,

@@ -64,6 +64,7 @@ describe('SnapshotTaskComponent', () => {
       mockAuth(),
       mockProvider(LocaleService, {
         timezone: 'America/New_York',
+        getShortTimeFormat: () => 'HH:mm',
       }),
       mockApi([
         mockCall('pool.snapshottask.create'),
@@ -80,9 +81,9 @@ describe('SnapshotTaskComponent', () => {
       }),
       mockProvider(TaskService, {
         getTimeOptions: jest.fn(() => [
-          { label: '00:00:00', value: '00:00' },
-          { label: '09:15:00', value: '09:15' },
-          { label: '23:59:00', value: '23:59' },
+          { label: '00:00', value: '00:00' },
+          { label: '09:15', value: '09:15' },
+          { label: '23:59', value: '23:59' },
         ]),
       }),
       provideMockStore({
@@ -162,7 +163,7 @@ describe('SnapshotTaskComponent', () => {
         'Snapshot Lifetime': '2',
         Unit: LifetimeUnit.Week,
         'Naming Schema': 'auto-%Y-%m-%d_%H-%M',
-        Schedule: 'Daily At 00:00 (12:00 AM)',
+        Schedule: 'Daily At 00:00',
         'Allow Taking Empty Snapshots': true,
         Enabled: true,
       });

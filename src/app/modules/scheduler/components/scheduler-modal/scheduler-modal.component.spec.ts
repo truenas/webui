@@ -11,6 +11,7 @@ import { provideMockStore } from '@ngrx/store/testing';
 import { MockComponent, MockInstance } from 'ng-mocks';
 import { IxInputHarness } from 'app/modules/forms/ix-forms/components/ix-input/ix-input.harness';
 import { IxSelectHarness } from 'app/modules/forms/ix-forms/components/ix-select/ix-select.harness';
+import { LocaleService } from 'app/modules/language/locale.service';
 import {
   SchedulerModalConfig,
 } from 'app/modules/scheduler/components/scheduler-modal/scheduler-modal-config.interface';
@@ -31,6 +32,7 @@ describe('SchedulerModalComponent', () => {
       TooltipComponent,
     ],
     providers: [
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
       mockProvider(MatDialogRef),
       {
         provide: MAT_DIALOG_DATA,

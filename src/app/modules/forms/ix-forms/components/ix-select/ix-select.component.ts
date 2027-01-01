@@ -67,6 +67,8 @@ export class IxSelectComponent implements ControlValueAccessor, OnInit, OnChange
   readonly emptyLabel = input('--');
   readonly hideEmpty = input(false);
   readonly showSelectAll = input(false);
+  /** What an option's test id ends with. Set it when labels vary, e.g. with the user's Time Format. */
+  readonly optionTestIdKey = input<(option: SelectOption) => string>((option) => option.label);
   readonly compareWith = input<(val1: unknown, val2: unknown) => boolean>((val1, val2) => val1 === val2);
 
   protected value: IxSelectValue;

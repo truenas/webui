@@ -9,6 +9,7 @@ import {
 import { MockPipe } from 'ng-mocks';
 import { of } from 'rxjs';
 import { IxLabelComponent } from 'app/modules/forms/ix-forms/components/ix-label/ix-label.component';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { SchedulerComponent } from 'app/modules/scheduler/components/scheduler/scheduler.component';
 import { SchedulerModalComponent } from 'app/modules/scheduler/components/scheduler-modal/scheduler-modal.component';
 import { CrontabExplanationPipe } from 'app/modules/scheduler/pipes/crontab-explanation.pipe';
@@ -24,6 +25,7 @@ describe('SchedulerComponent', () => {
       FormsModule,
     ],
     providers: [
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
       mockProvider(MatDialog, {
         open: jest.fn(() => ({
           afterClosed: () => of('0 2 */4 * 0'),
@@ -75,9 +77,9 @@ describe('SchedulerComponent', () => {
     const optionLabels = await parallel(() => options.map((option) => option.getText()));
     expect(optionLabels).toEqual([
       'Hourly At the start of each hour',
-      'Daily At 00:00 (12:00 AM)',
-      'Weekly On Sundays at 00:00 (12:00 AM)',
-      'Monthly On the first day of the month at 00:00 (12:00 AM)',
+      'Daily At 00:00',
+      'Weekly On Sundays at 00:00',
+      'Monthly On the first day of the month at 00:00',
       'Create   Custom schedule',
     ]);
   });
@@ -94,7 +96,7 @@ describe('SchedulerComponent', () => {
   it('writes values to form group when preset is selected from the dropdown', async () => {
     const select = await loader.getHarness(MatSelectHarness);
     await select.open();
-    await select.clickOptions({ text: 'Daily At 00:00 (12:00 AM)' });
+    await select.clickOptions({ text: 'Daily At 00:00' });
     expect(control.value).toBe('0 0 * * *');
   });
 

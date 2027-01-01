@@ -3,8 +3,9 @@ import { TranslateService } from '@ngx-translate/core';
 import cronstrue from 'cronstrue/i18n';
 import { Schedule } from 'app/interfaces/schedule.interface';
 import { LanguageService } from 'app/modules/language/language.service';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { scheduleToCrontab } from 'app/modules/scheduler/utils/schedule-to-crontab.utils';
-import { addTwelveHourTimeFormat, formatTimeWith12Hour } from 'app/modules/scheduler/utils/time-format.utils';
+import { applyScheduleTimeFormat, formatScheduleTime } from 'app/modules/scheduler/utils/time-format.utils';
 
 @Pipe({
   name: 'scheduleDescription',
@@ -12,7 +13,7 @@ import { addTwelveHourTimeFormat, formatTimeWith12Hour } from 'app/modules/sched
 export class ScheduleDescriptionPipe implements PipeTransform {
   private language = inject(LanguageService);
   private translate = inject(TranslateService);
-
+  private locale = inject(LocaleService);
 
   transform(schedule: Schedule): string {
     try {
@@ -23,14 +24,14 @@ export class ScheduleDescriptionPipe implements PipeTransform {
         locale: this.language.currentLanguage,
       };
 
-      let description = cronstrue.toString(crontab, cronstrueOptions);
-      description = addTwelveHourTimeFormat(description);
+      const shortTimeFormat = this.locale.getShortTimeFormat();
+      const description = applyScheduleTimeFormat(cronstrue.toString(crontab, cronstrueOptions), shortTimeFormat);
 
       if (schedule.begin && schedule.end) {
         return this.translate.instant('{crontabDescription}, from {startHour} to {endHour}', {
           crontabDescription: description,
-          startHour: this.formatTime(schedule.begin),
-          endHour: this.formatTime(schedule.end),
+          startHour: formatScheduleTime(schedule.begin, shortTimeFormat),
+          endHour: formatScheduleTime(schedule.end, shortTimeFormat),
         });
       }
 
@@ -39,9 +40,5 @@ export class ScheduleDescriptionPipe implements PipeTransform {
       console.error(error);
       return '';
     }
-  }
-
-  private formatTime(time: string): string {
-    return formatTimeWith12Hour(time);
   }
 }

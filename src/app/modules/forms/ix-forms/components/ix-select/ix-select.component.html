@@ -63,7 +63,7 @@
             matTooltipPosition="right"
             [value]="option.value"
             [disabled]="option.disabled"
-            [ixTest]="[controlDirective.name, option.label]"
+            [ixTest]="[controlDirective.name, optionTestIdKey()(option)]"
             [matTooltip]="option.hoverTooltip ? (option.hoverTooltip | translate) : ''"
             [matTooltipDisabled]="!matSelect.panelOpen"
             [attr.aria-label]="option.label | translate"

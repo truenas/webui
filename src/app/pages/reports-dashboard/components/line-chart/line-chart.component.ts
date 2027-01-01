@@ -1,5 +1,6 @@
 import { Component, AfterViewInit, OnDestroy, OnChanges, ElementRef, ChangeDetectionStrategy, output, input, viewChild, Signal, inject } from '@angular/core';
 import { TinyColor } from '@ctrl/tinycolor';
+import { format } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import Dygraph, { dygraphs } from 'dygraphs';
 import { v4 as uuidv4 } from 'uuid';
@@ -13,11 +14,17 @@ import { stringToTitleCase } from 'app/helpers/string-to-title-case';
 import { ReportingData } from 'app/interfaces/reporting.interface';
 import { IxSimpleChanges } from 'app/interfaces/simple-changes.interface';
 import { Theme } from 'app/interfaces/theme.interface';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { ThemeService } from 'app/modules/theme/theme.service';
 import { Report, LegendDataWithStackedTotalHtml } from 'app/pages/reports-dashboard/interfaces/report.interface';
 import { ReportsService } from 'app/pages/reports-dashboard/reports.service';
 import { PlotterService } from 'app/pages/reports-dashboard/services/plotter.service';
 import { determineTimeUnit, hasChartData, isUpsRuntimeWithData } from '../../utils/report.utils';
+
+type TimeAxisLabelFormatter = (date: Date, granularity: number, getOption: (name: string) => unknown) => string;
+
+/** Dygraphs' own time axis formatter: public, but missing from `@types/dygraphs`. */
+const { dateAxisLabelFormatter } = Dygraph as unknown as { dateAxisLabelFormatter: TimeAxisLabelFormatter };
 
 interface Conversion {
   value: number;
@@ -37,6 +44,7 @@ export class LineChartComponent implements AfterViewInit, OnDestroy, OnChanges {
   themeService = inject(ThemeService);
   private reportsService = inject(ReportsService);
   private plotterService = inject(PlotterService);
+  private localeService = inject(LocaleService);
 
   readonly chartId = input<string>();
   readonly chartColors = input<string[]>([]);
@@ -57,7 +65,6 @@ export class LineChartComponent implements AfterViewInit, OnDestroy, OnChanges {
   yLabelPrefix: string;
 
   theme: Theme;
-  timeFormat = '%H:%M';
   controlUid = `chart_${uuidv4()}`;
 
   readonly zoomChange = output<number[]>();
@@ -108,6 +115,11 @@ export class LineChartComponent implements AfterViewInit, OnDestroy, OnChanges {
       showLabelsOnHighlight: false,
       labelsSeparateLines: true,
       axes: {
+        x: {
+          axisLabelFormatter: this.timeAxisLabelFormatter,
+          // Dygraphs sizes these for `HH:mm`; a 12-hour label would wrap.
+          ...(this.localeService.getShortTimeFormat() === 'HH:mm' ? {} : { pixelsPerLabel: 90, axisLabelWidth: 85 }),
+        },
         y: {
           yRangePad: 24,
           axisLabelFormatter: this.axisLabelFormatter.bind(this),
@@ -317,6 +329,21 @@ export class LineChartComponent implements AfterViewInit, OnDestroy, OnChanges {
     }
     return Math.round(numero);
   }
+
+  /**
+   * Dygraphs picks what a tick shows (a time, a day or a month) from the range on screen, and always writes
+   * times in 24 hours. Only the times are rewritten, into the user's Time Format.
+   */
+  private timeAxisLabelFormatter: TimeAxisLabelFormatter = (date, granularity, getOption) => {
+    const label = dateAxisLabelFormatter(date, granularity, getOption);
+    if (!/^\d{2}:\d{2}/.test(label)) {
+      return label;
+    }
+    const hasSeconds = label.length > 'HH:mm'.length;
+    return format(date, hasSeconds
+      ? this.localeService.getPreferredTimeFormat()
+      : this.localeService.getShortTimeFormat());
+  };
 
   axisLabelFormatter = (numero: number): string => {
     if (this.report()?.name === ReportingGraphName.NetworkInterface) {

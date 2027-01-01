@@ -25,6 +25,7 @@ import { IxCheckboxComponent } from 'app/modules/forms/ix-forms/components/ix-ch
 import { IxFieldsetComponent } from 'app/modules/forms/ix-forms/components/ix-fieldset/ix-fieldset.component';
 import { IxSelectComponent } from 'app/modules/forms/ix-forms/components/ix-select/ix-select.component';
 import { WarningComponent } from 'app/modules/forms/ix-forms/components/warning/warning.component';
+import { timeOptionTestId } from 'app/modules/forms/ix-forms/constants/time-option-test-id.constant';
 import { FormErrorHandlerService } from 'app/modules/forms/ix-forms/services/form-error-handler.service';
 import { ModalHeaderComponent } from 'app/modules/slide-ins/components/modal-header/modal-header.component';
 import { SlideInRef } from 'app/modules/slide-ins/slide-in-ref';
@@ -105,6 +106,7 @@ export class StorageSettingsFormComponent implements OnInit {
   protected poolOptions$ = this.api.call('systemdataset.pool_choices').pipe(choicesToOptions());
   protected daysOfWeek$ = of(mapToOptions(weekdayLabels, this.translate));
   protected timeOptions$ = of(this.taskService.getTimeOptions());
+  protected readonly timeOptionTestId = timeOptionTestId;
 
   protected isSmbRunning$ = this.store$.select(selectService(ServiceName.Cifs)).pipe(
     map((service) => service?.state === ServiceStatus.Running),

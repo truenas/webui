@@ -12,6 +12,7 @@ import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { filter } from 'rxjs/operators';
 import { IxErrorsComponent } from 'app/modules/forms/ix-forms/components/ix-errors/ix-errors.component';
 import { IxLabelComponent } from 'app/modules/forms/ix-forms/components/ix-label/ix-label.component';
+import { LocaleService } from 'app/modules/language/locale.service';
 import {
   SchedulerModalConfig,
 } from 'app/modules/scheduler/components/scheduler-modal/scheduler-modal-config.interface';
@@ -44,6 +45,7 @@ export class SchedulerComponent implements ControlValueAccessor {
   controlDirective = inject(NgControl);
   private matDialog = inject(MatDialog);
   private translate = inject(TranslateService);
+  private locale = inject(LocaleService);
   private cdr = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
 
@@ -59,7 +61,7 @@ export class SchedulerComponent implements ControlValueAccessor {
   readonly startTime = input<string>();
   readonly endTime = input<string>();
 
-  readonly defaultPresets = getDefaultCrontabPresets(this.translate);
+  readonly defaultPresets = getDefaultCrontabPresets(this.translate, this.locale.getShortTimeFormat());
 
   isDisabled = false;
   crontab: string;

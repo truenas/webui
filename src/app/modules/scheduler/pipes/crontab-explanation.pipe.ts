@@ -1,13 +1,15 @@
 import { Pipe, PipeTransform, inject } from '@angular/core';
 import cronstrue from 'cronstrue/i18n';
 import { LanguageService } from 'app/modules/language/language.service';
-import { addTwelveHourTimeFormat } from 'app/modules/scheduler/utils/time-format.utils';
+import { LocaleService } from 'app/modules/language/locale.service';
+import { applyScheduleTimeFormat } from 'app/modules/scheduler/utils/time-format.utils';
 
 @Pipe({
   name: 'crontabExplanation',
 })
 export class CrontabExplanationPipe implements PipeTransform {
   private language = inject(LanguageService);
+  private locale = inject(LocaleService);
 
   transform(crontab: string): string {
     const cronstrueOptions = {
@@ -17,6 +19,6 @@ export class CrontabExplanationPipe implements PipeTransform {
     };
 
     const description = cronstrue.toString(crontab, cronstrueOptions);
-    return addTwelveHourTimeFormat(description);
+    return applyScheduleTimeFormat(description, this.locale.getShortTimeFormat());
   }
 }

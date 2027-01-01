@@ -19,6 +19,7 @@ import {
   IxTableColumnsSelectorComponent,
 } from 'app/modules/ix-table/components/ix-table-columns-selector/ix-table-columns-selector.component';
 import { selectJobs } from 'app/modules/jobs/store/job.selectors';
+import { LocaleService } from 'app/modules/language/locale.service';
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { SlideIn } from 'app/modules/slide-ins/slide-in';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -86,6 +87,7 @@ describe('RsyncTaskListComponent', () => {
       IxTableColumnsSelectorComponent,
     ],
     providers: [
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
       mockProvider(SlideIn, {
         open: jest.fn(() => of()),
       }),
@@ -174,7 +176,7 @@ describe('RsyncTaskListComponent', () => {
         'server.com',
         '',
         'PUSH',
-        'At 00:00 (12:00 AM), on day 1 of the month',
+        'At 00:00, on day 1 of the month',
         'Disabled',
         'Second task',
         'peter',
@@ -186,6 +188,27 @@ describe('RsyncTaskListComponent', () => {
 
     const cells = await table.getCellTexts();
     expect(cells).toEqual(expectedRows);
+  });
+
+  it('sorts Frequency by time of day when the 12-hour format is preferred', async () => {
+    const daily = (minute: string, hour: string): RsyncTask => ({
+      ...tasks[1],
+      id: 10 + Number(hour),
+      path: `/mnt/daily-${hour}`,
+      schedule: {
+        minute, hour, dom: '*', month: '*', dow: '*',
+      },
+    });
+    spectator.inject(LocaleService).getShortTimeFormat = () => 'hh:mm aa';
+    spectator.component.dataProvider.setRows([daily('15', '13'), daily('0', '2')]);
+    spectator.detectChanges();
+
+    spectator.click(spectator.queryAll('th')[(await table.getHeaderTexts()).indexOf('Frequency')]);
+
+    expect((await table.getCellTexts()).slice(1).map((row) => row[4])).toEqual([
+      'At 02:00 AM, every day',
+      'At 01:15 PM, every day',
+    ]);
   });
 
   it('opens edit form when Edit icon is pressed', async () => {

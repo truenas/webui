@@ -122,7 +122,7 @@ describe('SnapshotTaskListComponent', () => {
         open: jest.fn(() => of()),
       }),
       mockProvider(SlideInRef, slideInRef),
-      mockProvider(LocaleService),
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
       mockProvider(TaskService, {
         getTaskNextRun: jest.fn(() => 'in about 10 hours'),
       }),
@@ -228,5 +228,42 @@ describe('SnapshotTaskListComponent', () => {
 
     const cells = await table.getCellTexts();
     expect(cells[1][3]).toBe('From 10:00 to 08:00');
+  });
+
+  it('shows the Begin and End in When in the 12-hour format when it is preferred', async () => {
+    tasks = [{
+      ...snapshotTasksList[0],
+      schedule: {
+        minute: '0', hour: '*', dom: '*', month: '*', dow: '*', begin: '10:00', end: '17:30',
+      },
+    } as PeriodicSnapshotTaskUi];
+    spectator.inject(LocaleService).getShortTimeFormat = () => 'hh:mm aa';
+    spectator = createComponent();
+    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    table = await loader.getHarness(IxTableHarness);
+
+    const cells = await table.getCellTexts();
+    expect(cells[1][3]).toBe('From 10:00 AM to 05:30 PM');
+  });
+
+  it('sorts When by time of day, not by the 12-hour text', async () => {
+    const daily = (id: number, hour: string, minute: string): PeriodicSnapshotTaskUi => ({
+      ...snapshotTasksList[0],
+      id,
+      dataset: `tank/${id}`,
+      schedule: {
+        minute, hour, dom: '*', month: '*', dow: '*', begin: '00:00', end: '23:59',
+      },
+    } as PeriodicSnapshotTaskUi);
+    tasks = [daily(1, '13', '15'), daily(2, '2', '0')];
+    spectator.inject(LocaleService).getShortTimeFormat = () => 'hh:mm aa';
+    spectator = createComponent();
+    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    table = await loader.getHarness(IxTableHarness);
+
+    spectator.click(spectator.queryAll('th')[(await table.getHeaderTexts()).indexOf('When')]);
+
+    const cells = await table.getCellTexts();
+    expect(cells.slice(1).map((row) => row[3])).toEqual(['At 02:00 AM', 'At 01:15 PM']);
   });
 });

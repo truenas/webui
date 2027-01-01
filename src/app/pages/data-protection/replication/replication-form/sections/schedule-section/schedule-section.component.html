@@ -20,6 +20,7 @@
         formControlName="schedule_begin"
         [label]="'Begin' | translate"
         [options]="timeOptions$"
+        [optionTestIdKey]="timeOptionTestId"
         [tooltip]="helptext.scheduleBeginTooltip | translate"
       ></ix-select>
     }
@@ -28,6 +29,7 @@
         formControlName="schedule_end"
         [label]="'End' | translate"
         [options]="timeOptions$"
+        [optionTestIdKey]="timeOptionTestId"
         [tooltip]="helptext.scheduleEndTooltip | translate"
       ></ix-select>
     }

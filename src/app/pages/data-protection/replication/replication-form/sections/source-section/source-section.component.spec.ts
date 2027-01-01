@@ -28,7 +28,7 @@ describe('SourceSectionComponent', () => {
     ],
     providers: [
       mockProvider(LanguageService),
-      mockProvider(LocaleService),
+      mockProvider(LocaleService, { getShortTimeFormat: () => 'HH:mm' }),
       mockApi([
         mockCall('pool.snapshottask.query', [
           {
@@ -318,8 +318,8 @@ describe('SourceSectionComponent', () => {
       await form.fillForm(
         {
           'By snapshot creation time': '0 * * * *',
-          Begin: '10:00:00',
-          End: '23:15:00',
+          Begin: '10:00',
+          End: '23:15',
         },
       );
 
