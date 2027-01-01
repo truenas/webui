@@ -26,10 +26,9 @@ export const enterpriseMarketingMessages: MarketingMessage[] = [
   T('Expert Support When You Need It'),
   T('Achieve 99.999% Uptime with HA'),
   T('Same trusted platform. Enterprise SLAs.'),
-  T('Validated Hardware. 24x7 Support.'),
-  T('From Evaluation to Enterprise, in one conversation.'),
   T('Community Friendly. Enterprise Ready.'),
   T('Trusted Software on Tested Hardware.'),
+  T('Live Dataset Tiering with Enterprise.'),
 ].map((text) => ({ text, cta: exploreEnterpriseCta, href: exploreNasEnterpriseLink }));
 
 const tryTncCta = T('Try out TrueNAS Connect');
@@ -40,7 +39,7 @@ const tryTncCta = T('Try out TrueNAS Connect');
 export const promoteTncMarketingMessages: MarketingMessage[] = [
   T('Centralized Visibility. Simplified Management.'),
   T('Multiple Systems. Secure Browser Access. One URL.'),
-  T('Try out WebShare and Spotlight Support.'),
+  T('Enable WebShare and Spotlight with TrueSearch.'),
   T('Get email alerts and reports. Free forever.'),
 ].map((text) => ({ text, cta: tryTncCta, href: truenasConnectLink }));
 
