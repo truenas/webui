@@ -1,6 +1,6 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
+import { byRole, createComponentFactory, Spectator } from '@ngneat/spectator/jest';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { CallResponse } from '@truenas/api-client';
 import { TnBannerHarness } from '@truenas/ui-components';
@@ -71,7 +71,15 @@ describe('BootPoolUsageComponent', () => {
       Free: '2.5 GiB',
       'Used %': '87%',
     });
-    expect(spectator.query('tn-progress-bar')).toExist();
+  });
+
+  it('exposes the usage gauge as a meter rather than as progress on a task', () => {
+    const gauge = spectator.query(byRole('meter', { name: 'Boot pool space used' }));
+
+    expect(gauge).toHaveAttribute('aria-valuenow', '87');
+    expect(gauge).toHaveAttribute('aria-valuemin', '0');
+    expect(gauge).toHaveAttribute('aria-valuemax', '100');
+    expect(spectator.query(byRole('progressbar'))).not.toExist();
   });
 
   it('shows no warning when middleware has raised no capacity alert for the boot pool', async () => {
