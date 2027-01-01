@@ -39,4 +39,13 @@ export enum CollectionChangeType {
 
 export enum ShellMessageType {
   Connected = 'connected',
+  Failed = 'failed',
+}
+
+/**
+ * Error codes the shell endpoint reports in a `failed` message.
+ */
+export enum ShellErrorCode {
+  NoAccess = 13,
+  NotAuthenticated = 207,
 }

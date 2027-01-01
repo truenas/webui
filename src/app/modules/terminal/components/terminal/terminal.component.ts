@@ -13,6 +13,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import FontFaceObserver from 'fontfaceobserver';
 import { filter, take, tap } from 'rxjs/operators';
+import { ShellErrorCode } from 'app/enums/api.enum';
 import { helptextGlobal } from 'app/helptext/global-helptext';
 import { ShellConnectedEvent } from 'app/interfaces/shell.interface';
 import { TerminalConfiguration } from 'app/interfaces/terminal.interface';
@@ -61,8 +62,8 @@ export class TerminalComponent implements OnInit, OnDestroy {
   protected readonly shellConnected = signal(false);
   protected readonly connectionId = signal<string>(undefined);
   protected readonly isReconnecting = signal(false);
-  protected readonly accessDenied = signal(false);
-  protected readonly webShellAccessDenied = helptextGlobal.webShellAccessDenied;
+  /** Why the user may not open this shell, or null while nothing has denied it. */
+  protected readonly accessDeniedMessage = signal<string | null>(null);
   private autoReconnectEnabled = true;
   protected hasAttemptedAutoReconnect = false;
   terminalSettings = {
@@ -89,7 +90,7 @@ export class TerminalComponent implements OnInit, OnDestroy {
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((hasAccess) => {
       if (!hasAccess) {
-        this.accessDenied.set(true);
+        this.accessDeniedMessage.set(helptextGlobal.webShellAccessDenied);
         return;
       }
       this.startShell();
@@ -160,6 +161,12 @@ export class TerminalComponent implements OnInit, OnDestroy {
   }
 
   private drawTerminal(): void {
+    // The font can finish loading after the user has left the page or been refused the shell,
+    // and there is no container to draw in either way.
+    if (this.destroyRef.destroyed || this.accessDeniedMessage()) {
+      return;
+    }
+
     this.xterm.open(this.container().nativeElement);
     this.fitAddon.fit();
   }
@@ -204,6 +211,16 @@ export class TerminalComponent implements OnInit, OnDestroy {
   private initializeWebShell(): void {
     this.shellService.connect(this.token, this.conf().connectionData);
 
+    // VM, container and app shells each need a write role on top of `web_shell`, and middleware
+    // only reports a missing one here. Any other failure falls through to the reconnect flow.
+    this.shellService.shellFailed$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ error }) => {
+        if (error === ShellErrorCode.NoAccess) {
+          this.accessDeniedMessage.set(helptextGlobal.shellAccessDenied);
+        }
+      });
+
     this.shellService.shellConnected$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((event: ShellConnectedEvent) => {
@@ -220,8 +237,9 @@ export class TerminalComponent implements OnInit, OnDestroy {
           // Connection lost or failed
           this.isReconnecting.set(false);
 
-          // Start immediate automatic reconnection for all shells (only once)
-          if (this.autoReconnectEnabled && !this.hasAttemptedAutoReconnect) {
+          // Start immediate automatic reconnection (only once) unless the shell was refused
+          const canAutoReconnect = this.autoReconnectEnabled && !this.hasAttemptedAutoReconnect;
+          if (canAutoReconnect && !this.accessDeniedMessage()) {
             this.hasAttemptedAutoReconnect = true;
             this.performAutoReconnect();
           }

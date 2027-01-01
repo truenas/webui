@@ -4,12 +4,15 @@ import { signal } from '@angular/core';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { TnIconHarness } from '@truenas/ui-components';
+import { of } from 'rxjs';
 import { MockAuthService } from 'app/core/testing/classes/mock-auth.service';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ContainerStatus } from 'app/enums/container.enum';
 import { Role } from 'app/enums/role.enum';
+import { helptextGlobal } from 'app/helptext/global-helptext';
 import { Container } from 'app/interfaces/container.interface';
 import { LoggedInUser } from 'app/interfaces/ds-cache.interface';
+import { AuthService } from 'app/modules/auth/auth.service';
 import {
   ContainerToolsComponent,
 } from 'app/pages/containers/components/all-containers/container-details/container-tools/container-tools.component';
@@ -93,6 +96,29 @@ describe('ContainerToolsComponent', () => {
       denyWebShellAccess();
 
       const shellLink = await loader.getHarness(MatButtonHarness.with({ text: 'Shell' }));
+      expect(await shellLink.isDisabled()).toBe(true);
+    });
+  });
+
+  // MockAuthService.hasRole() always resolves true, so mock AuthService directly.
+  describe('without the container write role', () => {
+    const createDeniedComponent = createComponentFactory({
+      component: ContainerToolsComponent,
+      providers: [
+        mockProvider(ContainersStore, { selectedContainer }),
+        mockProvider(AuthService, { hasRole: () => of(false), hasWebShellAccess$: of(true) }),
+      ],
+    });
+
+    it('locks the Shell link and names the missing permission', async () => {
+      spectator = createDeniedComponent();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+
+      const icon = await loader.getHarness(TnIconHarness);
+      const shellLink = await loader.getHarness(MatButtonHarness.with({ text: 'Shell' }));
+
+      expect(await icon.getName()).toBe('lock');
+      expect(spectator.query(`[aria-label="${helptextGlobal.shellAccessDenied}"]`)).toExist();
       expect(await shellLink.isDisabled()).toBe(true);
     });
   });
