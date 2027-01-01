@@ -1,4 +1,16 @@
 @import '../../card-title';
+@import '../../../sharing/components/tn-table-card-rows';
+@import '../../../sharing/components/share-disabled-badge';
 
 @include card-title;
 @include card-flush-table;
+@include tn-table-card-rows(16px);
+@include share-disabled-badge;
+
+// Tells apart the cards of two tasks on one path, which is why only a card shows it.
+.remote-host {
+  color: var(--tn-fg2);
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}

@@ -3,8 +3,12 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Router } from '@angular/router';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { TnButtonHarness, TnMenuHarness, TnSlideToggleHarness, TnTableHarness } from '@truenas/ui-components';
-import { delay, of, throwError } from 'rxjs';
+import {
+  TnButtonHarness, TnMenuHarness, TnSlideToggleHarness, TnTableHarness, TnTableTesting,
+} from '@truenas/ui-components';
+import {
+  delay, of, Subject, throwError,
+} from 'rxjs';
 import { MockAuthService } from 'app/core/testing/classes/mock-auth.service';
 import { mockApi, mockCall, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -37,9 +41,17 @@ describe('CloudBackupCardComponent', () => {
   let spectator: Spectator<CloudBackupCardComponent>;
   let loader: HarnessLoader;
   let table: TnTableHarness;
+  let restoreResizeObserver: () => void;
 
-  beforeEach(() => fakeDate(new Date('2026-01-20T00:00:00Z')));
-  afterEach(() => restoreDate());
+  beforeEach(() => {
+    fakeDate(new Date('2026-01-20T00:00:00Z'));
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
+  });
+
+  afterEach(() => {
+    restoreResizeObserver();
+    restoreDate();
+  });
 
   const cloudBackups = [
     {
@@ -329,5 +341,54 @@ describe('CloudBackupCardComponent', () => {
     await menu.clickItem({ label: 'View Details' });
 
     expect(navigateSpy).toHaveBeenCalledWith(['/data-protection', 'cloud-backup'], { fragment: '1' });
+  });
+
+  describe('in a narrow container', () => {
+    beforeEach(() => {
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+    });
+
+    it('shows each task as a card, with a badge on a disabled one instead of a switch', async () => {
+      expect(await table.getCardCount()).toBe(2);
+      expect(await table.getCardTitle(0)).toBe('test oneDisabled');
+      expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['state']);
+      expect(await table.getCardFieldValue(0, 'state')).toBe('Completed');
+      expect(await loader.getAllHarnesses(TnSlideToggleHarness.with({ ancestor: 'tn-table' }))).toHaveLength(0);
+
+      const menu = await openRowMenu();
+      await menu.clickItem({ label: 'Delete' });
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('cloud_backup.delete', [1]);
+    });
+
+    it('enables a disabled task from its menu, once even when pressed again while saving', async () => {
+      const update$ = new Subject<unknown>();
+      const call = jest.spyOn(spectator.inject(ApiService), 'call').mockReturnValue(update$ as never);
+
+      const menu = await openRowMenu();
+      expect(await menu.getItemLabels()).toEqual(['Edit', 'Run job', 'View Details', 'Enable', 'Delete']);
+      await menu.clickItem({ label: 'Enable' });
+      expect(call).toHaveBeenCalledWith('cloud_backup.update', [1, { enabled: true }]);
+
+      const reopened = await openRowMenu();
+      await reopened.clickItem({ label: 'Enable' });
+      expect(call).toHaveBeenCalledTimes(1);
+      expect(await reopened.isItemDisabled({ label: 'Enable' })).toBe(true);
+
+      update$.error(new Error('Update failed'));
+      expect(await reopened.isItemDisabled({ label: 'Enable' })).toBe(false);
+    });
+
+    it('disables an enabled task, which has no badge, from its menu', async () => {
+      spectator.component.dataProvider.setRows([{ ...cloudBackups[0], enabled: true }]);
+      spectator.detectChanges();
+      expect(await table.getCardTitle(0)).toBe('test one');
+
+      const menu = await openRowMenu();
+      await menu.clickItem({ label: 'Disable' });
+
+      expect(spectator.inject(ApiService).call)
+        .toHaveBeenCalledWith('cloud_backup.update', [1, { enabled: false }]);
+    });
   });
 });

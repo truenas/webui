@@ -1,7 +1,9 @@
 <tn-card class="card" [padContent]="false" [title]="'Snapshots' | translate">
   @if (!list.isLoading()) {
     <tn-table
-    class="table"
+      class="table"
+      mobileLayout="cards"
+      [cardEmptyPlaceholder]="true"
       [testId]="'table-table'"
       [rowTestId]="uniqueRowTag"
       [dataSource]="list.rows()"
@@ -10,6 +12,8 @@
       [emptyMessage]="list.empty.message()"
       [emptyDescription]="list.empty.description()"
       [emptyIcon]="list.empty.icon()"
+      [(sortColumn)]="sortColumn"
+      [(sortDirection)]="sortDirection"
       (sortChange)="list.onSortChange($event)"
     >
       <ng-container [tnColumnDef]="'time'" [label]="titles().snapshotTime" [sortable]="true">
@@ -19,6 +23,14 @@
             [title]="titles().snapshotTime"
             [uniqueRowTag]="uniqueRowTag(row)"
           ></ix-table-relative-date-cell>
+          @if (isCardMode()) {
+            <ix-date
+              class="snapshot-date"
+              tnTestIdType="date"
+              [tnTestId]="[titles().snapshotTime, uniqueRowTag(row)]"
+              [date]="row.time.$date"
+            ></ix-date>
+          }
         </ng-template>
       </ng-container>
 

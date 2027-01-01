@@ -3,7 +3,9 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { TnButtonHarness, TnDialog, TnMenuHarness, TnSlideToggleHarness, TnTableHarness } from '@truenas/ui-components';
+import {
+  TnButtonHarness, TnDialog, TnMenuHarness, TnSlideToggleHarness, TnTableHarness, TnTableTesting,
+} from '@truenas/ui-components';
 import { of, Subject } from 'rxjs';
 import { mockApi, mockCall, mockJob, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -40,9 +42,17 @@ describe('CloudSyncTaskCardComponent', () => {
   let spectator: Spectator<CloudSyncTaskCardComponent>;
   let loader: HarnessLoader;
   let table: TnTableHarness;
+  let restoreResizeObserver: () => void;
 
-  beforeEach(() => fakeDate(new Date('2026-01-20T00:00:00Z')));
-  afterEach(() => restoreDate());
+  beforeEach(() => {
+    fakeDate(new Date('2026-01-20T00:00:00Z'));
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
+  });
+
+  afterEach(() => {
+    restoreResizeObserver();
+    restoreDate();
+  });
 
   const cloudsyncTasks = [
     {
@@ -326,5 +336,58 @@ describe('CloudSyncTaskCardComponent', () => {
 
     expect(await toggle.isChecked()).toBe(false);
     expect(await toggle.isDisabled()).toBe(false);
+  });
+
+  describe('in a narrow container', () => {
+    beforeEach(() => {
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+    });
+
+    it('shows each task as a card, with a badge on a disabled one instead of a switch', async () => {
+      expect(await table.getCardCount()).toBe(1);
+      expect(await table.getCardTitle(0)).toBe('custom-cloudsyncDisabled');
+      expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['state']);
+      expect(await loader.getAllHarnesses(TnSlideToggleHarness.with({ ancestor: 'tn-table' }))).toHaveLength(0);
+
+      const menu = await openRowMenu();
+      await menu.clickItem({ label: 'Delete' });
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('cloudsync.delete', [3]);
+    });
+
+    it('enables a disabled task from its menu, once even when pressed again while saving', async () => {
+      const update$ = new Subject<unknown>();
+      const call = jest.spyOn(spectator.inject(ApiService), 'call').mockReturnValue(update$ as never);
+
+      const menu = await openRowMenu();
+      expect(await menu.getItemLabels()).toEqual(['Edit', 'Run job', 'Dry Run', 'Restore', 'Enable', 'Delete']);
+      await menu.clickItem({ label: 'Enable' });
+      // An enabled pull writes to its path, so the conflict check comes before the save.
+      expect(call).toHaveBeenCalledWith('cloudsync.path_compatibility_checks', [['/mnt/APPS']]);
+
+      const reopened = await openRowMenu();
+      await reopened.clickItem({ label: 'Enable' });
+      expect(call).toHaveBeenCalledTimes(1);
+      expect(await reopened.isItemDisabled({ label: 'Enable' })).toBe(true);
+
+      update$.error(new Error('Check failed'));
+      expect(await reopened.isItemDisabled({ label: 'Enable' })).toBe(false);
+    });
+
+    it('saves both Enable and Disable, and shows no badge on an enabled task', async () => {
+      const menu = await openRowMenu();
+      await menu.clickItem({ label: 'Enable' });
+      expect(spectator.inject(ApiService).call)
+        .toHaveBeenCalledWith('cloudsync.update', [3, { enabled: true }, { force_path_conflicts: false }]);
+
+      spectator.component.dataProvider.setRows([{ ...cloudsyncTasks[0], enabled: true }]);
+      spectator.detectChanges();
+      expect(await table.getCardTitle(0)).toBe('custom-cloudsync');
+
+      const enabledMenu = await openRowMenu();
+      await enabledMenu.clickItem({ label: 'Disable' });
+      expect(spectator.inject(ApiService).call)
+        .toHaveBeenCalledWith('cloudsync.update', [3, { enabled: false }, { force_path_conflicts: false }]);
+    });
   });
 });

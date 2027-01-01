@@ -1,15 +1,4 @@
 <ix-page-header>
-  <ix-basic-search
-    [query]="searchQuery()"
-    (queryChange)="onListFiltered($event)"
-  ></ix-basic-search>
-
-  <ix-table-column-picker
-    [columns]="list.columns()"
-    [columnPreferencesKey]="'rsyncList'"
-    (columnsChange)="list.columnsChange($event)"
-  ></ix-table-column-picker>
-
   <tn-button
     *ixRequiresRoles="requiredRoles"
     color="primary"
@@ -20,194 +9,228 @@
   ></tn-button>
 </ix-page-header>
 
-@if (list.empty.type() === EmptyType.NoPageData && !list.empty.count()) {
-  <tn-empty
-    [icon]="emptyIcon.name"
-    [iconLibrary]="emptyIcon.library"
-    [iconSize]="emptyIcon.size"
-    [title]="emptyConfig.message | translate | flattenEmptyMessage"
-  ></tn-empty>
-} @else {
-  <tn-table
-    class="table"
-    [testId]="'table-table'"
-    [ixUiSearch]="searchableElements.elements.tasks"
-    [rowTestId]="uniqueRowTag"
-    [dataSource]="list.rows()"
-    [displayedColumns]="list.displayedColumns()"
-    [trackBy]="trackByTaskId"
-    [loading]="list.isLoading()"
-    [loadingMessage]="list.loadingMessage()"
-    [emptyMessage]="list.empty.message()"
-    [emptyDescription]="list.empty.description()"
-    [emptyIcon]="list.empty.icon()"
-    (sortChange)="list.onSortChange($event)"
-  >
-    <ng-container [tnColumnDef]="'path'" [label]="titles().path" [sortable]="true">
-      <ng-template let-row tnCellDef>
-        <ix-table-text-cell
-          [value]="row.path"
-          [title]="titles().path"
-          [uniqueRowTag]="uniqueRowTag(row)"
-          [tooltip]="row.path || ''"
-        ></ix-table-text-cell>
-      </ng-template>
-    </ng-container>
+<tn-card [padContent]="false">
+  <ng-template tnCardHeaderActions>
+    <div class="actions">
+      <ix-basic-search
+        [query]="searchQuery()"
+        (queryChange)="onListFiltered($event)"
+      ></ix-basic-search>
 
-    <ng-container [tnColumnDef]="'remotehost'" [label]="titles().remoteHost" [sortable]="true" [cardPriority]="2">
-      <ng-template let-row tnCellDef>
-        <ix-table-text-cell
-          [value]="row.remotehost"
-          [title]="titles().remoteHost"
-          [uniqueRowTag]="uniqueRowTag(row)"
-        ></ix-table-text-cell>
-      </ng-template>
-    </ng-container>
+      <ix-table-column-picker
+        [columns]="list.columns()"
+        [columnPreferencesKey]="'rsyncList'"
+        (columnsChange)="list.columnsChange($event)"
+      ></ix-table-column-picker>
+    </div>
+  </ng-template>
 
-    <ng-container [tnColumnDef]="'remoteport'" [label]="titles().remoteSshPort" [sortable]="true">
-      <ng-template let-row tnCellDef>
-        <ix-table-text-cell
-          [value]="row.remoteport"
-          [title]="titles().remoteSshPort"
-          [uniqueRowTag]="uniqueRowTag(row)"
-        ></ix-table-text-cell>
-      </ng-template>
-    </ng-container>
+  @if (list.empty.type() === EmptyType.NoPageData && !list.empty.count()) {
+    <tn-empty
+      [icon]="emptyIcon.name"
+      [iconLibrary]="emptyIcon.library"
+      [iconSize]="emptyIcon.size"
+      [title]="emptyConfig.message | translate | flattenEmptyMessage"
+    ></tn-empty>
+  } @else {
+    <tn-table
+      class="table"
+      mobileLayout="cards"
+      [cardEmptyPlaceholder]="true"
+      [testId]="'table-table'"
+      [ixUiSearch]="searchableElements.elements.tasks"
+      [rowTestId]="uniqueRowTag"
+      [dataSource]="list.rows()"
+      [displayedColumns]="displayedColumns()"
+      [trackBy]="trackByTaskId"
+      [loading]="list.isLoading()"
+      [loadingMessage]="list.loadingMessage()"
+      [emptyMessage]="list.empty.message()"
+      [emptyDescription]="list.empty.description()"
+      [emptyIcon]="list.empty.icon()"
+      (sortChange)="list.onSortChange($event)"
+    >
+      <ng-container [tnColumnDef]="'path'" [label]="titles().path" [sortable]="true">
+        <ng-template let-row tnCellDef>
+          @let path = splitPath(row.path);
+          <span
+            tnTestIdType="text"
+            [tnTestId]="[titles().path, uniqueRowTag(row), 'row-text']"
+            [tnTooltip]="row.path || ''"
+          ><span class="path-parent">{{ path.parent }}</span><span class="path-name">{{ path.name }}</span></span>
+          @if (isCardMode()) {
+            <span
+              class="remote-host"
+              tnTestIdType="text"
+              [tnTestId]="[titles().remoteHost, uniqueRowTag(row), 'row-text']"
+            >{{ row.remotehost || row.ssh_credentials?.name }}</span>
+          }
+        </ng-template>
+      </ng-container>
 
-    <ng-container [tnColumnDef]="'remotemodule'" [label]="titles().remoteModuleName" [sortable]="true">
-      <ng-template let-row tnCellDef>
-        <ix-table-text-cell
-          [value]="row.remotemodule"
-          [title]="titles().remoteModuleName"
-          [uniqueRowTag]="uniqueRowTag(row)"
-        ></ix-table-text-cell>
-      </ng-template>
-    </ng-container>
+      <!-- On a card it is in the title, where it tells apart two tasks on one path. -->
+      <ng-container [tnColumnDef]="'remotehost'" [label]="titles().remoteHost" [sortable]="true" [cardHidden]="true">
+        <ng-template let-row tnCellDef>
+          <ix-table-text-cell
+            [value]="row.remotehost"
+            [title]="titles().remoteHost"
+            [uniqueRowTag]="uniqueRowTag(row)"
+          ></ix-table-text-cell>
+        </ng-template>
+      </ng-container>
 
-    <ng-container [tnColumnDef]="'remotepath'" [label]="titles().remotePath" [sortable]="true">
-      <ng-template let-row tnCellDef>
-        <ix-table-text-cell
-          [value]="row.remotepath"
-          [title]="titles().remotePath"
-          [uniqueRowTag]="uniqueRowTag(row)"
-        ></ix-table-text-cell>
-      </ng-template>
-    </ng-container>
+      <ng-container [tnColumnDef]="'remoteport'" [label]="titles().remoteSshPort" [sortable]="true">
+        <ng-template let-row tnCellDef>
+          <ix-table-text-cell
+            [value]="row.remoteport"
+            [title]="titles().remoteSshPort"
+            [uniqueRowTag]="uniqueRowTag(row)"
+          ></ix-table-text-cell>
+        </ng-template>
+      </ng-container>
 
-    <ng-container [tnColumnDef]="'direction'" [label]="titles().direction" [sortable]="true">
-      <ng-template let-row tnCellDef>
-        <ix-table-text-cell
-          [value]="row.direction"
-          [title]="titles().direction"
-          [uniqueRowTag]="uniqueRowTag(row)"
-        ></ix-table-text-cell>
-      </ng-template>
-    </ng-container>
+      <ng-container [tnColumnDef]="'remotemodule'" [label]="titles().remoteModuleName" [sortable]="true">
+        <ng-template let-row tnCellDef>
+          <ix-table-text-cell
+            [value]="row.remotemodule"
+            [title]="titles().remoteModuleName"
+            [uniqueRowTag]="uniqueRowTag(row)"
+          ></ix-table-text-cell>
+        </ng-template>
+      </ng-container>
 
-    <ng-container [tnColumnDef]="'schedule'" [label]="titles().schedule" [sortable]="true">
-      <ng-template let-row tnCellDef>
-        <ix-table-text-cell
-          testIdSuffix="row-schedule"
-          [value]="row.schedule | scheduleDescription"
-          [title]="titles().schedule"
-          [uniqueRowTag]="uniqueRowTag(row)"
-          [tooltip]="row.schedule | scheduleDescription"
-        ></ix-table-text-cell>
-      </ng-template>
-    </ng-container>
+      <ng-container [tnColumnDef]="'remotepath'" [label]="titles().remotePath" [sortable]="true">
+        <ng-template let-row tnCellDef>
+          <ix-table-text-cell
+            [value]="row.remotepath"
+            [title]="titles().remotePath"
+            [uniqueRowTag]="uniqueRowTag(row)"
+          ></ix-table-text-cell>
+        </ng-template>
+      </ng-container>
 
-    <ng-container [tnColumnDef]="'frequency'" [label]="titles().frequency" [sortable]="true">
-      <ng-template let-row tnCellDef>
-        <ix-table-text-cell
-          [value]="getFrequency(row)"
-          [title]="titles().frequency"
-          [uniqueRowTag]="uniqueRowTag(row)"
-        ></ix-table-text-cell>
-      </ng-template>
-    </ng-container>
+      <ng-container [tnColumnDef]="'direction'" [label]="titles().direction" [sortable]="true" [cardPriority]="1">
+        <ng-template let-row tnCellDef>
+          <ix-table-text-cell
+            [value]="row.direction"
+            [title]="titles().direction"
+            [uniqueRowTag]="uniqueRowTag(row)"
+          ></ix-table-text-cell>
+        </ng-template>
+      </ng-container>
 
-    <ng-container [tnColumnDef]="'next-run'" [label]="titles().nextRun" [sortable]="true">
-      <ng-template let-row tnCellDef>
-        <ix-table-relative-date-cell
-          [value]="getNextRun(row)"
-          [title]="titles().nextRun"
-          [uniqueRowTag]="uniqueRowTag(row)"
-        ></ix-table-relative-date-cell>
-      </ng-template>
-    </ng-container>
+      <ng-container [tnColumnDef]="'schedule'" [label]="titles().schedule" [sortable]="true">
+        <ng-template let-row tnCellDef>
+          <ix-table-text-cell
+            testIdSuffix="row-schedule"
+            [value]="row.schedule | scheduleDescription"
+            [title]="titles().schedule"
+            [uniqueRowTag]="uniqueRowTag(row)"
+            [tooltip]="row.schedule | scheduleDescription"
+          ></ix-table-text-cell>
+        </ng-template>
+      </ng-container>
 
-    <ng-container [tnColumnDef]="'last-run'" [label]="titles().lastRun" [sortable]="true">
-      <ng-template let-row tnCellDef>
-        <ix-table-relative-date-cell
-          [value]="row.job?.time_finished?.$date"
-          [title]="titles().lastRun"
-          [uniqueRowTag]="uniqueRowTag(row)"
-        ></ix-table-relative-date-cell>
-      </ng-template>
-    </ng-container>
+      <ng-container [tnColumnDef]="'frequency'" [label]="titles().frequency" [sortable]="true" [cardIsEmpty]="isNeverEmpty">
+        <ng-template let-row tnCellDef>
+          <ix-table-text-cell
+            [value]="getFrequency(row)"
+            [title]="titles().frequency"
+            [uniqueRowTag]="uniqueRowTag(row)"
+          ></ix-table-text-cell>
+        </ng-template>
+      </ng-container>
 
-    <ng-container [tnColumnDef]="'desc'" [label]="titles().shortDescription" [sortable]="true">
-      <ng-template let-row tnCellDef>
-        <ix-table-text-cell
-          [value]="row.desc"
-          [title]="titles().shortDescription"
-          [uniqueRowTag]="uniqueRowTag(row)"
-        ></ix-table-text-cell>
-      </ng-template>
-    </ng-container>
+      <ng-container [tnColumnDef]="'next-run'" [label]="titles().nextRun" [sortable]="true" [cardIsEmpty]="isNeverEmpty">
+        <ng-template let-row tnCellDef>
+          <ix-table-relative-date-cell
+            [value]="getNextRun(row)"
+            [title]="titles().nextRun"
+            [uniqueRowTag]="uniqueRowTag(row)"
+          ></ix-table-relative-date-cell>
+        </ng-template>
+      </ng-container>
 
-    <ng-container [tnColumnDef]="'user'" [label]="titles().user" [sortable]="true">
-      <ng-template let-row tnCellDef>
-        <ix-table-text-cell
-          [value]="row.user"
-          [title]="titles().user"
-          [uniqueRowTag]="uniqueRowTag(row)"
-        ></ix-table-text-cell>
-      </ng-template>
-    </ng-container>
+      <ng-container [tnColumnDef]="'last-run'" [label]="titles().lastRun" [sortable]="true" [cardIsEmpty]="hasNeverRun">
+        <ng-template let-row tnCellDef>
+          <ix-table-relative-date-cell
+            [value]="row.job?.time_finished?.$date"
+            [title]="titles().lastRun"
+            [uniqueRowTag]="uniqueRowTag(row)"
+          ></ix-table-relative-date-cell>
+        </ng-template>
+      </ng-container>
 
-    <ng-container [tnColumnDef]="'delayupdates'" [label]="titles().delayUpdates" [sortable]="true">
-      <ng-template let-row tnCellDef>
-        <ix-table-text-cell
-          testIdSuffix="row-yesno"
-          [value]="row.delayupdates | yesNo | translate"
-          [title]="titles().delayUpdates"
-          [uniqueRowTag]="uniqueRowTag(row)"
-        ></ix-table-text-cell>
-      </ng-template>
-    </ng-container>
+      <ng-container [tnColumnDef]="'desc'" [label]="titles().shortDescription" [sortable]="true">
+        <ng-template let-row tnCellDef>
+          <ix-table-text-cell
+            [value]="row.desc"
+            [title]="titles().shortDescription"
+            [uniqueRowTag]="uniqueRowTag(row)"
+          ></ix-table-text-cell>
+        </ng-template>
+      </ng-container>
 
-    <ng-container [tnColumnDef]="'status'" [label]="titles().status" [sortable]="true" [width]="'120px'" [cardPriority]="3">
-      <ng-template let-row tnCellDef>
-        <ix-task-state-cell
-          [state]="getTaskState(row)"
-          [job]="row.job"
-          [testId]="[titles().status, uniqueRowTag(row), 'row-state']"
+      <ng-container [tnColumnDef]="'user'" [label]="titles().user" [sortable]="true">
+        <ng-template let-row tnCellDef>
+          <ix-table-text-cell
+            [value]="row.user"
+            [title]="titles().user"
+            [uniqueRowTag]="uniqueRowTag(row)"
+          ></ix-table-text-cell>
+        </ng-template>
+      </ng-container>
+
+      <ng-container [tnColumnDef]="'delayupdates'" [label]="titles().delayUpdates" [sortable]="true">
+        <ng-template let-row tnCellDef>
+          <ix-table-text-cell
+            testIdSuffix="row-yesno"
+            [value]="row.delayupdates | yesNo | translate"
+            [title]="titles().delayUpdates"
+            [uniqueRowTag]="uniqueRowTag(row)"
+          ></ix-table-text-cell>
+        </ng-template>
+      </ng-container>
+
+      <ng-container
+        [tnColumnDef]="'status'"
+        [label]="titles().status"
+        [sortable]="true"
+        [width]="'120px'"
+        [cardPriority]="3"
+        [cardIsEmpty]="isNeverEmpty"
+      >
+        <ng-template let-row tnCellDef>
+          <ix-task-state-cell
+            [state]="getTaskState(row)"
+            [job]="row.job"
+            [testId]="[titles().status, uniqueRowTag(row), 'row-state']"
+            [ariaLabel]="ariaLabel(row)"
+          ></ix-task-state-cell>
+        </ng-template>
+      </ng-container>
+
+      <ng-container [tnColumnDef]="'enabled'" [label]="titles().enabled" [sortable]="true" [width]="'70px'" [cardPriority]="2">
+        <ng-template let-row tnCellDef>
+          <ix-table-text-cell
+            testIdSuffix="row-yesno"
+            [value]="row.enabled | yesNo | translate"
+            [title]="titles().enabled"
+            [uniqueRowTag]="uniqueRowTag(row)"
+          ></ix-table-text-cell>
+        </ng-template>
+      </ng-container>
+
+      <ng-template let-row tnRowActionsDef>
+        <ix-table-actions-cell
+          [actions]="actions"
+          [row]="row"
+          [uniqueRowTag]="uniqueRowTag(row)"
           [ariaLabel]="ariaLabel(row)"
-        ></ix-task-state-cell>
+        ></ix-table-actions-cell>
       </ng-template>
-    </ng-container>
+    </tn-table>
 
-    <ng-container [tnColumnDef]="'enabled'" [label]="titles().enabled" [sortable]="true" [width]="'70px'">
-      <ng-template let-row tnCellDef>
-        <ix-table-text-cell
-          testIdSuffix="row-yesno"
-          [value]="row.enabled | yesNo | translate"
-          [title]="titles().enabled"
-          [uniqueRowTag]="uniqueRowTag(row)"
-        ></ix-table-text-cell>
-      </ng-template>
-    </ng-container>
-
-    <ng-template let-row tnRowActionsDef>
-      <ix-table-actions-cell
-        [actions]="actions"
-        [row]="row"
-        [uniqueRowTag]="uniqueRowTag(row)"
-        [ariaLabel]="ariaLabel(row)"
-      ></ix-table-actions-cell>
-    </ng-template>
-  </tn-table>
-
-  <tn-table-pager [dataProvider]="dataProvider"></tn-table-pager>
-}
+    <tn-table-pager [dataProvider]="dataProvider"></tn-table-pager>
+  }
+</tn-card>

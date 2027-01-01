@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, input, OnChanges, inject, signal,
+  ChangeDetectionStrategy, Component, computed, DestroyRef, input, OnChanges, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
@@ -12,6 +12,8 @@ import {
   TnTableColumnDirective,
   TnTableComponent,
   TnTablePagerComponent,
+  TnTestIdDirective,
+  type TnSortEvent,
 } from '@truenas/ui-components';
 import {
   catchError,
@@ -24,6 +26,7 @@ import { tapOnce } from 'app/helpers/operators/tap-once.operator';
 import { translated } from 'app/helpers/translated.helper';
 import { CloudBackup, CloudBackupSnapshot, toCloudBackupSnapshot } from 'app/interfaces/cloud-backup.interface';
 import { IxSimpleChanges } from 'app/interfaces/simple-changes.interface';
+import { IxDateComponent } from 'app/modules/dates/pipes/ix-date/ix-date.component';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
@@ -56,6 +59,8 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     TableActionsCellComponent,
     TnSpinnerComponent,
     TnTablePagerComponent,
+    TnTestIdDirective,
+    IxDateComponent,
     TranslateModule,
   ],
 })
@@ -91,6 +96,13 @@ export class CloudBackupSnapshotsComponent implements OnChanges {
     displayedColumns: [{ name: 'time', sortBy: (row) => row.time.$date }, 'hostname'],
   });
 
+  // Mirrors the newest-first order the snapshots are loaded in, so the table shows it.
+  protected readonly sortColumn = signal<string>('time');
+  protected readonly sortDirection = signal<TnSortEvent['direction']>('desc');
+
+  private readonly table = viewChild<TnTableComponent<CloudBackupSnapshot>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
   protected readonly actions: IconActionConfig<CloudBackupSnapshot>[] = [
     {
       iconName: tnIconMarker('restore', 'mdi'),
@@ -125,6 +137,9 @@ export class CloudBackupSnapshotsComponent implements OnChanges {
     );
     this.dataProvider().unsubscribe();
     this.dataProvider.set(new AsyncDataProvider<CloudBackupSnapshot>(cloudBackupSnapshots$));
+    // The new provider starts out newest first again, whatever the last one was sorted by.
+    this.sortColumn.set('time');
+    this.sortDirection.set('desc');
     this.getCloudBackupSnapshots();
   }
 

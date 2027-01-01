@@ -29,6 +29,8 @@
   } @else {
     <tn-table
       class="table"
+      mobileLayout="cards"
+      [cardEmptyPlaceholder]="true"
       [minWidth]="'420px'"
       [rowTestId]="uniqueRowTag"
       [dataSource]="(dataProvider.currentPage$ | async) ?? []"
@@ -46,10 +48,17 @@
             [tnTestId]="['Name', uniqueRowTag(row), 'row-text']"
             [tnTooltip]="row.description || ''"
           >{{ row.description }}</span>
+          @if (isCardMode() && !row.enabled) {
+            <span
+              class="share-disabled-badge"
+              tnTestIdType="text"
+              [tnTestId]="['Disabled', uniqueRowTag(row)]"
+            >{{ 'Disabled' | translate }}</span>
+          }
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'state'" [label]="'State' | translate" [width]="'120px'">
+      <ng-container [tnColumnDef]="'state'" [label]="'State' | translate" [width]="'120px'" [cardIsEmpty]="isNeverEmpty">
         <ng-template let-row tnCellDef>
           <ix-task-state-cell
             [state]="row.job?.state"
@@ -60,7 +69,14 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'enabled'" [label]="'Enabled' | translate" [width]="'70px'">
+      <!-- Turning a task off is rare, so a card has no switch: Enable and Disable are in ⋮ (see
+        `actions`), and a disabled task shows a badge beside its title. -->
+      <ng-container
+        [tnColumnDef]="'enabled'"
+        [label]="'Enabled' | translate"
+        [width]="'70px'"
+        [cardHidden]="true"
+      >
         <ng-template let-row tnCellDef>
           <ix-table-toggle-cell
             #enabledToggle
@@ -68,6 +84,7 @@
             [uniqueRowTag]="uniqueRowTag(row)"
             [ariaLabel]="ariaLabel(row)"
             [checked]="!!row.enabled"
+            [disabled]="busyRows.isBusy(row.id)"
             [requiredRoles]="requiredRoles"
             (toggled)="onChangeEnabledState(row, enabledToggle)"
           ></ix-table-toggle-cell>
@@ -76,7 +93,7 @@
 
       <ng-template let-row tnRowActionsDef>
         <ix-table-actions-cell
-          [actions]="actions"
+          [actions]="actions()"
           [row]="row"
           [uniqueRowTag]="uniqueRowTag(row)"
           [ariaLabel]="ariaLabel(row)"

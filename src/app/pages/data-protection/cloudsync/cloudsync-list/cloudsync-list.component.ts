@@ -1,11 +1,13 @@
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Type, inject, OnInit, signal,
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, DestroyRef, Type, inject, OnInit, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnButtonComponent,
+  TnCardComponent,
+  TnCardHeaderActionsDirective,
   TnCellDefDirective,
   TnDetailRowDefDirective,
   TnDialog,
@@ -45,7 +47,9 @@ import { AsyncDataProvider } from 'app/modules/tn-table/classes/async-data-provi
 import { column } from 'app/modules/tn-table/column-configs';
 import { TableColumnPickerComponent } from 'app/modules/tn-table/components/table-column-picker/table-column-picker.component';
 import { TableDetailsRowComponent } from 'app/modules/tn-table/components/table-details-row/table-details-row.component';
-import { createTable, detailActionTestId, tnTableListHost } from 'app/modules/tn-table/utils';
+import {
+  createTable, detailActionTestId, tnTableListHost, withCardTitle,
+} from 'app/modules/tn-table/utils';
 import { TableRelativeDateCellComponent,
   formatRelativeDateValue } from 'app/modules/tn-table-cells/relative-date-cell/table-relative-date-cell.component';
 import {
@@ -73,6 +77,8 @@ import { AppState } from 'app/store';
     TableColumnPickerComponent,
     RequiresRolesDirective,
     TnButtonComponent,
+    TnCardComponent,
+    TnCardHeaderActionsDirective,
     UiSearchDirective,
     TnEmptyComponent,
     TnTableComponent,
@@ -236,6 +242,24 @@ export class CloudSyncListComponent implements OnInit {
       }),
     ]),
   });
+
+  private readonly table = viewChild<TnTableComponent<CloudSyncTaskUi>>(TnTableComponent);
+  private readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  protected readonly displayedColumns = computed(() => (
+    withCardTitle(this.list.displayedColumns(), 'description', this.isCardMode())
+  ));
+
+  // Leaves Description out of "Details" when `withCardTitle` has put it back as the card's title.
+  protected readonly hiddenColumns = computed(() => this.list.hiddenColumns().filter((hidden) => (
+    hidden.propertyName !== 'description' || !this.displayedColumns().includes('description')
+  )));
+
+  // A card checks `row.last_run_sort_key`, which is '0' rather than empty for a task that never ran.
+  protected readonly hasNeverRun = (row: CloudSyncTaskUi): boolean => !row.job?.time_finished?.$date;
+
+  /** Keeps a task's details open when the list reloads, as it does after Run Now, Restore and Edit. */
+  protected readonly taskKey = (row: CloudSyncTaskUi): number => row.id;
 
   protected readonly trackByTaskId = (_index: number, row: CloudSyncTaskUi): number => row.id;
 

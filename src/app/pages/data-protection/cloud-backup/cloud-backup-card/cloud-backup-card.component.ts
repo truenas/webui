@@ -1,6 +1,6 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, Type, signal, inject,
+  ChangeDetectionStrategy, Component, computed, Type, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -27,6 +27,7 @@ import {
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { JobState } from 'app/enums/job-state.enum';
 import { Role } from 'app/enums/role.enum';
+import { BusyRows } from 'app/helpers/busy-rows.helper';
 import { tapOnce } from 'app/helpers/operators/tap-once.operator';
 import { WINDOW } from 'app/helpers/window.helper';
 import { CloudBackup, toCloudBackup } from 'app/interfaces/cloud-backup.interface';
@@ -53,6 +54,7 @@ import { ApiService } from 'app/modules/websocket/api.service';
 import { CloudBackupFormComponent } from 'app/pages/data-protection/cloud-backup/cloud-backup-form/cloud-backup-form.component';
 import { replicationListElements } from 'app/pages/data-protection/replication/replication-list/replication-list.elements';
 import { JobTaskCardBase } from 'app/pages/data-protection/utils/job-task-card-base.directive';
+import { createShareEnabledActions } from 'app/pages/sharing/utils/share-enabled-actions.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 
 @Component({
@@ -103,10 +105,17 @@ export class CloudBackupCardComponent extends JobTaskCardBase<CloudBackup> {
   protected readonly sortColumn = signal<string>(this.defaultSortProperty);
   protected readonly sortDirection = signal<TnSortEvent['direction']>('asc');
   protected readonly addTestId = 'cloud-backup-add';
+  protected readonly busyRows = new BusyRows<number>();
   protected readonly runMethod = 'cloud_backup.sync' as const;
   updatedCount = signal(0);
 
-  protected readonly actions: IconActionConfig<CloudBackup>[] = [
+  private readonly table = viewChild<TnTableComponent<CloudBackup>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  // A card checks `row.state`, which a backup has only in its job, so this answers for it.
+  protected readonly isNeverEmpty = (): boolean => false;
+
+  private readonly rowActions: IconActionConfig<CloudBackup>[] = [
     {
       iconName: tnIconMarker('pencil', 'mdi'),
       tooltip: this.translate.instant('Edit'),
@@ -125,13 +134,29 @@ export class CloudBackupCardComponent extends JobTaskCardBase<CloudBackup> {
       onClick: (row) => this.router.navigate(['/data-protection', 'cloud-backup'], { fragment: row.id.toString() }),
       requiredRoles: this.requiredRoles,
     },
-    {
-      iconName: tnIconMarker('delete', 'mdi'),
-      tooltip: this.translate.instant('Delete'),
-      onClick: (row) => this.doDelete(row),
-      requiredRoles: this.requiredRoles,
-    },
   ];
+
+  private readonly deleteAction: IconActionConfig<CloudBackup> = {
+    iconName: tnIconMarker('delete', 'mdi'),
+    tooltip: this.translate.instant('Delete'),
+    onClick: (row) => this.doDelete(row),
+    requiredRoles: this.requiredRoles,
+  };
+
+  private readonly enabledActions = createShareEnabledActions<CloudBackup>({
+    translate: this.translate,
+    requiredRoles: this.requiredRoles,
+    isUnavailable: (row) => this.busyRows.isBusy(row.id),
+    unavailableReason: () => '',
+    onToggle: (row) => this.onChangeEnabledState(row),
+  });
+
+  /** A card has no Enabled switch, so it offers Enable or Disable here instead. */
+  protected readonly actions = computed(() => [
+    ...this.rowActions,
+    ...(this.isCardMode() ? this.enabledActions : []),
+    this.deleteAction,
+  ]);
 
   protected readonly uniqueRowTag = (row: CloudBackup): string => convertStringToId('cloud-backup-' + row.description);
 
@@ -211,11 +236,15 @@ export class CloudBackupCardComponent extends JobTaskCardBase<CloudBackup> {
     ).subscribe(() => this.reload());
   }
 
-  protected onChangeEnabledState(cloudBackup: CloudBackup, toggle: TableToggleCellComponent): void {
+  /** `toggle` is the table's switch, put back if the change does not go through; a card's menu has none. */
+  protected onChangeEnabledState(cloudBackup: CloudBackup, toggle?: TableToggleCellComponent): void {
     this.updatedCount.update((count) => count + 1);
     this.api
       .call('cloud_backup.update', [cloudBackup.id, { enabled: !cloudBackup.enabled }])
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        this.busyRows.track(cloudBackup.id),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: () => {
           this.updatedCount.update((count) => count - 1);
@@ -224,7 +253,7 @@ export class CloudBackupCardComponent extends JobTaskCardBase<CloudBackup> {
           }
         },
         error: (error: unknown) => {
-          toggle.revert();
+          toggle?.revert();
           this.updatedCount.update((count) => count - 1);
           if (!this.updatedCount()) {
             this.reload();

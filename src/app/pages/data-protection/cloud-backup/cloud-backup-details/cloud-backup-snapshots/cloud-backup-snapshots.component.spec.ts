@@ -5,7 +5,7 @@ import { createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import { CallResponse } from '@truenas/api-client';
 import {
-  TnCardComponent, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnTableHarness,
+  TnCardComponent, TnIconButtonHarness, TnMenuHarness, TnMenuTesting, TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { of } from 'rxjs';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
@@ -43,6 +43,13 @@ describe('CloudBackupSnapshotsComponent', () => {
   let spectator: Spectator<CloudBackupSnapshotsComponent>;
   let loader: HarnessLoader;
   let table: TnTableHarness;
+  let restoreResizeObserver: () => void;
+
+  beforeEach(() => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
+  });
+
+  afterEach(() => restoreResizeObserver());
 
   const createComponent = createComponentFactory({
     component: CloudBackupSnapshotsComponent,
@@ -129,6 +136,21 @@ describe('CloudBackupSnapshotsComponent', () => {
     const menu = await openRowMenu();
     await menu.clickItem({ label: 'Delete' });
 
+    expect(spectator.inject(ApiService).job).toHaveBeenCalledWith('cloud_backup.delete_snapshot', [1, 'second']);
+  });
+
+  it('shows each snapshot as a card titled by its age and its date in a narrow container', async () => {
+    TnTableTesting.emitContainerWidth(320);
+    spectator.detectChanges();
+
+    expect(await table.getCardCount()).toBe(2);
+    expect(await table.getCardTitle(0)).toMatch(/^1 min\. ago\s*\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+    expect(await table.getCardTitle(1)).toMatch(/^8 min\. ago/);
+    expect(await table.getCardFieldValue(0, 'hostname')).toBe('recent');
+    expect(await table.getCardSortColumn()).toBe('time');
+
+    const menu = await openRowMenu();
+    await menu.clickItem({ label: 'Delete' });
     expect(spectator.inject(ApiService).job).toHaveBeenCalledWith('cloud_backup.delete_snapshot', [1, 'second']);
   });
 });

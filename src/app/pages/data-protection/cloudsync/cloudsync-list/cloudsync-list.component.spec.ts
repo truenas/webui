@@ -4,10 +4,11 @@ import { Spectator } from '@ngneat/spectator';
 import { createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import {
-  TnButtonHarness, TnDialog, TnSelectHarness, TnTableHarness,
+  TnButtonHarness, TnDialog, TnSelectHarness, TnTableHarness, TnTableTesting,
 } from '@truenas/ui-components';
 import { MockComponent, MockPipe } from 'ng-mocks';
 import { of } from 'rxjs';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { fakeSuccessfulJob } from 'app/core/testing/utils/fake-job.utils';
 import { mockApi, mockCall, mockJob, mockQuery } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
@@ -42,6 +43,13 @@ describe('CloudSyncListComponent', () => {
   let spectator: Spectator<CloudSyncListComponent>;
   let loader: HarnessLoader;
   let table: TnTableHarness;
+  let restoreResizeObserver: () => void;
+
+  beforeEach(() => {
+    restoreResizeObserver = TnTableTesting.installResizeObserver();
+  });
+
+  afterEach(() => restoreResizeObserver());
 
   const cloudSyncList = [
     {
@@ -301,5 +309,58 @@ describe('CloudSyncListComponent', () => {
     expect(spectator.inject(ApiService).query).toHaveBeenCalledWith('cloudsync.query');
     expect(spectator.inject(SnackbarService).success).toHaveBeenCalledWith('Cloud Sync Task «custom-cloudlist» has started.');
     expect(spectator.inject(SnackbarService).success).toHaveBeenCalledWith('Cloud Sync Task «custom-cloudlist» dry run completed successfully.');
+  });
+
+  describe('in a narrow container', () => {
+    function narrow(): void {
+      TnTableTesting.emitContainerWidth(320);
+      spectator.detectChanges();
+    }
+
+    it('shows each task as a card, with its actions and hidden columns under Details', async () => {
+      narrow();
+
+      expect(await table.getCardCount()).toBe(1);
+      expect(await table.getCardTitle(0)).toBe('custom-cloudlist');
+      expect(await table.getCardPrimaryFieldColumns(0)).toEqual(['state', 'enabled', 'frequency_sort_key']);
+      expect(await table.getCardFieldValue(0, 'enabled')).toBe('Yes');
+
+      await table.toggleCardDetail(0);
+      expect(spectator.query('ix-table-details-row')).toHaveText('CredentialGoogle Drive');
+
+      const deleteButton = await loader.getHarness(TnButtonHarness.with({ label: 'Delete' }));
+      await deleteButton.click();
+      expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('cloudsync.delete', [1]);
+    });
+
+    it('keeps the details open when the list reloads', async () => {
+      narrow();
+      await table.toggleCardDetail(0);
+
+      // A changed row, so the test can tell that the reload has landed.
+      spectator.inject(MockApiService).mockQuery(
+        'cloudsync.query',
+        [{ ...cloudSyncList[0], enabled: false }] as unknown as WebUiQueryEntity<'cloudsync.query'>[],
+      );
+      spectator.component.dataProvider.load();
+      await spectator.fixture.whenStable();
+      spectator.detectChanges();
+
+      expect(await table.getCardFieldValue(0, 'enabled')).toBe('No');
+      expect(spectator.query('ix-table-details-row')).toExist();
+    });
+
+    it('keeps the title when the picker hid its column, without repeating it under Details', async () => {
+      const picker = await loader.getHarness(TnSelectHarness.with({ ancestor: 'ix-table-column-picker' }));
+      await picker.open();
+      await picker.selectOption('Description');
+      expect(await table.getHeaderTexts()).not.toContain('Description');
+
+      narrow();
+
+      expect(await table.getCardTitle(0)).toBe('custom-cloudlist');
+      await table.toggleCardDetail(0);
+      expect(spectator.query('ix-table-details-row')).not.toHaveText('Description');
+    });
   });
 });

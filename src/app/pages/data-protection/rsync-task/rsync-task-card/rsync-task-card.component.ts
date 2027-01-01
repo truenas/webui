@@ -1,6 +1,6 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, Type, inject, signal,
+  ChangeDetectionStrategy, Component, computed, Type, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -54,6 +54,8 @@ import {
 import { ApiService } from 'app/modules/websocket/api.service';
 import { RsyncTaskFormComponent } from 'app/pages/data-protection/rsync-task/rsync-task-form/rsync-task-form.component';
 import { JobTaskCardBase } from 'app/pages/data-protection/utils/job-task-card-base.directive';
+import { splitPath } from 'app/pages/sharing/utils/path-title.utils';
+import { createShareEnabledActions } from 'app/pages/sharing/utils/share-enabled-actions.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 
@@ -107,7 +109,11 @@ export class RsyncTaskCardComponent extends JobTaskCardBase<RsyncTaskUi> {
   protected readonly busyRows = new BusyRows<number>();
   protected readonly runMethod = 'rsynctask.run' as const;
 
-  protected readonly actions: IconActionConfig<RsyncTaskUi>[] = [
+  private readonly table = viewChild<TnTableComponent<RsyncTaskUi>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+  protected readonly splitPath = splitPath;
+
+  private readonly rowActions: IconActionConfig<RsyncTaskUi>[] = [
     {
       iconName: tnIconMarker('pencil', 'mdi'),
       tooltip: this.translate.instant('Edit'),
@@ -120,13 +126,29 @@ export class RsyncTaskCardComponent extends JobTaskCardBase<RsyncTaskUi> {
       hidden: (row) => of(row.job?.state === JobState.Running),
       onClick: (row) => this.runNow(row),
     },
-    {
-      iconName: tnIconMarker('delete', 'mdi'),
-      tooltip: this.translate.instant('Delete'),
-      requiredRoles: this.requiredRoles,
-      onClick: (row) => this.doDelete(row),
-    },
   ];
+
+  private readonly deleteAction: IconActionConfig<RsyncTaskUi> = {
+    iconName: tnIconMarker('delete', 'mdi'),
+    tooltip: this.translate.instant('Delete'),
+    requiredRoles: this.requiredRoles,
+    onClick: (row) => this.doDelete(row),
+  };
+
+  private readonly enabledActions = createShareEnabledActions<RsyncTaskUi>({
+    translate: this.translate,
+    requiredRoles: this.requiredRoles,
+    isUnavailable: (row) => this.busyRows.isBusy(row.id),
+    unavailableReason: () => '',
+    onToggle: (row) => this.onChangeEnabledState(row),
+  });
+
+  /** A card has no Enabled switch, so it offers Enable or Disable here instead. */
+  protected readonly actions = computed(() => [
+    ...this.rowActions,
+    ...(this.isCardMode() ? this.enabledActions : []),
+    this.deleteAction,
+  ]);
 
   protected readonly uniqueRowTag = (row: RsyncTaskUi): string => (
     convertStringToId('card-rsync-task-' + row.path + '-' + row.remotehost)
@@ -223,7 +245,8 @@ export class RsyncTaskCardComponent extends JobTaskCardBase<RsyncTaskUi> {
     return task.job.state;
   }
 
-  protected onChangeEnabledState(rsyncTask: RsyncTaskUi, toggle: TableToggleCellComponent): void {
+  /** `toggle` is the table's switch, put back if the change does not go through; a card's menu has none. */
+  protected onChangeEnabledState(rsyncTask: RsyncTaskUi, toggle?: TableToggleCellComponent): void {
     const enabled = !rsyncTask.enabled;
     let isSaved = false;
     // Only an enabled pull writes to its path; a push only reads it.
@@ -240,13 +263,13 @@ export class RsyncTaskCardComponent extends JobTaskCardBase<RsyncTaskUi> {
         this.reload();
       },
       error: (error: unknown) => {
-        toggle.revert();
+        toggle?.revert();
         this.errorHandler.showErrorModal(error);
       },
       complete: () => {
         // Declined to share the path with its other consumers.
         if (!isSaved) {
-          toggle.revert();
+          toggle?.revert();
         }
       },
     });

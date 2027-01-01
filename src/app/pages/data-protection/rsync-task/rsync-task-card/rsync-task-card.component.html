@@ -29,6 +29,8 @@
   } @else {
     <tn-table
       class="table"
+      mobileLayout="cards"
+      [cardEmptyPlaceholder]="true"
       [minWidth]="'420px'"
       [rowTestId]="uniqueRowTag"
       [dataSource]="(dataProvider.currentPage$ | async) ?? []"
@@ -41,11 +43,28 @@
     >
       <ng-container [tnColumnDef]="'path'" [label]="'Path' | translate" [sortable]="true">
         <ng-template let-row tnCellDef>
-          <span
-            tnTestIdType="text"
-            [tnTestId]="['Path', uniqueRowTag(row), 'row-text']"
-            [tnTooltip]="row.path || ''"
-          >{{ row.path }}</span>
+          @let path = splitPath(row.path);
+          <div>
+            <span
+              tnTestIdType="text"
+              [tnTestId]="['Path', uniqueRowTag(row), 'row-text']"
+              [tnTooltip]="row.path || ''"
+            ><span class="path-parent">{{ path.parent }}</span><span class="path-name">{{ path.name }}</span></span>
+            @if (isCardMode()) {
+              <span
+                class="remote-host"
+                tnTestIdType="text"
+                [tnTestId]="['Remote Host', uniqueRowTag(row), 'row-text']"
+              >{{ row.remotehost || row.ssh_credentials?.name }}</span>
+            }
+          </div>
+          @if (isCardMode() && !row.enabled) {
+            <span
+              class="share-disabled-badge"
+              tnTestIdType="text"
+              [tnTestId]="['Disabled', uniqueRowTag(row)]"
+            >{{ 'Disabled' | translate }}</span>
+          }
         </ng-template>
       </ng-container>
 
@@ -60,7 +79,14 @@
         </ng-template>
       </ng-container>
 
-      <ng-container [tnColumnDef]="'enabled'" [label]="'Enabled' | translate" [width]="'70px'">
+      <!-- Turning a task off is rare, so a card has no switch: Enable and Disable are in ⋮ (see
+        `actions`), and a disabled task shows a badge beside its title. -->
+      <ng-container
+        [tnColumnDef]="'enabled'"
+        [label]="'Enabled' | translate"
+        [width]="'70px'"
+        [cardHidden]="true"
+      >
         <ng-template let-row tnCellDef>
           <ix-table-toggle-cell
             #enabledToggle
@@ -77,7 +103,7 @@
 
       <ng-template let-row tnRowActionsDef>
         <ix-table-actions-cell
-          [actions]="actions"
+          [actions]="actions()"
           [row]="row"
           [uniqueRowTag]="uniqueRowTag(row)"
           [ariaLabel]="ariaLabel(row)"

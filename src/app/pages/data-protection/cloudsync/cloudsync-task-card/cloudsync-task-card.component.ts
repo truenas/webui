@@ -1,6 +1,6 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, Type, inject, signal,
+  ChangeDetectionStrategy, Component, computed, Type, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -58,6 +58,7 @@ import { CloudSyncRestoreDialog } from 'app/pages/data-protection/cloudsync/clou
 import { CloudSyncWizardComponent } from 'app/pages/data-protection/cloudsync/cloudsync-wizard/cloudsync-wizard.component';
 import { CloudSyncDataTransformer } from 'app/pages/data-protection/cloudsync/utils/cloudsync-data-transformer';
 import { JobTaskCardBase } from 'app/pages/data-protection/utils/job-task-card-base.directive';
+import { createShareEnabledActions } from 'app/pages/sharing/utils/share-enabled-actions.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
 import { TaskService } from 'app/services/task.service';
@@ -114,7 +115,10 @@ export class CloudSyncTaskCardComponent extends JobTaskCardBase<CloudSyncTaskUi>
   protected readonly busyRows = new BusyRows<number>();
   protected readonly runMethod = 'cloudsync.sync' as const;
 
-  protected readonly actions: IconActionConfig<CloudSyncTaskUi>[] = [
+  private readonly table = viewChild<TnTableComponent<CloudSyncTaskUi>>(TnTableComponent);
+  protected readonly isCardMode = computed(() => this.table()?.isCardMode() ?? false);
+
+  private readonly rowActions: IconActionConfig<CloudSyncTaskUi>[] = [
     {
       iconName: tnIconMarker('pencil', 'mdi'),
       tooltip: this.translate.instant('Edit'),
@@ -146,13 +150,29 @@ export class CloudSyncTaskCardComponent extends JobTaskCardBase<CloudSyncTaskUi>
       onClick: (row) => this.restore(row),
       requiredRoles: this.requiredRoles,
     },
-    {
-      iconName: tnIconMarker('delete', 'mdi'),
-      tooltip: this.translate.instant('Delete'),
-      onClick: (row) => this.doDelete(row),
-      requiredRoles: this.requiredRoles,
-    },
   ];
+
+  private readonly deleteAction: IconActionConfig<CloudSyncTaskUi> = {
+    iconName: tnIconMarker('delete', 'mdi'),
+    tooltip: this.translate.instant('Delete'),
+    onClick: (row) => this.doDelete(row),
+    requiredRoles: this.requiredRoles,
+  };
+
+  private readonly enabledActions = createShareEnabledActions<CloudSyncTaskUi>({
+    translate: this.translate,
+    requiredRoles: this.requiredRoles,
+    isUnavailable: (row) => this.busyRows.isBusy(row.id),
+    unavailableReason: () => '',
+    onToggle: (row) => this.onChangeEnabledState(row),
+  });
+
+  /** A card has no Enabled switch, so it offers Enable or Disable here instead. */
+  protected readonly actions = computed(() => [
+    ...this.rowActions,
+    ...(this.isCardMode() ? this.enabledActions : []),
+    this.deleteAction,
+  ]);
 
   protected readonly uniqueRowTag = (row: CloudSyncTaskUi): string => (
     convertStringToId('card-cloudsync-task-' + row.description)
@@ -298,7 +318,8 @@ export class CloudSyncTaskCardComponent extends JobTaskCardBase<CloudSyncTaskUi>
       });
   }
 
-  protected onChangeEnabledState(cloudsyncTask: CloudSyncTaskUi, toggle: TableToggleCellComponent): void {
+  /** `toggle` is the table's switch, put back if the change does not go through; a card's menu has none. */
+  protected onChangeEnabledState(cloudsyncTask: CloudSyncTaskUi, toggle?: TableToggleCellComponent): void {
     const enabled = !cloudsyncTask.enabled;
     let isSaved = false;
     // Only an enabled pull writes to its path; a push only reads it.
@@ -315,13 +336,13 @@ export class CloudSyncTaskCardComponent extends JobTaskCardBase<CloudSyncTaskUi>
         this.reload();
       },
       error: (error: unknown) => {
-        toggle.revert();
+        toggle?.revert();
         this.errorHandler.showErrorModal(error);
       },
       complete: () => {
         // Declined to share the path with its other consumers.
         if (!isSaved) {
-          toggle.revert();
+          toggle?.revert();
         }
       },
     });
