@@ -20,6 +20,7 @@ import { DialogWithSecondaryCheckboxResult } from 'app/interfaces/dialog.interfa
 import { SystemSecurityConfig } from 'app/interfaces/system-security-config.interface';
 import { User } from 'app/interfaces/user.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
+import { IxLabelHarness } from 'app/modules/forms/ix-forms/components/ix-label/ix-label.harness';
 import { IxFormHarness } from 'app/modules/forms/ix-forms/testing/ix-form.harness';
 import { SlideIn } from 'app/modules/slide-ins/slide-in';
 import { SlideInRef } from 'app/modules/slide-ins/slide-in-ref';
@@ -356,6 +357,19 @@ describe('SystemSecurityFormComponent', () => {
         'Password History Length': '5',
         'Require NTS': false,
       });
+    });
+
+    it.each([
+      ['Min Password Age', 'Must be between 1 and 365.'],
+      ['Max Password Age', 'Must be between 7 and 365, or no more than 60 when STIG mode is enabled.'],
+      ['Password Complexity Ruleset', 'All four are required when STIG mode is enabled.'],
+      ['Min Password Length', 'Must be between 8 and 128 characters, or at least 15 when STIG mode is enabled.'],
+      ['Password History Length', 'Must be between 1 and 10, or at least 5 when STIG mode is enabled.'],
+    ])('states the regular and STIG limits in the %s tooltip', async (label, limits) => {
+      const labelHarness = await loader.getHarness(IxLabelHarness.with({ label }));
+      const tooltip = await labelHarness.getTooltip();
+
+      expect(await tooltip.getMessage()).toContain(limits);
     });
 
     it('enables FIPS and corrects invalid values when STIG is enabled', async () => {
