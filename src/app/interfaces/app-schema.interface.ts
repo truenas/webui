@@ -5,8 +5,6 @@ import { HierarchicalObjectMap } from 'app/interfaces/hierarhical-object-map.int
 export interface CommonSchemaTransform {
   schema: ChartSchemaNodeConf;
   chartSchemaNode: ChartSchemaNode;
-  isNew: boolean;
-  isParentImmutable: boolean;
   newSchema: DynamicFormSchemaNode[];
 }
 
@@ -22,8 +20,4 @@ export type SerializeFormValue = HierarchicalObjectMap<ChartFormValue>
   | HierarchicalObjectMap<ChartFormValue>[]
   | ChartFormValue;
 
-export type TransformNodeFunction = (
-  chartSchemaNode: ChartSchemaNode,
-  isNew: boolean,
-  isParentImmutable: boolean,
-) => DynamicFormSchemaNode[];
+export type TransformNodeFunction = (chartSchemaNode: ChartSchemaNode) => DynamicFormSchemaNode[];

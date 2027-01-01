@@ -355,55 +355,55 @@ describe('AppSchemaService', () => {
   describe('transformNode()', () => {
     beforeIntString.forEach((item, idx) => {
       it('converts schema with "int" and "string" type', () => {
-        const transformed = service.transformNode(item, true, false);
+        const transformed = service.transformNode(item);
         expect(transformed).toEqual(afterIntString[idx]);
       });
     });
     beforeEnum.forEach((item, idx) => {
       it('converts schema with "enum" parameter', () => {
-        const transformed = service.transformNode(item, true, false);
+        const transformed = service.transformNode(item);
         expect(transformed).toEqual(afterEnum[idx]);
       });
     });
     beforeBoolean.forEach((item, idx) => {
       it('converts schema with "boolean" type', () => {
-        const transformed = service.transformNode(item, true, false);
+        const transformed = service.transformNode(item);
         expect(transformed).toEqual(afterBoolean[idx]);
       });
     });
     beforePath.forEach((item, idx) => {
       it('converts schema with "path" type', () => {
-        const transformed = service.transformNode(item, true, false);
+        const transformed = service.transformNode(item);
         expect(transformed).toEqual(afterPath[idx]);
       });
     });
     beforeCron.forEach((item, idx) => {
       it('converts schema with "cron" type', () => {
-        const transformed = service.transformNode(item, true, false);
+        const transformed = service.transformNode(item);
         expect(transformed).toEqual(afterCron[idx]);
       });
     });
     beforeUri.forEach((item, idx) => {
       it('converts schema with "uri" type', () => {
-        const transformed = service.transformNode(item, true, false);
+        const transformed = service.transformNode(item);
         expect(transformed).toEqual(afterUri[idx]);
       });
     });
     beforeList.forEach((item, idx) => {
       it('converts schema with "list" type', () => {
-        const transformed = service.transformNode(item, true, false);
+        const transformed = service.transformNode(item);
         expect(transformed).toEqual(afterList[idx]);
       });
     });
     beforeIpaddr.forEach((item, idx) => {
       it('converts schema with "ipaddr" type', () => {
-        const transformed = service.transformNode(item, true, false);
+        const transformed = service.transformNode(item);
         expect(transformed).toEqual(afterIpaddr[idx]);
       });
     });
     beforeHidden.forEach((item, idx) => {
       it('converts schema for hidden field', () => {
-        const transformed = service.transformNode(item, true, false);
+        const transformed = service.transformNode(item);
         expect(transformed).toEqual(afterHidden[idx]);
       });
     });

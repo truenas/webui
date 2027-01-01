@@ -11,7 +11,6 @@ import {
   DynamicFormSchemaInput,
   DynamicFormSchemaIpaddr,
   DynamicFormSchemaList,
-  DynamicFormSchemaNode,
   DynamicFormSchemaSelect,
   DynamicFormSchemaText,
   DynamicFormSchemaUri,
@@ -170,14 +169,9 @@ export function transformDictSchemaType(
   payload: CommonSchemaTransform,
   transformNode: TransformNodeFunction,
 ): DynamicFormSchemaDict {
-  const {
-    schema, isNew, isParentImmutable, chartSchemaNode,
-  } = payload;
+  const { schema, chartSchemaNode } = payload;
 
-  let attrs: DynamicFormSchemaNode[] = [];
-  schema.attrs.forEach((attr) => {
-    attrs = attrs.concat(transformNode(attr, isNew, !!schema.immutable || isParentImmutable));
-  });
+  const attrs = schema.attrs.flatMap((attr) => transformNode(attr));
   return {
     controlName: chartSchemaNode.variable,
     type: DynamicFormSchemaType.Dict,
@@ -192,12 +186,10 @@ export function transformListSchemaType(
   payload: CommonSchemaTransform,
   transformNode: TransformNodeFunction,
 ): DynamicFormSchemaList {
-  const { schema, isNew, isParentImmutable } = payload;
+  const { schema } = payload;
 
   const itemsSchema = getListItemNodes(schema.items);
-  const items = itemsSchema.flatMap((item) => {
-    return transformNode(item, isNew, !!schema.immutable || isParentImmutable);
-  });
+  const items = itemsSchema.flatMap((item) => transformNode(item));
 
   return {
     ...buildCommonSchemaBase(payload),

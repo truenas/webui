@@ -61,7 +61,7 @@ describe('applyAppSchema', () => {
           type: ChartSchemaType.String, min_length: 3, max_length: 4, default: 'ab',
         }),
         question('rows', {
-          type: ChartSchemaType.List, min: 1, items: [question('row', { type: ChartSchemaType.String })],
+          type: ChartSchemaType.List, min: 1, max: 2, items: [question('row', { type: ChartSchemaType.String })],
         }),
       ]);
 
@@ -73,6 +73,11 @@ describe('applyAppSchema', () => {
       state('code').value.set('abcde');
       expect(kinds('port')).toEqual([]);
       expect(kinds('code')).toEqual(['maxLength']);
+
+      state('rows').value.set([{ row: 'a' }, { row: 'b' }]);
+      expect(kinds('rows')).toEqual([]);
+      state('rows').value.set([{ row: 'a' }, { row: 'b' }, { row: 'c' }]);
+      expect(kinds('rows')).toEqual(['maxLength']);
     });
 
     it('checks URLs, and strings whose default is a crontab', () => {

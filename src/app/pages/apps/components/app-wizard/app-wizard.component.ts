@@ -482,7 +482,7 @@ export class AppWizardComponent implements OnInit {
           help: group.description,
           schema: questions
             .filter((question) => question.group === group.name)
-            .flatMap((question) => this.appSchemaService.transformNode(question, this.isNew(), false)),
+            .flatMap((question) => this.appSchemaService.transformNode(question)),
         });
       });
       this.model.set({

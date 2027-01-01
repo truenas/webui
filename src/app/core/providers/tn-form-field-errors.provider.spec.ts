@@ -87,26 +87,6 @@ describe('provideTnFormFieldErrors', () => {
     expect(resolve('min', { min: 5 }, null)).toBe('Minimum value is {min} {"min":5}');
   });
 
-  it('uses the singular array-length message when the limit is 1', () => {
-    const resolve = setup();
-    const control = new FormControl(null);
-    control.setErrors({ minArrayLength: { requiredLength: 1 } });
-
-    expect(resolve('minArrayLength', { requiredLength: 1 }, control)).toBe(
-      'List should have at least {minLength} item {"minLength":1}',
-    );
-  });
-
-  it('uses the plural array-length message when the limit is greater than 1', () => {
-    const resolve = setup();
-    const control = new FormControl(null);
-    control.setErrors({ maxArrayLength: { requiredLength: 3 } });
-
-    expect(resolve('maxArrayLength', { requiredLength: 3 }, control)).toBe(
-      'List should have no more than {maxLength} items {"maxLength":3}',
-    );
-  });
-
   // Every supported key resolves to its own translated message. The mocked
   // `instant` echoes the translation key, so asserting the key was passed
   // confirms the right switch branch ran.
@@ -143,22 +123,6 @@ describe('provideTnFormFieldErrors', () => {
     control.setErrors(errors);
 
     expect(resolve(key, errors[key], control)).toContain(expected);
-  });
-
-  it('uses the plural minArrayLength message when the limit is greater than 1', () => {
-    const resolve = setup();
-
-    expect(resolve('minArrayLength', { requiredLength: 2 }, null)).toContain(
-      'List should have at least {minLength} items',
-    );
-  });
-
-  it('uses the singular maxArrayLength message when the limit is 1', () => {
-    const resolve = setup();
-
-    expect(resolve('maxArrayLength', { requiredLength: 1 }, null)).toContain(
-      'List should have no more than {maxLength} item',
-    );
   });
 
   describe('signal forms length errors', () => {

@@ -21,8 +21,6 @@ export enum DefaultValidationError {
   SelectionMustBeFile = 'selectionMustBeFile',
   Empty = 'empty',
   ExactLength = 'exactLength',
-  MinArrayLength = 'minArrayLength',
-  MaxArrayLength = 'maxArrayLength',
   /** Signal forms' `minLength()`: the camel-cased kind, for strings and arrays alike. */
   SignalMinLength = 'minLength',
   /** Signal forms' `maxLength()`: the camel-cased kind, for strings and arrays alike. */

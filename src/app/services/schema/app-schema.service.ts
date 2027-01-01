@@ -35,13 +35,11 @@ import { buildAddedListRow, buildSchemaValues } from 'app/services/schema/app-sc
 export class AppSchemaService {
   protected filesystemService = inject(FilesystemService);
 
-  transformNode(chartSchemaNode: ChartSchemaNode, isNew: boolean, isParentImmutable: boolean): DynamicFormSchemaNode[] {
+  transformNode(chartSchemaNode: ChartSchemaNode): DynamicFormSchemaNode[] {
     const schema = chartSchemaNode.schema;
 
     const newSchema: DynamicFormSchemaNode[] = [];
-    const transformPayload: CommonSchemaTransform = {
-      schema, chartSchemaNode, isNew, isParentImmutable, newSchema,
-    };
+    const transformPayload: CommonSchemaTransform = { schema, chartSchemaNode, newSchema };
 
     if (schema.hidden) {
       return newSchema;
