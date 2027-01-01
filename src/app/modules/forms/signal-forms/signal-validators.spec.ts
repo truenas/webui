@@ -6,7 +6,7 @@ import { FieldTree, form } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Observable, Subject, throwError } from 'rxjs';
 import {
-  requiredList, validateBwlimit, validateEmail, validateFileSize, validateFutureDate, validateIpAddress,
+  requiredAnswer, requiredList, validateBwlimit, validateEmail, validateFileSize, validateFutureDate, validateIpAddress,
   validateNamingSchema, validateNotIn, validateNotInAsync, validateNotPoolRoot, validateRange, validateRegex,
 } from 'app/modules/forms/signal-forms/signal-validators';
 
@@ -89,6 +89,29 @@ describe('signal validators', () => {
     expect(kinds(tree.cidr)).toEqual([]);
     expect(kinds(tree.ports)).toEqual(['required']);
     expect(tree.ports().required()).toBe(true);
+  });
+
+  it('requires an answer of an unknown type, counting false and 0 as one', () => {
+    TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+    const isNeeded = signal(true);
+    const answer = TestBed.runInInjectionContext(() => form(signal<{ value: unknown }>({ value: '' }), (path) => {
+      requiredAnswer(path.value, { when: () => isNeeded() });
+    })).value as FieldTree<unknown>;
+
+    ['', null, []].forEach((blank) => {
+      answer().value.set(blank);
+      expect(kinds(answer)).toEqual(['required']);
+    });
+    [false, 0, 'a', ['a']].forEach((given) => {
+      answer().value.set(given);
+      expect(kinds(answer)).toEqual([]);
+    });
+    expect(answer().required()).toBe(true);
+
+    answer().value.set('');
+    isNeeded.set(false);
+    expect(kinds(answer)).toEqual([]);
+    expect(answer().required()).toBe(false);
   });
 
   it('checks a whole number in range', () => {

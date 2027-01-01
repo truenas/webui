@@ -4,7 +4,7 @@
   }
 </ix-page-header>
 
-@if (appsLoaded) {
+@if (appsLoaded()) {
   <div class="app-wizard-wrapper">
     <div class="wizard-container">
       <div class="mini-search-card">
@@ -16,29 +16,29 @@
             testId="search-input-fields-compact"
             [formControl]="searchControl"
             [placeholder]="'Search Input Fields' | translate"
-            [options]="searchOptions"
+            [options]="searchOptions()"
             [allowCustomValue]="true"
             [ariaLabel]="'Search Input Fields' | translate"
           ></tn-autocomplete>
         </div>
       </div>
       <ix-form
-        [formGroup]="form"
-        [isEditMode]="!isNew"
+        [fieldTree]="form"
+        [isEditMode]="!isNew()"
         [requiredRoles]="requiredRoles"
         [submitHandler]="handleSubmit"
-        [extraDisabled]="isLoading"
+        [extraDisabled]="isLoading()"
         [suppressSuccessSnackbar]="true"
       >
         <ix-dynamic-wizard
-          [dynamicSection]="dynamicSection"
+          [dynamicSection]="dynamicSection()"
           [dynamicForm]="form"
           (addListItem)="addItem($event)"
           (deleteListItem)="deleteItem($event)"
         ></ix-dynamic-wizard>
 
-        @if (showAppMetadata) {
-          <ix-app-metadata-card [appMetadata]="catalogApp.app_metadata"></ix-app-metadata-card>
+        @if (catalogApp()?.app_metadata; as appMetadata) {
+          <ix-app-metadata-card [appMetadata]="appMetadata"></ix-app-metadata-card>
         }
         <div class="actions">
           <tn-button
@@ -46,14 +46,14 @@
             type="submit"
             color="primary"
             testId="save"
-            [label]="isNew ? ('Install' | translate) : ('Update' | translate)"
+            [label]="isNew() ? ('Install' | translate) : ('Update' | translate)"
             [disabled]="!canSubmit()"
           ></tn-button>
         </div>
       </ix-form>
     </div>
 
-    @if (appsLoaded) {
+    @if (appsLoaded()) {
       <div class="search-container">
         <div class="search-card">
           <div class="field-search">
@@ -62,12 +62,12 @@
               testId="search-input-fields"
               [formControl]="searchControl"
               [placeholder]="'Search Input Fields' | translate"
-              [options]="searchOptions"
+              [options]="searchOptions()"
               [allowCustomValue]="true"
               [ariaLabel]="'Search Input Fields' | translate"
             ></tn-autocomplete>
           </div>
-          @for (section of dynamicSection; track section) {
+          @for (section of dynamicSection(); track section) {
             <div
               class="section"
               tnTestIdType="link"

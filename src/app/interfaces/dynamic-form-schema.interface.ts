@@ -1,4 +1,4 @@
-import { UntypedFormArray } from '@angular/forms';
+import { FieldTree } from '@angular/forms/signals';
 import { Observable } from 'rxjs';
 import { CodeEditorLanguage } from 'app/enums/code-editor-language.enum';
 import { DynamicFormSchemaType } from 'app/enums/dynamic-form-schema-type.enum';
@@ -31,13 +31,10 @@ export type DynamicFormSchemaNode
 
 export interface DynamicFormSchemaBase {
   controlName: string;
-  dependsOn?: string[];
   title?: string;
   required?: boolean;
   tooltip?: string;
-  hidden?: boolean;
   editable?: boolean;
-  default?: unknown[];
 }
 
 export interface DynamicFormSchemaInput extends DynamicFormSchemaBase {
@@ -107,11 +104,11 @@ export interface DynamicFormSchemaDict extends DynamicFormSchemaBase {
 }
 
 export interface AddListItemEvent {
-  array: UntypedFormArray;
+  list: FieldTree<unknown[]>;
   schema: ChartSchemaNode[];
 }
 
 export interface DeleteListItemEvent {
-  array: UntypedFormArray;
+  list: FieldTree<unknown[]>;
   index: number;
 }

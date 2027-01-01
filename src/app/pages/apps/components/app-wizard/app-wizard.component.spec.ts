@@ -1,7 +1,7 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
+import { FieldTree } from '@angular/forms/signals';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Spectator } from '@ngneat/spectator';
 import { mockProvider, createComponentFactory } from '@ngneat/spectator/jest';
@@ -296,7 +296,6 @@ describe('AppWizardComponent', () => {
   const createComponent = createComponentFactory({
     component: AppWizardComponent,
     imports: [
-      ReactiveFormsModule,
       MockComponent(DockerHubRateInfoDialog),
       MockComponent(PageHeaderComponent),
     ],
@@ -345,6 +344,13 @@ describe('AppWizardComponent', () => {
     ],
   });
 
+  function setAnswer(name: string, answer: string): void {
+    // eslint-disable-next-line @typescript-eslint/dot-notation
+    const field = spectator.component['form'][name] as FieldTree<unknown>;
+    field().value.set(answer);
+    field().markAsDirty();
+  }
+
   describe('Edit app', () => {
     beforeEach(() => {
       spectator = createComponent({
@@ -374,18 +380,17 @@ describe('AppWizardComponent', () => {
       expect(router.navigate).toHaveBeenCalledWith(['/apps/available', 'stable', 'app_name']);
     });
 
-    it('shows values for an existing data when form is opened for edit', () => {
-      const values = spectator.component.form.value;
+    it('shows values for an existing data when form is opened for edit', async () => {
+      const name = await loader.getHarness(TnInputHarness.with({ name: 'release_name' }));
+      const timezone = await (await loader.getChildLoader('ix-form')).getHarness(TnAutocompleteHarness);
 
-      expect(values).toEqual({
-        timezone: 'America/Los_Angeles',
-      });
+      expect(await name.getValue()).toBe('app_name');
+      expect(await name.isDisabled()).toBe(true);
+      expect(await timezone.getInputValue()).toBe("'America/Los_Angeles' timezone");
     });
 
     it('editing when form is submitted', async () => {
-      spectator.component.form.patchValue({
-        timezone: 'Europe/Paris',
-      });
+      setAnswer('timezone', 'Europe/Paris');
 
       const saveButton = await loader.getHarness(TnButtonHarness.with({ label: 'Update' }));
       await saveButton.click();
@@ -412,7 +417,7 @@ describe('AppWizardComponent', () => {
         reason: '[EINVAL] Invalid port [0]. Valid ports are between 1 and 65535',
       } as ApiErrorDetails;
       (dialog.jobDialog as jest.Mock).mockReturnValueOnce({ afterClosed: () => throwError(() => error) });
-      spectator.component.form.patchValue({ timezone: 'Europe/Paris' });
+      setAnswer('timezone', 'Europe/Paris');
 
       const saveButton = await loader.getHarness(TnButtonHarness.with({ label: 'Update' }));
       await saveButton.click();
@@ -460,8 +465,7 @@ describe('AppWizardComponent', () => {
 
   describe('Create app', () => {
     beforeEach(async () => {
-      // `show_if` relations are wired up and re-evaluated on `timer(0)` / `debounceTime(0)`, which
-      // nothing waits for without zone.js, so the tests advance them explicitly.
+      // The search box and the path conflict check wait on timers, which the tests advance explicitly.
       jest.useFakeTimers();
       spectator = createComponent({
         providers: [
@@ -517,6 +521,13 @@ describe('AppWizardComponent', () => {
 
       const applicationNameField = await loader.getHarness(TnFormFieldHarness.with({ label: 'Application Name' }));
       expect(await applicationNameField.getErrorMessage()).toBe('The name "app-name" is already in use.');
+    });
+
+    it('requires an application name', async () => {
+      setAnswer('release_name', '');
+
+      const saveButton = await loader.getHarness(TnButtonHarness.with({ label: 'Install' }));
+      expect(await saveButton.isDisabled()).toBe(true);
     });
 
     it('shows values for app when form is opened for create', async () => {
@@ -601,8 +612,6 @@ describe('AppWizardComponent', () => {
       const version = await loader.getHarness(TnSelectHarness.with({ displayText: /Version:/ }));
       await version.selectOption('Version: 0.9.0 / Revision: 1.2.0');
 
-      expect(spectator.component.chartSchema.groups).toEqual(appVersion120.schema.groups);
-
       const releaseName = await loader.getHarness(TnInputHarness.with({ name: 'release_name' }));
       const hostNetwork = await loader.getHarness(
         TnCheckboxHarness.with({ label: 'Provide access to node network namespace for the workload Another Version' }),
@@ -670,7 +679,6 @@ describe('AppWizardComponent', () => {
   describe('canDeactivate', () => {
     it('returns true if form is unchanged', async () => {
       const unsavedChangesService = spectator.inject(UnsavedChangesService);
-      spectator.component.initialFormValue = spectator.component.form.getRawValue();
 
       const result = await firstValueFrom(spectator.component.canDeactivate());
       expect(result).toBe(true);
@@ -682,8 +690,7 @@ describe('AppWizardComponent', () => {
       const unsavedChangesService = spectator.inject(UnsavedChangesService);
       jest.spyOn(unsavedChangesService, 'showConfirmDialog').mockReturnValue(of(false));
 
-      spectator.component.initialFormValue = { release_name: 'America/Los_Angeles' };
-      spectator.component.form.patchValue({ release_name: 'Asia/Tokyo' });
+      setAnswer('release_name', 'another');
 
       const result = await firstValueFrom(spectator.component.canDeactivate());
       expect(result).toBe(false);

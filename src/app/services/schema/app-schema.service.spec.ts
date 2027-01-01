@@ -1,4 +1,6 @@
-import { FormArray, FormControl, UntypedFormGroup, FormGroup } from '@angular/forms';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FieldTree, form } from '@angular/forms/signals';
 import { createServiceFactory, SpectatorService, mockProvider } from '@ngneat/spectator/jest';
 import { Observable } from 'rxjs';
 import { ChartSchemaType } from 'app/enums/chart-schema-type.enum';
@@ -15,7 +17,6 @@ import {
   DynamicFormSchemaEnum,
 } from 'app/interfaces/dynamic-form-schema.interface';
 import { HierarchicalObjectMap } from 'app/interfaces/hierarhical-object-map.interface';
-import { UrlValidationService } from 'app/modules/forms/ix-forms/validators/url-validation.service';
 import { FilesystemService } from 'app/services/filesystem.service';
 import { AppSchemaService } from 'app/services/schema/app-schema.service';
 
@@ -300,11 +301,7 @@ const afterList = [[{
     { label: '', schema: { type: 'int' }, variable: 'item_list_2' },
   ],
   title: 'Label List',
-  default: [
-    { item_list_1: 'prefilled_1', item_list_2: 2 },
-  ],
   type: 'list',
-  dependsOn: undefined,
   editable: undefined,
   required: false,
   tooltip: undefined,
@@ -344,19 +341,16 @@ const afterHidden = [[]] as DynamicFormSchemaIpaddr[][];
 describe('AppSchemaService', () => {
   let spectator: SpectatorService<AppSchemaService>;
   let service: AppSchemaService;
-  let dynamicForm: FormGroup<Record<string, UntypedFormGroup>>;
   const createService = createServiceFactory({
     service: AppSchemaService,
     providers: [
       mockProvider(FilesystemService),
-      mockProvider(UrlValidationService),
     ],
   });
 
   beforeEach(() => {
     spectator = createService();
     service = spectator.service;
-    dynamicForm = new FormGroup<Record<string, UntypedFormGroup>>({});
   });
   describe('transformNode()', () => {
     beforeIntString.forEach((item, idx) => {
@@ -414,123 +408,58 @@ describe('AppSchemaService', () => {
       });
     });
   });
-  describe('addFormControls()', () => {
-    beforeEach(() => {
-      beforeIntString.forEach((item) => {
-        service.getNewFormControlChangesSubscription({
-          chartSchemaNode: item,
-          formGroup: dynamicForm,
-          config: {} as HierarchicalObjectMap<ChartFormValue>,
-          isNew: true,
-          isParentImmutable: false,
-        });
+  describe('buildFormValue()', () => {
+    it('answers the questions of a new app with the defaults of its schema', () => {
+      const value = service.buildFormValue(
+        [...beforeIntString, ...beforeBoolean, ...beforeUri, ...beforeCron, ...beforeList, ...beforeHidden],
+        { isNew: true },
+      );
+
+      expect(value).toEqual({
+        variable_dict: {
+          variable_input_int_with_default: 9401,
+          variable_input_int_without_default: null,
+          variable_input_string_with_default: 'test input string',
+          variable_input_string_without_default: '',
+        },
+        variable_boolean: false,
+        variable_boolean_with_default: true,
+        variable_uri: 'https://google.com',
+        variable_cron: '* * * * *',
+        variable_list: [{ item_list_1: 'prefilled_1', item_list_2: 2 }],
+        hidden_field: 'hidden_field',
       });
-    });
-
-    it('creates form for "int" with default value', () => {
-      expect(dynamicForm.controls.variable_dict.controls.variable_input_int_with_default.value).toBe(9401);
-    });
-    it('creates form for "string" with default value', () => {
-      expect(dynamicForm.controls.variable_dict.controls.variable_input_string_with_default.value).toBe('test input string');
-    });
-    it('creates form for "boolean" with default value', () => {
-      expect(dynamicForm.controls.variable_boolean_with_default.value).toBe(true);
-    });
-    it('creates form for "int" without default value', () => {
-      expect(dynamicForm.controls.variable_dict.controls.variable_input_int_without_default.value).toBeNull();
-    });
-    it('creates form for "string" without default value', () => {
-      expect(dynamicForm.controls.variable_dict.controls.variable_input_string_without_default.value).toBe('');
-    });
-    it('creates form for "boolean" without default value', () => {
-      expect(dynamicForm.controls.variable_boolean.value).toBe(false);
-    });
-
-    beforeEach(() => {
-      beforeUri.forEach((item) => {
-        service.getNewFormControlChangesSubscription({
-          chartSchemaNode: item,
-          formGroup: dynamicForm,
-          config: {} as HierarchicalObjectMap<ChartFormValue>,
-          isNew: true,
-          isParentImmutable: false,
-        });
-      });
-    });
-
-    it('creates form for "uri" with default value', () => {
-      expect(dynamicForm.controls.variable_uri.value).toBe('https://google.com');
-    });
-
-    beforeEach(() => {
-      beforeCron.forEach((item) => {
-        service.getNewFormControlChangesSubscription({
-          chartSchemaNode: item,
-          formGroup: dynamicForm,
-          config: {} as HierarchicalObjectMap<ChartFormValue>,
-          isNew: true,
-          isParentImmutable: false,
-        });
-      });
-    });
-
-    it('creates form for "cron" with default value', () => {
-      expect(dynamicForm.controls.variable_cron.value).toBe('* * * * *');
-    });
-
-    beforeEach(() => {
-      beforeBoolean.forEach((item) => {
-        service.getNewFormControlChangesSubscription({
-          chartSchemaNode: item,
-          formGroup: dynamicForm,
-          config: {} as HierarchicalObjectMap<ChartFormValue>,
-          isNew: true,
-          isParentImmutable: false,
-        });
-      });
-    });
-
-    it('creates form for "boolean"', () => {
-      expect(dynamicForm.controls.variable_boolean.value).toBe(false);
-      expect(dynamicForm.controls.variable_boolean_with_default.value).toBe(true);
-    });
-
-    beforeEach(() => {
-      beforeList.forEach((item) => {
-        service.getNewFormControlChangesSubscription({
-          chartSchemaNode: item,
-          formGroup: dynamicForm,
-          config: {} as HierarchicalObjectMap<ChartFormValue>,
-          isNew: true,
-          isParentImmutable: false,
-        });
-      });
-    });
-
-    it('creates form for "list"', () => {
-      expect(dynamicForm.controls.variable_list.value).toEqual([
-        { item_list_1: 'prefilled_1', item_list_2: 2 },
-      ]);
-    });
-
-    beforeEach(() => {
-      beforeHidden.forEach((item) => {
-        service.getNewFormControlChangesSubscription({
-          chartSchemaNode: item,
-          formGroup: dynamicForm,
-          config: {} as HierarchicalObjectMap<ChartFormValue>,
-          isNew: true,
-          isParentImmutable: false,
-        });
-      });
-    });
-
-    it('creates form for hidden field', () => {
-      expect(dynamicForm.controls.hidden_field.value).toBe('hidden_field');
-      expect(dynamicForm.controls.hidden_field.disabled).toBe(true);
-      expect(dynamicForm.controls.if_field).toBeUndefined();
     });
   });
+
+  describe('list rows', () => {
+    function createList(rows: unknown[]): FieldTree<unknown[]> {
+      return TestBed.runInInjectionContext(() => form(signal(rows)));
+    }
+
+    it('adds a row holding the defaults of its questions', () => {
+      const list = createList([{ item_list_1: 'first', item_list_2: 1 }]);
+      const [{ schema: { items } }] = beforeList;
+
+      service.addFormListItem({ list, schema: items! });
+
+      expect(JSON.parse(JSON.stringify(list().value()))).toEqual([
+        { item_list_1: 'first', item_list_2: 1 },
+        { item_list_1: '', item_list_2: null },
+      ]);
+      expect(list().dirty()).toBe(true);
+    });
+
+    it('deletes a row by its index', () => {
+      const list = createList([{ name: 'a' }, { name: 'b' }]);
+
+      service.deleteFormListItem({ list, index: 0 });
+
+      expect(list().value()).toEqual([{ name: 'b' }]);
+      expect(list().dirty()).toBe(true);
+    });
+  });
+
   describe('serializeFormValue()', () => {
     it('serialization validation', () => {
       expect(service.serializeFormValue(undefined, null)).toBeUndefined();
@@ -777,52 +706,6 @@ describe('AppSchemaService', () => {
     });
   });
 
-  describe('restoreKeysFromFormGroup()', () => {
-    it('restores keys from form group', () => {
-      const config = {
-        noObjectList: ['test1', 'test2', 'test3'],
-        objectList: [{ nestedList: ['test4', 'test5'] }],
-        object: { nestedList: ['test6', 'test7'] },
-        cron_test: {
-          hour: '*',
-          minute: '*',
-          month: '*',
-          dom: '*',
-          dow: '*',
-        },
-      };
-      const form = new FormGroup({
-        noObjectList: new FormArray([
-          new FormControl({ key1: '' }),
-          new FormControl({ key1: '' }),
-          new FormControl({ key1: '' }),
-        ]),
-        objectList: new FormArray([
-          new FormGroup({
-            nestedList: new FormArray([
-              new FormControl({ key2: '' }),
-              new FormControl({ key2: '' }),
-            ]),
-          }),
-        ]),
-        object: new FormGroup({
-          nestedList: new FormArray([
-            new FormControl({ key3: '' }),
-            new FormControl({ key3: '' }),
-          ]),
-        }),
-        cron_test: new FormControl('* * * * *'),
-      });
-      const result = service.restoreKeysFromFormGroup(config, form);
-      expect(result).toEqual({
-        noObjectList: [{ key1: 'test1' }, { key1: 'test2' }, { key1: 'test3' }],
-        objectList: [{ nestedList: [{ key2: 'test4' }, { key2: 'test5' }] }],
-        object: { nestedList: [{ key3: 'test6' }, { key3: 'test7' }] },
-        cron_test: '* * * * *',
-      });
-    });
-  });
-
   describe('getSearchOptions()', () => {
     it('get search options from dynamic schema', () => {
       const dinamicSchema = [
@@ -865,101 +748,6 @@ describe('AppSchemaService', () => {
         { label: 'Title 3', value: 'control_name_3' },
         { label: 'Title 5', value: 'control_name_4.control_name_5' },
         { label: 'Title 7', value: 'control_name_4.control_name_6.control_name_7' },
-      ]);
-    });
-  });
-
-  describe('hidden fields with default values in dict structures', () => {
-    it('preserves default values for hidden string fields when editing', () => {
-      const simpleSchema: ChartSchemaNode = {
-        variable: 'simple_dict',
-        label: 'Simple Dict',
-        schema: {
-          type: 'dict' as ChartSchemaType.Dict,
-          attrs: [
-            {
-              variable: 'hidden_uuid',
-              label: 'Hidden UUID',
-              schema: {
-                type: 'string' as ChartSchemaType.String,
-                default: 'test-uuid-value',
-                hidden: true,
-              },
-            },
-            {
-              variable: 'visible_field',
-              label: 'Visible Field',
-              schema: {
-                type: 'string' as ChartSchemaType.String,
-                default: 'default-visible',
-              },
-            },
-          ],
-        },
-      };
-
-      const formGroup = new UntypedFormGroup({});
-      service.getNewFormControlChangesSubscription({
-        isNew: false, // Testing edit mode
-        chartSchemaNode: simpleSchema,
-        formGroup,
-        config: null,
-        isParentImmutable: false,
-      });
-
-      const dict = formGroup.get('simple_dict') as UntypedFormGroup;
-      expect(dict).toBeDefined();
-      expect(dict.get('hidden_uuid').value).toBe('test-uuid-value');
-      expect(dict.get('hidden_uuid').disabled).toBe(true);
-      expect(dict.get('visible_field').value).toBe(''); // Not hidden, so empty for edit mode
-    });
-  });
-
-  describe('nested list with config path resolving to undefined', () => {
-    it('uses schema defaults for nested lists when config path resolves to undefined', () => {
-      const schema: ChartSchemaNode = {
-        variable: 'parent_dict',
-        label: 'Parent Dict',
-        schema: {
-          type: 'dict' as ChartSchemaType.Dict,
-          attrs: [{
-            variable: 'nested_list',
-            label: 'Nested List',
-            schema: {
-              type: 'list' as ChartSchemaType.List,
-              default: ['default1', 'default2'],
-              items: [{
-                variable: 'item',
-                label: 'Item',
-                schema: {
-                  type: 'string' as ChartSchemaType.String,
-                },
-              }],
-            },
-          }],
-        },
-      };
-
-      // Config has parent_dict but not nested_list
-      const config = { parent_dict: { other_field: 'value' } };
-
-      const formGroup = new UntypedFormGroup({});
-      service.getNewFormControlChangesSubscription({
-        isNew: true,
-        chartSchemaNode: schema,
-        formGroup,
-        config,
-        isParentImmutable: false,
-      });
-
-      // Expect nested_list to use schema defaults
-      const parentDict = formGroup.get('parent_dict') as UntypedFormGroup;
-      expect(parentDict).toBeTruthy();
-      const nestedList = parentDict.get('nested_list') as FormArray;
-      expect(nestedList).toBeTruthy();
-      expect(nestedList.value).toEqual([
-        { item: 'default1' },
-        { item: 'default2' },
       ]);
     });
   });
@@ -1027,166 +815,21 @@ describe('AppSchemaService', () => {
       },
     };
 
-    it('creates form controls with UUID default values for new apps', () => {
-      const formGroup = new UntypedFormGroup({});
-      service.getNewFormControlChangesSubscription({
-        isNew: true,
-        chartSchemaNode: gpuSchemaNode,
-        formGroup,
-        config: null,
-        isParentImmutable: false,
+    it.each([true, false])('keeps the hidden UUIDs in the form value and the request (new app: %s)', (isNew) => {
+      const value = service.buildFormValue([gpuSchemaNode], { isNew });
+      const serialized = service.serializeFormValue(value as HierarchicalObjectMap<ChartFormValue>, {
+        groups: [],
+        questions: [gpuSchemaNode],
       });
 
-      const gpuSelection = formGroup.get('nvidia_gpu_selection') as UntypedFormGroup;
-      expect(gpuSelection).toBeTruthy();
-
-      // GPU keys contain special characters, need to access via controls object
-      const gpuControls = gpuSelection.controls;
-      const gpuKeys = Object.keys(gpuControls);
-      expect(gpuKeys).toContain('0000:17:00.0');
-      expect(gpuKeys).toContain('0000:65:00.0');
-
-      const gpu0 = gpuControls['0000:17:00.0'] as UntypedFormGroup;
-      const gpu1 = gpuControls['0000:65:00.0'] as UntypedFormGroup;
-      expect(gpu0).toBeTruthy();
-      expect(gpu1).toBeTruthy();
-
-      expect(gpu0.get('uuid').value).toBe('GPU-12345678-1234-1234-1234-123456789012');
-      expect(gpu0.get('uuid').disabled).toBe(true);
-      expect(gpu0.get('use_gpu').value).toBe(false);
-
-      expect(gpu1.get('uuid').value).toBe('GPU-87654321-4321-4321-4321-210987654321');
-      expect(gpu1.get('uuid').disabled).toBe(true);
-      expect(gpu1.get('use_gpu').value).toBe(false);
-    });
-
-    it('creates form controls with UUID default values when editing apps', () => {
-      const formGroup = new UntypedFormGroup({});
-      service.getNewFormControlChangesSubscription({
-        isNew: false,
-        chartSchemaNode: gpuSchemaNode,
-        formGroup,
-        config: null,
-        isParentImmutable: false,
-      });
-
-      const gpuSelection = formGroup.get('nvidia_gpu_selection') as UntypedFormGroup;
-      expect(gpuSelection).toBeTruthy();
-
-      // GPU keys contain special characters, need to access via controls object
-      const gpuControls = gpuSelection.controls;
-      const gpuKeys = Object.keys(gpuControls);
-      expect(gpuKeys).toContain('0000:17:00.0');
-      expect(gpuKeys).toContain('0000:65:00.0');
-
-      const gpu0 = gpuControls['0000:17:00.0'] as UntypedFormGroup;
-      const gpu1 = gpuControls['0000:65:00.0'] as UntypedFormGroup;
-      expect(gpu0).toBeTruthy();
-      expect(gpu1).toBeTruthy();
-
-      // The key test: UUID should have default value even when editing (isNew = false)
-      expect(gpu0.get('uuid').value).toBe('GPU-12345678-1234-1234-1234-123456789012');
-      expect(gpu0.get('uuid').disabled).toBe(true);
-      expect(gpu0.get('use_gpu').value).toBe(false);
-
-      expect(gpu1.get('uuid').value).toBe('GPU-87654321-4321-4321-4321-210987654321');
-      expect(gpu1.get('uuid').disabled).toBe(true);
-      expect(gpu1.get('use_gpu').value).toBe(false);
-    });
-
-    it('serializes form values including hidden UUID fields', () => {
-      const formGroup = new UntypedFormGroup({});
-      service.getNewFormControlChangesSubscription({
-        isNew: false,
-        chartSchemaNode: gpuSchemaNode,
-        formGroup,
-        config: null,
-        isParentImmutable: false,
-      });
-
-      // Enable one GPU
-      const gpuSelection = formGroup.get('nvidia_gpu_selection') as UntypedFormGroup;
-      expect(gpuSelection).toBeTruthy();
-
-      // GPU keys contain special characters, need to access via controls object
-      const gpu0 = gpuSelection.controls['0000:17:00.0'] as UntypedFormGroup;
-      expect(gpu0).toBeTruthy();
-      gpu0.get('use_gpu').setValue(true);
-
-      const serialized = service.serializeFormValue(
-        formGroup.getRawValue() as HierarchicalObjectMap<ChartFormValue>,
-        {
-          groups: [],
-          questions: [gpuSchemaNode],
-        },
-      );
-
-      expect(serialized).toEqual({
+      const expected = {
         nvidia_gpu_selection: {
-          '0000:17:00.0': {
-            uuid: 'GPU-12345678-1234-1234-1234-123456789012',
-            use_gpu: true,
-          },
-          '0000:65:00.0': {
-            uuid: 'GPU-87654321-4321-4321-4321-210987654321',
-            use_gpu: false,
-          },
-        },
-      });
-    });
-
-    it('handles hidden fields with default values for other types', () => {
-      const testSchema: ChartSchemaNode = {
-        variable: 'test_dict',
-        label: 'Test Dict',
-        schema: {
-          type: 'dict' as ChartSchemaType.Dict,
-          attrs: [
-            {
-              variable: 'hidden_int',
-              label: 'Hidden Int',
-              schema: {
-                type: 'int' as ChartSchemaType.Int,
-                default: 42,
-                hidden: true,
-              },
-            },
-            {
-              variable: 'hidden_bool',
-              label: 'Hidden Bool',
-              schema: {
-                type: 'boolean' as ChartSchemaType.Boolean,
-                default: true,
-                hidden: true,
-              },
-            },
-            {
-              variable: 'visible_string',
-              label: 'Visible String',
-              schema: {
-                type: 'string' as ChartSchemaType.String,
-                default: 'visible',
-              },
-            },
-          ],
+          '0000:17:00.0': { uuid: 'GPU-12345678-1234-1234-1234-123456789012', use_gpu: false },
+          '0000:65:00.0': { uuid: 'GPU-87654321-4321-4321-4321-210987654321', use_gpu: false },
         },
       };
-
-      const formGroup = new UntypedFormGroup({});
-      service.getNewFormControlChangesSubscription({
-        isNew: false, // Testing edit mode
-        chartSchemaNode: testSchema,
-        formGroup,
-        config: null,
-        isParentImmutable: false,
-      });
-
-      const dict = formGroup.get('test_dict') as UntypedFormGroup;
-      expect(dict.get('hidden_int').value).toBe(42);
-      expect(dict.get('hidden_int').disabled).toBe(true);
-      expect(dict.get('hidden_bool').value).toBe(true);
-      expect(dict.get('hidden_bool').disabled).toBe(true);
-      expect(dict.get('visible_string').value).toBe(''); // Not hidden, so uses empty string for edit mode
+      expect(value).toEqual(expected);
+      expect(serialized).toEqual(expected);
     });
   });
 });

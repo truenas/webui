@@ -1,4 +1,4 @@
-import { ChartSchemaNode } from 'app/interfaces/app.interface';
+import { ChartSchemaNode, ChartSchemaNodeConf } from 'app/interfaces/app.interface';
 
 export function findAppSchemaNode(object: unknown, pathToField: string): ChartSchemaNode | undefined {
   const pathToFieldKeys = pathToField.split('.');
@@ -34,4 +34,14 @@ function findAppSchemaObjectToStartSearchFrom(object: unknown, variableName: str
   }
 
   return value;
+}
+
+/** What one row of a list asks: a dict's attributes are asked directly in the row. */
+export function getListItemNodes(items: ChartSchemaNode[] | undefined): ChartSchemaNode[] {
+  return (items ?? []).flatMap((item) => item.schema.attrs ?? [item]);
+}
+
+/** Whether middleware needs an answer: `required`, or a value that may not be `empty`. */
+export function isAnswerRequired(schema: ChartSchemaNodeConf): boolean {
+  return Boolean(schema.required || (!schema.empty && schema.empty !== undefined));
 }

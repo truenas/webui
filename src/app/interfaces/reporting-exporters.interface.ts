@@ -13,11 +13,6 @@ export interface ReportingExporterSchema {
   schema: Schema[];
 }
 
-export interface ReportingExporterList {
-  key: ReportingExporterKey;
-  variables: string[];
-}
-
 /** Middleware types `attributes` per exporter kind; Graphite is the only one so far. */
 export type ReportingExporter = WebUiQueryEntity<'reporting.exporters.query'>;
 

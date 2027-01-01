@@ -1,17 +1,16 @@
-import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, signal, inject, input,
+  ChangeDetectionStrategy, Component, computed, OnInit, signal, inject, input,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { UntypedFormGroup, Validators, ReactiveFormsModule, FormBuilder, FormControl } from '@angular/forms';
+import {
+  applyEach, form, hidden, required, validate,
+} from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnBannerComponent, TnFormFieldComponent, TnFormSectionComponent, TnInputComponent,
   TnSelectComponent,
 } from '@truenas/ui-components';
-import {
-  BehaviorSubject, map, Observable, of,
-} from 'rxjs';
+import { omitBy } from 'lodash-es';
+import { map, Observable } from 'rxjs';
 import { DnsAuthenticatorType } from 'app/enums/dns-authenticator-type.enum';
 import { Role } from 'app/enums/role.enum';
 import { getDynamicFormSchemaNode } from 'app/helpers/get-dynamic-form-schema-node';
@@ -19,24 +18,31 @@ import { helptextSystemAcme as helptext } from 'app/helptext/system/acme';
 import {
   AuthenticatorSchema, DnsAuthenticator, toAuthenticatorSchemas, toDnsAuthenticatorCreateArgs,
 } from 'app/interfaces/dns-authenticator.interface';
-import {
-  DynamicFormSchema, DynamicFormSchemaNode,
-} from 'app/interfaces/dynamic-form-schema.interface';
+import { DynamicFormSchema } from 'app/interfaces/dynamic-form-schema.interface';
 import { Option } from 'app/interfaces/option.interface';
-import { CustomUntypedFormField } from 'app/modules/forms/ix-dynamic-form/components/ix-dynamic-form/classes/custom-untyped-form-field';
+import { Schema, SchemaProperties } from 'app/interfaces/schema.interface';
 import {
   IxDynamicFormComponent,
 } from 'app/modules/forms/ix-dynamic-form/components/ix-dynamic-form/ix-dynamic-form.component';
+import { DynamicFormValue } from 'app/modules/forms/ix-dynamic-form/dynamic-form.types';
 import { IxFormHostForm } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
 import {
   FormSubmitEvent, IxFormComponent, SubmitResult,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { activeValue, patchModelValue, toFormModel } from 'app/modules/forms/signal-forms/signal-forms.utils';
+import { isBlank, requiredAnswer } from 'app/modules/forms/signal-forms/signal-validators';
 import { ApiService } from 'app/modules/websocket/api.service';
-import { CloudflareAuthValidator } from 'app/pages/credentials/certificates-dash/acmedns-form/cloudflare-auth.validator';
+import {
+  CloudflareAuthProblem, findCloudflareAuthProblem, isCloudflareAuthProblem,
+} from 'app/pages/credentials/certificates-dash/acmedns-form/cloudflare-auth.validator';
 
-interface DnsAuthenticatorList {
-  key: DnsAuthenticatorType;
-  variables: string[];
+interface AcmednsFormModel {
+  name: string | null;
+  authenticator: DnsAuthenticatorType;
+  /** The attributes of every provider, so what was typed for one is still there after trying another. */
+  attributes: DynamicFormValue;
 }
 
 @Component({
@@ -45,8 +51,7 @@ interface DnsAuthenticatorList {
   styleUrl: './acmedns-form.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AsyncPipe,
-    ReactiveFormsModule,
+    signalFormImports,
     IxFormComponent,
     TnFormSectionComponent,
     TnFormFieldComponent,
@@ -56,198 +61,121 @@ interface DnsAuthenticatorList {
     TranslateModule,
     IxDynamicFormComponent,
   ],
+  providers: [SignalFormErrors],
 })
-export class AcmednsFormComponent extends IxFormHostForm implements OnInit {
+export class AcmednsFormComponent extends IxFormHostForm<boolean, AcmednsFormModel> implements OnInit {
   private translate = inject(TranslateService);
-  private formBuilder = inject(FormBuilder);
   private api = inject(ApiService);
-  private destroyRef = inject(DestroyRef);
+  private serverErrors = inject(SignalFormErrors);
 
   protected readonly requiredRoles = [Role.NetworkInterfaceWrite];
-
-  protected form = this.formBuilder.nonNullable.group({
-    name: [null as string | null, Validators.required],
-    authenticator: [DnsAuthenticatorType.Cloudflare, Validators.required],
-    attributes: this.formBuilder.group<Record<string, string>>({}, {
-      validators: [(formGroup) => {
-        if (this.form?.value.authenticator !== DnsAuthenticatorType.Cloudflare) {
-          return null;
-        }
-        return CloudflareAuthValidator.validate(this.translate)(formGroup);
-      }],
-    }),
-  });
-
-  get formGroup(): UntypedFormGroup {
-    return this.form.controls.attributes as UntypedFormGroup;
-  }
-
-  /**
-   * Gates the dynamic sub-form on the schemas that define its controls. Distinct from the base's
-   * load flag: that clears on failure too, and rendering the dynamic form against no schemas at
-   * all would blank the panel.
-   */
-  protected readonly schemasLoaded = signal(false);
-
-  // The Cloudflare listeners hang off controls that only exist after the schemas land, so unlike
-  // most wiring they can't be set up before the load — guard them against the retry replay instead.
-  private isCloudflareValidationWired = false;
 
   /** Authenticator to edit, supplied by the `<tn-side-panel>` host. Absent for Add. */
   readonly editingAuthenticator = input<DnsAuthenticator | undefined>(undefined);
 
-  dynamicSection: DynamicFormSchema[] = [];
-  dnsAuthenticatorList: DnsAuthenticatorList[] = [];
+  private readonly schemas = signal<AuthenticatorSchema[]>([]);
 
-  readonly helptext = helptext;
+  private readonly model = signal<AcmednsFormModel>({
+    name: null,
+    authenticator: DnsAuthenticatorType.Cloudflare,
+    attributes: {},
+  });
+
+  // On its own, so that typing in an attribute does not rebuild the fields that depend on the provider.
+  private readonly authenticator = computed(() => this.model().authenticator);
+
+  /** The attributes the selected provider takes. */
+  private readonly activeProperties = computed(() => {
+    const active = this.schemas().find((schema) => schema.key === this.authenticator());
+    return Object.values(active?.schema.properties ?? {});
+  });
+
+  protected readonly form = form(this.model, (path) => {
+    required(path.name);
+    required(path.authenticator);
+    applyEach(path.attributes, (attribute) => {
+      hidden(attribute, { when: ({ key }) => !this.findActiveProperty(key()) });
+      requiredAnswer(attribute, { when: ({ key }) => Boolean(this.findActiveProperty(key())?._required_) });
+    });
+    validate(path.attributes, ({ value }) => (
+      this.isCloudflare() ? findCloudflareAuthProblem(value(), this.translate) : null
+    ));
+    this.serverErrors.apply(path);
+  });
+
+  /**
+   * Gates the dynamic sub-form on the schemas that define its fields. Distinct from the base's
+   * load flag: that clears on failure too, and rendering the dynamic form against no schemas at
+   * all would blank the panel.
+   */
+  protected readonly schemasLoaded = computed(() => this.schemas().length > 0);
+
+  protected readonly authenticatorOptions = computed<Option[]>(() => {
+    return this.schemas().map((schema) => ({ label: schema.key, value: schema.key }));
+  });
+
+  protected readonly dynamicSection = computed<DynamicFormSchema[]>(() => [{
+    name: '',
+    description: '',
+    schema: this.activeProperties()
+      .filter((property) => !property.const)
+      .map((property) => getDynamicFormSchemaNode(property)),
+  }]);
+
+  /** A problem with the Cloudflare credentials as a whole, which no single field can show. */
+  protected readonly cloudflareProblem = computed(() => {
+    return this.form.attributes().errors().find((error) => isCloudflareAuthProblem(error.kind));
+  });
+
+  protected readonly helptext = helptext;
+  protected readonly CloudflareAuthProblem = CloudflareAuthProblem;
+
+  ngOnInit(): void {
+    this.loadFormConfig(this.getAuthenticatorSchemas(), (schemas) => {
+      const editing = this.editingAuthenticator();
+      this.schemas.set(schemas);
+      this.model.update((model) => patchModelValue({ ...model, attributes: this.getBlankAttributes(schemas) }, {
+        ...editing && {
+          name: editing.name,
+          attributes: toFormModel(editing.attributes),
+          ...(editing.attributes.authenticator ? { authenticator: editing.attributes.authenticator } : {}),
+        },
+      }));
+    });
+  }
 
   private getAuthenticatorSchemas(): Observable<AuthenticatorSchema[]> {
     return this.api.call('acme.dns.authenticator.authenticator_schemas').pipe(map(toAuthenticatorSchemas));
   }
 
-  authenticatorOptions$: Observable<Option[]>;
-  private editingAcmedns: DnsAuthenticator | undefined;
-
-  ngOnInit(): void {
-    this.editingAcmedns = this.editingAuthenticator();
-
-    this.loadSchemas();
-
-    // Listen to authenticator type changes
-    this.form.controls.authenticator.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((authenticatorType) => {
-        this.onAuthenticatorTypeChanged(authenticatorType);
-      });
+  private getBlankAttributes(schemas: AuthenticatorSchema[]): DynamicFormValue {
+    const properties = schemas.flatMap((schema) => Object.values(schema.schema.properties));
+    return Object.fromEntries(properties.map((property) => [property._name_, property.const || '']));
   }
 
-  private loadSchemas(): void {
-    this.loadFormConfig(this.getAuthenticatorSchemas(), (schemas: AuthenticatorSchema[]) => {
-      this.setAuthenticatorOptions(schemas);
-      this.createAuthenticatorControls(schemas);
+  private findActiveProperty(name: string): Schema | SchemaProperties | undefined {
+    return this.activeProperties().find((property) => property._name_ === name);
+  }
 
-      if (this.editingAcmedns) {
-        this.form.patchValue(this.editingAcmedns);
-        const authenticatorType = this.editingAcmedns.attributes.authenticator as DnsAuthenticatorType;
-        if (authenticatorType) {
-          this.form.patchValue({ authenticator: authenticatorType });
-          this.onAuthenticatorTypeChanged(authenticatorType);
-        }
-      }
+  private isCloudflare(): boolean {
+    return this.authenticator() === DnsAuthenticatorType.Cloudflare;
+  }
 
-      // Setup validation listeners after controls are created
-      this.setupCloudflareValidation();
-
-      this.schemasLoaded.set(true);
+  protected handleSubmit = (event: FormSubmitEvent<AcmednsFormModel>): SubmitResult => {
+    const { name, authenticator, attributes } = activeValue(this.form);
+    const payload = toDnsAuthenticatorCreateArgs({
+      name,
+      attributes: {
+        ...omitBy(attributes, isBlank) as Record<string, string>,
+        authenticator,
+      },
     });
-  }
-
-  private setAuthenticatorOptions(schemas: AuthenticatorSchema[]): void {
-    this.authenticatorOptions$ = of(schemas.map((schema) => ({ label: schema.key, value: schema.key })));
-  }
-
-  private createAuthenticatorControls(schemas: AuthenticatorSchema[]): void {
-    schemas.forEach((schema) => {
-      Object.values(schema.schema.properties).forEach((property) => {
-        this.form.controls.attributes.addControl(
-          property._name_,
-          new FormControl(property.const || '', property._required_ ? [Validators.required] : []),
-        );
-      });
-    });
-
-    this.dynamicSection = [{
-      name: '',
-      description: '',
-      schema: schemas
-        .map((schema) => this.parseSchemaForDynamicSchema(schema))
-        .reduce((all, val) => all.concat(val), []),
-    }];
-
-    this.dnsAuthenticatorList = schemas.map((schema) => this.parseSchemaForDnsAuthList(schema));
-    this.onAuthenticatorTypeChanged(DnsAuthenticatorType.Cloudflare);
-  }
-
-  parseSchemaForDynamicSchema(schema: AuthenticatorSchema): DynamicFormSchemaNode[] {
-    return Object.values(schema.schema.properties)
-      .filter((property) => !property.const)
-      .map((property) => getDynamicFormSchemaNode(property));
-  }
-
-  private parseSchemaForDnsAuthList(schema: AuthenticatorSchema): DnsAuthenticatorList {
-    const variables = Object.values(schema.schema.properties).map((property) => property._name_);
-    return { key: schema.key, variables };
-  }
-
-  protected onAuthenticatorTypeChanged(event: DnsAuthenticatorType): void {
-    this.dnsAuthenticatorList.forEach((auth) => {
-      if (auth.key === event) {
-        auth.variables.forEach((variable) => {
-          const formField = this.form.controls.attributes.controls[variable] as unknown as CustomUntypedFormField;
-          formField.enable();
-          if (!formField.hidden$) {
-            formField.hidden$ = new BehaviorSubject<boolean>(false);
-          }
-          formField.hidden$.next(false);
-        });
-      } else {
-        auth.variables.forEach((variable) => {
-          const formField = this.form.controls.attributes.controls[variable] as unknown as CustomUntypedFormField;
-          formField.disable();
-          if (!formField.hidden$) {
-            formField.hidden$ = new BehaviorSubject<boolean>(false);
-          }
-          formField.hidden$.next(true);
-        });
-      }
-    });
-    // Re-validate when authenticator type changes
-    this.form.controls.attributes.updateValueAndValidity();
-  }
-
-  private setupCloudflareValidation(): void {
-    if (this.isCloudflareValidationWired) {
-      return;
-    }
-    this.isCloudflareValidationWired = true;
-
-    const attributes = this.form.controls.attributes;
-
-    // Listen to value changes on Cloudflare fields to re-validate
-    ['cloudflare_email', 'api_key', 'api_token'].forEach((fieldName) => {
-      const control = attributes.get(fieldName);
-      if (control) {
-        control.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-          attributes.updateValueAndValidity();
-        });
-      }
-    });
-  }
-
-  protected isCloudflareAuthenticator(): boolean {
-    return this.form.value.authenticator === DnsAuthenticatorType.Cloudflare;
-  }
-
-  protected handleSubmit = (event: FormSubmitEvent): SubmitResult => {
-    const values = {
-      name: this.form.value.name,
-      attributes: this.form.value.attributes,
-    };
-
-    values.attributes.authenticator = this.form.value.authenticator;
-
-    for (const [key, value] of Object.entries(values.attributes)) {
-      if (value == null || value === '') {
-        delete values.attributes[key];
-      }
-    }
-
-    const editingAcmedns = this.editingAcmedns;
+    const editing = this.editingAuthenticator();
 
     return {
-      request$: editingAcmedns
-        ? this.api.call('acme.dns.authenticator.update', [editingAcmedns.id, toDnsAuthenticatorCreateArgs(values)])
-        : this.api.call('acme.dns.authenticator.create', [toDnsAuthenticatorCreateArgs(values)]),
+      request$: editing
+        ? this.api.call('acme.dns.authenticator.update', [editing.id, payload])
+        : this.api.call('acme.dns.authenticator.create', [payload]),
       successMessage: event.isEdit
         ? this.translate.instant('DNS authenticator updated.')
         : this.translate.instant('DNS authenticator created.'),

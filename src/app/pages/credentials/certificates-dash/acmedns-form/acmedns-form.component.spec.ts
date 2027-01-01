@@ -1,6 +1,5 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import {
   createComponentFactory, mockProvider, Spectator,
 } from '@ngneat/spectator/jest';
@@ -13,7 +12,6 @@ import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { DnsAuthenticatorType } from 'app/enums/dns-authenticator-type.enum';
 import { SchemaType } from 'app/enums/schema.enum';
 import { DnsAuthenticator } from 'app/interfaces/dns-authenticator.interface';
-import { Option } from 'app/interfaces/option.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { ixFormTestingProviders } from 'app/modules/forms/ix-forms/testing/ix-form-testing.helpers';
 import { ApiService } from 'app/modules/websocket/api.service';
@@ -25,9 +23,7 @@ describe('AcmednsFormComponent', () => {
   let loader: HarnessLoader;
 
   const selectAuthenticator = async (label: string): Promise<void> => {
-    const select = await loader.getHarness(
-      TnSelectHarness.with({ selector: '[formControlName="authenticator"]' }),
-    );
+    const select = await loader.getHarness(TnSelectHarness);
     await select.selectOption(label);
   };
 
@@ -43,9 +39,6 @@ describe('AcmednsFormComponent', () => {
 
   const createComponent = createComponentFactory({
     component: AcmednsFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       ...ixFormTestingProviders(),
       mockProvider(DialogService),
@@ -94,29 +87,15 @@ describe('AcmednsFormComponent', () => {
     });
 
     it('shows values for an existing DNS Authenticator when form is opened for edit', async () => {
-      spectator.component.ngOnInit();
-
-      let authenticator: Option[] = [];
-      spectator.component.authenticatorOptions$.subscribe((options) => authenticator = options);
-
       expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('acme.dns.authenticator.authenticator_schemas');
 
-      expect(authenticator).toEqual([
-        { label: 'cloudflare', value: 'cloudflare' },
-        { label: 'route53', value: 'route53' },
-      ]);
-
-      // Name is now a tn-input, read via its controlName
       const nameInput = await loader.getHarness(TnInputHarness.with({ name: 'name' }));
       expect(await nameInput.getValue()).toBe('name_test');
 
-      // Authenticator (now tn-select) read via its display text
-      const authenticatorSelect = await loader.getHarness(
-        TnSelectHarness.with({ selector: '[formControlName="authenticator"]' }),
-      );
+      const authenticatorSelect = await loader.getHarness(TnSelectHarness);
+      expect(await authenticatorSelect.getOptions()).toEqual(['cloudflare', 'route53']);
       expect(await authenticatorSelect.getDisplayText()).toBe('route53');
 
-      // Dynamic fields (now tn-input) are read via their controlName
       const accessKeyId = await loader.getHarness(TnInputHarness.with({ name: 'access_key_id' }));
       const secretAccessKey = await loader.getHarness(TnInputHarness.with({ name: 'secret_access_key' }));
       expect(await accessKeyId.getValue()).toBe('access_key_id');
@@ -202,12 +181,6 @@ describe('AcmednsFormComponent', () => {
 
       spectator.detectChanges();
 
-      expect(spectator.component.formGroup.errors).toEqual({
-        cloudflareEmailInvalid: {
-          message: 'Cloudflare Email must be a valid email address',
-        },
-      });
-
       const banner = await loader.getHarness(TnBannerHarness);
       expect(await banner.getText()).toContain('Cloudflare Email must be a valid email address');
     });
@@ -221,12 +194,6 @@ describe('AcmednsFormComponent', () => {
 
       spectator.detectChanges();
 
-      expect(spectator.component.formGroup.errors).toEqual({
-        cloudflareMutuallyExclusive: {
-          message: 'You can use either an API Token or the combination of Cloudflare Email + API Key, but not both',
-        },
-      });
-
       const banner = await loader.getHarness(TnBannerHarness);
       expect(await banner.getText()).toContain('You can use either an API Token or the combination of Cloudflare Email + API Key, but not both');
     });
@@ -239,12 +206,6 @@ describe('AcmednsFormComponent', () => {
 
       spectator.detectChanges();
 
-      expect(spectator.component.formGroup.errors).toEqual({
-        cloudflareApiKey: {
-          message: 'Cloudflare Email requires Global API Key',
-        },
-      });
-
       const banner = await loader.getHarness(TnBannerHarness);
       expect(await banner.getText()).toContain('Cloudflare Email requires Global API Key');
     });
@@ -256,12 +217,6 @@ describe('AcmednsFormComponent', () => {
 
       spectator.detectChanges();
 
-      expect(spectator.component.formGroup.errors).toEqual({
-        cloudflareEmailRequired: {
-          message: 'API Key requires Cloudflare Email',
-        },
-      });
-
       const banner = await loader.getHarness(TnBannerHarness);
       expect(await banner.getText()).toContain('API Key requires Cloudflare Email');
     });
@@ -270,12 +225,6 @@ describe('AcmednsFormComponent', () => {
       await selectAuthenticator('cloudflare');
 
       spectator.detectChanges();
-
-      expect(spectator.component.formGroup.errors).toEqual({
-        cloudflareAuth: {
-          message: 'Either API Token or Cloudflare Email + API Key must be provided',
-        },
-      });
 
       // When cloudflareAuth is the only error, it shows as a warning banner (not an error banner)
       const banner = await loader.getHarness(TnBannerHarness);
@@ -290,9 +239,7 @@ describe('AcmednsFormComponent', () => {
       spectator.detectChanges();
 
       // Invalid email creates cloudflareEmailInvalid error (red)
-      // Validator returns first error, so only emailInvalid is present
-      expect(spectator.component.formGroup.errors?.['cloudflareEmailInvalid']).toBeTruthy();
-
+      // Only the first problem is shown
       const banner = await loader.getHarness(TnBannerHarness);
       const bannerText = await banner.getText();
       expect(bannerText).toContain('Cloudflare Email must be a valid email address');
@@ -308,7 +255,7 @@ describe('AcmednsFormComponent', () => {
 
       spectator.detectChanges();
 
-      expect(spectator.component.formGroup.errors).toBeNull();
+      expect(await loader.getAllHarnesses(TnBannerHarness)).toHaveLength(0);
     });
 
     it('validates successfully with Email and API Key', async () => {
@@ -320,7 +267,7 @@ describe('AcmednsFormComponent', () => {
 
       spectator.detectChanges();
 
-      expect(spectator.component.formGroup.errors).toBeNull();
+      expect(await loader.getAllHarnesses(TnBannerHarness)).toHaveLength(0);
     });
 
     it('does not validate for non-Cloudflare authenticators', async () => {
@@ -338,7 +285,7 @@ describe('AcmednsFormComponent', () => {
       spectator.detectChanges();
 
       // Cloudflare validator shouldn't run for route53
-      expect(spectator.component.formGroup.errors).toBeNull();
+      expect(await loader.getAllHarnesses(TnBannerHarness)).toHaveLength(0);
     });
   });
 });

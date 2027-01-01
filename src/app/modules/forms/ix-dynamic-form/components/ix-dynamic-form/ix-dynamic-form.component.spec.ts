@@ -1,14 +1,14 @@
-import {
-  FormGroup, ReactiveFormsModule,
-} from '@angular/forms';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { form } from '@angular/forms/signals';
 import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
 import { TnFormSectionComponent } from '@truenas/ui-components';
 import { MockComponent } from 'ng-mocks';
 import { AddListItemEvent, DeleteListItemEvent, DynamicFormSchema } from 'app/interfaces/dynamic-form-schema.interface';
 import { IxDynamicFormItemComponent } from 'app/modules/forms/ix-dynamic-form/components/ix-dynamic-form/ix-dynamic-form-item/ix-dynamic-form-item.component';
 import { IxDynamicFormComponent } from 'app/modules/forms/ix-dynamic-form/components/ix-dynamic-form/ix-dynamic-form.component';
+import { DynamicFormValue } from 'app/modules/forms/ix-dynamic-form/dynamic-form.types';
 
-const dynamicForm = new FormGroup({});
 const dynamicSection = [
   { name: 'section_1', description: '', schema: [{}, {}] },
   { name: 'section_2', description: '', schema: [{}] },
@@ -21,13 +21,13 @@ describe('IxDynamicFormComponent', () => {
   const createComponent = createComponentFactory({
     component: IxDynamicFormComponent,
     imports: [
-      ReactiveFormsModule,
       MockComponent(IxDynamicFormItemComponent),
       MockComponent(TnFormSectionComponent),
     ],
   });
 
   beforeEach(() => {
+    const dynamicForm = TestBed.runInInjectionContext(() => form(signal<DynamicFormValue>({})));
     spectator = createComponent({
       props: { dynamicForm, dynamicSection },
     });

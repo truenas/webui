@@ -1,14 +1,4 @@
 {
-  "src/app/interfaces/app-schema.interface.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/interfaces/dynamic-form-schema.interface.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/modules/dialog/components/reboot-required-dialog/reboot-required-dialog.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
@@ -20,31 +10,6 @@
     }
   },
   "src/app/modules/feedback/components/file-ticket/file-ticket.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/modules/forms/ix-dynamic-form/components/ix-dynamic-form/classes/custom-untped-form-array.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/modules/forms/ix-dynamic-form/components/ix-dynamic-form/classes/custom-untyped-form-group.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/modules/forms/ix-dynamic-form/components/ix-dynamic-form/ix-dynamic-form-item/ix-dynamic-form-item.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
-    }
-  },
-  "src/app/modules/forms/ix-dynamic-form/components/ix-dynamic-form/ix-dynamic-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/modules/forms/ix-dynamic-form/components/ix-dynamic-wizard/ix-dynamic-wizard.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }
@@ -129,11 +94,6 @@
       "count": 1
     }
   },
-  "src/app/pages/apps/components/app-wizard/app-wizard.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
   "src/app/pages/apps/components/docker-images/docker-image-delete-dialog/docker-image-delete-dialog.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
@@ -182,11 +142,6 @@
   "src/app/pages/containers/components/container-wizard/select-image-dialog/select-image-dialog.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
-    }
-  },
-  "src/app/pages/credentials/certificates-dash/acmedns-form/acmedns-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
     }
   },
   "src/app/pages/dashboard/components/widget-group-form/widget-group-slot-form/widget-group-slot-form.component.ts": {
@@ -272,11 +227,6 @@
   "src/app/pages/directory-service/components/leave-domain-dialog/leave-domain-dialog.component.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
-    }
-  },
-  "src/app/pages/reports-dashboard/components/exporters/reporting-exporters-form/reporting-exporters-form.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 2
     }
   },
   "src/app/pages/reports-dashboard/components/reports-global-controls/reports-global-controls.component.ts": {
@@ -415,11 +365,6 @@
     }
   },
   "src/app/pages/vm/vm-list/delete-vm-dialog/delete-vm-dialog.component.ts": {
-    "webui/no-new-reactive-forms": {
-      "count": 1
-    }
-  },
-  "src/app/services/schema/app-schema.service.ts": {
     "webui/no-new-reactive-forms": {
       "count": 1
     }

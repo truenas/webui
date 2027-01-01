@@ -1,16 +1,13 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, input, OnInit, output, inject,
-  signal,
+  ChangeDetectionStrategy, Component, computed, input, output,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { UntypedFormArray, UntypedFormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FieldTree } from '@angular/forms/signals';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   InputType,
   TnAutocompleteComponent,
   TnCheckboxComponent,
-  TnFormErrorsComponent,
   TnFormFieldComponent,
   TnFormListComponent,
   TnFormListItemComponent,
@@ -20,11 +17,8 @@ import {
   TnTestIdDirective,
   TnTooltipDirective, TnFilePickerComponent,
 } from '@truenas/ui-components';
-import { BehaviorSubject } from 'rxjs';
-import { distinctUntilChanged, filter, map, take } from 'rxjs/operators';
 import { CodeEditorLanguage } from 'app/enums/code-editor-language.enum';
 import { DynamicFormSchemaType } from 'app/enums/dynamic-form-schema-type.enum';
-import { ChartSchemaNode } from 'app/interfaces/app.interface';
 import {
   AddListItemEvent,
   DeleteListItemEvent, DynamicFormSchemaDict, DynamicFormSchemaEnum, DynamicFormSchemaExplorer,
@@ -37,8 +31,9 @@ import { IxCodeEditorComponent } from 'app/modules/forms/controls/ix-code-editor
 import { IxIpInputWithNetmaskComponent } from 'app/modules/forms/controls/ix-ip-input-with-netmask/ix-ip-input-with-netmask.component';
 import { CreateDatasetActionPipe } from 'app/modules/forms/file-picker/create-dataset-action.pipe';
 import { FilePickerSourcePipe } from 'app/modules/forms/file-picker/file-picker-source.pipe';
-import { CustomUntypedFormField } from 'app/modules/forms/ix-dynamic-form/components/ix-dynamic-form/classes/custom-untyped-form-field';
-import { CastPipe } from 'app/modules/pipes/cast/cast.pipe';
+import { DynamicFormTree } from 'app/modules/forms/ix-dynamic-form/dynamic-form.types';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { fieldAt } from 'app/modules/forms/signal-forms/signal-forms.utils';
 import { SchedulerComponent } from 'app/modules/scheduler/components/scheduler/scheduler.component';
 
 @Component({
@@ -57,13 +52,12 @@ import { SchedulerComponent } from 'app/modules/scheduler/components/scheduler/s
     CreateDatasetActionPipe,
     TnFormListComponent,
     TnFormListItemComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     SchedulerComponent,
     TnTestIdDirective,
     TnTooltipDirective,
     TnIconComponent,
     IxCodeEditorComponent,
-    TnFormErrorsComponent,
     TnFormFieldComponent,
     TnInputComponent,
     TnSelectComponent,
@@ -71,148 +65,55 @@ import { SchedulerComponent } from 'app/modules/scheduler/components/scheduler/s
     TnAutocompleteComponent,
     IxIpInputWithNetmaskComponent,
     TranslateModule,
-    CastPipe,
     AsyncPipe,
   ],
 })
-export class IxDynamicFormItemComponent implements OnInit, AfterViewInit {
-  private changeDetectorRef = inject(ChangeDetectorRef);
-  private destroyRef = inject(DestroyRef);
-
-  readonly dynamicForm = input.required<UntypedFormGroup>();
+export class IxDynamicFormItemComponent {
+  /** The group the question is asked in: the form itself, a dict, or a list row. */
+  readonly dynamicForm = input.required<DynamicFormTree>();
   readonly dynamicSchema = input.required<DynamicFormSchemaNode>();
   readonly isEditMode = input<boolean>();
-
-  protected readonly InputType = InputType;
-  protected readonly isHidden = signal(false);
 
   readonly addListItem = output<AddListItemEvent>();
   readonly deleteListItem = output<DeleteListItemEvent>();
 
-  readonly DynamicFormSchemaType = DynamicFormSchemaType;
-  readonly CodeEditorLanguage = CodeEditorLanguage;
+  protected readonly InputType = InputType;
+  protected readonly DynamicFormSchemaType = DynamicFormSchemaType;
+  protected readonly CodeEditorLanguage = CodeEditorLanguage;
 
-  get isAllListControlsDisabled(): boolean {
+  /** The question's own field. `null` while the form has no such key. */
+  protected readonly field = computed(() => {
+    return fieldAt(this.dynamicForm() as FieldTree<unknown>, [this.dynamicSchema().controlName]);
+  });
+
+  protected readonly isHidden = computed(() => this.field()?.().hidden() ?? false);
+
+  /** The field of a dict, as the group its attributes are asked in. */
+  protected readonly group = computed(() => this.field() as DynamicFormTree);
+
+  /** The field of a list. */
+  protected readonly list = computed(() => this.field() as FieldTree<unknown[]>);
+
+  protected readonly rows = computed(() => {
+    const list = this.list();
+    return list().value().map((_, index) => fieldAt(list as FieldTree<unknown>, [index]) as DynamicFormTree);
+  });
+
+  protected readonly isAllListControlsDisabled = computed(() => {
     return (this.dynamicSchema() as DynamicFormSchemaList).items.every((item) => {
       return item.editable !== undefined && item.editable !== null && !item.editable;
     });
-  }
+  });
 
-  ngOnInit(): void {
-    const dependsOn = this.dynamicSchema()?.dependsOn;
-
-    dependsOn?.forEach((depend) => {
-      this.dynamicForm()?.valueChanges.pipe(
-        map((changes: Record<string, unknown>) => {
-          return changes[depend];
-        }),
-        filter((x) => x != null),
-        distinctUntilChanged(),
-        takeUntilDestroyed(this.destroyRef),
-      ).subscribe(() => {
-        this.changeDetectorRef.markForCheck();
-      });
+  protected addControl(): void {
+    this.addListItem.emit({
+      list: this.list(),
+      schema: (this.dynamicSchema() as DynamicFormSchemaList).itemsSchema,
     });
-    if (
-      this.dynamicSchema()?.editable !== undefined
-      && !this.dynamicSchema()?.editable
-    ) {
-      this.dynamicForm()?.get(this.dynamicSchema().controlName)?.disable();
-    }
-
-    if (this.dynamicSchema()?.hidden) {
-      (this.dynamicForm().controls[this.dynamicSchema().controlName] as CustomUntypedFormField)?.hidden$?.next(true);
-    }
-
-    this.isHidden$?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((isHidden) => this.isHidden.set(isHidden));
   }
 
-  /**
-   * Seeds a list schema's `default` entries on a create form, after the view renders the `FormArray`.
-   * Waits until the list is visible via `hidden$`, not `schema.hidden`, because `show_if` hides through
-   * the subject alone. Seeding a hidden list would re-enable it (`FormArray.push` re-enables an array
-   * holding an enabled control), sending a question the user never saw in the install payload.
-   */
-  ngAfterViewInit(): void {
-    const schema = this.dynamicSchema();
-    if (
-      schema.type !== DynamicFormSchemaType.List
-      || this.isEditMode()
-      || schema.hidden
-      || !schema.default?.length
-    ) {
-      return;
-    }
-
-    // The macrotask is cancelled on destroy rather than left to expire harmlessly: its callback
-    // subscribes with `takeUntilDestroyed`, which registers the `DestroyRef` hook at subscribe
-    // time and throws NG0911 once the view is gone. A list nested in a `show_if`-gated dict is
-    // torn down by the relation's own `timer(0)`, one macrotask ahead of this one.
-    const seedTimeout = setTimeout(() => {
-      const seed = (): void => {
-        schema.default?.forEach((defaultValue: Record<string, unknown>) => {
-          this.addControl(
-            schema.itemsSchema?.map((item: ChartSchemaNode) => ({
-              ...item,
-              schema: {
-                ...item.schema,
-                default: defaultValue?.[item.variable]
-                  ?? (typeof defaultValue !== 'object' ? defaultValue : item.schema.default),
-              },
-            })),
-          );
-        });
-
-        this.changeDetectorRef.markForCheck();
-      };
-
-      // A control built outside `app-schema` — a plain `FormArray` — carries no subject and is
-      // never hidden.
-      const hidden$ = this.isHidden$;
-      if (!hidden$) {
-        seed();
-        return;
-      }
-
-      // Waiting for the first *visible* emission rather than reading the subject once: a list
-      // gated by a `show_if` is hidden on a `timer(0)` and revealed again whenever the user
-      // satisfies the relation, and its object-shaped defaults have nowhere else to come from —
-      // `AppSchemaService.getItemsToPopulate` skips those deliberately. `take(1)` is what keeps a
-      // question that is hidden and shown repeatedly from stacking a fresh set of defaults each
-      // time, which is what the legacy list control did by being rebuilt on every re-show.
-      hidden$.pipe(
-        filter((isHidden) => !isHidden),
-        take(1),
-        takeUntilDestroyed(this.destroyRef),
-      ).subscribe(() => seed());
-    });
-
-    this.destroyRef.onDestroy(() => clearTimeout(seedTimeout));
-  }
-
-  get getFormArray(): UntypedFormArray {
-    return this.dynamicForm().controls[this.dynamicSchema().controlName] as UntypedFormArray;
-  }
-
-  get isHidden$(): BehaviorSubject<boolean> {
-    return (this.dynamicForm().controls[this.dynamicSchema().controlName] as CustomUntypedFormField)?.hidden$;
-  }
-
-  addControl(schema?: ChartSchemaNode[]): void {
-    const dynamicSchema = this.dynamicSchema();
-    if (dynamicSchema.type === DynamicFormSchemaType.List) {
-      this.addListItem.emit({
-        array: this.getFormArray,
-        schema: schema || dynamicSchema.itemsSchema,
-      });
-    }
-  }
-
-  removeControl(index: number): void {
-    this.deleteListItem.emit({
-      array: this.getFormArray,
-      index,
-    });
+  protected removeControl(index: number): void {
+    this.deleteListItem.emit({ list: this.list(), index });
   }
 
   addControlNext(event: AddListItemEvent): void {
