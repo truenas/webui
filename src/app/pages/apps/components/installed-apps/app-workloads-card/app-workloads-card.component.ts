@@ -8,7 +8,6 @@ import {
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltip } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
-import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { TranslateModule } from '@ngx-translate/core';
 import { TnIconComponent } from '@truenas/ui-components';
 import { AppState } from 'app/enums/app-state.enum';
@@ -80,7 +79,7 @@ export class AppWorkloadsCardComponent {
     if (!this.hasWebShellAccess()) {
       return helptextGlobal.webShellAccessDenied;
     }
-    return T('You do not have permission to open this shell.');
+    return helptextGlobal.shellAccessDenied;
   });
 
   protected readonly appContainerStateLabels = appContainerStateLabels;

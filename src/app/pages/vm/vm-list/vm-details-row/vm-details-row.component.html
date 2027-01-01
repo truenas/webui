@@ -122,6 +122,7 @@
 
 @if (vmStateInfo().isRunning) {
   <button
+    *ixRequiresRoles="requiredRoles"
     mat-button
     [ixTest]="['open_serial_shell', vm().id]"
     [attr.aria-label]="'Serial Shell' | translate"

@@ -21,7 +21,7 @@
 
           <tn-icon
             library="mdi"
-            [name]="hasWebShellAccess() ? 'console-line' : 'lock'"
+            [name]="canAccessShell() ? 'console-line' : 'lock'"
             [ariaLabel]="shellTooltip() | translate"
           ></tn-icon>
         </a>

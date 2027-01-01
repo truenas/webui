@@ -2,29 +2,50 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
+import { MatButtonHarness } from '@angular/material/button/testing';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { provideMockStore } from '@ngrx/store/testing';
 import { TnIconHarness } from '@truenas/ui-components';
 import {
-  EMPTY, of, Subject, throwError,
+  defer, EMPTY, of, Observable, Subject, throwError,
 } from 'rxjs';
 import { take, tap } from 'rxjs/operators';
 import { MockAuthService } from 'app/core/testing/classes/mock-auth.service';
 import { mockApi } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
+import { ShellErrorCode } from 'app/enums/api.enum';
 import { Role } from 'app/enums/role.enum';
 import { helptextGlobal } from 'app/helptext/global-helptext';
 import { LoggedInUser } from 'app/interfaces/ds-cache.interface';
-import { ShellConnectedEvent } from 'app/interfaces/shell.interface';
+import { Preferences } from 'app/interfaces/preferences.interface';
+import { ShellConnectedEvent, ShellFailedEvent } from 'app/interfaces/shell.interface';
 import { TerminalConfiguration } from 'app/interfaces/terminal.interface';
 import { AuthService } from 'app/modules/auth/auth.service';
 import { TerminalComponent } from 'app/modules/terminal/components/terminal/terminal.component';
 import { ShellService } from 'app/services/shell.service';
+import { selectPreferences } from 'app/store/preferences/preferences.selectors';
 
 // Loading the real @xterm/xterm module touches a canvas at import time, which jsdom logs as
-// "not implemented" and jest-fail-on-console turns into a failure. The terminal is never
-// instantiated in these tests, so a lightweight stub is enough.
-jest.mock('@xterm/xterm', () => ({ Terminal: jest.fn() }));
+// "not implemented" and jest-fail-on-console turns into a failure. The stubs are wide enough for
+// the refused-shell tests to run the component's real connect path.
+const mockOpenTerminal = jest.fn();
+jest.mock('@xterm/xterm', () => ({
+  Terminal: jest.fn(() => ({
+    loadAddon: jest.fn(),
+    open: (...args: unknown[]) => { mockOpenTerminal(...args); },
+    options: {},
+  })),
+}));
+
+jest.mock('@xterm/addon-fit', () => ({
+  FitAddon: jest.fn(() => ({ fit: jest.fn() })),
+}));
+
+// Never settles by default, so that no terminal is drawn after a test has finished.
+const mockLoadFont = jest.fn((): Promise<void> => new Promise(() => {}));
+jest.mock('fontfaceobserver', () => jest.fn(() => ({
+  load: () => mockLoadFont(),
+})));
 
 // Mock the terminal logic from TerminalComponent
 class TestTerminalReconnectLogic {
@@ -336,6 +357,8 @@ describe('TerminalComponent access control', () => {
   let shellService: ShellService;
   let loader: HarnessLoader;
   let getOneTimeToken: jest.Mock;
+  let shellConnected$: Subject<ShellConnectedEvent>;
+  let shellFailed$: Subject<ShellFailedEvent>;
 
   const accessDeniedText = helptextGlobal.webShellAccessDenied;
 
@@ -347,21 +370,28 @@ describe('TerminalComponent access control', () => {
       mockProvider(ShellService, {
         connect: jest.fn(),
         disconnectIfSessionActive: jest.fn(),
-        shellConnected$: new Subject<ShellConnectedEvent>().asObservable(),
+        // defer() because the factory is evaluated once, and each test has its own subjects.
+        shellConnected$: defer(() => shellConnected$),
+        shellFailed$: defer(() => shellFailed$),
       }),
     ],
     providers: [
       mockApi(),
-      provideMockStore(),
+      provideMockStore({ selectors: [{ selector: selectPreferences, value: {} as Preferences }] }),
       mockAuth(),
     ],
   });
 
+  beforeEach(() => {
+    shellConnected$ = new Subject<ShellConnectedEvent>();
+    shellFailed$ = new Subject<ShellFailedEvent>();
+  });
+
   function setupComponent(
     conf: TerminalConfiguration,
-    options: { webShell?: boolean } = {},
+    options: { webShell?: boolean; token$?: Observable<string> } = {},
   ): void {
-    const { webShell = true } = options;
+    const { webShell = true, token$ = EMPTY } = options;
 
     spectator = createComponent({
       props: { conf },
@@ -375,9 +405,9 @@ describe('TerminalComponent access control', () => {
         web_shell: webShell,
       },
     } as LoggedInUser);
-    // Prevent terminal/websocket initialization in tests. getOneTimeToken is the first call
+    // No token by default, which prevents terminal/websocket initialization. getOneTimeToken is the first call
     // startShell() makes, so it doubles as a probe for whether the connect path ran.
-    getOneTimeToken = jest.fn(() => EMPTY);
+    getOneTimeToken = jest.fn(() => token$);
     (authService as unknown as AuthService).getOneTimeToken = getOneTimeToken;
 
     spectator.detectChanges();
@@ -399,5 +429,61 @@ describe('TerminalComponent access control', () => {
 
     expect(await getLockIcon()).toBeNull();
     expect(getOneTimeToken).toHaveBeenCalled();
+  });
+
+  describe('refused shell', () => {
+    const getReconnectButton = (): Promise<MatButtonHarness | null> => {
+      return loader.getHarnessOrNull(MatButtonHarness.with({ text: 'Reconnect' }));
+    };
+
+    /** Middleware answers `failed`, and the service then closes the socket. */
+    function refuseShell(error: ShellErrorCode): void {
+      shellFailed$.next({ error, reason: 'Refused' });
+      shellConnected$.next({ connected: false });
+      spectator.detectChanges();
+    }
+
+    beforeEach(() => {
+      mockOpenTerminal.mockClear();
+    });
+
+    it('shows a restricted-access warning instead of retrying when the user lacks the shell\'s role', async () => {
+      setupComponent({ connectionData: { container_id: 1, use_console: false } }, { token$: of('token') });
+
+      refuseShell(ShellErrorCode.NoAccess);
+
+      expect(await getLockIcon()).not.toBeNull();
+      expect(spectator.fixture.nativeElement).toHaveText(helptextGlobal.shellAccessDenied);
+      expect(spectator.fixture.nativeElement).not.toHaveText('Connecting to instance shell...');
+      expect(await getReconnectButton()).toBeNull();
+      expect(shellService.connect).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not draw the terminal when the font loads after the shell was refused', async () => {
+      let finishLoading: () => void = () => {};
+      mockLoadFont.mockReturnValueOnce(new Promise<void>((resolve) => {
+        finishLoading = resolve;
+      }));
+      setupComponent({ connectionData: {} }, { token$: of('token') });
+
+      refuseShell(ShellErrorCode.NoAccess);
+      finishLoading();
+      await spectator.fixture.whenStable();
+
+      expect(mockOpenTerminal).not.toHaveBeenCalled();
+    });
+
+    it('retries once and then offers Reconnect when the shell fails for another reason', async () => {
+      setupComponent({ connectionData: {} }, { token$: of('token') });
+
+      refuseShell(ShellErrorCode.NotAuthenticated);
+      expect(shellService.connect).toHaveBeenCalledTimes(2);
+      expect(await getReconnectButton()).toBeNull();
+
+      refuseShell(ShellErrorCode.NotAuthenticated);
+      expect(shellService.connect).toHaveBeenCalledTimes(2);
+      expect(await getLockIcon()).toBeNull();
+      expect(await getReconnectButton()).not.toBeNull();
+    });
   });
 });
