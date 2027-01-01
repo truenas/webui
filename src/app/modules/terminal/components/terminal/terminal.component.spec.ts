@@ -9,10 +9,11 @@ import {
 import { MockAuthService } from 'app/core/testing/classes/mock-auth.service';
 import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
+import { ShellErrorCode } from 'app/enums/api.enum';
 import { Role } from 'app/enums/role.enum';
 import { helptextGlobal } from 'app/helptext/global-helptext';
 import { LoggedInUser } from 'app/interfaces/ds-cache.interface';
-import { ShellConnectedEvent } from 'app/interfaces/shell.interface';
+import { ShellConnectedEvent, ShellFailedEvent } from 'app/interfaces/shell.interface';
 import { TerminalConfiguration } from 'app/interfaces/terminal.interface';
 import { AuthService } from 'app/modules/auth/auth.service';
 import { TerminalComponent } from 'app/modules/terminal/components/terminal/terminal.component';
@@ -54,6 +55,7 @@ describe('TerminalComponent', () => {
   let loader: HarnessLoader;
   let shellService: ShellService;
   let shellConnected$: Subject<ShellConnectedEvent>;
+  let shellFailed$: Subject<ShellFailedEvent>;
   let getOneTimeToken: jest.Mock<Observable<string>>;
 
   const instanceShellConf: TerminalConfiguration = {
@@ -69,6 +71,7 @@ describe('TerminalComponent', () => {
         // defer() so each test's fresh Subject is resolved at subscribe time — the factory
         // itself is only evaluated once, so a plain Subject would leak between tests.
         shellConnected$: defer(() => shellConnected$),
+        shellFailed$: defer(() => shellFailed$),
       }),
     ],
     providers: [
@@ -84,10 +87,12 @@ describe('TerminalComponent', () => {
 
   beforeEach(() => {
     shellConnected$ = new Subject<ShellConnectedEvent>();
+    shellFailed$ = new Subject<ShellFailedEvent>();
   });
 
   afterEach(() => {
     shellConnected$.complete();
+    shellFailed$.complete();
   });
 
   function setupTerminal(options: {
@@ -156,6 +161,55 @@ describe('TerminalComponent', () => {
       expect(await getLockIcon()).toBeNull();
       expect(getOneTimeToken).toHaveBeenCalledTimes(1);
       expect(shellService.connect).toHaveBeenCalledWith('initial-token', instanceShellConf.connectionData);
+    });
+  });
+
+  describe('refused shell', () => {
+    /** Middleware answers `failed`, and the service then closes the socket. */
+    function refuseShell(error: ShellErrorCode): void {
+      shellFailed$.next({ error, reason: 'Refused' });
+      shellConnected$.next({ connected: false });
+      spectator.detectChanges();
+    }
+
+    it('shows a restricted-access warning instead of retrying when the user lacks the shell\'s role', async () => {
+      setupTerminal({ conf: instanceShellConf });
+
+      refuseShell(ShellErrorCode.NoAccess);
+
+      expect(await getLockIcon()).not.toBeNull();
+      expect(spectator.fixture.nativeElement).toHaveText(helptextGlobal.shellAccessDenied);
+      expect(spectator.fixture.nativeElement).not.toHaveText('Connecting to instance shell...');
+      expect(await getReconnectButton()).toBeNull();
+      expect(shellService.connect).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not draw the terminal when the font loads after the shell was refused', async () => {
+      jest.mocked(ResizeObserver).mockClear();
+      let finishLoading: () => void = () => {};
+      mockLoadFont.mockReturnValueOnce(new Promise<void>((resolve) => {
+        finishLoading = resolve;
+      }));
+      setupTerminal();
+
+      refuseShell(ShellErrorCode.NoAccess);
+      finishLoading();
+      await spectator.fixture.whenStable();
+
+      expect(ResizeObserver).not.toHaveBeenCalled();
+    });
+
+    it('retries once and then offers Reconnect when the shell fails for another reason', async () => {
+      setupTerminal();
+
+      refuseShell(ShellErrorCode.NotAuthenticated);
+      expect(shellService.connect).toHaveBeenCalledTimes(2);
+      expect(await getReconnectButton()).toBeNull();
+
+      refuseShell(ShellErrorCode.NotAuthenticated);
+      expect(shellService.connect).toHaveBeenCalledTimes(2);
+      expect(await getLockIcon()).toBeNull();
+      expect(await getReconnectButton()).not.toBeNull();
     });
   });
 

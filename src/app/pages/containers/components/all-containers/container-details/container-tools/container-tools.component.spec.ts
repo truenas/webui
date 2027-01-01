@@ -4,12 +4,15 @@ import { signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
 import { TnIconHarness } from '@truenas/ui-components';
+import { of } from 'rxjs';
 import { MockAuthService } from 'app/core/testing/classes/mock-auth.service';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { ContainerStatus } from 'app/enums/container.enum';
 import { Role } from 'app/enums/role.enum';
+import { helptextGlobal } from 'app/helptext/global-helptext';
 import { Container } from 'app/interfaces/container.interface';
 import { LoggedInUser } from 'app/interfaces/ds-cache.interface';
+import { AuthService } from 'app/modules/auth/auth.service';
 import {
   ContainerToolsComponent,
 } from 'app/pages/containers/components/all-containers/container-details/container-tools/container-tools.component';
@@ -48,11 +51,14 @@ describe('ContainerToolsComponent', () => {
 
   beforeEach(() => {
     selectedContainer.set(runningContainer);
-    spectator = createComponent();
-    loader = TestbedHarnessEnvironment.loader(spectator.fixture);
   });
 
   describe('shell', () => {
+    beforeEach(() => {
+      spectator = createComponent();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    });
+
     it('shows a Shell row with a trailing icon', async () => {
       expect(spectator.query('tn-list-item')).toHaveText('Shell');
       expect(spectator.query('tn-list-item')).toHaveAttribute('data-test', 'link-open-shell');
@@ -101,6 +107,37 @@ describe('ContainerToolsComponent', () => {
     it('does not navigate when the user lacks web_shell access', () => {
       denyWebShellAccess();
 
+      spectator.click('tn-list-item');
+
+      expect(spectator.inject(Router).navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  // MockAuthService.hasRole() always resolves true, so mock AuthService directly.
+  describe('without the container write role', () => {
+    const createDeniedComponent = createComponentFactory({
+      component: ContainerToolsComponent,
+      providers: [
+        mockProvider(ContainersStore, { selectedContainer }),
+        mockProvider(Router, { navigate: jest.fn() }),
+        mockProvider(AuthService, { hasRole: () => of(false), hasWebShellAccess$: of(true) }),
+      ],
+    });
+
+    beforeEach(() => {
+      spectator = createDeniedComponent();
+      loader = TestbedHarnessEnvironment.loader(spectator.fixture);
+    });
+
+    it('locks the Shell row and names the missing permission', async () => {
+      const icon = await loader.getHarness(TnIconHarness);
+
+      expect(await icon.getName()).toBe('lock');
+      expect(spectator.query(`[aria-label="${helptextGlobal.shellAccessDenied}"]`)).toExist();
+      expect(spectator.query('tn-list-item')).toHaveAttribute('aria-disabled', 'true');
+    });
+
+    it('does not navigate when the Shell row is clicked', () => {
       spectator.click('tn-list-item');
 
       expect(spectator.inject(Router).navigate).not.toHaveBeenCalled();

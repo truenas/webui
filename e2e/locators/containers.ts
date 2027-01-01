@@ -221,8 +221,8 @@ export const containersLocators = {
     /**
      * "Shell", a `tn-list-item` with `[testId]="['link', 'open-shell']"`, written as is. Opens
      * `/containers/view/<id>/shell`. Clickable only while the container runs and the user has
-     * `web_shell`; otherwise `aria-disabled="true"`, which the call site sets because the library
-     * shows the state only as a class.
+     * both `web_shell` and `CONTAINER_WRITE`; otherwise `aria-disabled="true"`, which the call site sets
+     * because the library shows the state only as a class.
      */
     shell: '[data-test="link-open-shell"]',
     /**
