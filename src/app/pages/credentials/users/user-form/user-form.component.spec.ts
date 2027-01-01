@@ -379,6 +379,23 @@ describe('UserFormComponent', () => {
       expect(lastUpdatePayload().groups).toEqual([102]);
     });
 
+    it('sends the groups when the old primary group would be left behind as a membership', async () => {
+      // The record lists its primary group (101) among its memberships, which the form does not show.
+      testbed.tree().details.group().value.set(40);
+
+      await submit();
+
+      expect(lastUpdatePayload()).toEqual(expect.objectContaining({ group: 40, groups: [102, 103] }));
+    });
+
+    it('leaves the untouched groups of an immutable user out of the payload', async () => {
+      testbed = await setupUserForm({ editUser: { ...mockEditUser, immutable: true } });
+
+      await submit();
+
+      expect(lastUpdatePayload()).not.toHaveProperty('groups');
+    });
+
     it('sends a new password only when one was typed', async () => {
       await (await input('password')).setValue('new-secret');
       await (await input('password_confirm')).setValue('new-secret');
