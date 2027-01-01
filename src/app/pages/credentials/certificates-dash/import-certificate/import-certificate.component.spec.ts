@@ -2,7 +2,7 @@ import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectator/jest';
-import { of } from 'rxjs';
+import { EMPTY, of, throwError } from 'rxjs';
 import { mockApi, mockJob } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { CertificateCreateType } from 'app/enums/certificate-create-type.enum';
@@ -10,6 +10,8 @@ import { IxFormHarness } from 'app/modules/forms/ix-forms/testing/ix-form.harnes
 import { SlideInRef } from 'app/modules/slide-ins/slide-in-ref';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { ApiService } from 'app/modules/websocket/api.service';
+import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
+import { RequestTooLargeError } from 'app/services/errors/error.classes';
 import { ImportCertificateComponent } from './import-certificate.component';
 
 describe('ImportCertificateComponent', () => {
@@ -110,5 +112,32 @@ describe('ImportCertificateComponent', () => {
 
     expect(spectator.inject(SnackbarService).success).toHaveBeenCalled();
     expect(spectator.inject(SlideInRef).close).toHaveBeenCalledWith({ response: true });
+  });
+
+  it('shows the error and stays open, without reporting success, when the certificate is too large to send', async () => {
+    const error = new RequestTooLargeError('certificate.create', 228_393, 65_536);
+    jest.spyOn(spectator.inject(ApiService), 'job').mockReturnValue(throwError(() => error));
+    const showError = jest.spyOn(spectator.inject(ErrorHandlerService), 'showErrorModal').mockReturnValue(EMPTY);
+    await form.fillForm({ Name: 'test-ca-bundle', Certificate: '--BEING CERTIFICATE--' });
+
+    const importButton = await loader.getHarness(MatButtonHarness.with({ text: 'Import' }));
+    await importButton.click();
+
+    expect(showError).toHaveBeenCalledWith(error);
+    expect(spectator.inject(SnackbarService).success).not.toHaveBeenCalled();
+    expect(spectator.inject(SlideInRef).close).not.toHaveBeenCalled();
+    expect(await importButton.isDisabled()).toBe(false);
+  });
+
+  it('stays open without reporting success when the connection drops before the job finishes', async () => {
+    jest.spyOn(spectator.inject(ApiService), 'job').mockReturnValue(EMPTY);
+    await form.fillForm({ Name: 'test-cert', Certificate: '--BEING CERTIFICATE--' });
+
+    const importButton = await loader.getHarness(MatButtonHarness.with({ text: 'Import' }));
+    await importButton.click();
+
+    expect(spectator.inject(SnackbarService).success).not.toHaveBeenCalled();
+    expect(spectator.inject(SlideInRef).close).not.toHaveBeenCalled();
+    expect(await importButton.isDisabled()).toBe(false);
   });
 });

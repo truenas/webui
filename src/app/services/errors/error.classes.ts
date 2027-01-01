@@ -40,3 +40,17 @@ export class AbortedJobError extends Error {
     this.name = 'AbortedJob';
   }
 }
+
+/**
+ * A request that was not sent because middleware would close the connection over its size.
+ */
+export class RequestTooLargeError extends Error {
+  constructor(
+    public method: string,
+    public size: number,
+    public limit: number,
+  ) {
+    super(`Request '${method}' is too large to send: ${size} of at most ${limit} characters`);
+    this.name = 'RequestTooLargeError';
+  }
+}

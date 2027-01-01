@@ -9,7 +9,9 @@ import { JsonRpcError } from 'app/interfaces/api-message.interface';
 import { ErrorReport } from 'app/interfaces/error-report.interface';
 import { Job } from 'app/interfaces/job.interface';
 import { ErrorParserService } from 'app/services/errors/error-parser.service';
-import { AbortedJobError, ApiCallError, FailedJobError } from 'app/services/errors/error.classes';
+import {
+  AbortedJobError, ApiCallError, FailedJobError, RequestTooLargeError,
+} from 'app/services/errors/error.classes';
 
 const error = new Error('Dummy Error');
 const wsError = new ApiCallError({
@@ -257,6 +259,16 @@ describe('ErrorParserService', () => {
       expect(errorReport).toEqual({
         title: 'Error',
         message: 'Dummy Error',
+      });
+    });
+
+    it('says how large the data is and what the limit is when a request is too large to send', () => {
+      const report = spectator.service.parseError(new RequestTooLargeError('certificate.create', 65_537, 65_536));
+
+      expect(report).toEqual({
+        title: 'Data Is Too Large',
+        message: 'The data entered is too large to save: 64.01 KiB, and the limit is 64 KiB. '
+          + 'Shorten it, or split it into smaller parts and save them separately.',
       });
     });
 

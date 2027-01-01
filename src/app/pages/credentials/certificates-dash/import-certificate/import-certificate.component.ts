@@ -7,9 +7,10 @@ import { MatButton } from '@angular/material/button';
 import { MatCard, MatCardContent } from '@angular/material/card';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { omit } from 'lodash-es';
-import { of } from 'rxjs';
+import { filter, of } from 'rxjs';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
 import { CertificateCreateType } from 'app/enums/certificate-create-type.enum';
+import { JobState } from 'app/enums/job-state.enum';
 import { Role } from 'app/enums/role.enum';
 import { helptextSystemCertificates } from 'app/helptext/system/certificates';
 import { CertificateCreate } from 'app/interfaces/certificate.interface';
@@ -100,13 +101,17 @@ export class ImportCertificateComponent {
     const payload = this.getPayload();
 
     this.api.job('certificate.create', [payload])
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        // The stream also completes when the connection drops, so only a finished job counts as success.
+        filter((job) => job.state === JobState.Success),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
-        complete: () => {
-          this.isLoading.set(false);
+        next: () => {
           this.snackbar.success(this.translate.instant('Certificate has been created.'));
           this.slideInRef.close({ response: true });
         },
+        complete: () => this.isLoading.set(false),
         error: (error: unknown) => {
           this.isLoading.set(false);
           this.errorHandler.showErrorModal(error);
