@@ -133,6 +133,7 @@
 
 @if (vmStateInfo().isRunning) {
   <tn-button
+    *ixRequiresRoles="requiredRoles"
     icon="mdi-chevron-right"
     [label]="'Serial Shell' | translate"
     [ariaLabel]="'Serial Shell' | translate"

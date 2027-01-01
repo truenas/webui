@@ -6,7 +6,7 @@ import { WebSocketSubject } from 'rxjs/webSocket';
 import { ShellMessageType } from 'app/enums/api.enum';
 import { WEBSOCKET } from 'app/helpers/websocket.helper';
 import { WINDOW } from 'app/helpers/window.helper';
-import { ShellConnectedEvent } from 'app/interfaces/shell.interface';
+import { ShellConnectedEvent, ShellFailedEvent } from 'app/interfaces/shell.interface';
 import { TerminalConnectionData } from 'app/interfaces/terminal.interface';
 
 @Injectable()
@@ -22,9 +22,11 @@ export class ShellService {
 
   private shellOutput = new EventEmitter<ArrayBuffer>();
   private shellConnected = new EventEmitter<ShellConnectedEvent>();
+  private shellFailed = new EventEmitter<ShellFailedEvent>();
 
   readonly shellOutput$ = this.shellOutput.asObservable();
   readonly shellConnected$ = this.shellConnected.asObservable();
+  readonly shellFailed$ = this.shellFailed.asObservable();
 
   connect(token: string, connectionData: TerminalConnectionData): void {
     this.disconnectIfSessionActive();
@@ -69,12 +71,19 @@ export class ShellService {
   private onMessage(msg: MessageEvent<ArrayBuffer | string>): void {
     if (typeof msg.data === 'string') {
       try {
-        const data = JSON.parse(msg.data) as { id?: string; msg: ShellMessageType };
+        const data = JSON.parse(msg.data) as { id?: string; msg: ShellMessageType; error?: ShellFailedEvent };
         if (data.msg === ShellMessageType.Connected) {
           this.shellConnected.emit({
             connected: true,
             id: data.id,
           });
+          return;
+        }
+
+        if (data.msg === ShellMessageType.Failed && data.error) {
+          this.shellFailed.emit(data.error);
+          // Middleware leaves a refused socket open, so nothing else would end the attempt.
+          this.disconnectIfSessionActive();
           return;
         }
       } catch (error: unknown) {
