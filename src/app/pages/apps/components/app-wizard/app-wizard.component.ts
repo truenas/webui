@@ -1,26 +1,25 @@
 import { AsyncPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject, OnDestroy, OnInit, viewChild,
+  ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, OnInit, signal, untracked, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
-  FormControl, NonNullableFormBuilder, ReactiveFormsModule, Validators,
-} from '@angular/forms';
+  disabled, FieldTree, form, pattern, required, SchemaPath,
+} from '@angular/forms/signals';
 import { ActivatedRoute, Router } from '@angular/router';
 import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TnAutocompleteComponent, TnButtonComponent, TnDialog, TnIconComponent, TnTestIdDirective } from '@truenas/ui-components';
+import { isArray, isEqual, isPlainObject, unset } from 'lodash-es';
 import {
-  isArray, isEqual, isPlainObject, unset,
-} from 'lodash-es';
-import {
-  BehaviorSubject, EMPTY, Observable, of, Subject, Subscription, timer,
+  BehaviorSubject, EMPTY, Observable, of, timer,
 } from 'rxjs';
 import {
   catchError,
   debounceTime,
   distinctUntilChanged,
-  filter, map, switchMap, take, tap,
+  filter, map, switchMap,
 } from 'rxjs/operators';
 import { customApp } from 'app/constants/catalog.constants';
 import { RequiresRolesDirective } from 'app/directives/requires-roles/requires-roles.directive';
@@ -36,7 +35,6 @@ import {
   ChartFormValues,
   App,
   ChartSchema,
-  ChartSchemaNode,
 } from 'app/interfaces/app.interface';
 import { CatalogApp } from 'app/interfaces/catalog.interface';
 import {
@@ -48,13 +46,15 @@ import { Job } from 'app/interfaces/job.interface';
 import { Option } from 'app/interfaces/option.interface';
 import { AuthService } from 'app/modules/auth/auth.service';
 import { DialogService } from 'app/modules/dialog/dialog.service';
-import { CustomUntypedFormField } from 'app/modules/forms/ix-dynamic-form/components/ix-dynamic-form/classes/custom-untyped-form-field';
 import {
   IxDynamicWizardComponent,
 } from 'app/modules/forms/ix-dynamic-form/components/ix-dynamic-wizard/ix-dynamic-wizard.component';
+import { DynamicFormTree, DynamicFormValue } from 'app/modules/forms/ix-dynamic-form/dynamic-form.types';
 import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
-import { IxValidatorsService } from 'app/modules/forms/ix-forms/services/ix-validators.service';
-import { forbiddenAsyncValues, forbiddenValuesError } from 'app/modules/forms/ix-forms/validators/forbidden-values-validation/forbidden-values-validation';
+import {
+  activeValue, fieldAt, FieldPath, toFormModel,
+} from 'app/modules/forms/signal-forms/signal-forms.utils';
+import { validateNotInAsync } from 'app/modules/forms/signal-forms/signal-validators';
 import { LoaderService } from 'app/modules/loader/loader.service';
 import { PageHeaderComponent } from 'app/modules/page-header/page-title-header/page-header.component';
 import { ReadOnlyComponent } from 'app/modules/page-header/readonly-badge/readonly-badge.component';
@@ -67,6 +67,7 @@ import { DockerStore } from 'app/pages/apps/store/docker.store';
 import { extractAppVersion } from 'app/pages/apps/utils/version-formatting.utils';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 import { PathConflictOptions, PathConflicts, PathConflictsService } from 'app/services/path-conflicts/path-conflicts.service';
+import { applyAppSchema } from 'app/services/schema/app-schema.rules';
 import { AppSchemaService } from 'app/services/schema/app-schema.service';
 
 @Component({
@@ -90,13 +91,10 @@ import { AppSchemaService } from 'app/services/schema/app-schema.service';
     TnTestIdDirective,
   ],
 })
-export class AppWizardComponent implements OnInit, OnDestroy {
-  private formBuilder = inject(NonNullableFormBuilder);
+export class AppWizardComponent implements OnInit {
   private dialogService = inject(DialogService);
   private appSchemaService = inject(AppSchemaService);
-  private validatorsService = inject(IxValidatorsService);
   private translate = inject(TranslateService);
-  private cdr = inject(ChangeDetectorRef);
   private activatedRoute = inject(ActivatedRoute);
   private appService = inject(ApplicationsService);
   private loader = inject(LoaderService);
@@ -115,24 +113,55 @@ export class AppWizardComponent implements OnInit, OnDestroy {
   appId: string;
   train: string;
   config: Record<string, ChartFormValue>;
-  catalogApp: CatalogApp;
-  isLoading = true;
-  appsLoaded = false;
-  isNew = true;
-  dynamicSection: DynamicWizardSchema[] = [];
-  rootDynamicSection: DynamicWizardSchema[] = [];
-  subscription = new Subscription();
-  chartSchema: ChartSchema['schema'];
-  initialFormValue: ChartFormValues;
+  protected readonly catalogApp = signal<CatalogApp | null>(null);
+  protected readonly isLoading = signal(true);
+  protected readonly appsLoaded = signal(false);
+  protected readonly isNew = signal(true);
 
-  forbiddenAppNames$ = this.appService.getAllApps().pipe(map((apps) => apps.map((app) => app.name)));
+  /** The schema of the installed app, or of the catalog version picked in the form. */
+  private readonly chartSchema = signal<ChartSchema['schema'] | null>(null);
 
-  form = this.formBuilder.group<ChartFormValues>({
-    release_name: '',
+  protected readonly dynamicSection = signal<DynamicWizardSchema[]>([]);
+
+  private readonly forbiddenAppNames$ = this.appService.getAllApps().pipe(map((apps) => apps.map((app) => app.name)));
+
+  /**
+   * The app's name and version, with the answers to its questions next to them. Which keys there are depends on the
+   * loaded schema, hence the loose type; {@link applyAppSchema} gives the questions their rules.
+   */
+  private readonly model = signal<DynamicFormValue>({ release_name: '' });
+
+  protected readonly form: DynamicFormTree = form(this.model, (path) => {
+    const name = path.release_name as SchemaPath<string>;
+    required(name);
+    pattern(name, /^[a-z]([a-z0-9-]*[a-z0-9])?$/, {
+      message: () => (this.translate.instant(this.helptext.appWizard.nameGroup.nameValidationRules)),
+    });
+    validateNotInAsync(name, this.forbiddenAppNames$, { when: () => this.isNew() });
+    disabled(name, { when: () => !this.isNew() });
+
+    required(path.version, { when: () => this.isNew() });
+
+    applyAppSchema(path, {
+      questions: () => this.chartSchema()?.questions ?? [],
+      isNew: () => this.isNew(),
+      form: () => this.form,
+    });
   });
 
-  searchControl = this.formBuilder.control('');
-  searchOptions: Option[] = [];
+  private initialFormValue = '';
+
+  // Sends the two search boxes' text to `handleSearchControl`; not part of the form.
+  protected readonly searchControl = new FormControl('', { nonNullable: true });
+
+  protected readonly searchOptions = computed<Option[]>(() => {
+    return this.appSchemaService.getSearchOptions(this.dynamicSection(), activeValue(this.form) as ChartFormValues);
+  }, { equal: isEqual });
+
+  // Built once per app, so that changing its version does not recreate the select the user is in.
+  private readonly rootSections = computed(() => this.getRootSections());
+
+  private readonly selectedVersion = computed(() => this.model().version as string | undefined);
 
   readonly helptext = helptextApps;
 
@@ -150,15 +179,18 @@ export class AppWizardComponent implements OnInit, OnDestroy {
   protected readonly requiredRoles = [Role.AppsWrite];
 
   get titlePrefix(): string {
-    return this.isNew ? this.translate.instant('Install') : this.translate.instant('Edit');
-  }
-
-  get showAppMetadata(): boolean {
-    return Boolean(this.catalogApp?.app_metadata && this.form?.controls['show_metadata']?.value);
+    return this.isNew() ? this.translate.instant('Install') : this.translate.instant('Edit');
   }
 
   get hasRequiredRoles(): Observable<boolean> {
     return this.authService.hasRole(this.requiredRoles);
+  }
+
+  constructor() {
+    effect(() => {
+      const version = this.selectedVersion();
+      untracked(() => this.onVersionSelected(version));
+    });
   }
 
   ngOnInit(): void {
@@ -167,14 +199,8 @@ export class AppWizardComponent implements OnInit, OnDestroy {
     this.handleSearchControl();
   }
 
-  ngOnDestroy(): void {
-    if (this.subscription) {
-      this.subscription.unsubscribe();
-    }
-  }
-
   canDeactivate(): Observable<boolean> {
-    const hasChanges = !isEqual(this.initialFormValue, this.form.getRawValue()) && this.form.dirty;
+    const hasChanges = this.form().dirty() && this.initialFormValue !== JSON.stringify(this.model());
 
     return hasChanges ? this.unsavedChangesService.showConfirmDialog() : of(true);
   }
@@ -194,12 +220,12 @@ export class AppWizardComponent implements OnInit, OnDestroy {
   }
 
   checkSectionInvalid(section: DynamicWizardSchema): boolean {
-    return !section.schema.every((item) => !this.form.controls[item.controlName].invalid);
+    return section.schema.some((item) => this.fieldAt([item.controlName])?.().invalid());
   }
 
   private loadApplicationForCreation(): void {
-    this.isNew = true;
-    this.isLoading = true;
+    this.isNew.set(true);
+    this.isLoading.set(true);
     this.appService
       .getCatalogAppDetails(this.appId, this.train)
       .pipe(this.loader.withLoader(), takeUntilDestroyed(this.destroyRef))
@@ -215,45 +241,16 @@ export class AppWizardComponent implements OnInit, OnDestroy {
       });
   }
 
-  updateSearchOption(): void {
-    this.searchOptions = this.appSchemaService.getSearchOptions(this.dynamicSection, this.form.value);
+  protected addItem(event: AddListItemEvent): void {
+    this.appSchemaService.addFormListItem(event);
   }
 
-  addItem(event: AddListItemEvent): void {
-    this.appSchemaService.addFormListItem({
-      event: {
-        ...event,
-        schema: event.schema.map((item) => ({ ...item, schema: { ...item.schema, immutable: false } })),
-      },
-      isNew: true,
-      isParentImmutable: false,
-    });
-  }
-
-  deleteItem(event: DeleteListItemEvent): void {
+  protected deleteItem(event: DeleteListItemEvent): void {
     this.appSchemaService.deleteFormListItem(event);
   }
 
-  private getFieldsHiddenOnForm(data: unknown, deleteField$: Subject<string>, path = ''): void {
-    if (path) {
-      // eslint-disable-next-line no-restricted-syntax
-      const formField = this.form.get(path) as CustomUntypedFormField;
-      formField?.hidden$?.pipe(take(1), takeUntilDestroyed(this.destroyRef)).subscribe((hidden) => {
-        if (hidden) {
-          deleteField$.next(path);
-        }
-      });
-    }
-    if (isPlainObject(data)) {
-      Object.keys(data as Record<string, unknown>).forEach((key) => {
-        this.getFieldsHiddenOnForm((data as Record<string, unknown>)[key], deleteField$, path ? path + '.' + key : key);
-      });
-    }
-    if (isArray(data)) {
-      for (let i = 0; i < data.length; i++) {
-        this.getFieldsHiddenOnForm(data[i], deleteField$, `${path}.${i}`);
-      }
-    }
+  private fieldAt(path: FieldPath): FieldTree<unknown> | null {
+    return fieldAt(this.form as FieldTree<unknown>, path);
   }
 
   /** Whether the wrapping `<ix-form>` will accept a submit right now; drives the Install/Update button. */
@@ -271,12 +268,12 @@ export class AppWizardComponent implements OnInit, OnDestroy {
     let check$: Observable<PathConflicts>;
     let job$: (options: PathConflictOptions) => Observable<Job>;
 
-    if (this.isNew) {
+    if (this.isNew()) {
       const version = data.version;
       delete data.version;
       const appCreate = {
         values: data,
-        catalog_app: this.catalogApp.name,
+        catalog_app: this.catalogApp().name,
         app_name: data.release_name,
         train: this.train,
         version,
@@ -294,7 +291,7 @@ export class AppWizardComponent implements OnInit, OnDestroy {
       // Host paths shared with a share or task are confirmed before the job dialog opens.
       request$: this.pathConflicts.confirmConflicts(check$).pipe(
         switchMap((options) => this.dialogService.jobDialog(job$(options), {
-          title: this.isNew
+          title: this.isNew()
             ? this.translate.instant(helptextApps.installing)
             : this.translate.instant(helptextApps.updating),
         }).afterClosed()),
@@ -307,7 +304,7 @@ export class AppWizardComponent implements OnInit, OnDestroy {
             && error.job.exc_info?.type === JobExceptionType.CallError
           ) {
             this.dialogService.warn(
-              this.isNew ? this.translate.instant('Cannot Install App') : this.translate.instant('Cannot Update App'),
+              this.isNew() ? this.translate.instant('Cannot Install App') : this.translate.instant('Cannot Update App'),
               error.apiErrorDetails.reason.replace('[EINVAL] ', ''),
             );
           } else {
@@ -322,27 +319,35 @@ export class AppWizardComponent implements OnInit, OnDestroy {
   };
 
   /**
-   * Serializes the form and drops the fields the schema currently hides. `hidden$` answers
-   * synchronously, so the subject is drained and torn down before the payload is returned.
+   * Serializes the whole form, locked answers included, then drops the questions a `show_if` hides. In that order,
+   * because the serializer tells a list of plain values from a list of dicts by the number of keys in a row.
    */
   private buildPayload(): ChartFormValues {
-    const data = this.appSchemaService.serializeFormValue(this.form.getRawValue(), this.chartSchema) as ChartFormValues;
+    const data = this.appSchemaService.serializeFormValue(
+      toFormModel(this.model()) as ChartFormValues,
+      this.chartSchema(),
+    ) as ChartFormValues;
 
-    const deleteField$ = new Subject<string>();
-    const subscription = deleteField$.subscribe((fieldToBeDeleted) => {
-      const keys = fieldToBeDeleted.split('.');
-      unset(data, keys);
-    });
-
-    this.getFieldsHiddenOnForm(data, deleteField$);
-    deleteField$.complete();
-    subscription.unsubscribe();
+    this.getHiddenPaths(data).forEach((path) => unset(data, path));
 
     return data;
   }
 
+  private getHiddenPaths(data: unknown, path: FieldPath = []): FieldPath[] {
+    if (path.length && this.fieldAt(path)?.().hidden()) {
+      return [path];
+    }
+    if (isArray(data)) {
+      return data.flatMap((item, index) => this.getHiddenPaths(item, [...path, index]));
+    }
+    if (isPlainObject(data)) {
+      return Object.entries(data as object).flatMap(([key, value]) => this.getHiddenPaths(value, [...path, key]));
+    }
+    return [];
+  }
+
   private onSuccess(): void {
-    this.form.markAsPristine();
+    this.form().reset();
     this.dialogService.closeAllDialogs();
     this.router.navigate(['/apps/installed', this.train, this.appId]);
   }
@@ -356,8 +361,7 @@ export class AppWizardComponent implements OnInit, OnDestroy {
       .subscribe(({ train, appId }) => {
         this.appId = appId;
         this.train = train;
-        this.isLoading = false;
-        this.cdr.markForCheck();
+        this.isLoading.set(false);
 
         if (this.activatedRoute.routeConfig?.path?.endsWith('install')) {
           this.loadApplicationForCreation();
@@ -370,8 +374,8 @@ export class AppWizardComponent implements OnInit, OnDestroy {
   }
 
   private loadApplicationForEdit(): void {
-    this.isNew = false;
-    this.isLoading = true;
+    this.isNew.set(false);
+    this.isLoading.set(true);
     this.appService
       .getApp(this.appId)
       .pipe(this.loader.withLoader(), takeUntilDestroyed(this.destroyRef))
@@ -385,144 +389,70 @@ export class AppWizardComponent implements OnInit, OnDestroy {
   }
 
   private setAppForCreation(catalogApp: CatalogApp): void {
-    this.rootDynamicSection = [];
-    this.catalogApp = catalogApp;
-    this._pageTitle$.next(this.catalogApp.title || this.catalogApp.name);
-    let hideVersion = false;
-    if (this.catalogApp.name === customApp) {
-      hideVersion = true;
-    }
-    const versionKeys: string[] = [];
-    Object.keys(this.catalogApp?.versions || {}).forEach((versionKey) => {
-      if (this.catalogApp.versions[versionKey].healthy) {
-        versionKeys.push(versionKey);
-      }
+    const isCustomApp = catalogApp.name === customApp;
+    this.config = undefined;
+    this.catalogApp.set(catalogApp);
+    this._pageTitle$.next(catalogApp.title || catalogApp.name);
+
+    this.buildDynamicForm(catalogApp.schema, {
+      release_name: isCustomApp ? '' : catalogApp.name,
+      version: catalogApp.latest_version,
     });
 
-    this.form.addControl(
-      'version',
-      new FormControl(catalogApp.latest_version, { nonNullable: true, validators: [Validators.required] }),
-    );
-    this.form.addControl(
-      'release_name',
-      new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    );
-    this.form.controls.release_name.setValidators(
-      this.validatorsService.withMessage(
-        Validators.pattern('^[a-z]([a-z0-9-]*[a-z0-9])?$'),
-        this.translate.instant(this.helptext.appWizard.nameGroup.nameValidationRules),
-      ),
-    );
-    this.form.controls.release_name.setAsyncValidators(forbiddenAsyncValues(this.forbiddenAppNames$));
-    this.form.controls.release_name.updateValueAndValidity();
-    this.listenForVersionChanges();
-
-    this.rootDynamicSection.push({
-      name: 'Application name',
-      description: '',
-      help: '',
-      schema: [
-        {
-          controlName: 'release_name',
-          type: DynamicFormSchemaType.Input,
-          title: helptextApps.appForm.releaseName.placeholder,
-          required: true,
-          tooltip: helptextApps.appForm.releaseName.tooltip,
-        },
-        {
-          controlName: 'version',
-          type: DynamicFormSchemaType.Select,
-          title: helptextApps.appWizard.nameGroup.version,
-          required: true,
-          tooltip: T('Version shows the upstream application version. Revision shows the TrueNAS catalog revision.'),
-          options: of(versionKeys.map((version) => {
-            const versionInfo = this.catalogApp.versions[version];
-            const appVersion = extractAppVersion(versionInfo.human_version, version);
-            return {
-              value: version,
-              label: `Version: ${appVersion} / Revision: ${version}`,
-            };
-          })),
-          hidden: hideVersion,
-        },
-      ],
-    });
-
-    this.buildDynamicForm(catalogApp.schema);
-
-    if (catalogApp?.app_metadata) {
-      const controlName = 'show_metadata';
-      this.form.addControl(controlName, this.formBuilder.control(true, []));
-      this.rootDynamicSection.push({
-        name: 'Application Metadata',
-        description: '',
-        help: this.translate.instant('This information is provided by the catalog maintainer.'),
-        schema: [
-          {
-            controlName,
-            title: 'Show Metadata',
-            type: DynamicFormSchemaType.Checkbox,
-            hidden: true,
-          },
-        ],
-      });
+    if (!isCustomApp) {
+      // The suggested name may be taken by an installed app, which has to show without touching the field.
+      this.fieldAt(['release_name'])().markAsTouched();
     }
-
-    if (this.catalogApp.name !== customApp) {
-      this.form.patchValue({ release_name: this.catalogApp.name });
-      this.forbiddenAppNames$.pipe(
-        map((forbiddenNames) => {
-          return forbiddenValuesError(forbiddenNames, false, this.form.controls.release_name);
-        }),
-        tap((errors) => {
-          this.form.controls.release_name.setErrors(errors);
-          this.form.controls.release_name.markAsDirty();
-          this.form.controls.release_name.markAsTouched();
-          this.cdr.markForCheck();
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      ).subscribe();
-    }
-
-    this.initialFormValue = this.form.getRawValue();
   }
 
   private setAppForEdit(app: App): void {
-    this.rootDynamicSection = [];
-    this.isNew = false;
     this.config = { ...app.config, release_name: app.id };
-
+    this.catalogApp.set(null);
     this._pageTitle$.next(app.metadata.title || app.name);
 
-    this.form.addControl('release_name', new FormControl(app.name, {
-      nonNullable: true,
-      validators: [Validators.required],
-    }));
+    this.buildDynamicForm(app.version_details.schema, { release_name: app.id });
+  }
 
-    this.rootDynamicSection.push({
+  /** The sections above the app's own: its name and, for a new app, the version to install. */
+  private getRootSections(): DynamicWizardSchema[] {
+    const isNew = this.isNew();
+    const sections: DynamicWizardSchema[] = [{
       name: 'Application name',
       description: '',
       help: '',
-      schema: [
-        {
-          controlName: 'release_name',
-          type: DynamicFormSchemaType.Input,
-          title: helptextApps.appForm.releaseName.placeholder,
-          required: true,
-          editable: false,
-        },
-      ],
+      schema: [{
+        controlName: 'release_name',
+        type: DynamicFormSchemaType.Input,
+        title: helptextApps.appForm.releaseName.placeholder,
+        required: true,
+        ...(isNew ? { tooltip: helptextApps.appForm.releaseName.tooltip } : {}),
+      }],
+    }];
+    if (!isNew) {
+      return sections;
+    }
+
+    const healthyVersions = Object.entries(this.catalogApp().versions ?? {}).filter(([, version]) => version.healthy);
+    sections[0].schema.push({
+      controlName: 'version',
+      type: DynamicFormSchemaType.Select,
+      title: helptextApps.appWizard.nameGroup.version,
+      required: true,
+      tooltip: T('Version shows the upstream application version. Revision shows the TrueNAS catalog revision.'),
+      options: of(healthyVersions.map(([revision, { human_version: humanVersion }]) => ({
+        value: revision,
+        label: `Version: ${extractAppVersion(humanVersion, revision)} / Revision: ${revision}`,
+      }))),
     });
 
-    this.buildDynamicForm(app.version_details.schema);
-    this.initialFormValue = this.form.getRawValue();
+    return sections;
   }
 
   private afterAppLoaded(): void {
-    this.appsLoaded = true;
-    this.isLoading = false;
+    this.initialFormValue = JSON.stringify(this.model());
+    this.appsLoaded.set(true);
+    this.isLoading.set(false);
     this.checkIfPoolIsSet();
-    this.cdr.markForCheck();
   }
 
   private afterAppLoadError(error: unknown): void {
@@ -531,31 +461,34 @@ export class AppWizardComponent implements OnInit, OnDestroy {
     });
   }
 
-  private buildDynamicForm(schema: ChartSchema['schema']): void {
-    if (this.chartSchema?.questions) {
-      this.chartSchema.questions.forEach((question) => this.form.removeControl(question.variable));
-    }
-
-    this.dynamicSection = [];
-    this.dynamicSection.push(...this.rootDynamicSection);
-    this.chartSchema = schema;
+  /**
+   * Shows the questions of `schema`, answered from the installed app's config or the schema's defaults.
+   *
+   * @param ownValues The values of the form's own fields, which are not questions of the app.
+   */
+  private buildDynamicForm(schema: ChartSchema['schema'], ownValues: DynamicFormValue): void {
+    const sections = [...this.rootSections()];
+    this.chartSchema.set(schema);
+    this.model.set(ownValues);
 
     try {
+      const groups = schema.groups.map((group) => group.name);
+      // A question of an unknown group has nowhere to be shown, so it is not submitted either.
+      const questions = schema.questions.filter((question) => groups.includes(question.group));
+
       schema.groups.forEach((group) => {
-        this.dynamicSection.push({ ...group, help: group.description, schema: [] });
+        sections.push({
+          ...group,
+          help: group.description,
+          schema: questions
+            .filter((question) => question.group === group.name)
+            .flatMap((question) => this.appSchemaService.transformNode(question)),
+        });
       });
-      schema.questions.forEach((question) => {
-        if (this.dynamicSection.find((section) => section.name === question.group)) {
-          this.addFormControls(question);
-          this.addFormSchema(question, question.group);
-        }
+      this.model.set({
+        ...ownValues,
+        ...this.appSchemaService.buildFormValue(questions, { config: this.config, isNew: this.isNew() }),
       });
-      this.dynamicSection = this.dynamicSection.filter((section) => section.schema.length > 0);
-      if (!this.isNew && this.config && this.form) {
-        this.config = this.appSchemaService.restoreKeysFromFormGroup(this.config, this.form);
-        this.form.patchValue(this.config);
-      }
-      this.updateSearchOption();
     } catch (error: unknown) {
       console.error(error);
       this.dialogService.error({
@@ -563,26 +496,9 @@ export class AppWizardComponent implements OnInit, OnDestroy {
         message: helptextApps.appForm.parseError.message,
       });
     }
-  }
 
-  private addFormControls(chartSchemaNode: ChartSchemaNode): void {
-    this.subscription.add(
-      this.appSchemaService.getNewFormControlChangesSubscription({
-        chartSchemaNode,
-        formGroup: this.form,
-        config: this.config,
-        isNew: this.isNew,
-        isParentImmutable: false,
-      }),
-    );
-  }
-
-  private addFormSchema(chartSchemaNode: ChartSchemaNode, group: string): void {
-    this.dynamicSection.forEach((section) => {
-      if (section.name === group) {
-        section.schema = section.schema.concat(this.appSchemaService.transformNode(chartSchemaNode, this.isNew, false));
-      }
-    });
+    this.dynamicSection.set(sections.filter((section) => section.schema.length > 0));
+    this.form().reset();
   }
 
   private checkIfPoolIsSet(): void {
@@ -597,8 +513,8 @@ export class AppWizardComponent implements OnInit, OnDestroy {
       distinctUntilChanged(),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((value) => {
-      const option = this.searchOptions.find((opt) => opt.value === value)
-        || this.searchOptions.find((opt) => opt.label.toLocaleLowerCase() === value.toLocaleLowerCase());
+      const option = this.searchOptions().find((opt) => opt.value === value)
+        || this.searchOptions().find((opt) => opt.label.toLocaleLowerCase() === value.toLocaleLowerCase());
 
       if (option) {
         const path = String(option.value).split('.');
@@ -611,13 +527,15 @@ export class AppWizardComponent implements OnInit, OnDestroy {
     });
   }
 
-  private listenForVersionChanges(): void {
-    this.form.controls.version?.valueChanges
-      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
-      .subscribe((version) => {
-        this.catalogApp = { ...this.catalogApp, schema: this.catalogApp.versions[version].schema };
-        this.buildDynamicForm(this.catalogApp.schema);
-      });
+  /** Another version may ask other questions, so they start over with its defaults. The app's name is kept. */
+  private onVersionSelected(version: string | undefined): void {
+    const schema = this.catalogApp()?.versions?.[version]?.schema;
+    if (!this.isNew() || !schema || schema === this.chartSchema()) {
+      return;
+    }
+    this.buildDynamicForm(schema, { release_name: this.model().release_name, version });
+    this.fieldAt(['release_name'])().markAsTouched();
+    this.fieldAt(['version'])().markAsDirty();
   }
 
   private getDockerHubRateLimitInfo(): void {

@@ -2,7 +2,6 @@ import { of } from 'rxjs';
 import { ChartSchemaType } from 'app/enums/chart-schema-type.enum';
 import { DynamicFormSchemaType } from 'app/enums/dynamic-form-schema-type.enum';
 import { CommonSchemaBase, CommonSchemaTransform, TransformNodeFunction } from 'app/interfaces/app-schema.interface';
-import { ChartSchemaNode } from 'app/interfaces/app.interface';
 import {
   DynamicFormSchemaCheckbox,
   DynamicFormSchemaCron,
@@ -12,12 +11,12 @@ import {
   DynamicFormSchemaInput,
   DynamicFormSchemaIpaddr,
   DynamicFormSchemaList,
-  DynamicFormSchemaNode,
   DynamicFormSchemaSelect,
   DynamicFormSchemaText,
   DynamicFormSchemaUri,
 } from 'app/interfaces/dynamic-form-schema.interface';
 import { FilesystemService } from 'app/services/filesystem.service';
+import { getListItemNodes, isAnswerRequired } from 'app/services/schema/app-schema.helpers';
 
 const commonSchemaTypes = [
   ChartSchemaType.Int,
@@ -40,7 +39,7 @@ export function buildCommonSchemaBase(payload: Partial<CommonSchemaTransform>): 
   return {
     controlName: chartSchemaNode.variable,
     title: chartSchemaNode.label,
-    required: schema.required || (!schema.empty && schema.empty !== undefined),
+    required: isAnswerRequired(schema),
     editable: schema.editable,
     tooltip: chartSchemaNode.description,
   };
@@ -170,14 +169,9 @@ export function transformDictSchemaType(
   payload: CommonSchemaTransform,
   transformNode: TransformNodeFunction,
 ): DynamicFormSchemaDict {
-  const {
-    schema, isNew, isParentImmutable, chartSchemaNode,
-  } = payload;
+  const { schema, chartSchemaNode } = payload;
 
-  let attrs: DynamicFormSchemaNode[] = [];
-  schema.attrs.forEach((attr) => {
-    attrs = attrs.concat(transformNode(attr, isNew, !!schema.immutable || isParentImmutable));
-  });
+  const attrs = schema.attrs.flatMap((attr) => transformNode(attr));
   return {
     controlName: chartSchemaNode.variable,
     type: DynamicFormSchemaType.Dict,
@@ -192,21 +186,10 @@ export function transformListSchemaType(
   payload: CommonSchemaTransform,
   transformNode: TransformNodeFunction,
 ): DynamicFormSchemaList {
-  const { schema, isNew, isParentImmutable } = payload;
+  const { schema } = payload;
 
-  let items: DynamicFormSchemaNode[] = [];
-  let itemsSchema: ChartSchemaNode[] = [];
-  schema.items.forEach((item) => {
-    if (item.schema.attrs) {
-      item.schema.attrs.forEach((attr) => {
-        items = items.concat(transformNode(attr, isNew, !!schema.immutable || isParentImmutable));
-        itemsSchema = itemsSchema.concat(attr);
-      });
-    } else {
-      items = items.concat(transformNode(item, isNew, !!schema.immutable || isParentImmutable));
-      itemsSchema = itemsSchema.concat(item);
-    }
-  });
+  const itemsSchema = getListItemNodes(schema.items);
+  const items = itemsSchema.flatMap((item) => transformNode(item));
 
   return {
     ...buildCommonSchemaBase(payload),
@@ -214,7 +197,5 @@ export function transformListSchemaType(
     items,
     itemsSchema,
     tooltip: payload.chartSchemaNode.description,
-    default: isNew ? schema.default as unknown[] : [],
-    dependsOn: schema.show_if?.map((conditional) => conditional[0]),
   };
 }

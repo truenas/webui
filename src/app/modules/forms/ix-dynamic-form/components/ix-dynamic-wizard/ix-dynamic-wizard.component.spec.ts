@@ -1,6 +1,6 @@
-import {
-  FormGroup, ReactiveFormsModule,
-} from '@angular/forms';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { form } from '@angular/forms/signals';
 import { createComponentFactory, Spectator } from '@ngneat/spectator/jest';
 import {
   AddListItemEvent,
@@ -8,8 +8,8 @@ import {
   DynamicWizardSchema,
 } from 'app/interfaces/dynamic-form-schema.interface';
 import { IxDynamicWizardComponent } from 'app/modules/forms/ix-dynamic-form/components/ix-dynamic-wizard/ix-dynamic-wizard.component';
+import { DynamicFormValue } from 'app/modules/forms/ix-dynamic-form/dynamic-form.types';
 
-const dynamicForm = new FormGroup({});
 const dynamicSection = [
   { name: 'section_1', description: '', schema: [{}, {}] },
   { name: 'section_2', description: '', schema: [{}] },
@@ -21,12 +21,10 @@ describe('IxDynamicWizardComponent', () => {
   let spectator: Spectator<IxDynamicWizardComponent>;
   const createComponent = createComponentFactory({
     component: IxDynamicWizardComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
   });
 
   beforeEach(() => {
+    const dynamicForm = TestBed.runInInjectionContext(() => form(signal<DynamicFormValue>({})));
     spectator = createComponent({
       props: { dynamicForm, dynamicSection },
     });

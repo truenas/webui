@@ -1,6 +1,5 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ReactiveFormsModule } from '@angular/forms';
 import { Spectator, createComponentFactory, mockProvider } from '@ngneat/spectator/jest';
 import {
   TnCheckboxHarness, TnFormFieldHarness, TnInputHarness, TnSelectHarness,
@@ -33,9 +32,6 @@ describe('ReportingExportersFormComponent', () => {
 
   const createComponent = createComponentFactory({
     component: ReportingExportersFormComponent,
-    imports: [
-      ReactiveFormsModule,
-    ],
     providers: [
       mockApi([
         mockCall('reporting.exporters.exporter_schemas', [{
@@ -139,13 +135,14 @@ describe('ReportingExportersFormComponent', () => {
     it('keeps Save disabled even once the form is otherwise valid', () => {
       // Filled in directly: with no schemas there are no type options to pick through the harness.
       // The point is that validity alone is not enough — the latched load failure is what blocks
-      // Save, so the user can never submit a form whose `attributes` controls were never built.
+      // Save, so the user can never submit a form whose `attributes` fields were never built.
       // eslint-disable-next-line @typescript-eslint/dot-notation
       const form = spectator.component['form'];
-      form.patchValue({ name: 'exporter1', type: ReportingExporterKey.Graphite });
+      form.name().value.set('exporter1');
+      form.type().value.set(ReportingExporterKey.Graphite);
       spectator.detectChanges();
 
-      expect(form.valid).toBe(true);
+      expect(form().valid()).toBe(true);
       expect(spectator.component.canSubmit()).toBe(false);
     });
   });

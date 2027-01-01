@@ -129,24 +129,6 @@ function translateError(
     case DefaultValidationError.SignalMinLength:
     case DefaultValidationError.SignalMaxLength:
       return signalLengthMessage(translate, key, detail(errors, key), Array.isArray(control?.value));
-    case DefaultValidationError.MinArrayLength: {
-      const minLength = detail(errors, key).requiredLength as number;
-      return translate.instant(
-        minLength === 1
-          ? T('List should have at least {minLength} item')
-          : T('List should have at least {minLength} items'),
-        { minLength },
-      );
-    }
-    case DefaultValidationError.MaxArrayLength: {
-      const maxLength = detail(errors, key).requiredLength as number;
-      return translate.instant(
-        maxLength === 1
-          ? T('List should have no more than {maxLength} item')
-          : T('List should have no more than {maxLength} items'),
-        { maxLength },
-      );
-    }
     default:
       return null;
   }

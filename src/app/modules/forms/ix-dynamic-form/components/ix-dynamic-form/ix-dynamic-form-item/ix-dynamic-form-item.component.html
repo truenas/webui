@@ -1,14 +1,13 @@
 @let schema = dynamicSchema();
-@if (schema) {
-  <div [formGroup]="dynamicForm()">
-    @if (!(isHidden$ | async)) {
+@if (field(); as field) {
+  <div>
+    @if (!isHidden()) {
       @switch (schema.type) {
         @case (DynamicFormSchemaType.Cron) {
           <ix-scheduler
-            [formControlName]="schema.controlName"
+            [formField]="field"
             [label]="schema.title ? (schema.title | translate) : ''"
             [tooltip]="schema.tooltip ? (schema.tooltip | translate) : ''"
-            [required]="schema.required || false"
           ></ix-scheduler>
         }
 
@@ -42,7 +41,7 @@
               <ix-dynamic-form-item
                 [id]="attr.controlName"
                 [dynamicSchema]="attr"
-                [dynamicForm]="dynamicForm()?.controls[dictSchema.controlName] | cast"
+                [dynamicForm]="group()"
                 [isEditMode]="isEditMode()"
                 (addListItem)="addControlNext($event)"
                 (deleteListItem)="removeControlNext($event)"
@@ -60,7 +59,7 @@
           >
             <ix-code-editor
               [language]="textSchema.language || CodeEditorLanguage.Text"
-              [formControlName]="textSchema.controlName"
+              [formField]="field"
               [placeholder]="textSchema.placeholder ? (textSchema.placeholder | translate) : ''"
               [defaultValue]="'\n\n'"
             ></ix-code-editor>
@@ -71,21 +70,20 @@
           @let listSchema = asListSchema(schema);
           <tn-form-list
             [label]="listSchema.title ? (listSchema.title | translate) : ''"
-            [empty]="getFormArray.controls.length === 0"
-            [formArrayName]="listSchema.controlName"
+            [empty]="rows().length === 0"
             [tooltip]="listSchema.tooltip ? (listSchema.tooltip | translate) : ''"
             [required]="listSchema.required || false"
-            [canAdd]="!isAllListControlsDisabled"
-            [control]="getFormArray"
+            [canAdd]="!isAllListControlsDisabled()"
+            [control]="field"
             [addLabel]="'Add' | translate"
             [emptyMessage]="'No items to show' | translate"
             (add)="addControl()"
           >
-            @for (element of getFormArray.controls; track element; let i = $index) {
+            @for (row of rows(); track row; let i = $index) {
               <tn-form-list-item
                 testId="remove-from-list"
                 [label]="listSchema.title ? (listSchema.title | translate) : ''"
-                [canDelete]="!isAllListControlsDisabled"
+                [canDelete]="!isAllListControlsDisabled()"
                 [removeAriaLabel]="'Remove {label} item' | translate: { label: listSchema.title ? (listSchema.title | translate) : '' }"
                 (delete)="removeControl(i)"
               >
@@ -93,7 +91,7 @@
                   <ix-dynamic-form-item
                     class="list-entry"
                     [dynamicSchema]="item"
-                    [dynamicForm]="element | cast"
+                    [dynamicForm]="row"
                     [isEditMode]="isEditMode()"
                     (addListItem)="addControlNext($event)"
                     (deleteListItem)="removeControlNext($event)"
@@ -101,10 +99,6 @@
                 }
               </tn-form-list-item>
             }
-            <tn-form-errors
-              [control]="dynamicForm()"
-              [showWhenUntouched]="true"
-            ></tn-form-errors>
           </tn-form-list>
         }
 
@@ -119,9 +113,8 @@
             <tn-input
               [name]="inputSchema.controlName"
               [testId]="inputSchema.controlName"
-              [formControlName]="inputSchema.controlName"
+              [formField]="field"
               [placeholder]="inputSchema.placeholder ? (inputSchema.placeholder | translate) : ''"
-              [required]="inputSchema.required || false"
               [inputType]="toInputType(inputSchema.inputType)"
               [showPasswordToggle]="toInputType(inputSchema.inputType) === InputType.Password"
             ></tn-input>
@@ -138,9 +131,8 @@
             <tn-input
               [name]="uriSchema.controlName"
               [testId]="uriSchema.controlName"
-              [formControlName]="uriSchema.controlName"
+              [formField]="field"
               [placeholder]="uriSchema.placeholder ? (uriSchema.placeholder | translate) : ''"
-              [required]="uriSchema.required || false"
               [inputType]="toInputType(uriSchema.inputType)"
             ></tn-input>
           </tn-form-field>
@@ -155,7 +147,7 @@
           >
             <tn-select
               [testId]="selectSchema.controlName"
-              [formControlName]="selectSchema.controlName"
+              [formField]="field"
               [options]="(selectSchema.options | async) ?? []"
               [allowEmpty]="!selectSchema.required && !selectSchema.hideEmpty"
             ></tn-select>
@@ -171,7 +163,7 @@
           >
             <tn-autocomplete
               [testId]="enumSchema.controlName"
-              [formControlName]="enumSchema.controlName"
+              [formField]="field"
               [options]="(enumSchema.options | async) ?? []"
               [requireSelection]="true"
             ></tn-autocomplete>
@@ -187,7 +179,7 @@
           >
             @let explorerSource = explorerSchema.nodeProvider | filePickerSource;
             <tn-file-picker
-              [formControlName]="explorerSchema.controlName"
+              [formField]="field"
               [source]="explorerSource"
               [createActions]="!isEditMode() ? [explorerSource | createDatasetAction] : []"
               [openOnClick]="true"
@@ -204,9 +196,8 @@
           >
             <tn-checkbox
               [testId]="schema.controlName"
-              [formControlName]="schema.controlName"
+              [formField]="field"
               [label]="schema.title ? (schema.title | translate) : ''"
-              [required]="schema.required || false"
             ></tn-checkbox>
           </tn-form-field>
         }
@@ -218,8 +209,7 @@
             [required]="schema.required || false"
           >
             <ix-ip-input-with-netmask
-              [formControlName]="schema.controlName"
-              [required]="schema.required || false"
+              [formField]="field"
             ></ix-ip-input-with-netmask>
           </tn-form-field>
         }

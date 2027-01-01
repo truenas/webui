@@ -1,11 +1,11 @@
 import {
   ChangeDetectionStrategy, Component, input, output,
 } from '@angular/core';
-import { UntypedFormGroup } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 import { TnDividerComponent, TnFormSectionComponent, TnTestIdDirective } from '@truenas/ui-components';
 import { AddListItemEvent, DeleteListItemEvent, DynamicWizardSchema } from 'app/interfaces/dynamic-form-schema.interface';
 import { IxDynamicFormItemComponent } from 'app/modules/forms/ix-dynamic-form/components/ix-dynamic-form/ix-dynamic-form-item/ix-dynamic-form-item.component';
+import { DynamicFormTree } from 'app/modules/forms/ix-dynamic-form/dynamic-form.types';
 
 @Component({
   selector: 'ix-dynamic-wizard',
@@ -22,7 +22,7 @@ import { IxDynamicFormItemComponent } from 'app/modules/forms/ix-dynamic-form/co
 })
 
 export class IxDynamicWizardComponent {
-  readonly dynamicForm = input.required<UntypedFormGroup>();
+  readonly dynamicForm = input.required<DynamicFormTree>();
   readonly dynamicSection = input.required<DynamicWizardSchema[]>();
   readonly isEditMode = input<boolean>();
 

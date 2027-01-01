@@ -1,6 +1,6 @@
 <ix-form
-  [formGroup]="form"
-  [isEditMode]="!isNew"
+  [fieldTree]="form"
+  [isEditMode]="!isNew()"
   [submitHandler]="handleSubmit"
   (closed)="closed.emit($event)"
 >
@@ -13,8 +13,7 @@
     >
       <tn-input
         name="name"
-        formControlName="name"
-        [required]="true"
+        [formField]="form.name"
       ></tn-input>
     </tn-form-field>
     <tn-form-field
@@ -23,7 +22,7 @@
       [required]="true"
     >
       <tn-select
-        formControlName="type"
+        [formField]="form.type"
         [options]="exporterTypeOptions()"
       ></tn-select>
     </tn-form-field>
@@ -32,7 +31,7 @@
       [tooltip]="helptext.enabled | translate"
     >
       <tn-checkbox
-        formControlName="enabled"
+        [formField]="form.enabled"
         [label]="'Enable' | translate"
       ></tn-checkbox>
     </tn-form-field>
@@ -40,8 +39,8 @@
 
   @if (schemasLoaded()) {
     <ix-dynamic-form
-      [dynamicSection]="dynamicSection"
-      [dynamicForm]="formGroup"
+      [dynamicSection]="dynamicSection()"
+      [dynamicForm]="form.attributes"
     ></ix-dynamic-form>
   }
 </ix-form>

@@ -146,6 +146,20 @@ protected readonly form = form(this.model, (path) => {
   what changed, and its own writes come back as the next run's changes. Something that writes a whole state at once
   (loading a previous task) marks that state as seen, so it is not reacted to.
 
+## Fields only known at runtime
+
+`ix-dynamic-form` and `ix-dynamic-wizard` draw questions that come from the API: an app's questions, or the attributes
+of a DNS provider or a reporting exporter. They take a field tree of a `Record<string, unknown>` (`DynamicFormTree`).
+
+- A form's schema function runs once, so it cannot walk questions that load later. Write one set of rules for every
+  key with `applyEach(path.attributes, ...)`, and let each rule look its question up by `key()` in a signal. A new
+  answer from the API then changes the rules without rebuilding the form. `acmedns-form` is the short example;
+  `applyAppSchema()` does the same at any depth, by `pathKeys()`.
+- Give every key a value. Signal forms make no field for a key that is missing or `undefined`.
+- Use `requiredAnswer(path, { when })` when the type is not known: `required()` treats `false` as empty, so it refuses
+  an unticked checkbox, and accepts `[]`.
+- A hidden field keeps its value. Build the payload from `activeValue(form)`, which leaves hidden fields out.
+
 ## Rules
 
 **Build payloads from `activeValue(form)`, not the model.** A Reactive form drops a disabled control from `.value`; a
@@ -214,9 +228,8 @@ tracked by index and stays behind when a row above is removed.
 
 ## Not covered yet
 
-- **`ix-form-renderer` and `ix-dynamic-form`** stay on Reactive Forms. Renderer forms already get conditional fields
-  from `visibleWhen`/`enabledWhen`, so moving their internals gains nothing yet; `ix-dynamic-form` is
-  NAS-145172.
+- **`ix-form-renderer`** stays on Reactive Forms. Renderer forms already get conditional fields from
+  `visibleWhen`/`enabledWhen`, so moving its internals gains nothing yet.
 - **`ix-editable`** takes `[formField]` controls (the NQN in `add-subsystem`, the user form's Additional Details):
   field errors keep it open and open it, once the field is touched or dirty. `ValidationErrorCommunicationService` is
   Reactive only.

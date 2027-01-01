@@ -1,10 +1,9 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, signal, inject, input,
+  ChangeDetectionStrategy, Component, computed, OnInit, signal, inject, input,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  AbstractControl, UntypedFormGroup, Validators, ReactiveFormsModule, FormControl, FormGroup,
-} from '@angular/forms';
+  applyEach, form, hidden, required,
+} from '@angular/forms/signals';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
   TnCheckboxComponent,
@@ -13,35 +12,41 @@ import {
   TnInputComponent,
   TnSelectComponent,
 } from '@truenas/ui-components';
-import { BehaviorSubject, map, Observable } from 'rxjs';
-import { Role } from 'app/enums/role.enum';
+import { omitBy } from 'lodash-es';
+import { map, Observable } from 'rxjs';
 import { getDynamicFormSchemaNode } from 'app/helpers/get-dynamic-form-schema-node';
 import { helptextReportingExporters } from 'app/helptext/reporting/reporting-exporters';
-import {
-  DynamicFormSchema, DynamicFormSchemaNode,
-} from 'app/interfaces/dynamic-form-schema.interface';
+import { DynamicFormSchema } from 'app/interfaces/dynamic-form-schema.interface';
 import { Option } from 'app/interfaces/option.interface';
 import {
-  ReportingExporterList,
   ReportingExporterKey as ReportingExporterType,
   ReportingExporterSchema,
   ReportingExporter,
   ReportingExporterCreate,
 } from 'app/interfaces/reporting-exporters.interface';
-import { CustomUntypedFormField } from 'app/modules/forms/ix-dynamic-form/components/ix-dynamic-form/classes/custom-untyped-form-field';
+import { Schema } from 'app/interfaces/schema.interface';
 import {
   IxDynamicFormComponent,
 } from 'app/modules/forms/ix-dynamic-form/components/ix-dynamic-form/ix-dynamic-form.component';
+import { DynamicFormValue } from 'app/modules/forms/ix-dynamic-form/dynamic-form.types';
 import {
   IxFormHostForm,
 } from 'app/modules/forms/ix-forms/components/ix-form/ix-form-host-form.directive';
-import {
-  IxFormComponent,
-  FormSubmitEvent,
-  SubmitResult,
-} from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { IxFormComponent, SubmitResult } from 'app/modules/forms/ix-forms/components/ix-form/ix-form.component';
+import { signalFormImports } from 'app/modules/forms/signal-forms/ix-signal-error-dismiss.directive';
+import { SignalFormErrors } from 'app/modules/forms/signal-forms/signal-form-errors.service';
+import { activeValue, patchModelValue, toFormModel } from 'app/modules/forms/signal-forms/signal-forms.utils';
+import { isBlank, requiredAnswer } from 'app/modules/forms/signal-forms/signal-validators';
 import { ignoreTranslation } from 'app/modules/translate/translate.helper';
 import { ApiService } from 'app/modules/websocket/api.service';
+
+interface ReportingExporterFormModel {
+  name: string | null;
+  enabled: boolean;
+  type: ReportingExporterType | null;
+  /** The attributes of every exporter type, keyed by the schema's field names. */
+  attributes: DynamicFormValue;
+}
 
 @Component({
   selector: 'ix-reporting-exporters-form',
@@ -49,7 +54,7 @@ import { ApiService } from 'app/modules/websocket/api.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     IxFormComponent,
-    ReactiveFormsModule,
+    signalFormImports,
     TnFormFieldComponent,
     TnInputComponent,
     TnSelectComponent,
@@ -58,11 +63,13 @@ import { ApiService } from 'app/modules/websocket/api.service';
     IxDynamicFormComponent,
     TnFormSectionComponent,
   ],
+  providers: [SignalFormErrors],
 })
-export class ReportingExportersFormComponent extends IxFormHostForm implements OnInit {
+export class ReportingExportersFormComponent
+  extends IxFormHostForm<boolean, ReportingExporterFormModel> implements OnInit {
   private translate = inject(TranslateService);
   private api = inject(ApiService);
-  private destroyRef = inject(DestroyRef);
+  private serverErrors = inject(SignalFormErrors);
 
   /**
    * the record being edited.
@@ -70,112 +77,103 @@ export class ReportingExportersFormComponent extends IxFormHostForm implements O
    **/
   readonly exporter = input<ReportingExporter | undefined>(undefined);
 
-  get isNew(): boolean {
-    return !this.editingExporter;
-  }
+  protected readonly isNew = computed(() => !this.exporter());
 
-  protected readonly form = new FormGroup({
-    name: new FormControl(null as string | null, Validators.required),
-    enabled: new FormControl(true),
-    type: new FormControl(null as string | null, Validators.required),
-    attributes: new FormGroup<Record<string, AbstractControl>>({}),
+  private readonly schemas = signal<ReportingExporterSchema[]>([]);
+
+  private readonly model = signal<ReportingExporterFormModel>({
+    name: null,
+    enabled: true,
+    type: null,
+    attributes: {},
   });
 
-  get formGroup(): UntypedFormGroup {
-    return this.form.controls.attributes as UntypedFormGroup;
-  }
+  // On its own, so that typing in an attribute does not rebuild the fields that depend on the type.
+  private readonly type = computed(() => this.model().type);
+
+  /** The attributes the selected exporter type takes. None until a type is picked. */
+  private readonly activeAttributes = computed(() => {
+    return this.schemas().find((schema) => schema.key === this.type())?.schema ?? [];
+  });
+
+  protected readonly form = form(this.model, (path) => {
+    required(path.name);
+    required(path.type);
+    applyEach(path.attributes, (attribute) => {
+      hidden(attribute, { when: ({ key }) => !this.findActiveAttribute(key()) });
+      requiredAnswer(attribute, { when: ({ key }) => Boolean(this.findActiveAttribute(key())?._required_) });
+    });
+    this.serverErrors.apply(path);
+  });
 
   /**
-   * Whether the exporter schemas have been loaded and the attribute controls built. Gates the
-   * dynamic section: while it is false there are no `attributes` controls for `ix-dynamic-form`
-   * to bind to, and it stays false when the load fails so the section is never rendered empty.
+   * Whether the exporter schemas have been loaded. Gates the dynamic section: while it is false there are no
+   * `attributes` fields for `ix-dynamic-form` to bind to, and it stays false when the load fails so the section
+   * is never rendered empty.
    */
-  protected readonly schemasLoaded = signal(false);
-  protected dynamicSection: DynamicFormSchema[] = [];
-  protected editingExporter: ReportingExporter | undefined;
+  protected readonly schemasLoaded = computed(() => this.schemas().length > 0);
 
-  protected readonly exporterTypeOptions = signal<Option[]>([]);
-  protected reportingExporterList: ReportingExporterList[] = [];
-  readonly requiredRoles = [Role.ReportingWrite];
+  protected readonly dynamicSection = computed<DynamicFormSchema[]>(() => [{
+    name: '',
+    description: '',
+    schema: this.activeAttributes()
+      .filter((field) => !field.const)
+      .map((field) => ({
+        ...getDynamicFormSchemaNode(field),
+        // The legacy schema carries no field descriptions, so the help text lives in the UI.
+        tooltip: helptextReportingExporters.attributes[field._name_],
+      })),
+  }]);
+
+  protected readonly exporterTypeOptions = computed<Option[]>(() => {
+    return this.schemas().map((schema) => ({ label: ignoreTranslation(schema.key), value: schema.key }));
+  });
+
   protected readonly helptext = helptextReportingExporters;
-
-  ngOnInit(): void {
-    this.editingExporter = this.exporter();
-    // Subscribed before the load, for two reasons: `loadFormConfig`'s patch callback is replayed by
-    // `retryLoad`, so wiring it in there would register a second subscription; and when the schemas
-    // arrive synchronously, the edit-mode `patchValue({ type })` below has to reach
-    // `onExporterTypeChanged` — otherwise the chosen exporter's attribute controls stay disabled.
-    this.handleTypeChange();
-    this.loadSchemas();
-  }
-
-  protected handleSubmit = (event: FormSubmitEvent): SubmitResult => {
-    const submitted = event.allValues as {
-      name: string;
-      enabled: boolean;
-      type: string;
-      attributes: Record<string, unknown>;
-    };
-    // `attributes` is copied too, not just the outer object: the lines below write and delete keys
-    // in it, and a shallow spread would mutate whatever object `allValues` handed over.
-    const values = { ...submitted, attributes: { ...submitted.attributes } };
-
-    values.attributes['exporter_type'] = values.type;
-    delete (values as Record<string, unknown>)['type'];
-
-    for (const [key, value] of Object.entries(values.attributes)) {
-      if (value == null || value === '') {
-        delete values.attributes[key];
-      }
-    }
-
-    // The attribute controls are built at runtime from `exporter_schemas`, so the compiler cannot
-    // see that they add up to the exporter's attributes; middleware validates them on save.
-    const payload = values as unknown as ReportingExporterCreate;
-    const request$ = this.editingExporter
-      ? this.api.call('reporting.exporters.update', [this.editingExporter.id, payload])
-      : this.api.call('reporting.exporters.create', [payload]);
-
-    return {
-      request$,
-      successMessage: this.isNew
-        ? this.translate.instant('Exporter created')
-        : this.translate.instant('Exporter updated'),
-    };
-  };
-
-  private handleTypeChange(): void {
-    this.form.controls.type.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (value) => {
-        this.onExporterTypeChanged(value as ReportingExporterType);
-      },
-    });
-  }
 
   /**
    * Loads the exporter schemas through {@link IxFormHostForm.loadFormConfig}, so the panel shows its
    * progress bar while they arrive and — on failure — keeps Save disabled behind a retry banner
-   * rather than letting the user submit a form whose attribute controls were never built.
+   * rather than letting the user submit a form whose attribute fields were never built.
    */
-  private loadSchemas(): void {
-    this.loadFormConfig(this.getExportersSchemas(), (schemas: ReportingExporterSchema[]) => {
-      // Idempotent, as `loadFormConfig` requires: `addControl` keeps an already-registered control,
-      // and the schema-derived collections below are rebuilt by assignment rather than appended to.
-      this.setExporterTypeOptions(schemas);
-      this.createExporterControls(schemas);
-
-      if (this.editingExporter) {
-        this.form.patchValue({
-          ...this.editingExporter,
-          // The attribute controls are keyed by the schema's field names rather than typed.
-          attributes: Object.fromEntries(Object.entries(this.editingExporter.attributes)),
-          type: this.editingExporter.attributes.exporter_type,
-        });
-      }
-
-      this.schemasLoaded.set(true);
+  ngOnInit(): void {
+    this.loadFormConfig(this.getExportersSchemas(), (schemas) => {
+      const editing = this.exporter();
+      this.schemas.set(schemas);
+      this.model.update((model) => patchModelValue({ ...model, attributes: this.getBlankAttributes(schemas) }, {
+        ...editing && {
+          name: editing.name,
+          enabled: editing.enabled,
+          type: editing.attributes.exporter_type,
+          attributes: toFormModel(editing.attributes),
+        },
+      }));
     });
   }
+
+  protected handleSubmit = (): SubmitResult => {
+    const {
+      name, enabled, type, attributes,
+    } = activeValue(this.form);
+
+    // The attribute fields are built at runtime from `exporter_schemas`, so the compiler cannot
+    // see that they add up to the exporter's attributes; middleware validates them on save.
+    const payload = {
+      name,
+      enabled,
+      attributes: { ...omitBy(attributes, isBlank), exporter_type: type },
+    } as unknown as ReportingExporterCreate;
+    const editing = this.exporter();
+
+    return {
+      request$: editing
+        ? this.api.call('reporting.exporters.update', [editing.id, payload])
+        : this.api.call('reporting.exporters.create', [payload]),
+      successMessage: editing
+        ? this.translate.instant('Exporter updated')
+        : this.translate.instant('Exporter created'),
+    };
+  };
 
   /**
    * Uses reporting.exporters.exporter_schemas API which returns the legacy schema format.
@@ -189,73 +187,13 @@ export class ReportingExportersFormComponent extends IxFormHostForm implements O
     );
   }
 
-  private setExporterTypeOptions(schemas: ReportingExporterSchema[]): void {
-    this.exporterTypeOptions.set(
-      schemas.map((schema) => ({
-        label: ignoreTranslation(schema.key),
-        value: schema.key,
-      })),
+  private getBlankAttributes(schemas: ReportingExporterSchema[]): DynamicFormValue {
+    return Object.fromEntries(
+      schemas.flatMap((schema) => schema.schema).map((field) => [field._name_, field.const || '']),
     );
   }
 
-  private createExporterControls(schemas: ReportingExporterSchema[]): void {
-    for (const schema of schemas) {
-      for (const field of schema.schema) {
-        this.form.controls.attributes.addControl(
-          field._name_,
-          new FormControl(field.const || '', field._required_ ? [Validators.required] : []),
-        );
-      }
-    }
-
-    this.dynamicSection = [{
-      name: '',
-      description: '',
-      schema: schemas
-        .map((schema) => this.parseSchemaForDynamicSchema(schema))
-        .reduce((all, val) => all.concat(val), []),
-    }];
-
-    this.reportingExporterList = schemas.map((schema) => this.parseSchemaForExporterList(schema));
-    this.onExporterTypeChanged(null);
-  }
-
-  private parseSchemaForDynamicSchema(schema: ReportingExporterSchema): DynamicFormSchemaNode[] {
-    return schema.schema
-      .filter((field) => !field.const)
-      .map((field) => ({
-        ...getDynamicFormSchemaNode(field),
-        // The legacy schema carries no field descriptions, so the help text lives in the UI.
-        tooltip: helptextReportingExporters.attributes[field._name_],
-      }));
-  }
-
-  private parseSchemaForExporterList(schema: ReportingExporterSchema): ReportingExporterList {
-    const variables = schema.schema.map((field) => field._name_);
-    return { key: schema.key, variables };
-  }
-
-  private onExporterTypeChanged(type: ReportingExporterType | null): void {
-    for (const list of this.reportingExporterList) {
-      if (list.key === type) {
-        for (const variable of list.variables) {
-          const formField = this.form.controls.attributes.controls[variable] as unknown as CustomUntypedFormField;
-          formField.enable();
-          if (!formField.hidden$) {
-            formField.hidden$ = new BehaviorSubject(false);
-          }
-          formField.hidden$.next(false);
-        }
-      } else {
-        list.variables.forEach((variable) => {
-          const formField = this.form.controls.attributes.controls[variable] as unknown as CustomUntypedFormField;
-          formField.disable();
-          if (!formField.hidden$) {
-            formField.hidden$ = new BehaviorSubject(false);
-          }
-          formField.hidden$.next(true);
-        });
-      }
-    }
+  private findActiveAttribute(name: string): Schema | undefined {
+    return this.activeAttributes().find((field) => field._name_ === name);
   }
 }

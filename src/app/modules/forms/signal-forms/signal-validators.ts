@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import {
-  requiredError, required, SchemaPath, validate, validateAsync,
+  LogicFn, metadata, PathKind, REQUIRED, requiredError, required, SchemaPath, SchemaPathRules, validate, validateAsync,
 } from '@angular/forms/signals';
 import { TranslateService } from '@ngx-translate/core';
 import ipRegex from 'ip-regex';
@@ -110,6 +110,24 @@ export function validateFutureDate(path: SchemaPath<Date | null>): void {
 export function requiredList(path: SchemaPath<unknown[]>): void {
   required(path);
   validate(path, ({ value }) => (value().length ? null : requiredError()));
+}
+
+/** Whether `Validators.required` counts a value as missing: `null`, `''` or an empty list, but not `false` or `0`. */
+export function isBlank(value: unknown): boolean {
+  return value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0);
+}
+
+/**
+ * `Validators.required` for a field whose type is only known at runtime. Angular's `required()` counts `false` as
+ * empty, so it would refuse an unticked checkbox, and does not count `[]`. This one accepts any answer, `false`
+ * included, with the same `required` error and asterisk.
+ */
+export function requiredAnswer<TPathKind extends PathKind = PathKind.Root>(
+  path: SchemaPath<unknown, SchemaPathRules.Supported, TPathKind>,
+  options: { when: LogicFn<unknown, boolean, TPathKind> },
+): void {
+  metadata(path, REQUIRED, options.when);
+  validate(path, (context) => (options.when(context) && isBlank(context.value()) ? requiredError() : null));
 }
 
 /**
