@@ -19,7 +19,7 @@
             <tn-icon
               library="mdi"
               [testId]="'open-shell'"
-              [name]="hasWebShellAccess() ? 'console-line' : 'lock'"
+              [name]="canAccessShell() ? 'console-line' : 'lock'"
               [ariaLabel]="shellTooltip() | translate"
             ></tn-icon>
           </div>

@@ -17,6 +17,7 @@ export const helptextGlobal = {
   },
 
   webShellAccessDenied: T('Your user permissions do not allow Web Shell access.'),
+  shellAccessDenied: T('You do not have permission to open this shell.'),
 
   scheduler: {
     general: {

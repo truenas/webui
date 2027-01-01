@@ -11,6 +11,7 @@ import { fakeFile } from 'app/core/testing/utils/fake-file.uitls';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { VmState } from 'app/enums/vm.enum';
 import { VirtualMachine } from 'app/interfaces/virtual-machine.interface';
+import { AuthService } from 'app/modules/auth/auth.service';
 import { FormSidePanelService } from 'app/modules/slide-ins/form-side-panel/form-side-panel.service';
 import { SlideInResult } from 'app/modules/slide-ins/slide-in-result';
 import { VmEditFormComponent } from 'app/pages/vm/vm-edit-form/vm-edit-form.component';
@@ -327,5 +328,27 @@ describe('VirtualMachineDetailsRowComponent', () => {
       const serialButtons = await loader.getAllHarnesses(TnButtonHarness.with({ label: /Serial Shell/ }));
       expect(serialButtons).toHaveLength(0);
     });
+  });
+});
+
+// Apart from the suite above, whose MockAuthService.hasRole() always resolves true.
+describe('VirtualMachineDetailsRowComponent without the VM write role', () => {
+  const createComponent = createComponentFactory({
+    component: VirtualMachineDetailsRowComponent,
+    providers: [
+      mockProvider(AuthService, { hasRole: () => of(false) }),
+      mockProvider(VmService),
+      mockProvider(FormSidePanelService),
+      mockProvider(TnDialog),
+      mockProvider(Router),
+    ],
+  });
+
+  it('locks the Serial Shell button', async () => {
+    const spectator = createComponent({ props: { vm: virtualMachine } });
+    const serialShellButton = await TestbedHarnessEnvironment.loader(spectator.fixture)
+      .getHarness(TnButtonHarness.with({ label: /Serial Shell/, ancestor: 'ix-missing-access-wrapper' }));
+
+    expect(await serialShellButton.isDisabled()).toBe(true);
   });
 });

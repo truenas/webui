@@ -2,7 +2,6 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { marker as T } from '@biesbjerg/ngx-translate-extract-marker';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   TnCardComponent, TnDialog, TnIconButtonComponent, TnTestIdDirective, TnTooltipDirective,
@@ -70,7 +69,7 @@ export class AppWorkloadsCardComponent {
     if (!this.hasWebShellAccess()) {
       return helptextGlobal.webShellAccessDenied;
     }
-    return T('You do not have permission to open this shell.');
+    return helptextGlobal.shellAccessDenied;
   });
 
   protected readonly appContainerStateLabels = appContainerStateLabels;
