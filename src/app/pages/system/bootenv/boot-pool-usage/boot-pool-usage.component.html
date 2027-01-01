@@ -24,6 +24,9 @@
 
     @if (percent !== null) {
       <tn-progress-bar
+        role="meter"
+        tnTestIdType="meter"
+        [tnTestId]="'boot-pool-used-percent'"
         [value]="percent"
         [ariaLabel]="'Boot pool space used' | translate"
       ></tn-progress-bar>

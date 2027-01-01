@@ -165,7 +165,7 @@ test('the form refuses a second exporter under a name already in use', async ({ 
   await page.locator(form.save).click();
 
   await expect(page.locator(form.nameField))
-    .toContainText('Specified name is already in use', { timeout: slowCallTimeoutMs });
+    .toContainText('Object with this name already exists', { timeout: slowCallTimeoutMs });
   await expect(page.locator(form.save)).toBeVisible();
 
   // Read from the appliance, not the list: the list reloads only after a save succeeds, so it would
