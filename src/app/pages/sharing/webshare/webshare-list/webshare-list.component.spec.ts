@@ -6,13 +6,17 @@ import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectat
 import { provideMockStore } from '@ngrx/store/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
+import { MockApiService } from 'app/core/testing/classes/mock-api.service';
 import { mockCall, mockApi } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
+import { CollectionChangeType } from 'app/enums/api.enum';
 import { ServiceName } from 'app/enums/service-name.enum';
 import { ServiceStatus } from 'app/enums/service-status.enum';
 import { TruenasConnectStatus } from 'app/enums/truenas-connect-status.enum';
+import { TruesearchState } from 'app/enums/truesearch.enum';
 import { Service } from 'app/interfaces/service.interface';
 import { TruenasConnectConfig } from 'app/interfaces/truenas-connect-config.interface';
+import { TruesearchDatasetStatus, TruesearchStatus } from 'app/interfaces/truesearch.interface';
 import { WebShare } from 'app/interfaces/webshare-config.interface';
 import { DialogService } from 'app/modules/dialog/dialog.service';
 import { EmptyService } from 'app/modules/empty/empty.service';
@@ -38,7 +42,9 @@ describe('WebShareListComponent', () => {
   const mockWebShares: WebShare[] = [
     { id: 1, name: 'documents', path: '/mnt/tank/documents' },
     { id: 2, name: 'media', path: '/mnt/tank/media' },
-    { id: 3, name: 'home', path: '/mnt/tank/home' },
+    {
+      id: 3, name: 'home', path: '/mnt/tank/home', is_home_base: true,
+    },
   ];
 
   const mockTruenasConnectConfig = {
@@ -83,7 +89,7 @@ describe('WebShareListComponent', () => {
       }),
       mockProvider(TranslateService, {
         instant: jest.fn((key: string) => key),
-        get: jest.fn(() => of({})),
+        get: jest.fn((key: string) => of(key)),
         onLangChange: of({ lang: 'en' }),
         onTranslationChange: of({}),
         onDefaultLangChange: of({}),
@@ -128,6 +134,44 @@ describe('WebShareListComponent', () => {
 
     // Verify that the data provider has the correct data
     expect(spectator.component.dataProvider).toBeDefined();
+  });
+
+  it('shows a TrueSearch column with the state of each share, but no badge on the home share', async () => {
+    const indexed = (dataset: string, path: string): TruesearchDatasetStatus => ({
+      dataset, path, state: TruesearchState.Ready, entries: 10, progress: null, last_pass: null,
+    } as TruesearchDatasetStatus);
+    spectator.inject(MockApiService).emitSubscribeEvent({
+      id: 1,
+      msg: CollectionChangeType.Added,
+      collection: 'truesearch.status',
+      fields: {
+        running: true,
+        datasets: [indexed('tank/documents', '/mnt/tank/documents'), indexed('tank/home', '/mnt/tank/home')],
+      } as TruesearchStatus,
+    });
+    spectator.detectChanges();
+
+    expect(await table.getHeaderTexts()).toContain('TrueSearch');
+    const badgeRows = spectator.queryAll('ix-truesearch-status .truesearch-status')
+      .map((badge) => badge.closest('tr')!.querySelector('td')!.textContent!.trim());
+    expect(badgeRows).toEqual(['documents']);
+  });
+
+  it('leaves the TrueSearch column out when only the home share is indexed', async () => {
+    spectator.inject(MockApiService).emitSubscribeEvent({
+      id: 1,
+      msg: CollectionChangeType.Added,
+      collection: 'truesearch.status',
+      fields: {
+        running: true,
+        datasets: [{
+          dataset: 'tank/home', path: '/mnt/tank/home', state: TruesearchState.Ready, progress: null, last_pass: null,
+        }],
+      } as TruesearchStatus,
+    });
+    spectator.detectChanges();
+
+    expect(await table.getHeaderTexts()).not.toContain('TrueSearch');
   });
 
   it('should show empty state configuration', () => {
@@ -277,13 +321,13 @@ describe('WebShareListComponent', () => {
   });
 
   it('should update columns when column selector changes', () => {
-    const originalColumns = [...spectator.component.columns];
+    const originalColumns = [...spectator.component.columns()];
     const newColumns = originalColumns.filter((col) => col.propertyName !== 'path');
 
     spectator.component.columnsChange(newColumns);
 
-    expect(spectator.component.columns).toEqual(newColumns);
-    expect(spectator.component.columns).not.toBe(newColumns); // Should be a new array
+    expect(spectator.component.columns()).toEqual(newColumns);
+    expect(spectator.component.columns()).not.toBe(newColumns); // Should be a new array
   });
 
   it('should open TrueNAS Connect dialog', () => {

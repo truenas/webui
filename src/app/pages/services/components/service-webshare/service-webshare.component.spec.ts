@@ -20,6 +20,7 @@ import { SlideInRef } from 'app/modules/slide-ins/slide-in-ref';
 import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service';
 import { TruenasConnectService } from 'app/modules/truenas-connect/services/truenas-connect.service';
 import { ApiService } from 'app/modules/websocket/api.service';
+import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
 import { ServiceWebshareComponent } from './service-webshare.component';
 
 describe('ServiceWebshareComponent', () => {
@@ -62,6 +63,7 @@ describe('ServiceWebshareComponent', () => {
         requireConfirmationWhen: jest.fn(),
       }),
       mockProvider(SnackbarService),
+      mockProvider(TruesearchStatusService),
       mockProvider(FormErrorHandlerService),
       mockEntitlements(),
       mockProvider(TruenasConnectService, {
@@ -98,6 +100,7 @@ describe('ServiceWebshareComponent', () => {
 
     expect(spectator.inject(ApiService).call).toHaveBeenCalledWith('webshare.update', [{ search: false, passkey: WebSharePasskey.Required, ...mcpDefaults }]);
     expect(spectator.inject(SnackbarService).success).toHaveBeenCalledWith('Service configuration saved');
+    expect(spectator.inject(TruesearchStatusService).reloadSettings).toHaveBeenCalled();
     expect(spectator.inject(SlideInRef).close).toHaveBeenCalledWith({ response: true, error: null });
   });
 

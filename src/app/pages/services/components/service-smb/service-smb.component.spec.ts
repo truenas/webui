@@ -25,6 +25,7 @@ import { SlideIn } from 'app/modules/slide-ins/slide-in';
 import { SlideInRef } from 'app/modules/slide-ins/slide-in-ref';
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ServiceSmbComponent } from 'app/pages/services/components/service-smb/service-smb.component';
+import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
 import { SystemGeneralService } from 'app/services/system-general.service';
 import { UserService } from 'app/services/user.service';
 import { selectEntitlements } from 'app/store/entitlements/entitlements.selectors';
@@ -93,6 +94,7 @@ describe('ServiceSmbComponent', () => {
         ),
       ]),
       mockProvider(SlideIn),
+      mockProvider(TruesearchStatusService),
       mockProvider(FormErrorHandlerService),
       mockProvider(DialogService),
       mockProvider(SystemGeneralService),
@@ -257,6 +259,7 @@ describe('ServiceSmbComponent', () => {
       search_protocols: [smbSearchSpotlight],
       stateful_failover: false,
     }]);
+    expect(spectator.inject(TruesearchStatusService).reloadSettings).toHaveBeenCalled();
   });
 
   it('sends an update payload to websocket when advanced form is filled and saved', async () => {

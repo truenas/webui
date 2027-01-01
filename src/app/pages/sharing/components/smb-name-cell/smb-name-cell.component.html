@@ -1,0 +1,14 @@
+<div class="name-cell">
+  <span
+    [matTooltip]="row().name"
+    [ixTest]="[title, uniqueRowTag(row()), 'row-text']"
+  >{{ row().name }}</span>
+  @if (truesearchStatus(); as truesearchStatus) {
+    <ix-truesearch-status
+      [compact]="true"
+      [status]="truesearchStatus"
+      [path]="row().path"
+      [uniqueRowTag]="uniqueRowTag(row())"
+    />
+  }
+</div>

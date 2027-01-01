@@ -28,6 +28,7 @@ import { SnackbarService } from 'app/modules/snackbar/services/snackbar.service'
 import { TestDirective } from 'app/modules/test-id/test.directive';
 import { TruenasConnectService } from 'app/modules/truenas-connect/services/truenas-connect.service';
 import { ApiService } from 'app/modules/websocket/api.service';
+import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
 import { EntitlementsService } from 'app/services/entitlements.service';
 
 /** Grants Webshare access on its own, so it is always a valid MCP group. */
@@ -57,6 +58,7 @@ export class ServiceWebshareComponent implements OnInit {
   protected readonly requiredRoles = [Role.SharingWebshareWrite, Role.SharingWrite];
 
   private api = inject(ApiService);
+  private truesearchStatus = inject(TruesearchStatusService);
   private formErrorHandler = inject(FormErrorHandlerService);
   private fb = inject(NonNullableFormBuilder);
   private snackbar = inject(SnackbarService);
@@ -189,6 +191,8 @@ export class ServiceWebshareComponent implements OnInit {
     this.api.call('webshare.update', [values]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.isFormLoading.set(false);
+        // The badges on the Shares dashboard hide or show with the search setting.
+        this.truesearchStatus.reloadSettings();
         this.snackbar.success(this.translate.instant('Service configuration saved'));
         this.slideInRef.close({ response: true, error: null });
       },

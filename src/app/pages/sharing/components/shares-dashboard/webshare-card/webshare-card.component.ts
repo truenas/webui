@@ -2,7 +2,7 @@ import { AsyncPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy, Component, inject, OnInit, DestroyRef,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatCard } from '@angular/material/card';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
@@ -47,6 +47,7 @@ import { TruenasConnectService } from 'app/modules/truenas-connect/services/true
 import { ApiService } from 'app/modules/websocket/api.service';
 import { ServiceExtraActionsComponent } from 'app/pages/sharing/components/shares-dashboard/service-extra-actions/service-extra-actions.component';
 import { ServiceStateButtonComponent } from 'app/pages/sharing/components/shares-dashboard/service-state-button/service-state-button.component';
+import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
 import { webShareNameColumn, WebShareTableRow } from 'app/pages/sharing/components/webshare-name-cell/webshare-name-cell.component';
 import { WebShareSharesFormComponent } from 'app/pages/sharing/webshare/webshare-shares-form/webshare-shares-form.component';
 import { WebShareService } from 'app/pages/sharing/webshare/webshare.service';
@@ -100,6 +101,7 @@ export class WebShareCardComponent implements OnInit {
   private webShareService = inject(WebShareService);
   private truenasConnectService = inject(TruenasConnectService);
   private loader = inject(LoaderService);
+  private truesearchService = inject(TruesearchStatusService);
 
   service$ = this.store$.select(selectService(ServiceName.WebShare));
   protected dataProvider: AsyncDataProvider<WebShareTableRow>;
@@ -142,10 +144,14 @@ export class WebShareCardComponent implements OnInit {
     large: true,
   };
 
+  /** Live TrueSearch indexing status, shown as an icon beside the name of each indexed share. */
+  private readonly truesearchStatus = toSignal(this.truesearchService.webshareStatus$, { initialValue: null });
+
   columns = createTable<WebShareTableRow>([
     webShareNameColumn({
       title: this.translate.instant('Name'),
       propertyName: 'name',
+      truesearchStatus: this.truesearchStatus,
     }),
     textColumn({
       title: this.translate.instant('Path'),

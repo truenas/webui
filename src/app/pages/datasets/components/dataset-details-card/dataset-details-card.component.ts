@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, input, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import {
   MatCard, MatCardActions, MatCardContent, MatCardHeader, MatCardTitle,
@@ -30,6 +30,8 @@ import { DatasetTreeStore } from 'app/pages/datasets/store/dataset-store.service
 import { getDatasetLabel, getUserProperty, isRootDataset } from 'app/pages/datasets/utils/dataset.utils';
 import { SharingTierService } from 'app/pages/sharing/components/sharing-tier.service';
 import { TierStatusComponent } from 'app/pages/sharing/components/tier-status/tier-status.component';
+import { TruesearchStatusComponent } from 'app/pages/sharing/components/truesearch-status/truesearch-status.component';
+import { TruesearchStatusService } from 'app/pages/sharing/components/truesearch-status/truesearch-status.service';
 import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
 
 @Component({
@@ -52,6 +54,7 @@ import { ErrorHandlerService } from 'app/services/errors/error-handler.service';
     MatCardActions,
     TooltipComponent,
     TierStatusComponent,
+    TruesearchStatusComponent,
   ],
 })
 export class DatasetDetailsCardComponent {
@@ -65,6 +68,7 @@ export class DatasetDetailsCardComponent {
   private snackbar = inject(SnackbarService);
   private destroyRef = inject(DestroyRef);
   private tierService = inject(SharingTierService);
+  private truesearchService = inject(TruesearchStatusService);
 
   readonly dataset = input.required<DatasetDetails>();
 
@@ -85,6 +89,12 @@ export class DatasetDetailsCardComponent {
   protected readonly isFilesystem = computed(() => this.dataset().type === DatasetType.Filesystem);
   protected readonly isZvol = computed(() => this.dataset().type === DatasetType.Volume);
   protected readonly helptext = datasetDetailsHelptext;
+
+  /** Live TrueSearch indexing status. Shown only for a dataset that has an index. */
+  protected readonly truesearchStatus = toSignal(this.truesearchService.status$, { initialValue: null });
+  protected readonly hasTruesearchIndex = computed(
+    () => Boolean(this.truesearchStatus()?.datasets.some((row) => row.dataset === this.dataset().name)),
+  );
 
   protected readonly hasComments = computed(() => {
     const comments = getUserProperty<string>(this.dataset(), 'comments');
