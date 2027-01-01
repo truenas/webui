@@ -6,11 +6,11 @@ import { createComponentFactory, mockProvider, Spectator } from '@ngneat/spectat
 import { provideMockStore } from '@ngrx/store/testing';
 import { TnIconHarness } from '@truenas/ui-components';
 import {
-  EMPTY, of, Subject, throwError,
+  defer, EMPTY, NEVER, of, Subject, throwError,
 } from 'rxjs';
 import { take, tap } from 'rxjs/operators';
 import { MockAuthService } from 'app/core/testing/classes/mock-auth.service';
-import { mockApi } from 'app/core/testing/utils/mock-api.utils';
+import { mockApi, mockCall } from 'app/core/testing/utils/mock-api.utils';
 import { mockAuth } from 'app/core/testing/utils/mock-auth.utils';
 import { Role } from 'app/enums/role.enum';
 import { helptextGlobal } from 'app/helptext/global-helptext';
@@ -19,12 +19,34 @@ import { ShellConnectedEvent } from 'app/interfaces/shell.interface';
 import { TerminalConfiguration } from 'app/interfaces/terminal.interface';
 import { AuthService } from 'app/modules/auth/auth.service';
 import { TerminalComponent } from 'app/modules/terminal/components/terminal/terminal.component';
+import { ApiService } from 'app/modules/websocket/api.service';
 import { ShellService } from 'app/services/shell.service';
+import { defaultPreferences } from 'app/store/preferences/default-preferences.constant';
+import { selectPreferences } from 'app/store/preferences/preferences.selectors';
 
 // Loading the real @xterm/xterm module touches a canvas at import time, which jsdom logs as
-// "not implemented" and jest-fail-on-console turns into a failure. The terminal is never
-// instantiated in these tests, so a lightweight stub is enough.
-jest.mock('@xterm/xterm', () => ({ Terminal: jest.fn() }));
+// "not implemented" and jest-fail-on-console turns into a failure. These stubs are wide enough
+// for the resizing tests to run the component's real connect path.
+jest.mock('@xterm/xterm', () => ({
+  Terminal: jest.fn(() => ({
+    loadAddon: jest.fn(),
+    open: jest.fn(),
+    clear: jest.fn(),
+    focus: jest.fn(),
+    options: {},
+  })),
+}));
+
+jest.mock('@xterm/addon-fit', () => ({
+  FitAddon: jest.fn(() => ({
+    fit: jest.fn(),
+    proposeDimensions: jest.fn(() => ({ cols: 80, rows: 20 })),
+  })),
+}));
+
+jest.mock('fontfaceobserver', () => jest.fn(() => ({
+  load: () => Promise.resolve(),
+})));
 
 // Mock the terminal logic from TerminalComponent
 class TestTerminalReconnectLogic {
@@ -399,5 +421,132 @@ describe('TerminalComponent access control', () => {
 
     expect(await getLockIcon()).toBeNull();
     expect(getOneTimeToken).toHaveBeenCalled();
+  });
+});
+
+describe('TerminalComponent resizing', () => {
+  let spectator: Spectator<TerminalComponent>;
+  let shellConnected$: Subject<ShellConnectedEvent>;
+  let getOneTimeToken: jest.Mock;
+
+  const resizeDelay = 300;
+
+  const createComponent = createComponentFactory({
+    component: TerminalComponent,
+    componentProviders: [
+      mockProvider(ShellService, {
+        connect: jest.fn(),
+        disconnectIfSessionActive: jest.fn(),
+        // The factory is evaluated once, so defer() picks up each test's own Subject.
+        shellConnected$: defer(() => shellConnected$),
+      }),
+    ],
+    providers: [
+      mockApi([
+        mockCall('core.resize_shell'),
+      ]),
+      provideMockStore({
+        selectors: [{ selector: selectPreferences, value: defaultPreferences }],
+      }),
+      mockAuth(),
+    ],
+  });
+
+  function setupTerminal(): void {
+    spectator = createComponent({
+      props: { conf: { connectionData: {} } },
+      detectChanges: false,
+    });
+
+    const authService = spectator.inject(MockAuthService);
+    authService.setUser({
+      privilege: {
+        roles: { $set: [Role.FullAdmin] },
+        web_shell: true,
+      },
+    } as LoggedInUser);
+    getOneTimeToken = jest.fn(() => of('token'));
+    (authService as unknown as AuthService).getOneTimeToken = getOneTimeToken;
+
+    spectator.detectChanges();
+  }
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.mocked(ResizeObserver).mockClear();
+    shellConnected$ = new Subject<ShellConnectedEvent>();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  function getObserver(): ResizeObserver {
+    return jest.mocked(ResizeObserver).mock.results[0].value as ResizeObserver;
+  }
+
+  function resizeContainer(): void {
+    const [onResize] = jest.mocked(ResizeObserver).mock.calls[0];
+    onResize([], getObserver());
+  }
+
+  async function connectAndSettle(): Promise<void> {
+    setupTerminal();
+    shellConnected$.next({ connected: true, id: 'conn-123' });
+    spectator.detectChanges();
+    await jest.advanceTimersByTimeAsync(resizeDelay);
+    jest.mocked(spectator.inject(ApiService).call).mockClear();
+  }
+
+  it('watches the terminal container', async () => {
+    await connectAndSettle();
+
+    expect(getObserver().observe).toHaveBeenCalledWith(spectator.query('#terminal'));
+  });
+
+  it('resizes the shell once after the container has stopped changing size', async () => {
+    await connectAndSettle();
+    const api = spectator.inject(ApiService);
+
+    resizeContainer();
+    await jest.advanceTimersByTimeAsync(resizeDelay - 1);
+    resizeContainer();
+    await jest.advanceTimersByTimeAsync(resizeDelay - 1);
+    expect(api.call).not.toHaveBeenCalled();
+
+    await jest.advanceTimersByTimeAsync(1);
+    expect(api.call).toHaveBeenCalledTimes(1);
+    expect(api.call).toHaveBeenCalledWith('core.resize_shell', ['conn-123', 80, 20]);
+  });
+
+  it('does not resize a disconnected shell', async () => {
+    await connectAndSettle();
+    getOneTimeToken.mockReturnValue(NEVER);
+    shellConnected$.next({ connected: false });
+
+    resizeContainer();
+    await jest.advanceTimersByTimeAsync(resizeDelay);
+
+    expect(spectator.inject(ApiService).call).not.toHaveBeenCalled();
+  });
+
+  it('stops watching and drops a pending resize when the page is left', async () => {
+    await connectAndSettle();
+    const api = spectator.inject(ApiService);
+    resizeContainer();
+
+    spectator.fixture.destroy();
+    await jest.advanceTimersByTimeAsync(resizeDelay);
+
+    expect(getObserver().disconnect).toHaveBeenCalled();
+    expect(api.call).not.toHaveBeenCalled();
+  });
+
+  it('does not draw the terminal when the font loads after the page is left', async () => {
+    setupTerminal();
+    spectator.fixture.destroy();
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(ResizeObserver).not.toHaveBeenCalled();
   });
 });
